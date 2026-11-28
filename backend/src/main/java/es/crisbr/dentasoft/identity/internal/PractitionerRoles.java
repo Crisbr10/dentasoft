@@ -11,6 +11,7 @@ import es.crisbr.dentasoft.identity.persistence.ClinicMembershipRepository;
 import es.crisbr.dentasoft.identity.persistence.PractitionerRole;
 import es.crisbr.dentasoft.identity.persistence.PractitionerRoleRepository;
 import es.crisbr.dentasoft.identity.persistence.PractitionerRoleStatus;
+import es.crisbr.dentasoft.shared.CurrentUser;
 import es.crisbr.dentasoft.shared.PageLimits;
 import java.sql.SQLException;
 import java.util.Collection;
@@ -41,6 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
  * ODONTOLOGO} or {@code HIGIENISTA} whose role suits its clinical area ({@link PractitionerSpecialty#suits}), and
  * {@link ClinicMemberships} deactivates it when the membership stops meeting that. The membership is locked while
  * checking it ({@code FOR SHARE}), so it cannot be deactivated between the check and the commit.
+ *
+ * <p>The one thing a practitioner changes themselves is the calendar colour of their own active record (M02-T10):
+ * found by their user, never by an id the client sends, so no other record can be reached.
  */
 @Service
 public class PractitionerRoles implements ActivePractitioners {
@@ -50,6 +54,9 @@ public class PractitionerRoles implements ActivePractitioners {
             "hasAnyRole('ADMIN_CLINICA', 'ODONTOLOGO', 'HIGIENISTA', 'RECEPCION', 'FACTURACION')";
 
     private static final String ADMIN = "hasRole('ADMIN_CLINICA')";
+
+    /** The clinical roles, whose members may have a practitioner record of their own. */
+    private static final String CLINICAL = "hasAnyRole('ODONTOLOGO', 'HIGIENISTA')";
 
     private final PractitionerRoleRepository practitioners;
     private final ClinicMembershipRepository memberships;
@@ -197,6 +204,43 @@ public class PractitionerRoles implements ActivePractitioners {
         practitioner.setStatus(PractitionerRoleStatus.ACTIVE);
         flushCheckingKeys();
         return PractitionerDetails.of(practitioner);
+    }
+
+    /**
+     * The calendar colour of the signed-in practitioner's own record.
+     *
+     * @throws PractitionerNotFoundException if they have no active record in the active clinic
+     */
+    @PreAuthorize(CLINICAL)
+    @Transactional(readOnly = true)
+    public OwnAgendaColor ownAgendaColor() {
+        return OwnAgendaColor.of(ownActiveRecord());
+    }
+
+    /**
+     * Changes the calendar colour of the signed-in practitioner's own record, and nothing else of it. Audited like any
+     * other change of the record.
+     *
+     * @throws PractitionerNotFoundException if they have no active record in the active clinic
+     * @throws PractitionerConflictException if the record changed since the client read {@code version}
+     */
+    @PreAuthorize(CLINICAL)
+    @Transactional
+    public OwnAgendaColor changeOwnAgendaColor(String agendaColor, long version) {
+        PractitionerRole practitioner = ownActiveRecord();
+        requireVersion(practitioner, version);
+        practitioner.setAgendaColor(agendaColor);
+        flush();
+        return OwnAgendaColor.of(practitioner);
+    }
+
+    /** Found by the signed-in user: there is at most one per clinic (V012). */
+    private PractitionerRole ownActiveRecord() {
+        UUID user = CurrentUser.id().orElseThrow(() -> new IllegalStateException("No signed-in user"));
+        return practitioners
+                .findByUserId(user)
+                .filter(PractitionerRole::isActive)
+                .orElseThrow(PractitionerNotFoundException::new);
     }
 
     @Override
@@ -354,6 +398,14 @@ public class PractitionerRoles implements ActivePractitioners {
         @Override
         public String toString() {
             return "PractitionerData[userId=" + userId + ", specialty=" + specialty + "]";
+        }
+    }
+
+    /** The calendar colour of the practitioner's own record, with what to send back to change it. */
+    public record OwnAgendaColor(UUID practitionerId, String agendaColor, long version) {
+
+        static OwnAgendaColor of(PractitionerRole practitioner) {
+            return new OwnAgendaColor(practitioner.getId(), practitioner.getAgendaColor(), practitioner.getVersion());
         }
     }
 
