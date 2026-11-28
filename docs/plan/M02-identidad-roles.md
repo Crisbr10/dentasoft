@@ -216,7 +216,7 @@ La matriz detallada de permisos por endpoint se mantiene en este fichero a medid
   - [x] Comprobado a mano en local: `admin@clinica-norte.test` entra solo con la contraseña
 - **Notas**:
   - **Script**: `otp-local.sh` envía la prioridad actual del paso del OTP, porque Keycloak 26 la pone a 0 si falta, y entonces el OTP va antes que la contraseña y ningún login funciona. No cambia nada si el orden del flujo no es el esperado. Ver `infra/README.md` («Login sin OTP (solo local)»).
-  - **Perfiles**: cuentan los activos o, si no hay ninguno, los de `spring.profiles.default`, también los añadidos con `spring.profiles.include` (`InvitationOtpConfigurationTests`). Ningún test ni forma de arranque combina `local` con otro perfil.
+  - **Perfiles**: cuentan los activos o, si no hay ninguno, los de `spring.profiles.default`, también los añadidos con `spring.profiles.include` (`InvitationOtpConfigurationTests`). Ninguna configuración que tenga que arrancar (tests de integración, `spring-boot:run`, el servicio `app` de Compose) combina `local` con otro perfil; solo lo hacen los tests que comprueban que entonces no arranca.
   - **Comprobación a mano** (2026-11-28, Keycloak 26.8.2):
     - Con `off`, `admin@clinica-norte.test` y un usuario temporal con `CONFIGURE_TOTP` pendiente entran solo con la contraseña.
     - Con `on`, se les pide el código o configurar el OTP.

@@ -87,7 +87,7 @@ class InvitationOtpConfigurationTests {
                 "local,test",
                 "local,dev"
             })
-    void turningTheOtpOffOutsideTheLocalProfileStopsTheApplication(String profiles) {
+    void turningTheOtpOffUnlessLocalIsTheOnlyProfileStopsTheApplication(String profiles) {
         runner.withPropertyValues("spring.profiles.active=" + profiles, PROPERTY + "=false")
                 .run(context -> assertThat(context)
                         .hasFailed()
@@ -118,8 +118,9 @@ class InvitationOtpConfigurationTests {
     }
 
     /**
-     * {@code application-local.yml} turns it off, so the local profile next to any other does not start either, also
-     * when the other one comes from {@code spring.profiles.include}.
+     * {@code application-local.yml} turns it off, so the local profile next to any other active one does not start
+     * either. A profile added with {@code spring.profiles.include} is in {@link
+     * #anIncludedProfileNextToLocalStopsTheApplication}.
      */
     @ParameterizedTest
     @ValueSource(
