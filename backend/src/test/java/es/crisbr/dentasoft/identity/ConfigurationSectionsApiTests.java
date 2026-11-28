@@ -73,7 +73,8 @@ class ConfigurationSectionsApiTests {
                         ClinicRole.ADMIN_CLINICA,
                         "[{\"section\":\"CLINIC\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"USERS_AND_ROLES\",\"access\":\"EDIT\"},"
-                                + "{\"section\":\"PRACTITIONERS\",\"access\":\"EDIT\"}]"),
+                                + "{\"section\":\"PRACTITIONERS\",\"access\":\"EDIT\"},"
+                                + "{\"section\":\"SECURITY_AND_AUDIT\",\"access\":\"EDIT\"}]"),
                 Arguments.of(ClinicRole.ODONTOLOGO, viewer),
                 Arguments.of(ClinicRole.HIGIENISTA, viewer),
                 Arguments.of(ClinicRole.RECEPCION, viewer),

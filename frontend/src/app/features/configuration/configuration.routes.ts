@@ -11,6 +11,7 @@ const SCREENS: Record<SectionId, NonNullable<Route['loadComponent']>> = {
   USERS_AND_ROLES: () => import('../clinic-users/clinic-users-home').then((m) => m.ClinicUsersHome),
   PRACTITIONERS: () =>
     import('../practitioners/practitioners-home').then((m) => m.PractitionersHome),
+  SECURITY_AND_AUDIT: () => import('../audit-log/audit-log-home').then((m) => m.AuditLogHome),
   PLATFORM: () => import('../platform/platform-home').then((m) => m.PlatformHome),
 };
 

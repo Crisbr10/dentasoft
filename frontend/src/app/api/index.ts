@@ -9,6 +9,7 @@ export { Api } from './api';
 
 export type { AdminInvitationRequest } from './models/admin-invitation-request';
 export type { AdminInvitationStatus } from './models/admin-invitation-status';
+export type { AuditLogEntry } from './models/audit-log-entry';
 export type { ClinicConfigurationDetails } from './models/clinic-configuration-details';
 export type { ClinicUserDetails } from './models/clinic-user-details';
 export type { CorrectFiscalDataRequest } from './models/correct-fiscal-data-request';
@@ -22,6 +23,7 @@ export type { MeResponse } from './models/me-response';
 export type { MyClinic } from './models/my-clinic';
 export type { MyInvitation } from './models/my-invitation';
 export type { Pageable } from './models/pageable';
+export type { PagedModelAuditLogEntry } from './models/paged-model-audit-log-entry';
 export type { PagedModelClinicUserDetails } from './models/paged-model-clinic-user-details';
 export type { PagedModelLocationDetails } from './models/paged-model-location-details';
 export type { PagedModelPlatformClinicDetails } from './models/paged-model-platform-clinic-details';
@@ -115,3 +117,7 @@ export type { PlatformSections$Params as PlatformSections$Params } from './fn/co
 export { platformSections as platformSections } from './fn/configuration-sections-controller/platform-sections';
 export type { ClinicSections$Params as ClinicSections$Params } from './fn/configuration-sections-controller/clinic-sections';
 export { clinicSections as clinicSections } from './fn/configuration-sections-controller/clinic-sections';
+export type { List4$Params as List4$Params } from './fn/audit-log-controller/list-4';
+export { list4 as list4 } from './fn/audit-log-controller/list-4';
+export type { Export$Params as Export$Params } from './fn/audit-log-controller/export';
+export { export$ as export$ } from './fn/audit-log-controller/export';

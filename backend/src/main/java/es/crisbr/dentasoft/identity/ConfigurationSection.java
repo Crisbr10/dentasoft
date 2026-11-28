@@ -36,6 +36,8 @@ public enum ConfigurationSection {
             ClinicRole.HIGIENISTA, VIEW,
             ClinicRole.RECEPCION, VIEW,
             ClinicRole.FACTURACION, VIEW)),
+    /** The clinic's audit log, consulted and exported (M01-T09); active sessions are still to come. */
+    SECURITY_AND_AUDIT(Map.of(ClinicRole.ADMIN_CLINICA, EDIT)),
     /** Clinic administration of the platform (M01-T05, M02-T08, M02-T11): only {@code PLATFORM_ADMIN}. */
     PLATFORM(Map.of(), EDIT);
 

@@ -3,6 +3,7 @@ package es.crisbr.dentasoft.identity;
 import static es.crisbr.dentasoft.identity.ConfigurationSection.CLINIC;
 import static es.crisbr.dentasoft.identity.ConfigurationSection.PLATFORM;
 import static es.crisbr.dentasoft.identity.ConfigurationSection.PRACTITIONERS;
+import static es.crisbr.dentasoft.identity.ConfigurationSection.SECURITY_AND_AUDIT;
 import static es.crisbr.dentasoft.identity.ConfigurationSection.USERS_AND_ROLES;
 import static es.crisbr.dentasoft.identity.SectionAccess.EDIT;
 import static es.crisbr.dentasoft.identity.SectionAccess.VIEW;
@@ -29,7 +30,8 @@ class ConfigurationSectionTests {
                         List.of(
                                 new VisibleSection(CLINIC, EDIT),
                                 new VisibleSection(USERS_AND_ROLES, EDIT),
-                                new VisibleSection(PRACTITIONERS, EDIT))),
+                                new VisibleSection(PRACTITIONERS, EDIT),
+                                new VisibleSection(SECURITY_AND_AUDIT, EDIT))),
                 Arguments.of(
                         ClinicRole.ODONTOLOGO,
                         List.of(new VisibleSection(CLINIC, VIEW), new VisibleSection(PRACTITIONERS, VIEW))),

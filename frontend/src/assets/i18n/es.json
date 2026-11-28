@@ -131,6 +131,7 @@
       "CLINIC": "Clínica",
       "USERS_AND_ROLES": "Usuarios y roles",
       "PRACTITIONERS": "Profesionales",
+      "SECURITY_AND_AUDIT": "Seguridad y auditoría",
       "PLATFORM": "Plataforma"
     },
     "noAccess": {
@@ -479,6 +480,70 @@
       "last": "Última página",
       "range": "{{start}}–{{end}} de {{total}}",
       "empty": "0 de 0"
+    }
+  },
+  "auditLog": {
+    "title": "Registro de auditoría",
+    "intro": "Quién ha consultado o cambiado los datos de la clínica, y cuándo. Cada consulta y cada exportación de este registro también quedan registradas.",
+    "filters": {
+      "legend": "Filtrar el registro",
+      "user": "Usuario",
+      "anyUser": "Todos",
+      "action": "Acción",
+      "anyAction": "Todas",
+      "entity": "Entidad",
+      "anyEntity": "Todas",
+      "from": "Desde",
+      "to": "Hasta",
+      "apply": "Aplicar filtros",
+      "clear": "Quitar filtros",
+      "periodError": "La fecha final no puede ser anterior a la inicial.",
+      "usersError": "No se ha podido cargar la lista de usuarios; puedes filtrar por lo demás."
+    },
+    "list": {
+      "caption": "Entradas del registro de auditoría",
+      "timeZone": "Fechas y horas en la zona horaria de este equipo ({{zone}}).",
+      "occurredAt": "Fecha y hora",
+      "actor": "Usuario",
+      "action": "Acción",
+      "entity": "Entidad",
+      "outcome": "Resultado",
+      "loading": "Cargando el registro…",
+      "loadError": "No se ha podido cargar el registro de auditoría.",
+      "retry": "Volver a intentarlo",
+      "empty": "No hay entradas que mostrar con estos filtros.",
+      "paginator": "Páginas del registro de auditoría"
+    },
+    "actor": {
+      "SYSTEM": "Sistema",
+      "PLATFORM": "Plataforma",
+      "nameUnavailable": "Nombre no disponible"
+    },
+    "actions": {
+      "CREATE": "Alta",
+      "READ": "Consulta",
+      "UPDATE": "Modificación",
+      "DELETE": "Baja"
+    },
+    "outcomes": {
+      "SUCCESS": "Correcto",
+      "DENIED": "Denegado"
+    },
+    "entityTypes": {
+      "CLINIC": "Clínica",
+      "CLINIC_SETTINGS": "Ajustes de la clínica",
+      "LOCATION": "Gabinete",
+      "HOURS_OF_OPERATION": "Horario",
+      "CLINIC_MEMBERSHIP": "Usuario de la clínica",
+      "PRACTITIONER_ROLE": "Profesional",
+      "AUDIT_LOG": "Registro de auditoría",
+      "AUDIT_LOG_EXPORT": "Exportación del registro de auditoría"
+    },
+    "export": {
+      "button": "Exportar CSV",
+      "hint": "Con los filtros aplicados, hasta 10.000 entradas. El fichero lleva el nombre y el identificador de cada usuario, pero no su email.",
+      "running": "Preparando la exportación…",
+      "done": "Exportación descargada."
     }
   }
 }
