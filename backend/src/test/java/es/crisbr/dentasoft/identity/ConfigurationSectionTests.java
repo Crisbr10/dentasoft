@@ -3,6 +3,7 @@ package es.crisbr.dentasoft.identity;
 import static es.crisbr.dentasoft.identity.ConfigurationSection.CLINIC;
 import static es.crisbr.dentasoft.identity.ConfigurationSection.PLATFORM;
 import static es.crisbr.dentasoft.identity.ConfigurationSection.PRACTITIONERS;
+import static es.crisbr.dentasoft.identity.ConfigurationSection.PREFERENCES;
 import static es.crisbr.dentasoft.identity.ConfigurationSection.SECURITY_AND_AUDIT;
 import static es.crisbr.dentasoft.identity.ConfigurationSection.USERS_AND_ROLES;
 import static es.crisbr.dentasoft.identity.SectionAccess.EDIT;
@@ -31,19 +32,32 @@ class ConfigurationSectionTests {
                                 new VisibleSection(CLINIC, EDIT),
                                 new VisibleSection(USERS_AND_ROLES, EDIT),
                                 new VisibleSection(PRACTITIONERS, EDIT),
-                                new VisibleSection(SECURITY_AND_AUDIT, EDIT))),
+                                new VisibleSection(SECURITY_AND_AUDIT, EDIT),
+                                new VisibleSection(PREFERENCES, EDIT))),
                 Arguments.of(
                         ClinicRole.ODONTOLOGO,
-                        List.of(new VisibleSection(CLINIC, VIEW), new VisibleSection(PRACTITIONERS, VIEW))),
+                        List.of(
+                                new VisibleSection(CLINIC, VIEW),
+                                new VisibleSection(PRACTITIONERS, VIEW),
+                                new VisibleSection(PREFERENCES, EDIT))),
                 Arguments.of(
                         ClinicRole.HIGIENISTA,
-                        List.of(new VisibleSection(CLINIC, VIEW), new VisibleSection(PRACTITIONERS, VIEW))),
+                        List.of(
+                                new VisibleSection(CLINIC, VIEW),
+                                new VisibleSection(PRACTITIONERS, VIEW),
+                                new VisibleSection(PREFERENCES, EDIT))),
                 Arguments.of(
                         ClinicRole.RECEPCION,
-                        List.of(new VisibleSection(CLINIC, VIEW), new VisibleSection(PRACTITIONERS, VIEW))),
+                        List.of(
+                                new VisibleSection(CLINIC, VIEW),
+                                new VisibleSection(PRACTITIONERS, VIEW),
+                                new VisibleSection(PREFERENCES, EDIT))),
                 Arguments.of(
                         ClinicRole.FACTURACION,
-                        List.of(new VisibleSection(CLINIC, VIEW), new VisibleSection(PRACTITIONERS, VIEW))));
+                        List.of(
+                                new VisibleSection(CLINIC, VIEW),
+                                new VisibleSection(PRACTITIONERS, VIEW),
+                                new VisibleSection(PREFERENCES, EDIT))));
     }
 
     @ParameterizedTest
@@ -58,6 +72,7 @@ class ConfigurationSectionTests {
                 .containsExactlyInAnyOrder((Object[]) ClinicRole.values());
     }
 
+    /** Personal preferences are a clinic's (V015): a platform administrator, who has none, does not see them yet. */
     @Test
     void aPlatformAdministratorSeesOnlyThePlatform() {
         assertThat(ConfigurationSection.visibleToPlatformAdmin()).containsExactly(new VisibleSection(PLATFORM, EDIT));

@@ -65,6 +65,8 @@ Estados: `programada` → `confirmada` → `en_sala` → `en_curso` → `finaliz
 - **Criterios de aceptación**:
   - [ ] Los colores siguen el profesional o el estado (configurable)
   - [ ] Mover una cita a un hueco ocupado muestra el error sin perder el cambio visual
+  - [ ] La agenda abre con la vista, el profesional y el gabinete de las preferencias del usuario (`GET /api/v1/clinic/preferences`, M02-T10)
+  - [ ] La clínica fija su vista de agenda por defecto, que se aplica cuando el usuario no ha elegido. Hasta entonces es «día», fija en `UserPreferences.DEFAULT_AGENDA_VIEW` (M02-T10)
 
 ### M06-T06 · Sala de espera en tiempo real
 
