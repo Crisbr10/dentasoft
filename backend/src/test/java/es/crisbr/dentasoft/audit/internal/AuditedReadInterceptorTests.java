@@ -7,11 +7,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import es.crisbr.dentasoft.audit.AuditEntityType;
 import es.crisbr.dentasoft.audit.AuditService;
 import es.crisbr.dentasoft.audit.AuditedEntityId;
+import es.crisbr.dentasoft.audit.AuditedListRead;
 import es.crisbr.dentasoft.audit.AuditedRead;
 import java.lang.reflect.Method;
 import java.util.UUID;
@@ -95,6 +98,49 @@ class AuditedReadInterceptorTests {
                 .doesNotContain(PATIENT_NAME);
     }
 
+    /** A list read is denied the same way, and its lost entry is logged by the kind of list. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void logsAFailureToRecordADeniedListReadAndStillDenies(CapturedOutput output) throws Throwable {
+        AuditService audit = mock(AuditService.class);
+        doThrow(new IllegalStateException("No active clinic to record a list read under " + PATIENT_NAME))
+                .when(audit)
+                .recordDeniedListRead(any());
+        ObjectProvider<AuditService> provider = mock(ObjectProvider.class);
+        when(provider.getObject()).thenReturn(audit);
+        AccessDeniedException denied = new AccessDeniedException("Access Denied");
+        MethodInvocation invocation = mock(MethodInvocation.class);
+        when(invocation.getMethod()).thenReturn(method("list"));
+        when(invocation.proceed()).thenThrow(denied);
+
+        assertThatThrownBy(() -> new AuditedReadInterceptor(provider).invoke(invocation))
+                .isSameAs(denied);
+        assertThat(denied.getSuppressed()).singleElement().hasToString("[redacted] java.lang.IllegalStateException");
+        assertThat(output.getAll())
+                .contains("Could not record a denied read of the list of AUDIT_LOG")
+                .doesNotContain(PATIENT_NAME);
+        verify(audit, never()).recordListRead(any());
+    }
+
+    /** The entry is written once the list has been read, and a list whose entry cannot be written is not returned. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void recordsAListReadOnceItHasBeenRead() throws Throwable {
+        AuditService audit = mock(AuditService.class);
+        ObjectProvider<AuditService> provider = mock(ObjectProvider.class);
+        when(provider.getObject()).thenReturn(audit);
+        MethodInvocation invocation = mock(MethodInvocation.class);
+        when(invocation.getMethod()).thenReturn(method("list"));
+        when(invocation.proceed()).thenReturn("the list");
+
+        assertThat(new AuditedReadInterceptor(provider).invoke(invocation)).isEqualTo("the list");
+        verify(audit).recordListRead(AuditEntityType.AUDIT_LOG);
+
+        doThrow(new IllegalStateException("not written")).when(audit).recordListRead(any());
+        assertThatThrownBy(() -> new AuditedReadInterceptor(provider).invoke(invocation))
+                .hasMessage("not written");
+    }
+
     private static Method method(String name, Class<?>... parameters) throws NoSuchMethodException {
         return Samples.class.getDeclaredMethod(name, parameters);
     }
@@ -113,5 +159,8 @@ class AuditedReadInterceptorTests {
 
         @AuditedRead(AuditEntityType.CLINIC)
         void notAUuid(@AuditedEntityId String id) {}
+
+        @AuditedListRead(AuditEntityType.AUDIT_LOG)
+        void list() {}
     }
 }

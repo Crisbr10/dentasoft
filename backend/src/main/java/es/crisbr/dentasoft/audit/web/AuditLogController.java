@@ -35,6 +35,9 @@ class AuditLogController {
     /**
      * One page of the entries, newest first; the order is fixed, so {@code sort} is rejected.
      *
+     * <p>Each consultation adds an entry of its own, newer than all the others. To page through the log without
+     * repeating entries, keep the same {@code to} for every page, such as the moment the first one was asked for.
+     *
      * @param actorId only the entries of this user
      * @param action only the entries of this action
      * @param entityType only the entries about this kind of record

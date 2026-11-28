@@ -255,6 +255,28 @@ class AuditLogApiTests {
         assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("Periodo no válido");
     }
 
+    /**
+     * Every consultation adds an entry, which would push the older ones down a page: a list read up to a fixed {@code
+     * to}, as the screen does, pages without repeating or skipping any. {@code to} itself is left out.
+     */
+    @Test
+    void pagesUpToAFixedEndNeitherRepeatNorSkipEntries() throws Exception {
+        List<String> stored = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            UUID entity = UUID.randomUUID();
+            AuditLogDatabase.insertEntry(CLINIC_A, "SYSTEM", null, "UPDATE", "LOCATION", entity);
+            stored.addFirst(entity.toString());
+        }
+        Instant end = AuditLogDatabase.now();
+        AuditLogDatabase.insertEntry(CLINIC_A, "SYSTEM", null, "UPDATE", "LOCATION", UUID.randomUUID());
+        String query = "from=" + start + "&to=" + end + "&size=2&page=";
+
+        List<String> read = new ArrayList<>(ids(ADMIN, query + 0));
+        read.addAll(ids(ADMIN, query + 1));
+
+        assertThat(read).containsExactlyElementsOf(stored);
+    }
+
     @Test
     void theOrderIsFixed() {
         assertThat(list(ADMIN, "sort=action,asc")).hasStatus(HttpStatus.BAD_REQUEST);
