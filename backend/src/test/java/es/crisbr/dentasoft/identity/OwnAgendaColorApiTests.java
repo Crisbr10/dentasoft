@@ -16,6 +16,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +40,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 class OwnAgendaColorApiTests {
 
     private static final UUID CLINIC_A = TestData.CLINIC_A.id();
+    private static final UUID CLINIC_B = TestData.CLINIC_B.id();
     private static final UUID ADMIN = UUID.fromString("5f0c2b1e-0000-4000-8000-0000000013a1");
     private static final UUID DENTIST = UUID.fromString("5f0c2b1e-0000-4000-8000-0000000013a2");
     private static final UUID OTHER_DENTIST = UUID.fromString("5f0c2b1e-0000-4000-8000-0000000013a3");
@@ -48,6 +50,9 @@ class OwnAgendaColorApiTests {
     private static final List<UUID> USERS = List.of(ADMIN, DENTIST, OTHER_DENTIST, HYGIENIST, RECEPTIONIST, BILLING);
     private static final String PATH = "/api/v1/clinic/practitioner-roles";
     private static final String OWN = PATH + "/me/agenda-color";
+
+    /** Licence numbers that never repeat: two active records of a clinic never share one (V012). */
+    private static final AtomicInteger LICENSES = new AtomicInteger(1000);
 
     /** The record as stored, but for the colour, the version and the time of the last change. */
     private static final String ROW_WITHOUT_COLOUR =
@@ -190,6 +195,19 @@ class OwnAgendaColorApiTests {
         assertThat(colourOf(dentistsRecord)).isEqualTo("#43A047");
     }
 
+    /** Someone who works in two clinics changes the record of the active clinic, never the other one's. */
+    @Test
+    void onlyTheOwnRecordOfTheActiveClinicChanges() throws SQLException {
+        IdentityTestDatabase.insertMembership(CLINIC_B, DENTIST, ClinicRole.ODONTOLOGO, true);
+        UUID recordInB = insertPractitioner(CLINIC_B, DENTIST, "ORTHODONTICS", "ACTIVE");
+
+        assertThat(put(OWN, DENTIST, "{\"agendaColor\":\"#43A047\",\"version\":0}"))
+                .hasStatusOk();
+
+        assertThat(colourOf(dentistsRecord)).isEqualTo("#43A047");
+        assertThat(colourOf(CLINIC_B, recordInB)).isEqualTo("#1E88E5");
+    }
+
     /** Without an active record of their own, there is no colour to change: a deactivated one stays as it was. */
     @Test
     void withoutAnActiveRecordOfTheirOwnThereIsNothingToChange() throws SQLException {
@@ -204,17 +222,22 @@ class OwnAgendaColorApiTests {
     // --- Helpers ---
 
     private static UUID insertPractitioner(UUID user, String specialty, String status) throws SQLException {
+        return insertPractitioner(CLINIC_A, user, specialty, status);
+    }
+
+    private static UUID insertPractitioner(UUID clinic, UUID user, String specialty, String status)
+            throws SQLException {
         UUID id = UUID.randomUUID();
-        try (Connection connection = asOwner();
+        try (Connection connection = asOwnerIn(clinic);
                 PreparedStatement statement = connection.prepareStatement(
                         "INSERT INTO practitioner_role (id, tenant_id, user_id, display_name, specialty,"
                                 + " license_province, license_number, agenda_color, status, created_at, updated_at)"
                                 + " VALUES (?, ?, ?, 'Dra. Pruebas', ?, '28', ?, '#1E88E5', ?, now(), now())")) {
             statement.setObject(1, id);
-            statement.setObject(2, CLINIC_A);
+            statement.setObject(2, clinic);
             statement.setObject(3, user);
             statement.setString(4, specialty);
-            statement.setString(5, "28-" + Math.abs(id.hashCode() % 10000));
+            statement.setString(5, "28-" + LICENSES.incrementAndGet());
             statement.setString(6, status);
             statement.executeUpdate();
         }
@@ -222,16 +245,20 @@ class OwnAgendaColorApiTests {
     }
 
     private static @Nullable String colourOf(UUID record) throws SQLException {
-        return readText("SELECT agenda_color FROM practitioner_role WHERE id = ?", record)
+        return colourOf(CLINIC_A, record);
+    }
+
+    private static @Nullable String colourOf(UUID clinic, UUID record) throws SQLException {
+        return readText(clinic, "SELECT agenda_color FROM practitioner_role WHERE id = ?", record)
                 .orElse(null);
     }
 
     private static String rowWithoutColour(UUID record) throws SQLException {
-        return readText(ROW_WITHOUT_COLOUR, record).orElseThrow();
+        return readText(CLINIC_A, ROW_WITHOUT_COLOUR, record).orElseThrow();
     }
 
-    private static Optional<String> readText(String sql, UUID record) throws SQLException {
-        try (Connection connection = asOwner();
+    private static Optional<String> readText(UUID clinic, String sql, UUID record) throws SQLException {
+        try (Connection connection = asOwnerIn(clinic);
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setObject(1, record);
             try (var result = statement.executeQuery()) {
@@ -240,11 +267,11 @@ class OwnAgendaColorApiTests {
         }
     }
 
-    private static Connection asOwner() throws SQLException {
+    private static Connection asOwnerIn(UUID clinic) throws SQLException {
         Connection connection = connectAsOwner();
         try (PreparedStatement statement =
                 connection.prepareStatement("SELECT set_config('app.tenant_id', ?, false)")) {
-            statement.setString(1, CLINIC_A.toString());
+            statement.setString(1, clinic.toString());
             statement.execute();
         }
         return connection;
