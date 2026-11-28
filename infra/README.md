@@ -11,6 +11,7 @@ Servicios de apoyo de Dentasoft para desarrollo, con Docker Compose.
 | `postgres/init/02-platform-role.sh` | Crea el rol de plataforma `dentasoft_platform` (primer arranque; se puede repetir a mano). |
 | `keycloak/realm-dentasoft.json` | Realm `dentasoft` de Keycloak, importado si aún no existe. |
 | `keycloak/local/dentasoft-users-0.json` | Usuarios de prueba inventados. Solo en local. |
+| `keycloak/local/otp-local.sh` | Quita o vuelve a poner el OTP del Keycloak local. Solo en local. |
 
 ## Arrancar
 
@@ -183,6 +184,31 @@ Los roles de clínica no están en Keycloak, sino en las membresías de la base 
 Los tres usuarios de clínica están en el grupo `clinic-users`, y `plataforma@dentasoft.test` no: `KeycloakRealmFileTests` lo comprueba.
 
 Este fichero no se monta fuera de local: `KeycloakRealmFileTests` comprueba que `compose.yml` no lo referencia.
+
+### Login sin OTP (solo local)
+
+Para no escribir un código en cada prueba, el Keycloak local puede pedir solo la contraseña. El realm versionado no cambia: `realm-dentasoft.json` sigue exigiendo el OTP, `KeycloakRealmFileTests` lo comprueba, y pruebas y producción lo piden siempre.
+
+```bash
+bash infra/keycloak/local/otp-local.sh off      # login solo con contraseña
+bash infra/keycloak/local/otp-local.sh status   # cómo está ahora, sin cambiar nada
+bash infra/keycloak/local/otp-local.sh on       # vuelve a pedir el OTP, como en realm-dentasoft.json
+```
+
+Desde la raíz del repositorio y con los servicios locales arrancados. Usa `kcadm.sh` dentro del contenedor, con su administrador de arranque, y toca dos cosas del realm `dentasoft` ya importado:
+
+| | `off` | `on` |
+| --- | --- | --- |
+| Paso `auth-otp-form` del flujo «dentasoft browser forms» | `DISABLED`: el login no pide el código | `REQUIRED` |
+| Acción obligatoria `CONFIGURE_TOTP` | Desactivada: quien la tiene pendiente (usuarios de prueba, invitaciones ya enviadas) no la ve | Activada |
+
+- No borra nada: los OTP que ya tienen los usuarios se quedan y se vuelven a pedir después de `on`. Quien entró sin OTP mientras estaba en `off` lo configura en su siguiente login.
+- Se puede ejecutar más de una vez. `status` muestra los dos ajustes y avisa si quedaron a medias.
+- Conserva la prioridad del paso del OTP. Si se cambia a mano con `kcadm` y sin `priority`, Keycloak la pone a 0, el OTP pasa por delante de la contraseña y ningún login funciona: `status` lo detecta.
+- Reimportar el realm (ver [Cambios en el realm](#cambios-en-el-realm)) vuelve a dejar el OTP obligatorio. Para quitarlo otra vez, vuelve a ejecutar `off`.
+- Solo local: el script se niega a actuar si el contenedor no tiene `DENTASOFT_KC_LOCAL_USERS_PASSWORD`, que solo pone `compose.local.yml`, y `compose.yml` no monta nada de `keycloak/local/` (`KeycloakRealmFileTests`).
+
+**Invitaciones**: el backend pide `CONFIGURE_TOTP` en las invitaciones según `dentasoft.keycloak-admin.invitation-configure-otp`. Vale `true` por defecto, y solo el perfil `local` de Spring la pone a `false`, así que las invitaciones de local no piden configurar el OTP aunque el script esté en `on`. Con `on`, el OTP se pide igualmente en el primer login. El backend no arranca si la propiedad vale `false` y `local` no es su único perfil (por ejemplo, con `local,staging`). Ver [backend/README.md](../backend/README.md).
 
 ## Almacenamiento S3: SeaweedFS en lugar de MinIO
 

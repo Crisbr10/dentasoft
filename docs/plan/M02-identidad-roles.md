@@ -201,3 +201,23 @@ La matriz detallada de permisos por endpoint se mantiene en este fichero a medid
   - **Permisos**: V013 y ADR 0018. `dentasoft_platform` crea la cuenta y la membresía pendiente, la cancela o la reactiva; nunca escribe `accepted_at` ni `role`. El trigger `platform_first_admin` bloquea la clínica y rechaza un segundo administrador activo, aceptado o pendiente, y la cancelación de las invitaciones de una clínica que ya tiene administrador. Las políticas restrictivas `platform_without_clinic` y `platform_insert_check` impiden que `tenant_isolation` y `user_isolation` amplíen lo que puede hacer la plataforma.
   - **Endpoints**: `GET /api/v1/platform/clinics/{id}/admin-invitation` (estado `NONE`, `PENDING` o `ACCEPTED`, con `invitedAt` y `acceptedAt`; sin nombre ni email), `POST /api/v1/platform/clinics/{id}/admin-invitation` (202), `…/admin-invitation/resend` (202) y `…/admin-invitation/cancellation` (204). 409 si la clínica ya tiene administrador o invitación pendiente; 404 si no hay invitación pendiente.
   - **Keycloak**: a través de `identity.FirstAdminInvitees`, con la misma cuota diaria de invitaciones de la clínica.
+
+### M02-T12 · OTP opcional en el entorno local
+
+- **Estado**: hecho
+- **Depende de**: M02-T01, M02-T05
+- **Descripción**: en el entorno local, el login y las invitaciones no piden el OTP, para no escribirlo en cada prueba. En pruebas y producción sigue siendo obligatorio. El realm versionado (`realm-dentasoft.json`) no cambia: el cambio se aplica solo al Keycloak local con un script de `infra/keycloak/local/` y, en el backend, con una propiedad que solo desactiva el perfil `local`.
+- **Criterios de aceptación**:
+  - [x] `realm-dentasoft.json` sigue exigiendo el OTP y `KeycloakRealmFileTests` sigue comprobándolo
+  - [x] Script `infra/keycloak/local/otp-local.sh off|on|status` con `kcadm`: `off` desactiva el paso del OTP del login y la acción obligatoria `CONFIGURE_TOTP` del realm local; `on` vuelve a activar las dos; `status` muestra las dos. Se niega a actuar si el Keycloak no es el de `compose.local.yml`, y no se monta ni se ejecuta fuera de él
+  - [x] Propiedad `dentasoft.keycloak-admin.invitation-configure-otp`, `true` por defecto, que decide si las invitaciones piden `CONFIGURE_TOTP`; solo `application-local.yml` la pone a `false`. Test de que, sin el perfil `local`, se sigue pidiendo
+  - [x] El backend no arranca si la propiedad es `false` y `local` no es el único perfil (ni con `staging`, `prod`, `test` u otro junto a `local`), con test
+  - [x] `infra/README.md` explica qué hace, cómo aplicarlo y cómo volver a activar el OTP en local
+  - [x] Comprobado a mano en local: `admin@clinica-norte.test` entra solo con la contraseña
+- **Notas**:
+  - **Script**: `otp-local.sh` envía la prioridad actual del paso del OTP, porque Keycloak 26 la pone a 0 si falta, y entonces el OTP va antes que la contraseña y ningún login funciona. No cambia nada si el orden del flujo no es el esperado. Ver `infra/README.md` («Login sin OTP (solo local)»).
+  - **Perfiles**: cuentan los activos o, si no hay ninguno, los de `spring.profiles.default`, también los añadidos con `spring.profiles.include` (`InvitationOtpConfigurationTests`). Ninguna configuración que tenga que arrancar (tests de integración, `spring-boot:run`, el servicio `app` de Compose) combina `local` con otro perfil; solo lo hacen los tests que comprueban que entonces no arranca.
+  - **Comprobación a mano** (2026-11-28, Keycloak 26.8.2):
+    - Con `off`, `admin@clinica-norte.test` y un usuario temporal con `CONFIGURE_TOTP` pendiente entran solo con la contraseña.
+    - Con `on`, se les pide el código o configurar el OTP.
+    - Se comprobó con el flujo de código de autorización con PKCE. El Keycloak local queda en `off`.

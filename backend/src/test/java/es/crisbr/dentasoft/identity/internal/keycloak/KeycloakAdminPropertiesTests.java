@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.time.Duration;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
 /** The application refuses to start without the client secret or with settings Keycloak cannot honour. */
 class KeycloakAdminPropertiesTests {
@@ -19,6 +22,24 @@ class KeycloakAdminPropertiesTests {
 
     private static final String BASE_URL = "https://auth.dentasoft.test";
     private static final String SECRET = "test-only-keycloak-admin-secret";
+
+    /** Without the line of application.yml, invitations still ask for the OTP: the record's own default (M02-T12). */
+    @Test
+    void invitationsAskForTheOtpUnlessSet() {
+        Binder binder = new Binder(new MapConfigurationPropertySource(Map.of(
+                "dentasoft.keycloak-admin.base-url", BASE_URL,
+                "dentasoft.keycloak-admin.realm", "dentasoft",
+                "dentasoft.keycloak-admin.client-id", "dentasoft-backend",
+                "dentasoft.keycloak-admin.client-secret", SECRET,
+                "dentasoft.keycloak-admin.connect-timeout", "2s",
+                "dentasoft.keycloak-admin.read-timeout", "5s",
+                "dentasoft.keycloak-admin.invitation-lifespan", "72h")));
+
+        assertThat(binder.bind("dentasoft.keycloak-admin", KeycloakAdminProperties.class)
+                        .get()
+                        .invitationConfigureOtp())
+                .isTrue();
+    }
 
     @Test
     void theDefaultsAreValid() {
@@ -51,7 +72,7 @@ class KeycloakAdminPropertiesTests {
     @CsvSource({"PT0S, PT5S", "PT2S, PT0S"})
     void timeoutsMustBePositive(Duration connect, Duration read) {
         assertThat(VALIDATOR.validate(new KeycloakAdminProperties(
-                        BASE_URL, "dentasoft", "dentasoft-backend", SECRET, connect, read, Duration.ofHours(72))))
+                        BASE_URL, "dentasoft", "dentasoft-backend", SECRET, connect, read, Duration.ofHours(72), true)))
                 .isNotEmpty();
     }
 
@@ -66,7 +87,8 @@ class KeycloakAdminPropertiesTests {
                                 SECRET,
                                 Duration.ofSeconds(2),
                                 Duration.ofSeconds(5),
-                                Duration.ofHours(72)))
+                                Duration.ofHours(72),
+                                true))
                         .isEmpty())
                 .isEqualTo(valid);
     }
@@ -82,7 +104,8 @@ class KeycloakAdminPropertiesTests {
                                 SECRET,
                                 Duration.ofSeconds(2),
                                 Duration.ofSeconds(5),
-                                Duration.ofHours(72)))
+                                Duration.ofHours(72),
+                                true))
                         .isEmpty())
                 .isEqualTo(valid);
     }
@@ -103,6 +126,7 @@ class KeycloakAdminPropertiesTests {
                 secret,
                 Duration.ofSeconds(2),
                 Duration.ofSeconds(5),
-                lifespan);
+                lifespan,
+                true);
     }
 }

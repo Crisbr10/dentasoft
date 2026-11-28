@@ -59,6 +59,7 @@ final class RestKeycloakAdmin implements KeycloakAdmin {
 
     private final RestClient client;
     private final long invitationLifespanSeconds;
+    private final List<String> invitationActions;
     private final String redirectUri;
 
     RestKeycloakAdmin(KeycloakAdminProperties properties, DentasoftUrls urls) {
@@ -112,6 +113,16 @@ final class RestKeycloakAdmin implements KeycloakAdmin {
         this.invitationLifespanSeconds = properties.invitationLifespan().toSeconds();
         // Exactly the redirect URI the realm registers for dentasoft-web: ${DENTASOFT_URLS_APP}/.
         this.redirectUri = withoutTrailingSlashes(urls.app()) + "/";
+        this.invitationActions = properties.invitationConfigureOtp()
+                ? INVITATION_ACTIONS
+                : INVITATION_ACTIONS.stream()
+                        .filter(action -> !action.equals(CONFIGURE_TOTP))
+                        .toList();
+    }
+
+    /** The required actions this client puts on an invitation: {@link #INVITATION_ACTIONS}, maybe without the OTP. */
+    List<String> invitationActions() {
+        return invitationActions;
     }
 
     @Override
@@ -148,7 +159,7 @@ final class RestKeycloakAdmin implements KeycloakAdmin {
     @Override
     public UUID createUser(String email, String firstName, String lastName) {
         NewUser user = new NewUser(
-                email, email, firstName, lastName, true, false, List.of(CLINIC_USERS_GROUP), INVITATION_ACTIONS);
+                email, email, firstName, lastName, true, false, List.of(CLINIC_USERS_GROUP), invitationActions);
         return call(
                 "create user",
                 client.post()
@@ -175,7 +186,7 @@ final class RestKeycloakAdmin implements KeycloakAdmin {
                                 .queryParam("redirect_uri", "{redirectUri}")
                                 .build(userId, invitationLifespanSeconds, WEB_CLIENT_ID, redirectUri))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .body(INVITATION_ACTIONS),
+                        .body(invitationActions),
                 (status, response) -> expect("send actions email", status, 204));
     }
 
