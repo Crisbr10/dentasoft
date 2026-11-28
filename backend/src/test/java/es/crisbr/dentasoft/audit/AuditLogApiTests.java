@@ -12,6 +12,7 @@ import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -36,8 +37,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * {@code GET /api/v1/clinic/audit-log} (M01-T09): only the clinic's {@code ADMIN_CLINICA}, only the clinic's entries,
- * the names of the users the clinic knows, and every consultation recorded, or nothing returned.
+ * {@code GET /api/v1/clinic/audit-log} and its CSV export (M01-T09): only the clinic's {@code ADMIN_CLINICA}, only
+ * the clinic's entries, the names of the users the clinic knows, and every consultation and export recorded, or
+ * nothing returned.
  *
  * <p>The log can never be cleaned, and other tests write to it under the same clinics, so every test reads only what
  * was written after it began ({@code from}).
@@ -290,6 +292,104 @@ class AuditLogApiTests {
         assertThat(body(result).at("/page/size").asInt()).isEqualTo(100);
     }
 
+    // --- Export ---
+
+    /** S8: the file leaves the application, so users go by name and id, never by email. */
+    @Test
+    void theExportHoldsTheNameAndIdOfEachUserButNotTheirEmail() throws Exception {
+        UUID location = UUID.randomUUID();
+        UUID otherClinic = UUID.randomUUID();
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", dentist, "UPDATE", "LOCATION", location);
+        AuditLogDatabase.insertEntry(CLINIC_B, "USER", ADMIN_B, "UPDATE", "LOCATION", otherClinic);
+
+        MvcTestResult result = export(ADMIN, "from=" + start);
+
+        assertThat(result)
+                .hasStatusOk()
+                .hasHeader(HttpHeaders.CONTENT_TYPE, "text/csv;charset=UTF-8")
+                .hasHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"registro-de-auditoria.csv\"");
+        List<String> lines = csvLines(result);
+        assertThat(lines.getFirst()).startsWith("Fecha (UTC);Tipo de actor;Id del usuario;Usuario;");
+        assertThat(lines).hasSize(2);
+        assertThat(lines.get(1))
+                .contains(";Usuario;" + dentist + ";Dentista Pruebas;Modificación;Gabinete;" + location + ";Correcto;");
+        assertThat(String.join("\n", lines))
+                .doesNotContain("dentista@clinica-a.test")
+                .doesNotContain(otherClinic.toString());
+    }
+
+    /** S9: without Keycloak the export still comes, with the ids and a placeholder for each name. */
+    @Test
+    void withoutKeycloakTheExportComesWithTheIdsAlone() throws Exception {
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", dentist, "UPDATE", "LOCATION", UUID.randomUUID());
+        keycloak.failNext("GET", "/users", 503);
+        long before = exports(ADMIN, "SUCCESS");
+
+        MvcTestResult result = export(ADMIN, "from=" + start);
+
+        assertThat(result).hasStatusOk();
+        assertThat(csvLines(result).get(1)).contains(";Usuario;" + dentist + ";nombre no disponible;");
+        assertThat(exports(ADMIN, "SUCCESS")).isEqualTo(before + 1);
+    }
+
+    @Test
+    void everyExportIsRecordedApartFromTheConsultations() throws Exception {
+        long exportsBefore = exports(ADMIN, "SUCCESS");
+        long consultationsBefore = consultations(ADMIN, "SUCCESS");
+
+        assertThat(export(ADMIN, "from=" + start)).hasStatusOk();
+
+        assertThat(exports(ADMIN, "SUCCESS")).isEqualTo(exportsBefore + 1);
+        assertThat(consultations(ADMIN, "SUCCESS")).isEqualTo(consultationsBefore);
+    }
+
+    @Test
+    void anUnrecordedExportReturnsNothing() throws Exception {
+        UUID location = UUID.randomUUID();
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", dentist, "UPDATE", "LOCATION", location);
+        List<MvcTestResult> results = new ArrayList<>();
+
+        AuditLogDatabase.withoutApplicationInsert(() -> results.add(export(ADMIN, "from=" + start)));
+
+        assertThat(results.getFirst()).hasStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(results.getFirst().getResponse().getContentAsString()).doesNotContain(location.toString());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ClinicRole.class, names = "ADMIN_CLINICA", mode = EnumSource.Mode.EXCLUDE)
+    void noOtherRoleExportsTheLogAndTheAttemptIsRecorded(ClinicRole role) throws Exception {
+        UUID member = members.get(role);
+
+        assertForbidden(export(member, "from=" + start));
+
+        assertThat(exports(member, "DENIED")).isOne();
+    }
+
+    /** Beyond the limit the export is refused, as a problem the screen can show, whatever the request accepts. */
+    @Test
+    void anExportBeyondTheLimitIsRefused() throws Exception {
+        AuditLogDatabase.insertEntries(CLINIC_A, 10_001, "LOCATION", UUID.randomUUID());
+
+        MvcTestResult tooMany = export(ADMIN, "from=" + start);
+        assertThat(tooMany).hasStatus(HttpStatus.BAD_REQUEST).hasContentType("application/problem+json");
+        assertThat(tooMany).bodyJson().extractingPath("$.title").isEqualTo("Demasiadas entradas");
+        assertThat(tooMany)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .isEqualTo("La exportación admite como mucho 10.000 entradas. Acota el periodo o añade filtros.");
+
+        AuditLogDatabase.insertEntry(CLINIC_A, "SYSTEM", null, "CREATE", "CLINIC", UUID.randomUUID());
+        assertThat(csvLines(export(ADMIN, "from=" + start + "&entityType=CLINIC")))
+                .hasSize(2);
+    }
+
+    @Test
+    void anExportForAPeriodThatEndsBeforeItBeginsIsRejected() {
+        MvcTestResult result = export(ADMIN, "from=" + start + "&to=" + start.minus(1, ChronoUnit.DAYS));
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType("application/problem+json");
+    }
+
     private MvcTestResult list(UUID user, String query) {
         return list(user, CLINIC_A, query);
     }
@@ -300,6 +400,29 @@ class AuditLogApiTests {
                 .header(HttpHeaders.AUTHORIZATION, TestTokens.token(user).bearer())
                 .header(ApiSecurity.CLINIC_HEADER, clinic.toString())
                 .exchange();
+    }
+
+    private MvcTestResult export(UUID user, String query) {
+        return mvc.get()
+                .uri(PATH + "/export?" + query)
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.token(user).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .header(HttpHeaders.ACCEPT, "text/csv")
+                .exchange();
+    }
+
+    /** The lines of a CSV export, after its byte order mark. */
+    private static List<String> csvLines(MvcTestResult result) {
+        byte[] file = result.getResponse().getContentAsByteArray();
+        assertThat(file).startsWith((byte) 0xEF, (byte) 0xBB, (byte) 0xBF);
+        return new String(file, 3, file.length - 3, StandardCharsets.UTF_8)
+                .lines()
+                .toList();
+    }
+
+    /** Exports of clinic A's log by {@code user} with {@code outcome}. */
+    private static long exports(UUID user, String outcome) throws SQLException {
+        return recorded("AUDIT_LOG_EXPORT", user, outcome);
     }
 
     private List<String> ids(UUID user, String query) throws Exception {
@@ -318,10 +441,14 @@ class AuditLogApiTests {
         return ids;
     }
 
-    /** Consultations of clinic A's log by {@code user} with {@code outcome}, recorded since the test began. */
+    /** Consultations of clinic A's log by {@code user} with {@code outcome}. */
     private static long consultations(UUID user, String outcome) throws SQLException {
+        return recorded("AUDIT_LOG", user, outcome);
+    }
+
+    private static long recorded(String entityType, UUID user, String outcome) throws SQLException {
         return AuditLogDatabase.entries(CLINIC_A, CLINIC_A).stream()
-                .filter(entry -> "AUDIT_LOG".equals(entry.entityType()))
+                .filter(entry -> entityType.equals(entry.entityType()))
                 .filter(entry -> "READ".equals(entry.action()))
                 .filter(entry -> user.equals(entry.actorId()))
                 .filter(entry -> outcome.equals(entry.outcome()))

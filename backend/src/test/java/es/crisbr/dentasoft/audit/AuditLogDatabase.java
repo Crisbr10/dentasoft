@@ -115,6 +115,22 @@ public final class AuditLogDatabase {
         }
     }
 
+    /** Stores {@code count} entries of the system about {@code entityId}, at once. */
+    public static void insertEntries(UUID clinic, int count, String entityType, UUID entityId) throws SQLException {
+        try (Connection connection = connectAsOwner()) {
+            setSessionClinic(connection, clinic);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO audit_log (id, actor_type, action, entity_type, entity_id, outcome)"
+                            + " SELECT gen_random_uuid(), 'SYSTEM', 'UPDATE', ?, ?, 'SUCCESS'"
+                            + " FROM generate_series(1, ?)")) {
+                statement.setString(1, entityType);
+                statement.setObject(2, entityId);
+                statement.setInt(3, count);
+                statement.executeUpdate();
+            }
+        }
+    }
+
     /** The database's clock, which sets the time of every entry. */
     public static Instant now() throws SQLException {
         try (Connection connection = connectAsOwner();

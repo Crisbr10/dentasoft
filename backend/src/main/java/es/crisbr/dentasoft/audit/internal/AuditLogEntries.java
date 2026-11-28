@@ -9,6 +9,7 @@ import es.crisbr.dentasoft.shared.UserDirectory;
 import es.crisbr.dentasoft.shared.UserDirectory.UserProfile;
 import es.crisbr.dentasoft.shared.UserDirectoryUnavailableException;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -24,8 +25,9 @@ import org.springframework.stereotype.Service;
 
 /**
  * The active clinic's audit log, which only its {@code ADMIN_CLINICA} consults (M01-T09, ADR 0012), in Configuración ›
- * Seguridad y auditoría. Reading it is recorded too, as a read of the clinic's {@link AuditEntityType#AUDIT_LOG}: if
- * that entry cannot be written, nothing read is returned.
+ * Seguridad y auditoría, and exports to CSV. Reading it is recorded too, as a read of the clinic's {@link
+ * AuditEntityType#AUDIT_LOG} or, for an export, {@link AuditEntityType#AUDIT_LOG_EXPORT}: if that entry cannot be
+ * written, nothing read is returned.
  *
  * <p>The names and emails of the users who acted come from {@link UserDirectory}, once per page and only for the
  * users on it. If it does not answer, the entries still come, with the ids alone. Nothing here runs inside a
@@ -34,6 +36,9 @@ import org.springframework.stereotype.Service;
 @Service
 @PreAuthorize("hasRole('ADMIN_CLINICA')")
 public class AuditLogEntries {
+
+    /** The most entries one export holds: beyond it, the filters must be narrower. */
+    public static final int MAX_EXPORT_ENTRIES = 10_000;
 
     private static final Logger log = LoggerFactory.getLogger(AuditLogEntries.class);
 
@@ -59,6 +64,28 @@ public class AuditLogEntries {
         Page<AuditLogReader.StoredEntry> page = reader.page(filter, PageLimits.bounded(pageable, Set.of()));
         Map<UUID, UserProfile> profiles = profilesOf(page.getContent());
         return page.map(entry -> AuditLogEntry.of(entry, actor(entry, profiles)));
+    }
+
+    /**
+     * Every entry that matches {@code filter}, newest first, for the CSV export; recorded as a read of the clinic's
+     * {@link AuditEntityType#AUDIT_LOG_EXPORT}.
+     *
+     * @throws InvalidAuditLogPeriodException if the period ends before it begins
+     * @throws AuditLogExportTooLargeException if more than {@link #MAX_EXPORT_ENTRIES} match
+     */
+    @AuditedListRead(AuditEntityType.AUDIT_LOG_EXPORT)
+    public List<AuditLogEntry> export(AuditLogFilter filter) {
+        if (filter.endsBeforeItBegins()) {
+            throw new InvalidAuditLogPeriodException();
+        }
+        List<AuditLogReader.StoredEntry> stored = reader.first(filter, MAX_EXPORT_ENTRIES + 1);
+        if (stored.size() > MAX_EXPORT_ENTRIES) {
+            throw new AuditLogExportTooLargeException();
+        }
+        Map<UUID, UserProfile> profiles = profilesOf(stored);
+        return stored.stream()
+                .map(entry -> AuditLogEntry.of(entry, actor(entry, profiles)))
+                .toList();
     }
 
     /** The profiles of the users among {@code entries}, or none if the directory does not answer. */
