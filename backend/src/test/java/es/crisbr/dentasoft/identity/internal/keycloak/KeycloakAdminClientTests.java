@@ -169,6 +169,26 @@ class KeycloakAdminClientTests {
         assertThat(request.path()).isEqualTo("/users/" + id + "/execute-actions-email");
     }
 
+    /** Only the local profile turns the OTP off (InvitationOtpConfigurationTests): then neither call asks for it. */
+    @Test
+    void withoutTheOtpTheInvitationDoesNotAskToConfigureIt() {
+        KeycloakAdmin withoutOtp =
+                client(keycloak.baseUrl(), FakeKeycloak.CLIENT_SECRET, APP, Duration.ofSeconds(5), false);
+
+        UUID id = withoutOtp.createUser(EMAIL, FIRST_NAME, LAST_NAME);
+        withoutOtp.sendActionsEmail(id);
+
+        assertThat(keycloak.user(id).orElseThrow().requiredActions())
+                .containsExactly("VERIFY_EMAIL", "UPDATE_PASSWORD");
+        assertThat(keycloak.actionsEmails())
+                .containsExactly(new FakeKeycloak.ActionsEmail(
+                        id,
+                        List.of("VERIFY_EMAIL", "UPDATE_PASSWORD"),
+                        LIFESPAN.toSeconds(),
+                        "dentasoft-web",
+                        APP + "/"));
+    }
+
     /** The realm registers exactly {@code ${DENTASOFT_URLS_APP}/} as dentasoft-web's redirect URI. */
     @Test
     void theRedirectUriHasOneTrailingSlashWhateverTheAppUrl() {
@@ -400,6 +420,11 @@ class KeycloakAdminClientTests {
     }
 
     private static KeycloakAdmin client(String baseUrl, String secret, String app, Duration readTimeout) {
+        return client(baseUrl, secret, app, readTimeout, true);
+    }
+
+    private static KeycloakAdmin client(
+            String baseUrl, String secret, String app, Duration readTimeout, boolean invitationConfigureOtp) {
         KeycloakAdminProperties properties = new KeycloakAdminProperties(
                 baseUrl,
                 FakeKeycloak.REALM,
@@ -407,7 +432,8 @@ class KeycloakAdminClientTests {
                 secret,
                 Duration.ofSeconds(2),
                 readTimeout,
-                LIFESPAN);
+                LIFESPAN,
+                invitationConfigureOtp);
         return new RestKeycloakAdmin(
                 properties, new DentasoftUrls(app, "https://api.dentasoft.test", "https://auth.dentasoft.test"));
     }

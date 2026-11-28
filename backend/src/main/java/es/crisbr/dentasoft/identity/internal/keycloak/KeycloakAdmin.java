@@ -15,8 +15,15 @@ import java.util.UUID;
  */
 public interface KeycloakAdmin {
 
-    /** The required actions of every invitation: verify the email, set a password and configure the OTP. */
-    List<String> INVITATION_ACTIONS = List.of("VERIFY_EMAIL", "UPDATE_PASSWORD", "CONFIGURE_TOTP");
+    /** The required action that asks the user to configure an OTP. */
+    String CONFIGURE_TOTP = "CONFIGURE_TOTP";
+
+    /**
+     * The required actions of every invitation: verify the email, set a password and configure the OTP. Only the
+     * {@code local} profile leaves out {@link #CONFIGURE_TOTP} ({@code
+     * dentasoft.keycloak-admin.invitation-configure-otp}).
+     */
+    List<String> INVITATION_ACTIONS = List.of("VERIFY_EMAIL", "UPDATE_PASSWORD", CONFIGURE_TOTP);
 
     /** The only group the service account may create users into. */
     String CLINIC_USERS_GROUP = "/clinic-users";
@@ -29,7 +36,8 @@ public interface KeycloakAdmin {
 
     /**
      * Creates an enabled user in {@link #CLINIC_USERS_GROUP} with an unverified email, no password and the {@link
-     * #INVITATION_ACTIONS} pending. The username is the email.
+     * #INVITATION_ACTIONS} pending (without {@link #CONFIGURE_TOTP} in the {@code local} profile). The username is the
+     * email.
      *
      * @return the id Keycloak gave it
      * @throws KeycloakConflictException if a user with that email or username exists, visible or not

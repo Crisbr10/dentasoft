@@ -51,7 +51,7 @@ class KeycloakAdminPropertiesTests {
     @CsvSource({"PT0S, PT5S", "PT2S, PT0S"})
     void timeoutsMustBePositive(Duration connect, Duration read) {
         assertThat(VALIDATOR.validate(new KeycloakAdminProperties(
-                        BASE_URL, "dentasoft", "dentasoft-backend", SECRET, connect, read, Duration.ofHours(72))))
+                        BASE_URL, "dentasoft", "dentasoft-backend", SECRET, connect, read, Duration.ofHours(72), true)))
                 .isNotEmpty();
     }
 
@@ -66,7 +66,8 @@ class KeycloakAdminPropertiesTests {
                                 SECRET,
                                 Duration.ofSeconds(2),
                                 Duration.ofSeconds(5),
-                                Duration.ofHours(72)))
+                                Duration.ofHours(72),
+                                true))
                         .isEmpty())
                 .isEqualTo(valid);
     }
@@ -82,7 +83,8 @@ class KeycloakAdminPropertiesTests {
                                 SECRET,
                                 Duration.ofSeconds(2),
                                 Duration.ofSeconds(5),
-                                Duration.ofHours(72)))
+                                Duration.ofHours(72),
+                                true))
                         .isEmpty())
                 .isEqualTo(valid);
     }
@@ -103,6 +105,7 @@ class KeycloakAdminPropertiesTests {
                 secret,
                 Duration.ofSeconds(2),
                 Duration.ofSeconds(5),
-                lifespan);
+                lifespan,
+                true);
     }
 }

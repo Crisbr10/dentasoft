@@ -8,6 +8,7 @@ import org.hibernate.validator.constraints.URL;
 import org.hibernate.validator.constraints.time.DurationMax;
 import org.hibernate.validator.constraints.time.DurationMin;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -25,6 +26,9 @@ import org.springframework.validation.annotation.Validated;
  * @param readTimeout how long to wait for its answer
  * @param invitationLifespan how long the link of an invitation email stays valid: Keycloak counts it in whole seconds,
  *     at least one and at most 30 days
+ * @param invitationConfigureOtp whether invitations ask the user to configure an OTP ({@code CONFIGURE_TOTP}).
+ *     {@code true} unless set: only the {@code local} profile turns it off ({@code application-local.yml}), and the
+ *     application does not start if it is off anywhere else ({@link KeycloakAdminConfiguration})
  */
 @Validated
 @ConfigurationProperties("dentasoft.keycloak-admin")
@@ -40,12 +44,15 @@ public record KeycloakAdminProperties(
         @NotNull @DurationMin(millis = 1) Duration readTimeout,
 
         @NotNull @DurationMin(seconds = 1) @DurationMax(days = 30)
-        Duration invitationLifespan) {
+        Duration invitationLifespan,
+
+        @DefaultValue("true") boolean invitationConfigureOtp) {
 
     @Override
     public String toString() {
         return "KeycloakAdminProperties[baseUrl=" + baseUrl + ", realm=" + realm + ", clientId=" + clientId
                 + ", clientSecret=[hidden], connectTimeout=" + connectTimeout + ", readTimeout=" + readTimeout
-                + ", invitationLifespan=" + invitationLifespan + "]";
+                + ", invitationLifespan=" + invitationLifespan + ", invitationConfigureOtp=" + invitationConfigureOtp
+                + "]";
     }
 }

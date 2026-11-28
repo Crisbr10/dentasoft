@@ -112,6 +112,12 @@ El jar empaquetado no activa ningún perfil por sí mismo: se elige con `SPRING_
 
 `application.yml` no contiene secretos: cada valor que cambie por entorno se lee de una variable de entorno.
 
+### OTP en las invitaciones
+
+Las invitaciones piden a la persona verificar el email, poner una contraseña y configurar el OTP (`CONFIGURE_TOTP`). `dentasoft.keycloak-admin.invitation-configure-otp` vale `true`, y solo el perfil `local` la pone a `false` (`application-local.yml`), para probar sin OTP junto con `infra/keycloak/local/otp-local.sh off` (ver [infra/README.md](../infra/README.md#login-sin-otp-solo-local)). No tiene variable de entorno propia.
+
+Si vale `false` fuera del perfil `local`, o con `local` y `prod` a la vez, la aplicación no arranca, venga de un fichero o de una variable (`DENTASOFT_KEYCLOAKADMIN_INVITATIONCONFIGUREOTP`). Lo comprueba `InvitationOtpConfigurationTests`.
+
 ### URLs públicas
 
 Los dominios son temporales y cambian por entorno, así que **ningún dominio ni URL pública se escribe en el código ni en `application*.yml` fuera del perfil `local`**. Las tres URLs viven en el record `shared.DentasoftUrls` (`@ConfigurationProperties("dentasoft.urls")`, validado). Fuera del perfil `local` son obligatorias: si falta alguna o no es una URL válida, la aplicación no arranca y el error indica la variable que falta:
