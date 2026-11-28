@@ -45,7 +45,10 @@ R=dentasoft
 FLOW="dentasoft%20browser%20forms"
 trap 'rm -f "$CFG"' EXIT
 $KC config credentials --config "$CFG" --server http://localhost:8080 --realm master \
-    --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null 2>&1
+    --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null 2>&1 || {
+    echo "Could not sign in to Keycloak as its bootstrap administrator (KC_BOOTSTRAP_ADMIN_* of the container)." >&2
+    exit 1
+}
 k() { $KC "$@" --config "$CFG"; }
 
 # Reads the steps of the login flow into STEP_ID, STEP_REQUIREMENT and STEP_PRIORITY (the OTP step) and
