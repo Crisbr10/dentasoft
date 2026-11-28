@@ -106,7 +106,12 @@ class InvitationOtpConfigurationTests {
     @Test
     void theLocalProfileTogetherWithProdStopsTheApplication() {
         runner.withPropertyValues("spring.profiles.active=local,prod")
-                .run(context -> assertThat(context).hasFailed());
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .rootCause()
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining(PROPERTY));
     }
 
     /** Only {@code application-local.yml} sets the property to {@code false}, in any of its documents. */

@@ -64,7 +64,22 @@ read_steps() {
         --format csv --noquotes)
     [ -n "$STEP_ID" ] || { echo "The flow \"dentasoft browser forms\" has no auth-otp-form step." >&2; exit 1; }
 }
+
+# Both steps are at the top of the flow, as in realm-dentasoft.json, with numeric priorities and the OTP after the
+# password. Anything else is a flow this script does not know, so it changes nothing.
+order_is_valid() {
+    [[ "$STEP_PRIORITY" =~ ^[0-9]+$ && "$PASSWORD_PRIORITY" =~ ^[0-9]+$ ]] && [ "$STEP_PRIORITY" -gt "$PASSWORD_PRIORITY" ]
+}
+broken_flow() {
+    echo "=> Broken flow: the OTP step (priority ${STEP_PRIORITY:-none}) must come after the password (priority" \
+        "${PASSWORD_PRIORITY:-none}). Set it back to the priority of realm-dentasoft.json in the admin console." >&2
+    exit 1
+}
 read_steps
+if [ "$MODE" != status ] && ! order_is_valid; then
+    echo "Nothing changed." >&2
+    broken_flow
+fi
 
 case "$MODE" in
     off) REQUIREMENT=DISABLED ENABLED=false ;;
@@ -82,10 +97,8 @@ read_steps
 ACTION_ENABLED=$(k get authentication/required-actions/CONFIGURE_TOTP -r "$R" --fields enabled --format csv --noquotes)
 echo "OTP step in the login (auth-otp-form): $STEP_REQUIREMENT"
 echo "Required action CONFIGURE_TOTP:        $([ "$ACTION_ENABLED" = true ] && echo enabled || echo disabled)"
-if [ -z "$PASSWORD_PRIORITY" ] || [ "$STEP_PRIORITY" -le "$PASSWORD_PRIORITY" ]; then
-    echo "=> Broken flow: the OTP step (priority $STEP_PRIORITY) must come after the password (priority" \
-        "${PASSWORD_PRIORITY:-none}). Set it back to the priority of realm-dentasoft.json in the admin console." >&2
-    exit 1
+if ! order_is_valid; then
+    broken_flow
 elif [ "$STEP_REQUIREMENT" = REQUIRED ] && [ "$ACTION_ENABLED" = true ]; then
     echo "=> OTP required, as in realm-dentasoft.json."
 elif [ "$STEP_REQUIREMENT" = DISABLED ] && [ "$ACTION_ENABLED" = false ]; then
