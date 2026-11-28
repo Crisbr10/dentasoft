@@ -208,7 +208,7 @@ Desde la raíz del repositorio y con los servicios locales arrancados. Usa `kcad
 - Reimportar el realm (ver [Cambios en el realm](#cambios-en-el-realm)) vuelve a dejar el OTP obligatorio. Para quitarlo otra vez, vuelve a ejecutar `off`.
 - Solo local: el script se niega a actuar si el contenedor no tiene `DENTASOFT_KC_LOCAL_USERS_PASSWORD`, que solo pone `compose.local.yml`, y `compose.yml` no monta nada de `keycloak/local/` (`KeycloakRealmFileTests`).
 
-**Invitaciones**: el backend pide `CONFIGURE_TOTP` en las invitaciones según `dentasoft.keycloak-admin.invitation-configure-otp`. Vale `true` por defecto, y solo el perfil `local` de Spring la pone a `false`, así que las invitaciones de local no piden configurar el OTP aunque el script esté en `on`. Con `on`, el OTP se pide igualmente en el primer login. El backend no arranca si la propiedad vale `false` fuera del perfil `local`, o con `local` y `prod` a la vez. Ver [backend/README.md](../backend/README.md).
+**Invitaciones**: el backend pide `CONFIGURE_TOTP` en las invitaciones según `dentasoft.keycloak-admin.invitation-configure-otp`. Vale `true` por defecto, y solo el perfil `local` de Spring la pone a `false`, así que las invitaciones de local no piden configurar el OTP aunque el script esté en `on`. Con `on`, el OTP se pide igualmente en el primer login. El backend no arranca si la propiedad vale `false` y `local` no es su único perfil (por ejemplo, con `local,staging`). Ver [backend/README.md](../backend/README.md).
 
 ## Almacenamiento S3: SeaweedFS en lugar de MinIO
 

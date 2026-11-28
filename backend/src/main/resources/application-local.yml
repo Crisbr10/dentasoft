@@ -8,8 +8,8 @@ dentasoft:
     # Not a secret: it only hashes the IPs of the local Redis. Real environments must set their own.
     key: ${DENTASOFT_RATE_LIMIT_KEY:local-development-only-not-a-secret}
   # Local invitations do not ask to configure an OTP, like the local Keycloak after
-  # infra/keycloak/local/otp-local.sh off (M02-T12). Only this file may turn it off: outside the local profile the
-  # application does not start with it off.
+  # infra/keycloak/local/otp-local.sh off (M02-T12). Only this file may turn it off, and the application does not
+  # start with it off unless local is its only profile.
   keycloak-admin:
     invitation-configure-otp: false
   # The platform role of infra/ (postgres/init/02-platform-role.sh), with the password variable of infra/.env.

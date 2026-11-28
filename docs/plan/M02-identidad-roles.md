@@ -211,6 +211,6 @@ La matriz detallada de permisos por endpoint se mantiene en este fichero a medid
   - [ ] `realm-dentasoft.json` sigue exigiendo el OTP y `KeycloakRealmFileTests` sigue comprobándolo
   - [ ] Script `infra/keycloak/local/otp-local.sh off|on|status` con `kcadm`: `off` desactiva el paso del OTP del login y la acción obligatoria `CONFIGURE_TOTP` del realm local; `on` vuelve a activar las dos; `status` muestra las dos. Se niega a actuar si el Keycloak no es el de `compose.local.yml`, y no se monta ni se ejecuta fuera de él
   - [ ] Propiedad `dentasoft.keycloak-admin.invitation-configure-otp`, `true` por defecto, que decide si las invitaciones piden `CONFIGURE_TOTP`; solo `application-local.yml` la pone a `false`. Test de que, sin el perfil `local`, se sigue pidiendo
-  - [ ] El backend no arranca si la propiedad es `false` fuera del perfil `local` (o con `local` y `prod` a la vez), con test
+  - [ ] El backend no arranca si la propiedad es `false` y `local` no es el único perfil (ni con `staging`, `prod`, `test` u otro junto a `local`), con test
   - [ ] `infra/README.md` explica qué hace, cómo aplicarlo y cómo volver a activar el OTP en local
   - [ ] Comprobado a mano en local: `admin@clinica-norte.test` entra solo con la contraseña

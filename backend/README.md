@@ -116,7 +116,7 @@ El jar empaquetado no activa ningún perfil por sí mismo: se elige con `SPRING_
 
 Las invitaciones piden a la persona verificar el email, poner una contraseña y configurar el OTP (`CONFIGURE_TOTP`). `dentasoft.keycloak-admin.invitation-configure-otp` vale `true`, y solo el perfil `local` la pone a `false` (`application-local.yml`), para probar sin OTP junto con `infra/keycloak/local/otp-local.sh off` (ver [infra/README.md](../infra/README.md#login-sin-otp-solo-local)). No tiene variable de entorno propia.
 
-Si vale `false` fuera del perfil `local`, o con `local` y `prod` a la vez, la aplicación no arranca, venga de un fichero o de una variable (`DENTASOFT_KEYCLOAKADMIN_INVITATIONCONFIGUREOTP`). Lo comprueba `InvitationOtpConfigurationTests`.
+Si vale `false` y `local` no es el único perfil, la aplicación no arranca: ni sin perfil, ni con otro, ni con `local` junto a cualquier otro (`staging`, `prod`, `test`…), también si llega con `spring.profiles.include`. Sin perfiles activos cuentan los de `spring.profiles.default`. Da igual que el valor venga de un fichero o de una variable (`DENTASOFT_KEYCLOAKADMIN_INVITATIONCONFIGUREOTP`). Lo comprueba `InvitationOtpConfigurationTests`.
 
 ### URLs públicas
 

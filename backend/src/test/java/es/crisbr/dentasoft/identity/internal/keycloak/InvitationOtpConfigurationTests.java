@@ -69,9 +69,24 @@ class InvitationOtpConfigurationTests {
         });
     }
 
-    /** Turned off by a variable or a file outside local, the application does not start. */
+    /**
+     * Turned off by a variable or a file, the application starts only if {@code local} is its only profile: never with
+     * no profile, another profile, or {@code local} next to any other (staging, prod, test…).
+     */
     @ParameterizedTest
-    @ValueSource(strings = {"", "prod", "test", "local,prod", "prod,local"})
+    @ValueSource(
+            strings = {
+                "",
+                "prod",
+                "staging",
+                "test",
+                "local,prod",
+                "prod,local",
+                "local,staging",
+                "staging,local",
+                "local,test",
+                "local,dev"
+            })
     void turningTheOtpOffOutsideTheLocalProfileStopsTheApplication(String profiles) {
         runner.withPropertyValues("spring.profiles.active=" + profiles, PROPERTY + "=false")
                 .run(context -> assertThat(context)
@@ -102,10 +117,53 @@ class InvitationOtpConfigurationTests {
                         .hasMessageContaining(PROPERTY));
     }
 
-    /** {@code application-local.yml} turns it off, so the local profile together with prod does not start either. */
+    /**
+     * {@code application-local.yml} turns it off, so the local profile next to any other does not start either, also
+     * when the other one comes from {@code spring.profiles.include}.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "spring.profiles.active=local,prod",
+                "spring.profiles.active=local,staging",
+                "spring.profiles.active=staging,local",
+                "spring.profiles.active=local,test"
+            })
+    void theLocalProfileNextToAnotherStopsTheApplication(String profiles) {
+        runner.withPropertyValues(profiles)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .rootCause()
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining(PROPERTY));
+    }
+
+    /** A profile added with {@code spring.profiles.include} counts as much as an active one. */
     @Test
-    void theLocalProfileTogetherWithProdStopsTheApplication() {
-        runner.withPropertyValues("spring.profiles.active=local,prod")
+    void anIncludedProfileNextToLocalStopsTheApplication() {
+        runner.withPropertyValues("spring.profiles.active=local", "spring.profiles.include=staging")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .rootCause()
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining(PROPERTY));
+    }
+
+    /** With no active profile, Spring uses the default ones: {@code local} alone as the default is the local profile. */
+    @Test
+    void localAsTheOnlyDefaultProfileTurnsTheOtpOff() {
+        runner.withPropertyValues("spring.profiles.default=local").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(invitationActions(context.getBean(KeycloakAdmin.class))).isEqualTo(WITHOUT_OTP);
+        });
+    }
+
+    /** Another default profile next to {@code local} counts like an active one. */
+    @Test
+    void localNextToAnotherDefaultProfileStopsTheApplication() {
+        runner.withPropertyValues("spring.profiles.default=local,staging")
                 .run(context -> assertThat(context)
                         .hasFailed()
                         .getFailure()
