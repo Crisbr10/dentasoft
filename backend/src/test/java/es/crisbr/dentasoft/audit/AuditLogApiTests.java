@@ -1,0 +1,308 @@
+package es.crisbr.dentasoft.audit;
+
+import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
+import static es.crisbr.dentasoft.SecurityResponses.assertUnauthenticated;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import es.crisbr.dentasoft.FakeKeycloak;
+import es.crisbr.dentasoft.IntegrationTest;
+import es.crisbr.dentasoft.TestData;
+import es.crisbr.dentasoft.TestTokens;
+import es.crisbr.dentasoft.identity.ClinicRole;
+import es.crisbr.dentasoft.identity.IdentityTestDatabase;
+import es.crisbr.dentasoft.shared.ApiSecurity;
+import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * {@code GET /api/v1/clinic/audit-log} (M01-T09): only the clinic's {@code ADMIN_CLINICA}, only the clinic's entries,
+ * the names of the users the clinic knows, and every consultation recorded, or nothing returned.
+ *
+ * <p>The log can never be cleaned, and other tests write to it under the same clinics, so every test reads only what
+ * was written after it began ({@code from}).
+ */
+@IntegrationTest
+@AutoConfigureMockMvc
+class AuditLogApiTests {
+
+    private static final UUID CLINIC_A = TestData.CLINIC_A.id();
+    private static final UUID CLINIC_B = TestData.CLINIC_B.id();
+    private static final UUID ADMIN = UUID.fromString("5f0c2b1e-0000-4000-8000-0000000009a1");
+    private static final UUID ADMIN_B = UUID.fromString("5f0c2b1e-0000-4000-8000-0000000009b1");
+    private static final String PATH = "/api/v1/clinic/audit-log";
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private FakeKeycloak keycloak;
+
+    @Autowired
+    private ObjectMapper json;
+
+    private final List<UUID> users = new ArrayList<>(List.of(ADMIN, ADMIN_B));
+    private final Map<ClinicRole, UUID> members = new LinkedHashMap<>();
+    private UUID dentist;
+    private Instant start;
+
+    @BeforeEach
+    void seed() throws SQLException {
+        keycloak.reset();
+        TenancyTestDatabase.insertClinic(TestData.CLINIC_A, "ACTIVE");
+        TenancyTestDatabase.insertClinic(TestData.CLINIC_B, "ACTIVE");
+        dentist = keycloak.addUser("dentista@clinica-a.test", "Dentista", "Pruebas", true, List.of());
+        users.add(dentist);
+        for (UUID user : users) {
+            IdentityTestDatabase.insertUser(user);
+        }
+        IdentityTestDatabase.insertMembership(CLINIC_A, ADMIN, ClinicRole.ADMIN_CLINICA, true);
+        IdentityTestDatabase.insertMembership(CLINIC_B, ADMIN_B, ClinicRole.ADMIN_CLINICA, true);
+        IdentityTestDatabase.insertMembership(CLINIC_A, dentist, ClinicRole.ODONTOLOGO, true);
+        for (ClinicRole role : ClinicRole.values()) {
+            if (role != ClinicRole.ADMIN_CLINICA) {
+                UUID member = UUID.randomUUID();
+                IdentityTestDatabase.insertUser(member);
+                IdentityTestDatabase.insertMembership(CLINIC_A, member, role, true);
+                members.put(role, member);
+                users.add(member);
+            }
+        }
+        // The entries take the database's time, which may differ a little from the test's.
+        start = AuditLogDatabase.now();
+    }
+
+    @AfterEach
+    void deleteData() throws SQLException {
+        TenancyTestDatabase.deleteClinicsAnd(List.of("clinic_membership"));
+        keycloak.users().forEach(user -> users.add(user.id()));
+        IdentityTestDatabase.deleteUsers(users);
+    }
+
+    @Test
+    void theAdministratorReadsTheEntriesOfTheirClinicOnlyNewestFirst() throws Exception {
+        UUID location = UUID.randomUUID();
+        UUID clinicChange = UUID.randomUUID();
+        UUID otherClinic = UUID.randomUUID();
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", dentist, "UPDATE", "LOCATION", location);
+        AuditLogDatabase.insertEntry(CLINIC_A, "SYSTEM", null, "CREATE", "CLINIC", clinicChange);
+        AuditLogDatabase.insertEntry(CLINIC_B, "USER", ADMIN_B, "UPDATE", "LOCATION", otherClinic);
+
+        MvcTestResult result = list(ADMIN, "from=" + start);
+
+        assertThat(result).hasStatusOk();
+        JsonNode content = body(result).get("content");
+        assertThat(entityIds(content)).containsExactly(clinicChange.toString(), location.toString());
+        JsonNode system = content.get(0);
+        assertThat(system.get("actorType").asString()).isEqualTo("SYSTEM");
+        assertThat(system.get("actorId").isNull()).isTrue();
+        assertThat(system.get("actorName").isNull()).isTrue();
+        assertThat(system.get("action").asString()).isEqualTo("CREATE");
+        assertThat(system.get("entityType").asString()).isEqualTo("CLINIC");
+        assertThat(system.get("outcome").asString()).isEqualTo("SUCCESS");
+        assertThat(system.get("occurredAt").asString()).isNotBlank();
+        JsonNode user = content.get(1);
+        assertThat(user.get("actorId").asString()).isEqualTo(dentist.toString());
+        assertThat(user.get("actorName").asString()).isEqualTo("Dentista Pruebas");
+        assertThat(user.get("actorEmail").asString()).isEqualTo("dentista@clinica-a.test");
+        assertThat(body(result).at("/page/totalElements").asLong()).isEqualTo(2);
+
+        MvcTestResult otherAdministrator = list(ADMIN_B, CLINIC_B, "from=" + start);
+        assertThat(entityIds(body(otherAdministrator).get("content"))).containsExactly(otherClinic.toString());
+    }
+
+    @Test
+    void eachFilterNarrowsTheEntries() throws Exception {
+        UUID dentistUpdate = UUID.randomUUID();
+        UUID systemCreate = UUID.randomUUID();
+        UUID adminDelete = UUID.randomUUID();
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", dentist, "UPDATE", "LOCATION", dentistUpdate);
+        AuditLogDatabase.insertEntry(CLINIC_A, "SYSTEM", null, "CREATE", "CLINIC", systemCreate);
+        Instant middle = AuditLogDatabase.now();
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", ADMIN, "DELETE", "HOURS_OF_OPERATION", adminDelete);
+
+        assertThat(ids(ADMIN, "from=" + start + "&actorId=" + dentist)).containsExactly(dentistUpdate.toString());
+        assertThat(ids(ADMIN, "from=" + start + "&action=CREATE")).containsExactly(systemCreate.toString());
+        assertThat(ids(ADMIN, "from=" + start + "&entityType=HOURS_OF_OPERATION"))
+                .containsExactly(adminDelete.toString());
+        assertThat(ids(ADMIN, "from=" + middle))
+                .contains(adminDelete.toString())
+                .doesNotContain(dentistUpdate.toString(), systemCreate.toString());
+        assertThat(ids(ADMIN, "from=" + start + "&to=" + middle + "&entityType=LOCATION"))
+                .containsExactly(dentistUpdate.toString());
+    }
+
+    /** The port never tells the name of someone the clinic does not know, nor of an invitation not accepted yet. */
+    @Test
+    void namesComeOnlyForPeopleWhoAcceptedTheClinicsInvitation() throws Exception {
+        UUID stranger = keycloak.addUser("de-otra-clinica@clinica-b.test", "Otra", "Persona", true, List.of());
+        UUID invited = keycloak.addUser("invitada@clinica-a.test", "Invitada", "Pruebas", false, List.of());
+        IdentityTestDatabase.insertUser(stranger);
+        IdentityTestDatabase.insertUser(invited);
+        IdentityTestDatabase.insertInvitation(CLINIC_A, invited, ClinicRole.RECEPCION);
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", stranger, "UPDATE", "LOCATION", UUID.randomUUID());
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", invited, "UPDATE", "LOCATION", UUID.randomUUID());
+
+        JsonNode content = body(list(ADMIN, "from=" + start)).get("content");
+
+        assertThat(content).hasSize(2).allSatisfy(entry -> {
+            assertThat(entry.get("actorId").isNull()).isFalse();
+            assertThat(entry.get("actorName").isNull()).isTrue();
+            assertThat(entry.get("actorEmail").isNull()).isTrue();
+        });
+    }
+
+    /** S9: without Keycloak the entries still come, with the ids alone; the consultation is still recorded. */
+    @Test
+    void withoutKeycloakTheEntriesComeWithTheIdsAlone() throws Exception {
+        UUID location = UUID.randomUUID();
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", dentist, "UPDATE", "LOCATION", location);
+        keycloak.failNext("GET", "/users", 503);
+        long before = consultations(ADMIN, "SUCCESS");
+
+        MvcTestResult result = list(ADMIN, "from=" + start);
+
+        assertThat(result).hasStatusOk();
+        JsonNode entry = body(result).get("content").get(0);
+        assertThat(entry.get("entityId").asString()).isEqualTo(location.toString());
+        assertThat(entry.get("actorId").asString()).isEqualTo(dentist.toString());
+        assertThat(entry.get("actorName").isNull()).isTrue();
+        assertThat(entry.get("actorEmail").isNull()).isTrue();
+        assertThat(consultations(ADMIN, "SUCCESS")).isEqualTo(before + 1);
+    }
+
+    @Test
+    void everyConsultationIsRecordedUnderTheClinic() throws Exception {
+        long before = consultations(ADMIN, "SUCCESS");
+
+        assertThat(list(ADMIN, "from=" + start)).hasStatusOk();
+
+        assertThat(consultations(ADMIN, "SUCCESS")).isEqualTo(before + 1);
+        assertThat(AuditLogDatabase.entries(CLINIC_B, CLINIC_A)).isEmpty();
+    }
+
+    /** If the consultation cannot be recorded, nothing read goes out. */
+    @Test
+    void anUnrecordedConsultationReturnsNothing() throws Exception {
+        UUID location = UUID.randomUUID();
+        AuditLogDatabase.insertEntry(CLINIC_A, "USER", dentist, "UPDATE", "LOCATION", location);
+        List<MvcTestResult> results = new ArrayList<>();
+
+        AuditLogDatabase.withoutApplicationInsert(() -> results.add(list(ADMIN, "from=" + start)));
+
+        assertThat(results.getFirst()).hasStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(results.getFirst().getResponse().getContentAsString())
+                .doesNotContain(location.toString())
+                .doesNotContain(dentist.toString());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ClinicRole.class, names = "ADMIN_CLINICA", mode = EnumSource.Mode.EXCLUDE)
+    void noOtherRoleConsultsTheLogAndTheAttemptIsRecorded(ClinicRole role) throws Exception {
+        UUID member = members.get(role);
+
+        assertForbidden(list(member, "from=" + start));
+
+        assertThat(consultations(member, "DENIED")).isOne();
+        assertThat(consultations(member, "SUCCESS")).isZero();
+    }
+
+    /** A platform administrator is no member of the clinic: the active-clinic filter turns them away first. */
+    @Test
+    void aPlatformAdministratorCannotConsultAClinicsLog() {
+        assertForbidden(mvc.get()
+                .uri(PATH)
+                .header(
+                        HttpHeaders.AUTHORIZATION,
+                        TestTokens.platformAdmin(UUID.randomUUID()).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .exchange());
+    }
+
+    @Test
+    void withoutATokenNothingIsRead() {
+        assertUnauthenticated(mvc.get()
+                .uri(PATH)
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .exchange());
+    }
+
+    @Test
+    void aPeriodThatEndsBeforeItBeginsIsRejected() {
+        MvcTestResult result = list(ADMIN, "from=" + start + "&to=" + start.minus(1, ChronoUnit.DAYS));
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.title").isEqualTo("Periodo no válido");
+    }
+
+    @Test
+    void theOrderIsFixed() {
+        assertThat(list(ADMIN, "sort=action,asc")).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void pagesAreCutToTheLargestSize() throws Exception {
+        MvcTestResult result = list(ADMIN, "size=1000");
+
+        assertThat(result).hasStatusOk();
+        assertThat(body(result).at("/page/size").asInt()).isEqualTo(100);
+    }
+
+    private MvcTestResult list(UUID user, String query) {
+        return list(user, CLINIC_A, query);
+    }
+
+    private MvcTestResult list(UUID user, UUID clinic, String query) {
+        return mvc.get()
+                .uri(PATH + "?" + query)
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.token(user).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, clinic.toString())
+                .exchange();
+    }
+
+    private List<String> ids(UUID user, String query) throws Exception {
+        MvcTestResult result = list(user, query);
+        assertThat(result).hasStatusOk();
+        return entityIds(body(result).get("content"));
+    }
+
+    private JsonNode body(MvcTestResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString());
+    }
+
+    private static List<String> entityIds(JsonNode content) {
+        List<String> ids = new ArrayList<>();
+        content.forEach(entry -> ids.add(entry.get("entityId").asString()));
+        return ids;
+    }
+
+    /** Consultations of clinic A's log by {@code user} with {@code outcome}, recorded since the test began. */
+    private static long consultations(UUID user, String outcome) throws SQLException {
+        return AuditLogDatabase.entries(CLINIC_A, CLINIC_A).stream()
+                .filter(entry -> "AUDIT_LOG".equals(entry.entityType()))
+                .filter(entry -> "READ".equals(entry.action()))
+                .filter(entry -> user.equals(entry.actorId()))
+                .filter(entry -> outcome.equals(entry.outcome()))
+                .collect(Collectors.counting());
+    }
+}

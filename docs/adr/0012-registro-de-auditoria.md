@@ -50,7 +50,8 @@ Además hay tres restricciones técnicas:
   - La lectura termina y devuelve su conexión al pool; después se escribe el registro en una transacción propia de escritura, que vuelve a fijar la clínica activa (ADR 0010).
   - Si el registro falla, se lanza la excepción y los datos no se devuelven.
   - Una lectura que `@PreAuthorize` deniega queda como `DENIED`.
-  - `AuditService.recordRead` sirve para los casos en que la anotación no encaja.
+  - `@AuditedListRead` (M01-T09) registra igual la lectura de una lista de la clínica activa: una sola entrada `READ` cuyo `entity_id` es la propia clínica. No guarda qué registros contenía la lista ni con qué filtros, que pueden ser datos personales. La consulta del registro de auditoría queda como `AUDIT_LOG` y su exportación como `AUDIT_LOG_EXPORT`.
+  - `AuditService.recordRead` y `recordListRead` sirven para los casos en que las anotaciones no encajan.
 - **Excepción documentada**: si el método se llama desde dentro de una transacción ya abierta, el registro va en `REQUIRES_NEW` y ese hilo retiene dos conexiones un momento. Por eso las lecturas auditadas se llaman fuera de cualquier transacción.
 - **Acciones de la plataforma**:
   - Crear, suspender y reactivar una clínica se registra en la transacción de plataforma, con `PlatformAuditRecord` en `platform.persistence`. El `tenant_id` es la clínica afectada y el subtipo va en `details`.
@@ -68,7 +69,7 @@ Además hay tres restricciones técnicas:
 - **Lo que `@AuditedRead` no ve**:
   - una llamada desde la propia clase (límite de los proxies de Spring AOP);
   - una lectura que termina con otra excepción, como no encontrado: no deja entrada;
-  - una lectura de varios registros, para la que M01-T09 necesitará una forma de registrar listados.
+  - una lectura de varios registros, que se registra con `@AuditedListRead` (M01-T09).
 
   Un aumento de versión forzado por un modo de bloqueo tampoco dispara `PostUpdate`. La fila de `clinic_settings` que crea la plataforma no tiene entrada propia: la cubre la entrada `CREATE` de la clínica.
 - Una lectura auditada cuesta un `INSERT` en una transacción aparte, con su propia conexión. El test con el pool de 2 conexiones y lecturas en paralelo comprueba que no se bloquea.

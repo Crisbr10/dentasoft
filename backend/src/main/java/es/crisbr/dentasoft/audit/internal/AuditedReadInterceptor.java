@@ -3,6 +3,7 @@ package es.crisbr.dentasoft.audit.internal;
 import es.crisbr.dentasoft.audit.AuditEntityType;
 import es.crisbr.dentasoft.audit.AuditService;
 import es.crisbr.dentasoft.audit.AuditedEntityId;
+import es.crisbr.dentasoft.audit.AuditedListRead;
 import es.crisbr.dentasoft.audit.AuditedRead;
 import es.crisbr.dentasoft.shared.Logging;
 import java.lang.reflect.Method;
@@ -20,7 +21,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 
 /**
- * Records the read of an {@link AuditedRead} method once it has returned, and a denied one when {@code @PreAuthorize}
+ * Records the read of an {@link AuditedRead} or {@link AuditedListRead} method once it has returned, and a denied one when {@code @PreAuthorize}
  * rejects it. It runs outside both {@code @PreAuthorize} and {@code @Transactional} ({@code AuditConfiguration}), so
  * the read's transaction has ended, and its connection is back in the pool, before the entry is written.
  *
@@ -40,27 +41,46 @@ final class AuditedReadInterceptor implements MethodInterceptor {
     public @Nullable Object invoke(MethodInvocation invocation) throws Throwable {
         Method method = mostSpecific(invocation);
         AuditedRead read = AnnotatedElementUtils.findMergedAnnotation(method, AuditedRead.class);
-        if (read == null) {
-            return invocation.proceed();
+        if (read != null) {
+            AuditEntityType entityType = read.value();
+            UUID entityId = entityId(method, invocation.getArguments());
+            return audited(
+                    invocation,
+                    entityType + " " + entityId,
+                    () -> audit.getObject().recordRead(entityType, entityId),
+                    () -> audit.getObject().recordDeniedRead(entityType, entityId));
         }
-        AuditEntityType entityType = read.value();
-        UUID entityId = entityId(method, invocation.getArguments());
+        AuditedListRead listRead = AnnotatedElementUtils.findMergedAnnotation(method, AuditedListRead.class);
+        if (listRead != null) {
+            AuditEntityType entityType = listRead.value();
+            return audited(
+                    invocation,
+                    "the list of " + entityType,
+                    () -> audit.getObject().recordListRead(entityType),
+                    () -> audit.getObject().recordDeniedListRead(entityType));
+        }
+        return invocation.proceed();
+    }
+
+    /** Proceeds, and records the read once it has returned, or its denial. */
+    private static @Nullable Object audited(
+            MethodInvocation invocation, String what, Runnable recordRead, Runnable recordDenied) throws Throwable {
         Object result;
         try {
             result = invocation.proceed();
         } catch (AccessDeniedException | AuthenticationException denied) {
             // Denied for want of a role, or of any authentication at all.
             try {
-                audit.getObject().recordDeniedRead(entityType, entityId);
+                recordDenied.run();
             } catch (RuntimeException failure) {
                 // The read failed anyway; the caller gets the denial, and the lost entry is logged, by id only and
                 // without the messages of the failure, which may quote what was being written (#126).
-                log.error("Could not record a denied read of {} {}", entityType, entityId, Logging.redacted(failure));
+                log.error("Could not record a denied read of {}", what, Logging.redacted(failure));
                 denied.addSuppressed(Logging.redacted(failure));
             }
             throw denied;
         }
-        audit.getObject().recordRead(entityType, entityId);
+        recordRead.run();
         return result;
     }
 

@@ -10,5 +10,9 @@ public enum AuditEntityType {
     LOCATION,
     HOURS_OF_OPERATION,
     CLINIC_MEMBERSHIP,
-    PRACTITIONER_ROLE
+    PRACTITIONER_ROLE,
+    /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
+    AUDIT_LOG,
+    /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */
+    AUDIT_LOG_EXPORT
 }

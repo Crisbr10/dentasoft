@@ -2,6 +2,7 @@ package es.crisbr.dentasoft.identity.persistence;
 
 import es.crisbr.dentasoft.identity.ClinicRole;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -21,6 +22,9 @@ public interface ClinicMembershipRepository extends JpaRepository<ClinicMembersh
 
     /** The user's membership of the active clinic, active or not: there is at most one (V007). */
     Optional<ClinicMembership> findByUserId(UUID userId);
+
+    /** The active clinic's memberships of any of {@code userIds}, active or not. */
+    List<ClinicMembership> findByUserIdIn(Collection<UUID> userIds);
 
     /**
      * The same membership, locked for sharing ({@code SELECT … FOR SHARE}) until the transaction ends: it cannot be
