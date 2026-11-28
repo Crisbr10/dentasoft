@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
@@ -27,12 +28,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -54,6 +58,9 @@ class AuditLogApiTests {
     private static final UUID ADMIN_B = UUID.fromString("5f0c2b1e-0000-4000-8000-0000000009b1");
     private static final String PATH = "/api/v1/clinic/audit-log";
 
+    /** Every endpoint of the module; {@link #coversEveryEndpointOfTheModule} keeps the list complete. */
+    private static final List<String> ENDPOINTS = List.of(PATH, PATH + "/export");
+
     @Autowired
     private MockMvcTester mvc;
 
@@ -62,6 +69,10 @@ class AuditLogApiTests {
 
     @Autowired
     private ObjectMapper json;
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping mappings;
 
     private final List<UUID> users = new ArrayList<>(List.of(ADMIN, ADMIN_B));
     private final Map<ClinicRole, UUID> members = new LinkedHashMap<>();
@@ -229,11 +240,30 @@ class AuditLogApiTests {
         assertThat(consultations(member, "SUCCESS")).isZero();
     }
 
-    /** A platform administrator is no member of the clinic: the active-clinic filter turns them away first. */
+    /** Every endpoint of the module is in {@link #ENDPOINTS}, so the security tests below reach it. */
     @Test
-    void aPlatformAdministratorCannotConsultAClinicsLog() {
+    void coversEveryEndpointOfTheModule() {
+        Set<String> mapped = mappings.getHandlerMethods().entrySet().stream()
+                .filter(entry -> entry.getValue()
+                        .getBeanType()
+                        .getPackageName()
+                        .startsWith(AuditLogApiTests.class.getPackageName() + "."))
+                .flatMap(entry -> entry.getKey().getMethodsCondition().getMethods().stream()
+                        .flatMap(method ->
+                                entry.getKey().getPatternValues().stream().map(pattern -> method + " " + pattern)))
+                .collect(Collectors.toSet());
+
+        assertThat(mapped)
+                .containsExactlyInAnyOrderElementsOf(
+                        ENDPOINTS.stream().map(path -> "GET " + path).toList());
+    }
+
+    /** A platform administrator is no member of the clinic: the active-clinic filter turns them away first. */
+    @ParameterizedTest
+    @MethodSource("endpoints")
+    void aPlatformAdministratorCannotConsultAClinicsLog(String path) {
         assertForbidden(mvc.get()
-                .uri(PATH)
+                .uri(path)
                 .header(
                         HttpHeaders.AUTHORIZATION,
                         TestTokens.platformAdmin(UUID.randomUUID()).bearer())
@@ -241,12 +271,17 @@ class AuditLogApiTests {
                 .exchange());
     }
 
-    @Test
-    void withoutATokenNothingIsRead() {
+    @ParameterizedTest
+    @MethodSource("endpoints")
+    void withoutATokenNothingIsRead(String path) {
         assertUnauthenticated(mvc.get()
-                .uri(PATH)
+                .uri(path)
                 .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
                 .exchange());
+    }
+
+    static List<String> endpoints() {
+        return ENDPOINTS;
     }
 
     @Test
@@ -369,8 +404,11 @@ class AuditLogApiTests {
     @Test
     void anExportBeyondTheLimitIsRefused() throws Exception {
         AuditLogDatabase.insertEntries(CLINIC_A, 10_001, "LOCATION", UUID.randomUUID());
+        long before = exports(ADMIN, "SUCCESS");
 
         MvcTestResult tooMany = export(ADMIN, "from=" + start);
+        // Nothing was handed out, so nothing is recorded as exported (ADR 0012: only reads that return, or denials).
+        assertThat(exports(ADMIN, "SUCCESS")).isEqualTo(before);
         assertThat(tooMany).hasStatus(HttpStatus.BAD_REQUEST).hasContentType("application/problem+json");
         assertThat(tooMany).bodyJson().extractingPath("$.title").isEqualTo("Demasiadas entradas");
         assertThat(tooMany)

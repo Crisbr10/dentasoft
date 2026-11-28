@@ -101,9 +101,15 @@ public class AuditLogCsv {
                 .append(LINE_END);
     }
 
-    /** One field, made safe for a spreadsheet and quoted if it needs to be. */
+    /**
+     * One field, made safe for a spreadsheet and quoted if it needs to be. Leading spaces are looked past: some
+     * spreadsheets drop them and still read the formula behind.
+     */
     static String field(String value) {
-        String safe = !value.isEmpty() && "=+-@\t\r".indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
+        String start = value.stripLeading();
+        boolean formula = !start.isEmpty() && "=+-@".indexOf(start.charAt(0)) >= 0
+                || !value.isEmpty() && "\t\r".indexOf(value.charAt(0)) >= 0;
+        String safe = formula ? "'" + value : value;
         boolean quoted = safe.indexOf(SEPARATOR) >= 0
                 || safe.indexOf('"') >= 0
                 || safe.indexOf('\n') >= 0
