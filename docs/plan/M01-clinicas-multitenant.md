@@ -275,12 +275,13 @@ Para que una tarea programada se ejecute una sola vez con varias réplicas, se a
 
 ### M01-T09 · Consulta del registro de auditoría
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M01-T07, M02-T09
 - **Descripción**: sección «Seguridad y auditoría» del apartado de Configuración para `ADMIN_CLINICA`: consulta paginada y filtrable del `audit_log` de su clínica (usuario, acción, entidad, fechas) y exportación a CSV.
 - **Criterios de aceptación**:
-  - [ ] Solo `ADMIN_CLINICA` y solo los registros de su clínica
-  - [ ] Consultar el registro también queda registrado
+  - [x] Solo `ADMIN_CLINICA` y solo los registros de su clínica
+  - [x] Consultar el registro también queda registrado
+- **Notas**: las sesiones activas de la sección quedan fuera de esta tarea. El CSV lleva el nombre y el id de cada usuario, nunca su email, y como mucho 10 000 entradas.
 
 ### M01-T10 · Pantallas de configuración de la clínica y gabinetes
 
