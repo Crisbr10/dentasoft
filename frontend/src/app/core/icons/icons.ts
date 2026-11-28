@@ -19,6 +19,7 @@ export const ICONS = [
   'lock',
   'group',
   'person',
+  'download',
 ] as const;
 
 export function provideIcons(): EnvironmentProviders {

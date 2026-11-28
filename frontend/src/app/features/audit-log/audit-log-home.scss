@@ -1,0 +1,156 @@
+.audit-log__filters fieldset {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.audit-log__filters legend {
+  font: var(--mat-sys-title-small);
+  margin-block-end: 8px;
+}
+
+.audit-log__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+
+  mat-form-field {
+    flex: 1 1 12rem;
+  }
+}
+
+.audit-log__period-error {
+  color: var(--mat-sys-error);
+  margin-block: 4px 8px;
+
+  &:empty {
+    margin: 0;
+  }
+}
+
+.audit-log__filter-actions,
+.audit-log__export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.audit-log__export {
+  margin-block: 16px;
+}
+
+.audit-log__hint {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  margin: 0;
+}
+
+.audit-log__notice:empty {
+  margin: 0;
+}
+
+.audit-log__loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.audit-log__actor {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.audit-log__secondary {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.audit-log__id {
+  font-family: monospace;
+}
+
+// Not by colour alone: the word says it too (Modern Web Guidance «forms»).
+.audit-log__outcome-value[data-outcome='DENIED'] {
+  color: var(--mat-sys-error);
+  font-weight: 500;
+}
+
+// Responsive table (Modern Web Guidance «responsive-table»), as in the other configuration lists:
+// the wrapper scrolls, can be reached with the keyboard and adapts to its own width; the time stays
+// visible as row header.
+.audit-log__table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  margin-block-start: 8px;
+}
+
+.audit-log__table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+
+  caption {
+    text-align: start;
+    font: var(--mat-sys-title-small);
+    padding-block-end: 8px;
+  }
+
+  th,
+  td {
+    padding: 8px 12px;
+    text-align: start;
+    vertical-align: top;
+    border-block-end: 1px solid var(--mat-sys-outline-variant);
+    white-space: nowrap;
+  }
+
+  thead th {
+    font: var(--mat-sys-label-large);
+  }
+
+  tbody th {
+    position: sticky;
+    inset-inline-start: 0;
+    background: var(--mat-sys-surface);
+    font-weight: 500;
+  }
+}
+
+@container (width < 720px) {
+  .audit-log__table {
+    &,
+    thead,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tr {
+      margin-block-end: 16px;
+      border: 1px solid var(--mat-sys-outline-variant);
+    }
+
+    th,
+    td {
+      white-space: normal;
+    }
+
+    tbody th {
+      position: static;
+    }
+
+    // The column headers are hidden: each cell says what it is.
+    td[data-label]::before {
+      content: attr(data-label) ': ';
+      font-weight: 500;
+    }
+  }
+}

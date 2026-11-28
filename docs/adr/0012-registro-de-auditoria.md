@@ -39,7 +39,7 @@ Además hay tres restricciones técnicas:
   - **No se guarda la IP**, ni en claro ni con HMAC. La clave del límite de peticiones solo es obligatoria con el límite activado, y si rota, los hash dejan de ser comparables justo durante los años que se conserva el registro. Además, un hash de IP sigue siendo un dato seudónimo.
   - La correlación con una petición se hace con `request_id`, que solo se guarda si lo generó el servidor. El id que envía un cliente, aunque tenga forma de UUID, podría repetir el de otra petición, así que nunca llega al registro. Los logs indican el origen del id en `requestIdOrigin`.
 - **Solo se añade**:
-  - `dentasoft_app` solo tiene `INSERT`, y solo de las columnas que rellena: ni `tenant_id`, ni `occurred_at`, ni `details`, así que ni un SQL escrito a mano puede meter texto en `details`. V001 le daba por defecto `SELECT`, `INSERT` y `UPDATE` sobre toda la tabla, y se revocan. El `SELECT` lo concederá M01-T09 para consultar el registro de la propia clínica.
+  - `dentasoft_app` solo tiene `INSERT`, y solo de las columnas que rellena: ni `tenant_id`, ni `occurred_at`, ni `details`, así que ni un SQL escrito a mano puede meter texto en `details`. V001 le daba por defecto `SELECT`, `INSERT` y `UPDATE` sobre toda la tabla, y se revocan. El `SELECT` lo concede V014 (M01-T09) para consultar el registro de la propia clínica: la política `tenant_isolation` limita la lectura a la clínica activa, y la plataforma sigue sin poder leerlo.
   - Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` a cualquier rol, también al dueño. Reescribir el historial exige un `DROP TRIGGER` en una migración, a la vista en la revisión.
 - **Los cambios se registran en la misma transacción**:
   - Un listener de Hibernate (PostInsert, PostUpdate y PostDelete) actúa sobre las entidades `@AuditedEntity` y escribe el registro con JDBC en la misma conexión, durante el flush.
@@ -50,7 +50,8 @@ Además hay tres restricciones técnicas:
   - La lectura termina y devuelve su conexión al pool; después se escribe el registro en una transacción propia de escritura, que vuelve a fijar la clínica activa (ADR 0010).
   - Si el registro falla, se lanza la excepción y los datos no se devuelven.
   - Una lectura que `@PreAuthorize` deniega queda como `DENIED`.
-  - `AuditService.recordRead` sirve para los casos en que la anotación no encaja.
+  - `@AuditedListRead` (M01-T09) registra igual la lectura de una lista de la clínica activa: una sola entrada `READ` cuyo `entity_id` es la propia clínica. No guarda qué registros contenía la lista ni con qué filtros, que pueden ser datos personales. La consulta del registro de auditoría queda como `AUDIT_LOG` y su exportación como `AUDIT_LOG_EXPORT`.
+  - `AuditService.recordRead` y `recordListRead` sirven para los casos en que las anotaciones no encajan.
 - **Excepción documentada**: si el método se llama desde dentro de una transacción ya abierta, el registro va en `REQUIRES_NEW` y ese hilo retiene dos conexiones un momento. Por eso las lecturas auditadas se llaman fuera de cualquier transacción.
 - **Acciones de la plataforma**:
   - Crear, suspender y reactivar una clínica se registra en la transacción de plataforma, con `PlatformAuditRecord` en `platform.persistence`. El `tenant_id` es la clínica afectada y el subtipo va en `details`.
@@ -68,7 +69,7 @@ Además hay tres restricciones técnicas:
 - **Lo que `@AuditedRead` no ve**:
   - una llamada desde la propia clase (límite de los proxies de Spring AOP);
   - una lectura que termina con otra excepción, como no encontrado: no deja entrada;
-  - una lectura de varios registros, para la que M01-T09 necesitará una forma de registrar listados.
+  - una lectura de varios registros, que se registra con `@AuditedListRead` (M01-T09).
 
   Un aumento de versión forzado por un modo de bloqueo tampoco dispara `PostUpdate`. La fila de `clinic_settings` que crea la plataforma no tiene entrada propia: la cubre la entrada `CREATE` de la clínica.
 - Una lectura auditada cuesta un `INSERT` en una transacción aparte, con su propia conexión. El test con el pool de 2 conexiones y lecturas en paralelo comprueba que no se bloquea.

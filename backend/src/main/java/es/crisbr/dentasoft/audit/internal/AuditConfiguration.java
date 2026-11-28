@@ -1,8 +1,11 @@
 package es.crisbr.dentasoft.audit.internal;
 
 import es.crisbr.dentasoft.audit.AuditService;
+import es.crisbr.dentasoft.audit.AuditedListRead;
 import es.crisbr.dentasoft.audit.AuditedRead;
 import org.springframework.aop.Advisor;
+import org.springframework.aop.Pointcut;
+import org.springframework.aop.support.ComposablePointcut;
 import org.springframework.aop.support.DefaultPointcutAdvisor;
 import org.springframework.aop.support.annotation.AnnotationMatchingPointcut;
 import org.springframework.beans.factory.ObjectProvider;
@@ -14,7 +17,7 @@ import org.springframework.context.annotation.Role;
 import org.springframework.security.authorization.method.AuthorizationInterceptorsOrder;
 
 /**
- * Wires the change listener ({@link AuditListenerRegistration}) and {@link AuditedRead}. Reads use Spring AOP alone:
+ * Wires the change listener ({@link AuditListenerRegistration}), {@link AuditedRead} and {@link AuditedListRead}. Reads use Spring AOP alone:
  * a pointcut on the annotation and a plain {@code MethodInterceptor}, the same mechanism {@code @PreAuthorize} and
  * {@code @Transactional} use. No AspectJ, no new dependency (ADR 0012).
  */
@@ -41,8 +44,9 @@ class AuditConfiguration {
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
     static Advisor auditedReadAdvisor(ObjectProvider<AuditService> audit) {
-        DefaultPointcutAdvisor advisor = new DefaultPointcutAdvisor(
-                AnnotationMatchingPointcut.forMethodAnnotation(AuditedRead.class), new AuditedReadInterceptor(audit));
+        Pointcut reads = new ComposablePointcut(AnnotationMatchingPointcut.forMethodAnnotation(AuditedRead.class))
+                .union(AnnotationMatchingPointcut.forMethodAnnotation(AuditedListRead.class));
+        DefaultPointcutAdvisor advisor = new DefaultPointcutAdvisor(reads, new AuditedReadInterceptor(audit));
         advisor.setOrder(ORDER);
         return advisor;
     }

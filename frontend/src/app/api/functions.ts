@@ -73,3 +73,7 @@ export type { PlatformSections$Params as PlatformSections$Params } from './fn/co
 export { platformSections as platformSections } from './fn/configuration-sections-controller/platform-sections';
 export type { ClinicSections$Params as ClinicSections$Params } from './fn/configuration-sections-controller/clinic-sections';
 export { clinicSections as clinicSections } from './fn/configuration-sections-controller/clinic-sections';
+export type { List4$Params as List4$Params } from './fn/audit-log-controller/list-4';
+export { list4 as list4 } from './fn/audit-log-controller/list-4';
+export type { Export$Params as Export$Params } from './fn/audit-log-controller/export';
+export { export$ as export$ } from './fn/audit-log-controller/export';

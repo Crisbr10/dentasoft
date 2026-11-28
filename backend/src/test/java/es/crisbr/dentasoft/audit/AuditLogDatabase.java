@@ -8,6 +8,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -88,6 +90,54 @@ public final class AuditLogDatabase {
                 statement.execute("GRANT INSERT (%s) ON audit_log TO %s"
                         .formatted(String.join(", ", APPLICATION_INSERT_COLUMNS), APP_USER));
             }
+        }
+    }
+
+    /**
+     * Stores an entry under {@code clinic}, as the application would, at the database's time: the time cannot be
+     * chosen, so tests that read the log look only at what was written after they began.
+     */
+    public static void insertEntry(
+            UUID clinic, String actorType, @Nullable UUID actorId, String action, String entityType, UUID entityId)
+            throws SQLException {
+        try (Connection connection = connectAsOwner()) {
+            setSessionClinic(connection, clinic);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO audit_log (id, actor_type, actor_id, action, entity_type, entity_id, outcome)"
+                            + " VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, 'SUCCESS')")) {
+                statement.setString(1, actorType);
+                statement.setObject(2, actorId);
+                statement.setString(3, action);
+                statement.setString(4, entityType);
+                statement.setObject(5, entityId);
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    /** Stores {@code count} entries of the system about {@code entityId}, at once. */
+    public static void insertEntries(UUID clinic, int count, String entityType, UUID entityId) throws SQLException {
+        try (Connection connection = connectAsOwner()) {
+            setSessionClinic(connection, clinic);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO audit_log (id, actor_type, action, entity_type, entity_id, outcome)"
+                            + " SELECT gen_random_uuid(), 'SYSTEM', 'UPDATE', ?, ?, 'SUCCESS'"
+                            + " FROM generate_series(1, ?)")) {
+                statement.setString(1, entityType);
+                statement.setObject(2, entityId);
+                statement.setInt(3, count);
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    /** The database's clock, which sets the time of every entry. */
+    public static Instant now() throws SQLException {
+        try (Connection connection = connectAsOwner();
+                Statement statement = connection.createStatement();
+                ResultSet row = statement.executeQuery("SELECT clock_timestamp()")) {
+            row.next();
+            return row.getObject(1, OffsetDateTime.class).toInstant();
         }
     }
 
