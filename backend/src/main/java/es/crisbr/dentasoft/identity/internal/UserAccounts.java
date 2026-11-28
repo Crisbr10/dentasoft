@@ -1,10 +1,12 @@
 package es.crisbr.dentasoft.identity.internal;
 
 import es.crisbr.dentasoft.identity.ClinicRole;
+import es.crisbr.dentasoft.identity.InterfaceLanguage;
 import es.crisbr.dentasoft.shared.CurrentUser;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -96,5 +98,29 @@ public class UserAccounts {
                 .param("clinic", clinicId)
                 .query((row, rowNumber) -> ClinicRole.valueOf(row.getString("role")))
                 .optional();
+    }
+
+    /** The interface language the signed-in user chose; empty if they have not, or their account does not exist. */
+    @Transactional(readOnly = true)
+    public Optional<InterfaceLanguage> languageOfCurrentUser() {
+        UUID user = CurrentUser.id().orElseThrow(() -> new IllegalStateException("No signed-in user"));
+        return jdbc.sql("SELECT language FROM user_account WHERE id = :user AND language IS NOT NULL")
+                .param("user", user)
+                .query((row, rowNumber) -> InterfaceLanguage.valueOf(row.getString("language")))
+                .optional();
+    }
+
+    /**
+     * Sets the signed-in user's interface language, or clears it with {@code null} to follow the clinic's. Only the
+     * language: nothing else of the account may change (V015). Last write wins, as nothing else depends on it.
+     */
+    @Transactional
+    public void setLanguageOfCurrentUser(@Nullable InterfaceLanguage language) {
+        UUID user = CurrentUser.id().orElseThrow(() -> new IllegalStateException("No signed-in user"));
+        jdbc.sql("UPDATE user_account SET language = :language, updated_at = now(), updated_by = :user,"
+                        + " version = version + 1 WHERE id = :user")
+                .param("language", language == null ? null : language.name())
+                .param("user", user)
+                .update();
     }
 }

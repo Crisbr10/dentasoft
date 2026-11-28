@@ -1,11 +1,16 @@
 package es.crisbr.dentasoft.tenancy.internal;
 
 import es.crisbr.dentasoft.shared.PageLimits;
+import es.crisbr.dentasoft.tenancy.ActiveLocations;
+import es.crisbr.dentasoft.tenancy.LocationUnavailableException;
 import es.crisbr.dentasoft.tenancy.persistence.Location;
 import es.crisbr.dentasoft.tenancy.persistence.LocationRepository;
 import es.crisbr.dentasoft.tenancy.persistence.LocationStatus;
 import java.sql.SQLException;
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.PSQLState;
@@ -26,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @PreAuthorize(ConfigurationRoles.ADMIN)
-public class Locations {
+public class Locations implements ActiveLocations {
 
     private final LocationRepository locations;
 
@@ -118,6 +123,29 @@ public class Locations {
         location.setStatus(LocationStatus.ACTIVE);
         flushCheckingName();
         return LocationDetails.of(location);
+    }
+
+    /** Not read-only: PostgreSQL takes no {@code FOR SHARE} lock in a read-only transaction. */
+    @Override
+    @PreAuthorize(ConfigurationRoles.MEMBER)
+    @Transactional
+    public void requireActive(UUID id) {
+        locations
+                .lockSharedById(id)
+                .filter(location -> location.getStatus() == LocationStatus.ACTIVE)
+                .orElseThrow(LocationUnavailableException::new);
+    }
+
+    @Override
+    @PreAuthorize(ConfigurationRoles.MEMBER)
+    @Transactional(readOnly = true)
+    public Set<UUID> activeAmong(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        return locations.findAllByIdInAndStatus(ids, LocationStatus.ACTIVE).stream()
+                .map(Location::getId)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /** Hibernate only finds the active clinic's rooms: another clinic's id is not found either. */
