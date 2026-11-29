@@ -44,7 +44,7 @@ import { SaveFailure } from './save-failure';
     .form-actions__buttons {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
+      gap: var(--ds-space-2);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

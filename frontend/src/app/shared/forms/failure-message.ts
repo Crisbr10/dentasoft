@@ -32,7 +32,7 @@ import { SaveFailure } from './save-failure';
   `,
   styles: `
     .failure-message__title {
-      font-weight: 500;
+      font-weight: var(--ds-font-weight-medium);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

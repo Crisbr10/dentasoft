@@ -49,7 +49,7 @@ import { ConfigurationSections } from './configuration-sections';
     .configuration {
       display: flex;
       flex-wrap: wrap;
-      gap: 24px;
+      gap: var(--ds-space-6);
     }
 
     .configuration__menu {

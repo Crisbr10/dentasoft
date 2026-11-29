@@ -1,14 +1,14 @@
 .platform__status {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ds-space-2);
 }
 
 .platform__panel,
 .platform__new {
-  margin-block-start: 32px;
-  padding-block-start: 16px;
-  border-block-start: 1px solid var(--mat-sys-outline-variant);
+  margin-block-start: var(--ds-space-8);
+  padding-block-start: var(--ds-space-4);
+  border-block-start: var(--ds-border-width) solid var(--mat-sys-outline-variant);
 }
 
 // Responsive table (Modern Web Guidance): the wrapper scrolls, can be reached with the keyboard
@@ -27,14 +27,14 @@
   caption {
     text-align: start;
     font: var(--mat-sys-title-small);
-    padding-block-end: 8px;
+    padding-block-end: var(--ds-space-2);
   }
 
   th,
   td {
-    padding: 8px 12px;
+    padding: var(--ds-space-2) var(--ds-space-3);
     text-align: start;
-    border-block-end: 1px solid var(--mat-sys-outline-variant);
+    border-block-end: var(--ds-border-width) solid var(--mat-sys-outline-variant);
     white-space: nowrap;
   }
 
@@ -46,11 +46,11 @@
     position: sticky;
     inset-inline-start: 0;
     background: var(--mat-sys-surface);
-    font-weight: 500;
+    font-weight: var(--ds-font-weight-medium);
   }
 
   tr[aria-current='true'] > * {
-    background: var(--mat-sys-secondary-container);
+    background: var(--ds-color-primary-subtle);
   }
 }
 
@@ -74,8 +74,8 @@
     }
 
     tr {
-      margin-block-end: 16px;
-      border: 1px solid var(--mat-sys-outline-variant);
+      margin-block-end: var(--ds-space-4);
+      border: var(--ds-border-width) solid var(--mat-sys-outline-variant);
     }
 
     th,
@@ -90,7 +90,7 @@
     // The column headers are hidden: each cell says what it is.
     td[data-label]::before {
       content: attr(data-label) ': ';
-      font-weight: 500;
+      font-weight: var(--ds-font-weight-medium);
     }
   }
 }

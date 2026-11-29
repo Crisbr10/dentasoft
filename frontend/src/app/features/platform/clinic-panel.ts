@@ -69,10 +69,10 @@ type Notice = 'suspended' | 'reactivated';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 16px;
+      gap: var(--ds-space-4);
     }
     .clinic-panel__part {
-      margin-block-start: 24px;
+      margin-block-start: var(--ds-space-6);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

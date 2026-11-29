@@ -165,20 +165,20 @@ interface Option {
     }
 
     .preferences__intro {
-      margin-block: 0 16px;
+      margin-block: 0 var(--ds-space-4);
       color: var(--mat-sys-on-surface-variant);
     }
 
     .preferences__loading {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--ds-space-2);
     }
 
     .preferences__form {
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: var(--ds-space-4);
     }
 
     .preferences__notice {

@@ -87,11 +87,11 @@ export interface SecretStatus {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 16px;
+      gap: var(--ds-space-2) var(--ds-space-4);
     }
 
     .secret-field__label {
-      font-weight: 500;
+      font-weight: var(--ds-font-weight-medium);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

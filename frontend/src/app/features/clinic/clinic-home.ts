@@ -35,9 +35,9 @@ import { OpeningHoursForm } from './opening-hours-form';
   `,
   styles: `
     .clinic-home__block + .clinic-home__block {
-      margin-block-start: 32px;
-      padding-block-start: 16px;
-      border-block-start: 1px solid var(--mat-sys-outline-variant);
+      margin-block-start: var(--ds-space-8);
+      padding-block-start: var(--ds-space-4);
+      border-block-start: var(--ds-border-width) solid var(--mat-sys-outline-variant);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

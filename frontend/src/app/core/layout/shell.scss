@@ -15,7 +15,7 @@
 }
 
 .shell__brand {
-  font-weight: 600;
+  font-weight: var(--ds-font-weight-semibold);
 }
 
 .shell__content {
@@ -27,9 +27,9 @@
 }
 
 .shell__clinic {
-  font-weight: 500;
+  font-weight: var(--ds-font-weight-medium);
 }
 
 .shell__user {
-  font-size: 0.875rem;
+  font: var(--ds-font-body);
 }
