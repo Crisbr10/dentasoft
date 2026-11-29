@@ -26,12 +26,12 @@ class PreferencesController {
     }
 
     @GetMapping
-    PreferencesDetails get() {
+    PreferencesDetails preferences() {
         return preferences.ofCurrentUser();
     }
 
     @PutMapping
-    PreferencesDetails update(@Valid @RequestBody UpdatePreferencesRequest body) {
+    PreferencesDetails updatePreferences(@Valid @RequestBody UpdatePreferencesRequest body) {
         return preferences.update(body.toData(), body.version());
     }
 }
