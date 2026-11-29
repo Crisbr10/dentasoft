@@ -1,0 +1,268 @@
+---
+version: alpha
+name: Dentasoft
+description: Sistema de diseño de Dentasoft, aplicación de gestión para clínicas dentales. Sobrio, profesional y denso en información; sin adornos ni animaciones.
+colors:
+  primary: "#0F766E"
+  primary-hover: "#115E59"
+  primary-subtle: "#F0FDFA"
+  on-primary: "#FFFFFF"
+  text: "#0F172A"
+  text-secondary: "#475569"
+  text-disabled: "#94A3B8"
+  surface: "#FFFFFF"
+  background: "#F8FAFC"
+  surface-muted: "#F1F5F9"
+  border: "#CBD5E1"
+  border-subtle: "#E2E8F0"
+  focus: "#0F766E"
+  success: "#15803D"
+  success-subtle: "#F0FDF4"
+  warning: "#B45309"
+  warning-subtle: "#FFFBEB"
+  error: "#B91C1C"
+  error-subtle: "#FEF2F2"
+  info: "#1D4ED8"
+  info-subtle: "#EFF6FF"
+typography:
+  page-title:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: 1.3
+  section-title:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 16px
+    fontWeight: 600
+    lineHeight: 1.4
+  subsection-title:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 14px
+    fontWeight: 600
+    lineHeight: 1.4
+  body:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 1.5
+  body-small:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 1.45
+  label:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 13px
+    fontWeight: 500
+    lineHeight: 1.3
+  caption:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 1.4
+  data:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 1.4
+    fontFeature: "\"tnum\" 1"
+rounded:
+  none: 0px
+  sm: 4px
+  md: 6px
+spacing:
+  "1": 4px
+  "2": 8px
+  "3": 12px
+  "4": 16px
+  "6": 24px
+  "8": 32px
+motion:
+  standard:
+    duration: 150ms
+    delay: 0ms
+    timingFunction: ease-out
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    height: 36px
+    padding: 0 16px
+  button-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    height: 36px
+    padding: 0 16px
+  button-danger:
+    backgroundColor: "{colors.error}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    height: 36px
+    padding: 0 16px
+  input:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    height: 40px
+  panel:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.md}"
+    padding: 24px
+  dialog:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.md}"
+    padding: 24px
+  table-row:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    typography: "{typography.data}"
+    height: 40px
+  table-header:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.text-secondary}"
+    typography: "{typography.label}"
+    height: 40px
+  badge:
+    backgroundColor: "{colors.surface-muted}"
+    textColor: "{colors.text-secondary}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: 2px 8px
+  sidebar:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    width: 256px
+  page:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.text}"
+---
+
+# Dentasoft · Sistema de diseño
+
+Este fichero es la fuente de verdad de la interfaz de Dentasoft. Los tokens del bloque YAML son los valores normativos; el texto explica cuándo y cómo usarlos. Se aplica a todo el frontend (`frontend/`), con Angular Material y CDK (ADR 0008). La app de firma en tablet (`mobile/`) lo usará como referencia de colores y tipografía, no de componentes.
+
+## Overview
+
+Dentasoft es una herramienta de trabajo para clínicas dentales: recepción, odontólogos, higienistas, facturación y administración la usan durante horas cada día. El diseño es **enterprise y profesional**: sobrio, legible, denso en información y predecible. Se parece más a una aplicación de gestión seria que a una web de marketing.
+
+Principios:
+
+- **Claridad antes que estilo.** Cada elemento visual tiene que ayudar a leer o a actuar. Nada decorativo.
+- **Calma.** Fondos claros y neutros, un solo color de marca usado con moderación y ningún efecto llamativo.
+- **Densidad razonable.** Mucha información por pantalla sin agobiar: tablas compactas, formularios en columnas y espaciado en múltiplos de 4 px.
+- **Consistencia.** La misma acción se ve y se comporta igual en todas las pantallas.
+- **Accesible por defecto.** Contraste WCAG AA como mínimo, foco siempre visible y todo usable con teclado.
+
+## Colors
+
+- **`primary` (#0F766E)**, un verde azulado oscuro, sobrio y asociado a la salud. Se usa para la acción principal de cada vista, los enlaces, el elemento activo del menú y el foco. No se usa para fondos grandes ni para decorar.
+- **`primary-hover`** al pasar el ratón por un botón primario; **`primary-subtle`** para la fila o el elemento seleccionado.
+- **Neutros (escala slate):** `text` para el texto principal, `text-secondary` para etiquetas, ayudas y metadatos, `text-disabled` solo para lo deshabilitado. `background` es el fondo de la página; `surface` el de paneles, tablas y diálogos; `surface-muted` el de cabeceras de tabla y zonas de solo lectura. Los bordes usan `border` (campos, paneles) y `border-subtle` (separadores de filas).
+- **Estados:** `success`, `warning`, `error` e `info`, cada uno con su variante `-subtle` para el fondo de avisos. `error` también es el color de las acciones destructivas.
+- **Un estado nunca se comunica solo con color**: siempre va acompañado de un texto o un icono («Suspendida», «Pendiente», «Inactivo»).
+- **Colores de agenda:** los colores de profesionales y gabinetes los elige la clínica (`#RRGGBB`). Se muestran como una franja o un punto junto al nombre, nunca como fondo de un bloque con texto encima, para no depender del contraste del color elegido.
+- **Solo tema claro** por ahora. No se definen colores oscuros hasta que haya un tema oscuro.
+- En el código no se escriben colores a mano: se usan las variables de Material (`--mat-sys-*`) y las propias (`--ds-*`) que salen de estos tokens.
+
+## Typography
+
+- **Fuentes del sistema** (`system-ui`, Segoe UI en Windows, San Francisco en Mac e iPad). No se carga ninguna fuente externa: la CSP no lo permite y no hace falta.
+- Tamaño base **14 px**, pensado para pantallas de escritorio y de trabajo diario.
+- Jerarquía corta: `page-title` (20 px) para el título de la pantalla, una vez por pantalla; `section-title` (16 px) para bloques; `subsection-title` (14 px semibold) dentro de un bloque; `body` para el texto; `body-small` y `caption` para ayudas y metadatos; `label` para etiquetas de campos, cabeceras de tabla y botones.
+- **Números con cifras tabulares** (`data`): importes, fechas, horas y códigos en tablas, para que las columnas se alineen.
+- Solo dos pesos: 400 y 600 (500 para etiquetas). Nada de cursivas para destacar, ni texto en mayúsculas sostenidas salvo siglas.
+- Los botones y las etiquetas van en **tipo frase** («Guardar cambios»), no en mayúsculas.
+
+## Layout
+
+- **Retícula de 4 px**: todo margen y espaciado sale de la escala `spacing` (4, 8, 12, 16, 24, 32 px), a través de las variables `--ds-space-*`.
+- **Estructura de la app:** barra lateral fija a la izquierda (`sidebar`, 256 px) con la navegación, cabecera con la clínica activa y el usuario, y contenido sobre `background`.
+- **Contenido:** ancho máximo de 1280 px en pantallas de listado; los formularios largos, 720 px como máximo y en una o dos columnas.
+- **Espaciado típico:** 24 px de relleno en paneles, 16 px entre campos, 8 px entre botones, 32 px entre secciones.
+- **Formularios:** etiquetas visibles siempre (no solo marcadores de posición), un campo por fila en pantallas estrechas y acciones al final, alineadas a la derecha, con la acción principal la última.
+- **Tablas:** el patrón principal para listar datos. Columnas alineadas a la izquierda salvo números, que van a la derecha. En pantallas estrechas, cada fila pasa a mostrar sus celdas con etiqueta, sin desplazamiento horizontal oculto.
+- **Diseño adaptable:** escritorio primero; debe funcionar en tablet (iPad en horizontal) y seguir siendo usable en móvil.
+
+## Elevation & Depth
+
+- La separación se hace con **bordes y fondos**, no con sombras. Paneles y tablas: borde `border-subtle` de 1 px sobre `surface`.
+- **Sombras solo para lo que flota sobre la página**: diálogos, menús desplegables, autocompletados y avisos temporales. Una sombra suave y única; nada de sombras de colores ni capas apiladas.
+- Sin degradados, transparencias decorativas ni efectos de cristal.
+
+## Shapes
+
+- **Esquinas casi rectas.** Botones, campos, insignias y chips: `rounded.sm` (**4 px**). Paneles, tarjetas, diálogos y menús: `rounded.md` (**6 px**). Tablas y barras: `rounded.none`.
+- **Prohibido el óvalo o la «píldora»**: ningún botón, chip ni campo con radio mayor que 6 px ni con forma de cápsula. Angular Material 3 trae los botones en forma de píldora por defecto; en este proyecto **se sobrescribe siempre** a 4 px (ver «Components»).
+- Lo único circular: avatares y puntos de estado o de color de agenda.
+- Bordes de 1 px. El foco se marca con un anillo de 2 px en `focus`, separado 2 px del elemento.
+
+## Motion & Micro-interaction
+
+- **Sin animaciones decorativas.** No hay transiciones de entrada, rebotes, deslizamientos, parallax, esqueletos animados ni efectos al hacer scroll.
+- **Sin efecto «ripple»** de Material en botones, menús ni listas: se desactiva de forma global.
+- Lo único permitido es un cambio suave de **color, fondo u opacidad** en `hover` y `focus` (`motion.standard`, 150 ms). Nunca se animan tamaño, posición ni transformaciones.
+- Los diálogos y menús aparecen sin animación o con un fundido mínimo.
+- Con `prefers-reduced-motion: reduce`, ninguna transición.
+- Para indicar carga: una barra de progreso fina o un indicador pequeño junto a la acción; nunca bloquear toda la pantalla salvo que la acción lo exija.
+
+## Voice & Content Strategy
+
+- Español de España, tono **profesional, claro y cercano** sin coloquialismos. Se trata de usted solo en documentos para pacientes; en la aplicación, de tú impersonal y frases directas.
+- Botones con verbo y objeto: «Guardar cambios», «Invitar usuario», «Desactivar gabinete». Nada de «Aceptar» o «OK» cuando se puede decir qué pasa.
+- Mensajes de error que dicen qué ha pasado y qué hacer, sin culpar ni dar detalles técnicos: «El nombre ya existe en otro gabinete activo».
+- Confirmación antes de acciones destructivas o difíciles de deshacer, nombrando lo que se va a hacer y sobre qué.
+- Términos del sector correctos: «área clínica» (no «especialidad»), numeración dental FDI, «paciente», «cita», «gabinete», «presupuesto».
+- Todos los textos van en `es.json` (Transloco). Fechas, horas e importes con el formato de `es-ES` y la zona horaria de la clínica.
+
+## Components
+
+Todos los componentes son de Angular Material y CDK, ajustados con estos tokens. No se usan otras librerías de componentes.
+
+- **Botones:**
+  - `button-primary` = `mat-flat-button` en `primary`. **Uno por vista o por formulario**, para la acción principal.
+  - `button-secondary` = `mat-stroked-button` para las acciones secundarias; `mat-button` (texto) para acciones terciarias o en tablas.
+  - `button-danger` para acciones destructivas, normalmente dentro de un diálogo de confirmación.
+  - Altura 36 px, esquinas de 4 px, texto en tipo frase. Botones de icono solo con un `aria-label` traducido y un tooltip.
+- **Campos (`input`):** `mat-form-field` con `appearance="outline"`, 40 px de alto y esquinas de 4 px. Etiqueta siempre visible, ayuda debajo con `mat-hint` y error debajo con `mat-error`. Los campos obligatorios se marcan.
+- **Selección:** `mat-select` para listas cortas (hasta unas 10 opciones), autocompletado para listas largas, botones de opción para 2–4 opciones excluyentes. Un cambio en una selección no envía el formulario solo.
+- **Tablas:** `mat-table` con `table-header` en `surface-muted` y filas (`table-row`) de 40 px separadas por `border-subtle`; sin filas alternas de color. Paginación con `mat-paginator`, ordenación en las cabeceras y la acción de la fila a la derecha.
+- **Paneles (`panel`):** fondo `surface`, borde `border-subtle`, esquinas de 6 px y 24 px de relleno, con un `section-title` arriba.
+- **Diálogos (`dialog`):** `mat-dialog` con esquinas de 6 px, título, contenido y acciones a la derecha. Para confirmar, editar elementos sueltos o formularios cortos; nunca para pantallas completas.
+- **Insignias y estados (`badge`):** etiqueta rectangular de 4 px con texto, en el color `-subtle` del estado y el texto en su color fuerte.
+- **Avisos:** en línea dentro del formulario o la sección con fondo `-subtle` del estado y su texto; `mat-snack-bar` solo para confirmar acciones ya hechas («Gabinete guardado»), sin animación de entrada.
+- **Navegación:** barra lateral (`sidebar`) con el elemento activo marcado con `primary-subtle` y una franja de 3 px en `primary` a la izquierda.
+- **Iconos:** los SVG del registro del proyecto (`core/icons`), de trazo sencillo, a 20 px. No se cargan fuentes de iconos externas.
+
+Aplicación en Angular Material (obligatorio):
+
+- En `styles.scss`, sobrescribir la forma de las esquinas del tema (`corner-extra-small` a `corner-large` a 4–6 px, y `corner-full` a 4 px) y la de los botones (`mat.button-overrides` con todos los `*-container-shape` a 4 px), además de chips, botones de icono y menús.
+- Desactivar el ripple globalmente (`MAT_RIPPLE_GLOBAL_OPTIONS` con `disabled: true`) y las animaciones de Material si la versión lo permite.
+- Densidad del tema en `-1`.
+- Los valores salen de las variables `--ds-*` de `frontend/src/styles/_tokens.scss`, que reflejan estos tokens. Si cambia un token aquí, se cambia allí en el mismo PR.
+
+## Do's and Don'ts
+
+**Sí:**
+- Usar los tokens y las variables (`--mat-sys-*`, `--ds-*`); nunca colores, tamaños ni radios escritos a mano.
+- Una acción principal por vista; el resto, secundarias.
+- Etiquetas visibles, ayudas cortas y errores junto al campo.
+- Estados con texto además de color.
+- Foco visible y todo usable con teclado.
+- Tablas para listar datos, con cifras tabulares en números, fechas y horas.
+
+**No:**
+- Botones, chips o campos en forma de píldora u óvalo, ni radios mayores de 6 px.
+- Animaciones, transiciones de movimiento, ripple, rebotes, efectos de scroll o esqueletos animados.
+- Sombras en paneles y tarjetas, degradados, transparencias decorativas o efectos de cristal.
+- Fondos de color intenso en zonas grandes, ilustraciones o emojis en la interfaz.
+- Texto en mayúsculas sostenidas, cursivas para destacar o más de dos pesos de letra.
+- Iconos sin texto ni `aria-label`, o fuentes e iconos cargados desde otro dominio.
+- Mostrar un dato clínico o personal en un aviso temporal, un título de pestaña o un tooltip.
