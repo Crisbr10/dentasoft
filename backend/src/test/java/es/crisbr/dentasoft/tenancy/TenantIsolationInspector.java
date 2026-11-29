@@ -37,10 +37,10 @@ final class TenantIsolationInspector {
 
     /**
      * A policy allowed next to {@code tenant_isolation}, compared in full, whether it is permissive or restrictive
-     * included. It must name a single role that is neither {@code PUBLIC} nor the application role: PostgreSQL ORs
-     * permissive policies, so a policy that reached the application role would widen what it sees. A restrictive policy
-     * (ANDed with the permissive ones) only narrows what its role sees, but is declared all the same, so it cannot
-     * disappear unnoticed.
+     * included. It must name a single role that is not {@code PUBLIC}, and a permissive one may not name the
+     * application role either: PostgreSQL ORs permissive policies, so one that reached the application role would widen
+     * what it sees. A restrictive policy (ANDed with the permissive ones) only narrows what its role sees, the
+     * application role included (V015), but is declared all the same, so it cannot disappear or change unnoticed.
      *
      * @param using the {@code USING} expression as PostgreSQL prints it, {@code null} for an INSERT policy
      * @param withCheck the {@code WITH CHECK} expression as PostgreSQL prints it, {@code null} for a SELECT policy
@@ -55,7 +55,7 @@ final class TenantIsolationInspector {
             boolean restrictive) {
 
         AllowedPolicy {
-            if (role.equals("public") || role.equals(TestPostgresConfiguration.APP_USER)) {
+            if (role.equals("public") || (!restrictive && role.equals(TestPostgresConfiguration.APP_USER))) {
                 throw new IllegalArgumentException(table + "." + name + ": cannot be allowed for role " + role);
             }
         }
@@ -307,7 +307,6 @@ final class TenantIsolationInspector {
         String role = (String) roles.getFirst();
         if (restrictive) {
             return !role.equals("public")
-                    && !role.equals(TestPostgresConfiguration.APP_USER)
                     && allowedPolicies.contains(new AllowedPolicy(
                             table,
                             name,
