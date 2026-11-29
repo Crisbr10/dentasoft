@@ -1,3 +1,7 @@
+// Angular Material theme adjusted to the design system in DESIGN.md (repository root): almost
+// square corners, no pill shapes, density -1 and the colours of the tokens. The values come from
+// the --ds-* variables of styles/_tokens.scss. The ripple and the Material animations are turned
+// off in core/theme/theme.ts.
 @use '@angular/material' as mat;
 @use './styles/theme-colors' as colors;
 @use './styles/tokens';
@@ -18,13 +22,100 @@ html {
         plain-family: var(--ds-font-family),
         brand-family: var(--ds-font-family),
       ),
-      density: 0,
+      density: -1,
+    )
+  );
+
+  // Material system tokens mapped onto the design tokens, so every component uses them.
+  @include mat.theme-overrides(
+    (
+      // Colours (DESIGN.md «colors»).
+      primary: var(--ds-color-primary),
+      on-primary: var(--ds-color-on-primary),
+      primary-container: var(--ds-color-primary-subtle),
+      on-primary-container: var(--ds-color-primary-hover),
+      secondary-container: var(--ds-color-primary-subtle),
+      on-secondary-container: var(--ds-color-text),
+      background: var(--ds-color-background),
+      on-background: var(--ds-color-text),
+      surface: var(--ds-color-surface),
+      on-surface: var(--ds-color-text),
+      on-surface-variant: var(--ds-color-text-secondary),
+      surface-container-lowest: var(--ds-color-surface),
+      surface-container-low: var(--ds-color-surface),
+      surface-container: var(--ds-color-surface),
+      surface-container-high: var(--ds-color-surface),
+      surface-container-highest: var(--ds-color-surface-muted),
+      outline: var(--ds-color-border),
+      outline-variant: var(--ds-color-border-subtle),
+      error: var(--ds-color-error),
+      on-error: var(--ds-color-on-primary),
+      error-container: var(--ds-color-error-subtle),
+      on-error-container: var(--ds-color-error),
+      // Corners (DESIGN.md «Shapes»): 4px for controls, 6px for panels, dialogs and menus, and
+      // never a pill: corner-full, which Material uses for buttons and chips, is 4px too.
+      corner-none: var(--ds-radius-none),
+      corner-extra-small: var(--ds-radius-sm),
+      corner-extra-small-top: var(--ds-radius-sm) var(--ds-radius-sm) 0 0,
+      corner-small: var(--ds-radius-sm),
+      corner-medium: var(--ds-radius-md),
+      corner-large: var(--ds-radius-md),
+      corner-large-top: var(--ds-radius-md) var(--ds-radius-md) 0 0,
+      corner-large-start: var(--ds-radius-md) 0 0 var(--ds-radius-md),
+      corner-large-end: 0 var(--ds-radius-md) var(--ds-radius-md) 0,
+      corner-extra-large: var(--ds-radius-md),
+      corner-extra-large-top: var(--ds-radius-md) var(--ds-radius-md) 0 0,
+      corner-full: var(--ds-radius-sm),
+    )
+  );
+
+  // The components whose shape does not come from the corner tokens, or that must not depend on
+  // them: buttons, icon buttons, FABs, chips, menus and dialogs.
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--ds-radius-sm),
+      outlined-container-shape: var(--ds-radius-sm),
+      protected-container-shape: var(--ds-radius-sm),
+      text-container-shape: var(--ds-radius-sm),
+      tonal-container-shape: var(--ds-radius-sm),
+    )
+  );
+
+  @include mat.icon-button-overrides(
+    (
+      container-shape: var(--ds-radius-sm),
+    )
+  );
+
+  @include mat.fab-overrides(
+    (
+      container-shape: var(--ds-radius-sm),
+      extended-container-shape: var(--ds-radius-sm),
+      small-container-shape: var(--ds-radius-sm),
+    )
+  );
+
+  @include mat.chips-overrides(
+    (
+      container-shape-radius: var(--ds-radius-sm),
+    )
+  );
+
+  @include mat.menu-overrides(
+    (
+      container-shape: var(--ds-radius-md),
+    )
+  );
+
+  @include mat.dialog-overrides(
+    (
+      container-shape: var(--ds-radius-md),
     )
   );
 
   @include mat.sidenav-overrides(
     (
-      container-shape: 0,
+      container-shape: var(--ds-radius-none),
     )
   );
 }
@@ -33,5 +124,5 @@ body {
   margin: 0;
   font: var(--mat-sys-body-medium);
   color: var(--mat-sys-on-surface);
-  background: var(--mat-sys-surface);
+  background: var(--mat-sys-background);
 }

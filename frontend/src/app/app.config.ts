@@ -18,6 +18,7 @@ import { provideRuntimeConfig } from './core/config/runtime-config';
 import { provideI18n } from './core/i18n/i18n';
 import { provideIcons } from './core/icons/icons';
 import { UserPreferences } from './core/preferences/user-preferences';
+import { provideTheme } from './core/theme/theme';
 
 registerLocaleData(localeEs);
 
@@ -31,6 +32,7 @@ export const appConfig: ApplicationConfig = {
     provideApiClient(),
     provideI18n(),
     provideIcons(),
+    provideTheme(),
     // Created at start, so it applies the user's preferences at login and on every clinic change.
     provideAppInitializer(() => {
       inject(UserPreferences);
