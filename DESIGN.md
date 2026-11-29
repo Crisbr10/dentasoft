@@ -77,15 +77,23 @@ spacing:
   "4": 16px
   "6": 24px
   "8": 32px
-motion:
-  standard:
-    duration: 150ms
-    delay: 0ms
-    timingFunction: ease-out
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    height: 36px
+    padding: 0 16px
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    height: 36px
+    padding: 0 16px
+  button-disabled:
+    textColor: "{colors.text-disabled}"
     typography: "{typography.label}"
     rounded: "{rounded.sm}"
     height: 36px
@@ -110,6 +118,15 @@ components:
     typography: "{typography.body}"
     rounded: "{rounded.sm}"
     height: 40px
+  input-outline:
+    backgroundColor: "{colors.border}"
+    height: 1px
+  focus-ring:
+    backgroundColor: "{colors.focus}"
+    size: 2px
+  divider:
+    backgroundColor: "{colors.border-subtle}"
+    height: 1px
   panel:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -136,10 +153,38 @@ components:
     typography: "{typography.caption}"
     rounded: "{rounded.sm}"
     padding: 2px 8px
+  alert-success:
+    backgroundColor: "{colors.success-subtle}"
+    textColor: "{colors.success}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: 12px 16px
+  alert-warning:
+    backgroundColor: "{colors.warning-subtle}"
+    textColor: "{colors.warning}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: 12px 16px
+  alert-error:
+    backgroundColor: "{colors.error-subtle}"
+    textColor: "{colors.error}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: 12px 16px
+  alert-info:
+    backgroundColor: "{colors.info-subtle}"
+    textColor: "{colors.info}"
+    typography: "{typography.body}"
+    rounded: "{rounded.sm}"
+    padding: 12px 16px
   sidebar:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     width: 256px
+  nav-item-active:
+    backgroundColor: "{colors.primary-subtle}"
+    textColor: "{colors.primary}"
+    typography: "{typography.label}"
   page:
     backgroundColor: "{colors.background}"
     textColor: "{colors.text}"
@@ -208,7 +253,7 @@ Principios:
 
 - **Sin animaciones decorativas.** No hay transiciones de entrada, rebotes, deslizamientos, parallax, esqueletos animados ni efectos al hacer scroll.
 - **Sin efecto «ripple»** de Material en botones, menús ni listas: se desactiva de forma global.
-- Lo único permitido es un cambio suave de **color, fondo u opacidad** en `hover` y `focus` (`motion.standard`, 150 ms). Nunca se animan tamaño, posición ni transformaciones.
+- Lo único permitido es un cambio suave de **color, fondo u opacidad** en `hover` y `focus`: 150 ms, `ease-out`, sin retardo (`--ds-motion-standard`). El formato de `DESIGN.md` no tiene una sección de tokens para el movimiento, así que este valor se define aquí y en `_tokens.scss`. Nunca se animan tamaño, posición ni transformaciones.
 - Los diálogos y menús aparecen sin animación o con un fundido mínimo.
 - Con `prefers-reduced-motion: reduce`, ninguna transición.
 - Para indicar carga: una barra de progreso fina o un indicador pequeño junto a la acción; nunca bloquear toda la pantalla salvo que la acción lo exija.
