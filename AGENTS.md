@@ -86,7 +86,8 @@ cd frontend; pnpm api:gen               # regenera el cliente desde el OpenAPI d
   - Un `@TransactionalEventListener` síncrono que falla lo registra Spring entero (`TransactionSynchronizationUtils`): el primero que se añada debe capturar sus excepciones y registrarlas con `Logging.redacted`.
   - No actives los loggers que escriben SQL, sus parámetros o las filas leídas (`spring.jpa.show-sql`, `org.hibernate.SQL`, `org.hibernate.orm.jdbc.bind`…), ni bajes `org.hibernate.orm.jdbc.error` de `error`. `SqlLoggingConfigurationTests` lo verifica.
 - Auditoría (ADR 0012): las entidades con datos sensibles llevan `@AuditedEntity`, los métodos de servicio que leen una ficha, `@AuditedRead`, y los que leen una lista de la clínica, `@AuditedListRead`, llamados fuera de cualquier transacción abierta. En los repositorios de entidades auditadas no se usan consultas `@Modifying` ni borrados en lote (`AuditedRepositoriesTests`).
-- Errores hacia el cliente con `ProblemDetail`, sin trazas ni mensajes internos.
+- Errores hacia el cliente con `ProblemDetail`, sin trazas ni mensajes internos, y sin repetir el valor recibido: un parámetro que no se puede convertir se nombra, pero su valor no se devuelve (`messages.properties`).
+- Los enumerados de entrada son listas cerradas: solo se acepta el nombre exacto, nunca su posición (`1` o `"1"`), por `spring.jackson.datatype.enum.fail-on-numbers-for-enums` (#167). Un enumerado nuevo en un DTO o parámetro de entrada se añade a `EnumValuesApiTests`.
 - No añadas dependencias nuevas (Maven o npm) sin justificarlo en el PR. Revisa licencia, mantenimiento y vulnerabilidades.
 - Ficheros subidos: tipo real comprobado (Apache Tika), límite de tamaño, antivirus y descarga solo con URL firmada.
 - Referencia de riesgos: OWASP Top 10:2025 y OWASP ASVS (ver la guía del proyecto).

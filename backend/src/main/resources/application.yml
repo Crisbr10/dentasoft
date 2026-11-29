@@ -13,6 +13,12 @@ spring:
     fallback-to-system-locale: false
   web:
     locale: es
+  jackson:
+    datatype:
+      enum:
+        # An enumeration in a request is a closed list: only the exact name of a constant, never its position
+        # (1 or "1"), which Jackson takes by default (#167). Any other value is the generic 400.
+        fail-on-numbers-for-enums: true
   # Two database roles (ADR 0002, infra/postgres/init/01-init.sh). The application connects as dentasoft_app
   # (NOBYPASSRLS, owns nothing): SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD.
   # Flyway migrates as dentasoft_owner with its own credentials: SPRING_FLYWAY_USER, SPRING_FLYWAY_PASSWORD.

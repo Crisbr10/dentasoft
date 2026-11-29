@@ -1,0 +1,173 @@
+package es.crisbr.dentasoft;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import es.crisbr.dentasoft.identity.ClinicRole;
+import es.crisbr.dentasoft.identity.IdentityTestDatabase;
+import es.crisbr.dentasoft.shared.ApiSecurity;
+import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
+import java.io.UnsupportedEncodingException;
+import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The enumerations of the API are closed lists (#167): only the exact name of a constant is accepted, never its
+ * position, whether a number ({@code 1}) or a string holding one ({@code "1"}). Any other value is the generic 400,
+ * which repeats neither the value sent nor the internal message, so nothing the client sends comes back to it.
+ */
+@IntegrationTest
+@AutoConfigureMockMvc
+class EnumValuesApiTests {
+
+    private static final UUID CLINIC_A = TestData.CLINIC_A.id();
+    private static final UUID ADMIN = UUID.fromString("5f0c2b1e-0000-4000-8000-000000016701");
+
+    /** Never a name of any enumeration, so it can only appear in a response that repeats what was sent. */
+    private static final String PROBE = "ZQX-probe-167";
+
+    private static final List<String> POSITIONS = List.of("\"1\"", "1", "\"0\"", "0", "\"-1\"");
+
+    /** Each body or query enumeration, with an endpoint that reads it and one valid name. */
+    private record EnumInput(HttpMethod method, String path, String field, String validName, boolean query) {}
+
+    private static final List<EnumInput> INPUTS = List.of(
+            new EnumInput(HttpMethod.POST, "/api/v1/clinic/users/invitations", "role", "RECEPCION", false),
+            new EnumInput(
+                    HttpMethod.PUT, "/api/v1/clinic/users/" + UUID.randomUUID() + "/role", "role", "RECEPCION", false),
+            new EnumInput(HttpMethod.POST, "/api/v1/clinic/practitioner-roles", "specialty", "ORTHODONTICS", false),
+            new EnumInput(
+                    HttpMethod.PUT,
+                    "/api/v1/clinic/practitioner-roles/" + UUID.randomUUID(),
+                    "specialty",
+                    "ORTHODONTICS",
+                    false),
+            new EnumInput(HttpMethod.PUT, "/api/v1/me/language", "language", "ES", false),
+            new EnumInput(HttpMethod.PUT, "/api/v1/clinic/preferences", "agendaView", "WEEK", false),
+            new EnumInput(HttpMethod.GET, "/api/v1/clinic/practitioner-roles", "status", "ACTIVE", true),
+            new EnumInput(HttpMethod.GET, "/api/v1/clinic/locations", "status", "ACTIVE", true),
+            new EnumInput(HttpMethod.GET, "/api/v1/clinic/audit-log", "action", "READ", true),
+            new EnumInput(HttpMethod.GET, "/api/v1/clinic/audit-log", "entityType", "LOCATION", true));
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private JsonMapper json;
+
+    @BeforeEach
+    void seed() throws SQLException {
+        TenancyTestDatabase.insertClinics();
+        IdentityTestDatabase.insertUser(ADMIN);
+        IdentityTestDatabase.insertMembership(CLINIC_A, ADMIN, ClinicRole.ADMIN_CLINICA, true);
+    }
+
+    @AfterEach
+    void deleteData() throws SQLException {
+        TenancyTestDatabase.deleteClinicsAnd(List.of("user_clinic_preference", "clinic_membership"));
+        IdentityTestDatabase.deleteUsers(List.of(ADMIN));
+    }
+
+    static Stream<Arguments> positions() {
+        return INPUTS.stream().flatMap(input -> POSITIONS.stream().map(value -> Arguments.of(input, value)));
+    }
+
+    static Stream<EnumInput> inputs() {
+        return INPUTS.stream();
+    }
+
+    @ParameterizedTest(name = "{0} = {1}")
+    @MethodSource("positions")
+    void aPositionIsNotAValue(EnumInput input, String value) throws UnsupportedEncodingException {
+        assertGenericBadRequest(send(input, value), input);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("inputs")
+    void anUnknownValueIsNotRepeatedInTheResponse(EnumInput input) throws UnsupportedEncodingException {
+        assertGenericBadRequest(send(input, "\"" + PROBE + "\""), input);
+    }
+
+    /** The control: the exact name is read, so the 400s above come from the value and not from the request. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("inputs")
+    void theExactNameIsRead(EnumInput input) {
+        MvcTestResult result = send(input, "\"" + input.validName() + "\"");
+
+        assertThat(result.getResponse().getStatus()).as(input.toString()).isLessThan(500);
+        if (result.getResponse().getStatus() == HttpStatus.BAD_REQUEST.value()) {
+            assertThat(problem(result)).as(input.toString()).containsKey("errors");
+        }
+    }
+
+    /**
+     * A malformed path identifier fails the same conversion as a query parameter: the detail names the parameter and
+     * never repeats the value sent.
+     */
+    @Test
+    void aMalformedIdentifierIsNotRepeatedInTheResponse() throws UnsupportedEncodingException {
+        EnumInput input = new EnumInput(HttpMethod.GET, "/api/v1/clinic/locations/" + PROBE, "id", "", false);
+        MvcTestResult result = mvc.get()
+                .uri(input.path())
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.token(ADMIN).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .exchange();
+
+        assertGenericBadRequest(result, input);
+        assertThat(problem(result)).containsEntry("detail", "El parámetro id no tiene un valor válido.");
+    }
+
+    private void assertGenericBadRequest(MvcTestResult result, EnumInput input) throws UnsupportedEncodingException {
+        assertThat(result).as(input.toString()).hasStatus(HttpStatus.BAD_REQUEST);
+        Map<String, Object> problem = problem(result);
+        assertThat(problem.keySet()).as(input.toString()).isSubsetOf("type", "title", "status", "detail", "instance");
+        String detail = String.valueOf(problem.get("detail"));
+        assertThat(detail).as(input.toString()).doesNotContain(PROBE, "\"", "'", "dentasoft", "Enum", "Cannot");
+        assertThat(result.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .as(input.toString())
+                .doesNotContain(PROBE, "es.crisbr", "tools.jackson", "Exception");
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> problem(MvcTestResult result) {
+        try {
+            return json.readValue(result.getResponse().getContentAsByteArray(), Map.class);
+        } catch (RuntimeException e) {
+            throw new AssertionError("Not a JSON body: " + result.getResponse().getContentType(), e);
+        }
+    }
+
+    private MvcTestResult send(EnumInput input, String value) {
+        MockMvcTester.MockMvcRequestBuilder request;
+        if (input.query()) {
+            String raw = value.startsWith("\"") ? value.substring(1, value.length() - 1) : value;
+            request = mvc.method(input.method()).uri(input.path()).param(input.field(), raw);
+        } else {
+            request = mvc.method(input.method())
+                    .uri(input.path())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"" + input.field() + "\":" + value + "}");
+        }
+        return request.header(HttpHeaders.AUTHORIZATION, TestTokens.token(ADMIN).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .exchange();
+    }
+}
