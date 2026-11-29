@@ -38,8 +38,8 @@ pnpm api:gen               # regenera src/app/api desde el OpenAPI del backend l
 | `src/app/features/` | Una carpeta por módulo funcional, con carga diferida                                   |
 | `src/assets/i18n/`  | Textos (`es.json`)                                                                     |
 | `src/assets/icons/` | Iconos SVG servidos desde el propio build                                              |
-| `src/styles.scss`   | Tema de Material 3 (`mat.theme`)                                                       |
-| `src/styles/`       | Paletas generadas y tokens de diseño (`--ds-*`)                                        |
+| `src/styles.scss`   | Tema de Material 3 (`mat.theme`) ajustado a `DESIGN.md`                                |
+| `src/styles/`       | Paletas generadas y tokens de diseño (`--ds-*`) de `DESIGN.md`                         |
 | `scripts/`          | Generación de `config.json`, de la CSP y del cliente de la API, y sus tests            |
 
 ## Configuración
@@ -75,6 +75,17 @@ El login es con Keycloak (realm `dentasoft`, cliente público `dentasoft-web`), 
 - **Secciones visibles**: las da el backend según la matriz de [`docs/plan/configuracion.md`](../docs/plan/configuracion.md): `GET /api/v1/clinic/configuration/sections` con el rol de la clínica activa y, para `PLATFORM_ADMIN`, `GET /api/v1/platform/configuration/sections`. Abrir por URL una sección que no se ve lleva a `/configuracion/sin-acceso`; la API de esa sección responde 403 igualmente. Una sección nueva necesita su fila en `ConfigurationSection` (backend) y su entrada en `SECTIONS` y en las rutas (`configuration.routes.ts`).
 - **Formularios** (`src/app/shared/forms/`): `toSaveFailure` pone en cada control los errores de validación del servidor (`errors[{field, message}]` del ProblemDetail) y devuelve el motivo del fallo; `<app-form-actions>` muestra ese motivo (también el de un conflicto de versión, 409) y los botones de guardar y descartar. Una sección que el usuario solo ve no los muestra.
 - **Secretos** (`<app-secret-field>`): solo muestra «configurado» o «sin configurar», y cuándo y quién lo cambió por última vez. Nunca muestra ningún carácter del secreto, ni recibe el valor guardado: su valor en el formulario es el secreto nuevo que se escribe, o `null` para conservar el guardado.
+
+## Sistema de diseño
+
+El sistema de diseño está en [`DESIGN.md`](../DESIGN.md), en la raíz del repositorio: sus tokens son los valores normativos y `src/styles/_tokens.scss` los refleja como variables `--ds-*`. Si cambia un token, se cambian los dos en el mismo PR.
+
+- **Tema** (`src/styles.scss`): los tokens de sistema de Material (`--mat-sys-*`: colores y esquinas) apuntan a las variables `--ds-*`. Los botones, botones de icono, FAB y chips tienen esquinas de 4 px, y los menús y diálogos, de 6 px, también `corner-full`, así que Material no dibuja ninguna píldora. La densidad es -1.
+- **Sin ripple ni animaciones** (`core/theme/theme.ts`): `provideTheme()` desactiva el ripple (`MAT_RIPPLE_GLOBAL_OPTIONS`) y las animaciones de Material (`MATERIAL_ANIMATIONS`).
+- **Paletas** (`src/styles/_theme-colors.scss`): generadas con `ng generate @angular/material:theme-color` desde el primario `#0f766e`, el terciario `#475569` (`text-secondary`) y los neutros y el error de `DESIGN.md`. No se editan a mano: se vuelven a generar.
+- **Nada escrito a mano**: colores, espaciados, bordes, radios y pesos de letra salen de las variables. Quedan como valores propios los anchos de cada componente (de un campo, de una muestra de color) y los cortes de las `@container`, que en CSS no pueden usar variables.
+- **Guardián** (`scripts/design-rules.test.mjs`, dentro de `pnpm test`): falla si un `.scss` o los estilos de un componente tienen un `border-radius` mayor de 6 px o en forma de píldora (`999px`, `50vh`…), un `50%` fuera de un selector de avatar o de punto (`.avatar`, `.status-dot`), un override de forma de Material (`*-shape`, `corner-*`) que rompa lo mismo, o una `transition` o un `@keyframes` que cambie algo distinto de color, fondo, sombra u opacidad. Una `transition` sin propiedad cuenta como `all`.
+- **Comprobar `DESIGN.md`**: `npx --yes -p @google/design.md designmd lint DESIGN.md` desde la raíz, sin instalarlo. En Windows hay que usar el binario `designmd`: `design.md` abre el fichero con el programa asociado a `.md` en lugar de ejecutar el linter.
 
 ## Seguridad en Vercel
 
