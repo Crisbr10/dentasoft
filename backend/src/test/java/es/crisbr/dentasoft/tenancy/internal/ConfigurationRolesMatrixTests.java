@@ -137,10 +137,12 @@ class ConfigurationRolesMatrixTests {
                 .containsExactlyInAnyOrder("Locations.requireActive", "Locations.activeAmong");
     }
 
+    /** Only {@link Locations} implements the port: a method of the same shape elsewhere stays in the matrix. */
     private static boolean isActiveLocationsMethod(Method method) {
-        return Arrays.stream(ActiveLocations.class.getMethods())
-                .anyMatch(port -> port.getName().equals(method.getName())
-                        && Arrays.equals(port.getParameterTypes(), method.getParameterTypes()));
+        return method.getDeclaringClass() == Locations.class
+                && Arrays.stream(ActiveLocations.class.getMethods())
+                        .anyMatch(port -> port.getName().equals(method.getName())
+                                && Arrays.equals(port.getParameterTypes(), method.getParameterTypes()));
     }
 
     private boolean allows(Method method, String authority) {
