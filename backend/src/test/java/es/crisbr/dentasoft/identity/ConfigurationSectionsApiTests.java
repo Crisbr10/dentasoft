@@ -67,14 +67,16 @@ class ConfigurationSectionsApiTests {
 
     static Stream<Arguments> matrix() {
         String viewer =
-                "[{\"section\":\"CLINIC\",\"access\":\"VIEW\"},{\"section\":\"PRACTITIONERS\",\"access\":\"VIEW\"}]";
+                "[{\"section\":\"CLINIC\",\"access\":\"VIEW\"},{\"section\":\"PRACTITIONERS\",\"access\":\"VIEW\"},"
+                        + "{\"section\":\"PREFERENCES\",\"access\":\"EDIT\"}]";
         return Stream.of(
                 Arguments.of(
                         ClinicRole.ADMIN_CLINICA,
                         "[{\"section\":\"CLINIC\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"USERS_AND_ROLES\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"PRACTITIONERS\",\"access\":\"EDIT\"},"
-                                + "{\"section\":\"SECURITY_AND_AUDIT\",\"access\":\"EDIT\"}]"),
+                                + "{\"section\":\"SECURITY_AND_AUDIT\",\"access\":\"EDIT\"},"
+                                + "{\"section\":\"PREFERENCES\",\"access\":\"EDIT\"}]"),
                 Arguments.of(ClinicRole.ODONTOLOGO, viewer),
                 Arguments.of(ClinicRole.HIGIENISTA, viewer),
                 Arguments.of(ClinicRole.RECEPCION, viewer),

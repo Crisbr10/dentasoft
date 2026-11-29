@@ -188,11 +188,39 @@ class TenantIsolationInspectorTests {
     }
 
     @Test
-    void neverAllowsAPolicyForEveryRoleOrTheApplicationRole() {
+    void neverAllowsAPolicyForEveryRoleOrAPermissiveOneForTheApplicationRole() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new AllowedPolicy("clinic", "open", "public", "SELECT", "true", null));
         assertThatIllegalArgumentException()
+                .isThrownBy(() -> new AllowedPolicy("clinic", "open", "public", "SELECT", "true", null, true));
+        assertThatIllegalArgumentException()
                 .isThrownBy(() -> new AllowedPolicy("clinic", "open", "dentasoft_app", "SELECT", "true", null));
+    }
+
+    /**
+     * A restrictive policy of the application role only narrows what it sees (V015's own_preferences), so it may be
+     * declared, and is then accepted exactly as declared: another expression is still unexpected.
+     */
+    @Test
+    void acceptsADeclaredRestrictivePolicyOfTheApplicationRole() throws SQLException {
+        String own = "(user_id = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)";
+        isolatedTable("own_rows");
+        execute("ALTER TABLE guard_probe.own_rows ADD COLUMN user_id uuid");
+        execute("CREATE POLICY own_rows ON guard_probe.own_rows AS RESTRICTIVE FOR ALL TO dentasoft_app"
+                + " USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)"
+                + " WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid)");
+        isolatedTable("own_rows_changed");
+        execute("ALTER TABLE guard_probe.own_rows_changed ADD COLUMN user_id uuid");
+        execute("CREATE POLICY own_rows ON guard_probe.own_rows_changed AS RESTRICTIVE FOR ALL TO dentasoft_app"
+                + " USING (true) WITH CHECK (true)");
+        Set<AllowedPolicy> allowed = Set.of("own_rows", "own_rows_changed").stream()
+                .map(table -> new AllowedPolicy(table, "own_rows", "dentasoft_app", "ALL", own, own, true))
+                .collect(Collectors.toSet());
+
+        TenantIsolationInspector inspector =
+                new TenantIsolationInspector(connection, SCHEMA, Map.of(), Set.of(), allowed);
+
+        assertThat(inspector.problems()).containsExactly("own_rows_changed: unexpected policy own_rows");
     }
 
     @Test

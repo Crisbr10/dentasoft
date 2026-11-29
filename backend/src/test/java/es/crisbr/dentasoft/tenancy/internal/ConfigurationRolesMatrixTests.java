@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.ConfigurationSection;
 import es.crisbr.dentasoft.identity.SectionAccess;
+import es.crisbr.dentasoft.tenancy.ActiveLocations;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
@@ -100,12 +101,48 @@ class ConfigurationRolesMatrixTests {
         }
     }
 
+    /**
+     * The methods of the section's screens. Those of {@link ActiveLocations} are left out: they are what other modules
+     * ask about the clinic's rooms, open to every member ({@link #theActiveLocationsPortIsForEveryMember}).
+     */
     static Stream<Method> methods() {
         return SERVICES.stream()
                 .flatMap(service -> Arrays.stream(service.getDeclaredMethods()))
                 .filter(method -> Modifier.isPublic(method.getModifiers())
                         && !Modifier.isStatic(method.getModifiers())
-                        && !method.isSynthetic());
+                        && !method.isSynthetic()
+                        && !isActiveLocationsMethod(method));
+    }
+
+    static Stream<Method> activeLocationsMethods() {
+        return Arrays.stream(Locations.class.getDeclaredMethods())
+                .filter(method -> !method.isSynthetic() && isActiveLocationsMethod(method));
+    }
+
+    /** Other modules check rooms for any member (M02-T10): never a write of the section, whatever the lock. */
+    @ParameterizedTest
+    @MethodSource("activeLocationsMethods")
+    void theActiveLocationsPortIsForEveryMember(Method method) {
+        for (ClinicRole role : ClinicRole.values()) {
+            assertThat(allows(method, "ROLE_" + role.name()))
+                    .as("%s for %s", name(method), role)
+                    .isTrue();
+        }
+        assertThat(allows(method, "ROLE_PLATFORM_ADMIN")).as(name(method)).isFalse();
+    }
+
+    @Test
+    void findsTheMethodsOfTheActiveLocationsPort() {
+        assertThat(activeLocationsMethods().map(ConfigurationRolesMatrixTests::name))
+                .containsExactlyInAnyOrder("Locations.requireActive", "Locations.activeAmong");
+    }
+
+    /** Only {@link Locations} implements the port: a method of the same shape elsewhere stays in the matrix. */
+    private static boolean isActiveLocationsMethod(Method method) {
+        return method.getDeclaringClass() == Locations.class
+                && Arrays.stream(ActiveLocations.class.getMethods())
+                        .anyMatch(port -> port.getName().equals(method.getName())
+                                && Arrays.equals(port.getParameterTypes(), method.getParameterTypes()));
     }
 
     private boolean allows(Method method, String authority) {

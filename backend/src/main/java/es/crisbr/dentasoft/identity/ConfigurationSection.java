@@ -38,6 +38,16 @@ public enum ConfigurationSection {
             ClinicRole.FACTURACION, VIEW)),
     /** The clinic's audit log, consulted and exported (M01-T09); active sessions are still to come. */
     SECURITY_AND_AUDIT(Map.of(ClinicRole.ADMIN_CLINICA, EDIT)),
+    /**
+     * Each user's own preferences in the clinic, and a practitioner's own calendar colour (M02-T10). Not for {@code
+     * PLATFORM_ADMIN} yet: the preferences belong to a clinic, and the language alone is not worth a section.
+     */
+    PREFERENCES(Map.of(
+            ClinicRole.ADMIN_CLINICA, EDIT,
+            ClinicRole.ODONTOLOGO, EDIT,
+            ClinicRole.HIGIENISTA, EDIT,
+            ClinicRole.RECEPCION, EDIT,
+            ClinicRole.FACTURACION, EDIT)),
     /** Clinic administration of the platform (M01-T05, M02-T08, M02-T11): only {@code PLATFORM_ADMIN}. */
     PLATFORM(Map.of(), EDIT);
 

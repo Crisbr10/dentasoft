@@ -180,12 +180,12 @@ La matriz detallada de permisos por endpoint se mantiene en este fichero a medid
 
 ### M02-T10 · Preferencias personales
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M02-T09
 - **Descripción**: preferencias de cada usuario (idioma de la interfaz, vista de agenda por defecto, profesional o gabinete por defecto) guardadas en el backend y aplicadas al iniciar sesión. El odontólogo también cambia aquí el color de su propia ficha de profesional en la agenda (de M02-T06 solo la gestiona `ADMIN_CLINICA`).
 - **Criterios de aceptación**:
-  - [ ] Las preferencias siguen al usuario en cualquier navegador
-  - [ ] Valores por defecto de la clínica cuando el usuario no ha elegido
+  - [x] Las preferencias siguen al usuario en cualquier navegador
+  - [x] Valores por defecto de la clínica cuando el usuario no ha elegido
 
 ### M02-T11 · Invitación del primer administrador de una clínica
 

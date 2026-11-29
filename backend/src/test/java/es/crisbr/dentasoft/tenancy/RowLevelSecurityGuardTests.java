@@ -115,6 +115,16 @@ class RowLevelSecurityGuardTests {
             new AllowedPolicy(
                     "user_account", "platform_without_clinic", PLATFORM_USER, "ALL", NO_CLINIC, NO_CLINIC, true),
             new AllowedPolicy("audit_log", "platform_without_clinic", PLATFORM_USER, "ALL", NO_CLINIC, NO_CLINIC, true),
+            // Each user only reaches their own preferences among the clinic's (V015, M02-T10): restrictive, so it
+            // only narrows what tenant_isolation lets the application see.
+            new AllowedPolicy(
+                    "user_clinic_preference",
+                    "own_preferences",
+                    APP_USER,
+                    "ALL",
+                    "(user_id = " + CURRENT_USER + ")",
+                    "(user_id = " + CURRENT_USER + ")",
+                    true),
             new AllowedPolicy(
                     "user_account",
                     "platform_insert_check",

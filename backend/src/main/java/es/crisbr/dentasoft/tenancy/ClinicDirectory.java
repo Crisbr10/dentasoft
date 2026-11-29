@@ -2,6 +2,7 @@ package es.crisbr.dentasoft.tenancy;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,6 +27,18 @@ public class ClinicDirectory {
 
     /** A clinic as its members see it before choosing it. */
     public record ClinicSummary(UUID id, String name, boolean suspended) {}
+
+    /**
+     * The locale of {@code clinicId} ({@code es-ES}), from which the interface language comes when the user has not
+     * chosen one; empty if the current user cannot see the clinic.
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> locale(UUID clinicId) {
+        return jdbc.sql("SELECT locale FROM clinic WHERE id = :id")
+                .param("id", clinicId)
+                .query(String.class)
+                .optional();
+    }
 
     /** The clinics among {@code ids} that the current user can see, in no particular order. */
     @Transactional(readOnly = true)

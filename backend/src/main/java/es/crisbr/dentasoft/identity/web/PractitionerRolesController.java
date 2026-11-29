@@ -1,6 +1,7 @@
 package es.crisbr.dentasoft.identity.web;
 
 import es.crisbr.dentasoft.identity.internal.PractitionerRoles;
+import es.crisbr.dentasoft.identity.internal.PractitionerRoles.OwnAgendaColor;
 import es.crisbr.dentasoft.identity.internal.PractitionerRoles.PractitionerDetails;
 import es.crisbr.dentasoft.identity.persistence.PractitionerRoleStatus;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,7 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The active clinic's practitioner records (M02-T06): every member reads them, {@code ADMIN_CLINICA} manages them.
  * Records are never deleted: {@code POST …/deactivation} takes a practitioner out of new appointments and {@code POST
- * …/activation} puts them back. Authorization lives in {@link PractitionerRoles}.
+ * …/activation} puts them back. A practitioner changes the calendar colour of their own record at {@code …/me/agenda-color}
+ * (M02-T10). Authorization lives in {@link PractitionerRoles}.
  */
 @RestController
 @RequestMapping(PractitionerRolesController.PATH)
@@ -45,6 +47,18 @@ class PractitionerRolesController {
             @RequestParam(required = false) @Nullable PractitionerRoleStatus status,
             @PageableDefault(sort = "displayName", direction = Sort.Direction.ASC) Pageable pageable) {
         return new PagedModel<>(practitioners.list(status, pageable));
+    }
+
+    /** The colour of the signed-in practitioner's own record; 404 if they have no active one. */
+    @GetMapping("/me/agenda-color")
+    OwnAgendaColor ownAgendaColor() {
+        return practitioners.ownAgendaColor();
+    }
+
+    /** Changes only the colour of the signed-in practitioner's own record. */
+    @PutMapping("/me/agenda-color")
+    OwnAgendaColor changeOwnAgendaColor(@Valid @RequestBody OwnAgendaColorRequest body) {
+        return practitioners.changeOwnAgendaColor(body.agendaColor(), body.version());
     }
 
     @GetMapping("/{id}")

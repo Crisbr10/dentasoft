@@ -6,4 +6,5 @@ import { MyInvitation } from '../models/my-invitation';
 export interface MeResponse {
   clinics?: Array<MyClinic>;
   invitations?: Array<MyInvitation>;
+  language?: 'ES';
 }

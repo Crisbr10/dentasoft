@@ -36,6 +36,8 @@ export class ActiveClinic {
   readonly loaded = computed(() => this.me() !== null);
   readonly clinics = computed<readonly MyClinic[]>(() => this.me()?.clinics ?? []);
   readonly invitations = computed<readonly MyInvitation[]>(() => this.me()?.invitations ?? []);
+  /** The interface language the user chose, in every clinic; null if they follow the clinic's (M02-T10). */
+  readonly language = computed<MeResponse['language'] | null>(() => this.me()?.language ?? null);
   /** Suspended clinics are listed, so the user knows they exist, but cannot be chosen. */
   readonly selectable = computed(() => this.clinics().filter((clinic) => !clinic.suspended));
   readonly current = computed<MyClinic | null>(

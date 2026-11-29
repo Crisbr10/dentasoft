@@ -3,5 +3,5 @@
 
 export interface VisibleSection {
   access?: 'EDIT' | 'VIEW';
-  section?: 'CLINIC' | 'USERS_AND_ROLES' | 'PRACTITIONERS' | 'SECURITY_AND_AUDIT' | 'PLATFORM';
+  section?: 'CLINIC' | 'USERS_AND_ROLES' | 'PRACTITIONERS' | 'SECURITY_AND_AUDIT' | 'PREFERENCES' | 'PLATFORM';
 }

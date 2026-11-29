@@ -28,10 +28,12 @@ Leyenda: **E** = ve y edita · **V** = solo ve · — = no ve la sección.
 | Consentimientos y firma | Plantillas de consentimiento, tablets emparejadas | — | E | V (plantillas) | — | V (tablets) | — | M12-T03, M12-T07 |
 | Privacidad y RGPD | Textos legales, finalidades de consentimiento, plazo de conservación, exportación de datos | — | E | — | — | — | — | M04-T07 |
 | Seguridad y auditoría | Registro de auditoría consultable, sesiones activas de usuarios | — | E | — | — | — | — | M01-T09 |
-| Preferencias personales | Idioma, vista de agenda por defecto, profesional o gabinete por defecto; el odontólogo, también el color de su ficha en la agenda | E | E | E | E | E | E | M02-T10 |
+| Preferencias personales | Idioma, vista de agenda por defecto, profesional o gabinete por defecto; el odontólogo y el higienista, también el color de su ficha en la agenda | — (2) | E | E | E | E | E | M02-T10 |
 | Plataforma | Clínicas, proveedor de email común, app de Meta y webhook, plantillas por defecto, funciones activables por clínica | E | — | — | — | — | — | M01-T05, M02-T11, M02-T08, M07-T07 |
 
 (1) FACTURACION ve los profesionales porque los necesita en presupuestos y facturas (M11).
+
+(2) Las preferencias son de cada usuario en una clínica (tabla `user_clinic_preference`), y `PLATFORM_ADMIN` no tiene clínica. El idioma sí es del usuario (`user_account.language`), así que más adelante basta con enseñarle solo ese ajuste. Mientras solo haya español, no merece una sección (M02-T10).
 
 `PLATFORM_ADMIN` nunca ve datos clínicos ni la configuración interna de una clínica salvo que la clínica le dé acceso de soporte (fuera del MVP).
 

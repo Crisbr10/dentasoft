@@ -132,7 +132,8 @@
       "USERS_AND_ROLES": "Usuarios y roles",
       "PRACTITIONERS": "Profesionales",
       "SECURITY_AND_AUDIT": "Seguridad y auditoría",
-      "PLATFORM": "Plataforma"
+      "PLATFORM": "Plataforma",
+      "PREFERENCES": "Preferencias"
     },
     "noAccess": {
       "title": "Sin acceso",
@@ -544,6 +545,40 @@
       "hint": "Con los filtros aplicados, hasta 10.000 entradas. El fichero lleva el nombre y el identificador de cada usuario, pero no su email.",
       "running": "Preparando la exportación…",
       "done": "Exportación descargada."
+    }
+  },
+  "preferences": {
+    "title": "Preferencias",
+    "intro": "Tus preferencias se guardan en tu cuenta, así que te siguen en cualquier navegador. Solo las ves y las cambias tú.",
+    "loading": "Cargando tus preferencias…",
+    "loadError": "No se han podido cargar tus preferencias.",
+    "retry": "Reintentar",
+    "language": "Idioma",
+    "languages": {
+      "ES": "Español"
+    },
+    "onlySpanish": "De momento solo está disponible el español.",
+    "agendaView": "Vista de la agenda",
+    "agendaViewHint": "Con qué vista se abre la agenda. Si no eliges, se usa la de la clínica.",
+    "views": {
+      "DAY": "Día",
+      "WEEK": "Semana"
+    },
+    "byDefault": "Por defecto",
+    "practitioner": "Profesional por defecto",
+    "practitionerHint": "Qué agenda se abre. Si no eliges, la de tu propia ficha de profesional, si la tienes.",
+    "practitionerGone": "El profesional que elegiste ya no está activo, así que no se tiene en cuenta. Elige otro o deja el valor por defecto.",
+    "location": "Gabinete por defecto",
+    "noLocation": "Ninguno",
+    "locationGone": "El gabinete que elegiste ya no está activo, así que no se tiene en cuenta. Elige otro o deja «Ninguno».",
+    "saved": "Preferencias guardadas.",
+    "ownColor": {
+      "title": "Tu color en la agenda",
+      "loading": "Cargando tu color…",
+      "loadError": "No se ha podido cargar el color de tu ficha.",
+      "noRecord": "No tienes una ficha de profesional activa en esta clínica. La crea el administrador en Configuración › Profesionales.",
+      "color": "Color de tu ficha",
+      "saved": "Color guardado."
     }
   }
 }
