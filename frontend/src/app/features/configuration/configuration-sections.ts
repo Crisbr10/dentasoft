@@ -48,6 +48,12 @@ export const SECTIONS: readonly SectionEntry[] = [
     icon: 'lock',
   },
   {
+    id: 'PREFERENCES',
+    path: 'preferencias',
+    labelKey: 'configuration.sections.PREFERENCES',
+    icon: 'tune',
+  },
+  {
     id: 'PLATFORM',
     path: 'plataforma',
     labelKey: 'configuration.sections.PLATFORM',
