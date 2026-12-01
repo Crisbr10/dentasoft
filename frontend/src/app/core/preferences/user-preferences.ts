@@ -1,4 +1,13 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import {
+  EnvironmentProviders,
+  Injectable,
+  Injector,
+  computed,
+  effect,
+  inject,
+  provideAppInitializer,
+  signal,
+} from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
@@ -8,6 +17,7 @@ import { updatePreferences } from '../../api/fn/preferences-controller/update-pr
 import { PreferencesDetails } from '../../api/models/preferences-details';
 import { UpdatePreferencesRequest } from '../../api/models/update-preferences-request';
 import { ActiveClinic } from '../clinic/active-clinic';
+import { RuntimeConfigStore } from '../config/runtime-config';
 import { DEFAULT_LANG } from '../i18n/i18n';
 
 /** A language of the interface, as the backend names it (InterfaceLanguage). */
@@ -138,4 +148,18 @@ export class UserPreferences {
       this.transloco.setActiveLang(target);
     }
   }
+}
+
+/**
+ * Creates UserPreferences at start, so it applies the user's preferences at login and on every
+ * clinic change without any screen asking for it.
+ */
+export function provideUserPreferences(): EnvironmentProviders {
+  return provideAppInitializer(async () => {
+    const injector = inject(Injector);
+    // Angular starts every initializer in the same tick, so config.json may still be on its
+    // way. UserPreferences needs the API client, whose URL comes from it: create it only after.
+    await inject(RuntimeConfigStore).load();
+    injector.get(UserPreferences);
+  });
 }

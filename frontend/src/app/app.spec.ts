@@ -1,0 +1,101 @@
+import {
+  HttpBackend,
+  HttpErrorResponse,
+  HttpEvent,
+  HttpRequest,
+  HttpResponse,
+} from '@angular/common/http';
+import { ApplicationInitStatus } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { Observable, map, of, timer } from 'rxjs';
+
+import translations from '../assets/i18n/es.json';
+import { App } from './app';
+import { appConfig } from './app.config';
+import { BROWSER_LOCATION } from './core/auth/oidc-config';
+import { ACTIVE_CLINIC_KEY } from './core/clinic/active-clinic';
+import { RUNTIME_CONFIG_FILE } from './core/config/runtime-config';
+import { HEALTH_PATH } from './features/home/health';
+
+const APP = 'https://app.dentasoft.test';
+const API = 'https://api.dentasoft.test';
+const CLINIC_NAME = 'Clínica Prueba Norte';
+
+/** What the deployment and the API answer to a signed-in user with one clinic. */
+const ANSWERS: Readonly<Record<string, unknown>> = {
+  [RUNTIME_CONFIG_FILE]: { apiUrl: API, authUrl: 'https://auth.dentasoft.test' },
+  'assets/i18n/es.json': translations,
+  [`${API}/api/v1/me`]: {
+    clinics: [
+      {
+        clinicId: '0198a000-0000-7000-8000-000000000001',
+        name: CLINIC_NAME,
+        role: 'ADMIN_CLINICA',
+        suspended: false,
+      },
+    ],
+    invitations: [],
+  },
+  [`${API}/api/v1/clinic/preferences`]: { chosen: {}, effective: { language: 'ES' }, version: 0 },
+  [`${API}${HEALTH_PATH}`]: { status: 'UP' },
+};
+
+/**
+ * Answers every request a moment later, as a server does: nothing is ready in the tick the app
+ * initializers start in, config.json included.
+ */
+class LateAnswers implements HttpBackend {
+  handle(request: HttpRequest<unknown>): Observable<HttpEvent<unknown>> {
+    return timer(0).pipe(
+      map(() => {
+        const body = request.url.startsWith('assets/icons/')
+          ? '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+          : ANSWERS[request.url];
+        if (body === undefined) {
+          throw new HttpErrorResponse({ status: 404, url: request.url });
+        }
+        return new HttpResponse({ status: 200, url: request.url, body });
+      }),
+    );
+  }
+}
+
+// A smoke test of the whole app (#171): the configuration main.ts starts it with, not a selection
+// of its providers, so an initializer that breaks the start fails here and not only in a browser.
+describe('App', () => {
+  afterEach(() => sessionStorage.removeItem(ACTIVE_CLINIC_KEY));
+
+  it('starts with the configuration of main.ts and renders the home page', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        appConfig.providers,
+        { provide: HttpBackend, useClass: LateAnswers },
+        { provide: BROWSER_LOCATION, useValue: { origin: APP, assign: vi.fn() } },
+        {
+          provide: OidcSecurityService,
+          useValue: {
+            checkAuth: () => of({ isAuthenticated: true }),
+            isAuthenticated$: of({ isAuthenticated: true }),
+            userData: () => ({ userData: { sub: 'user-1', name: 'Ana Prueba' }, allUserData: [] }),
+            getAccessToken: () => of('token'),
+            getPayloadFromAccessToken: () => of({}),
+          },
+        },
+      ],
+    });
+
+    // Injecting anything runs the app initializers, as bootstrapApplication does.
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/');
+    await fixture.whenStable();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('app-shell')).not.toBeNull();
+    expect(page.querySelector('.shell__brand')?.textContent).toContain(translations.app.name);
+    expect(page.querySelector('.shell__clinic')?.textContent).toContain(CLINIC_NAME);
+    expect(page.querySelector('app-home h1')?.textContent).toContain(translations.home.title);
+  });
+});

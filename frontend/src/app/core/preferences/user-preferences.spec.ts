@@ -1,13 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { ApplicationInitStatus, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 
 import { ApiConfiguration } from '../../api/api-configuration';
 import { PreferencesDetails } from '../../api/models/preferences-details';
 import { ActiveClinic } from '../clinic/active-clinic';
-import { UserPreferences } from './user-preferences';
+import { RUNTIME_CONFIG_FILE, provideRuntimeConfig } from '../config/runtime-config';
+import { UserPreferences, provideUserPreferences } from './user-preferences';
 
 const API = 'https://api.dentasoft.test';
 const PREFERENCES = `${API}/api/v1/clinic/preferences`;
@@ -147,5 +148,52 @@ describe('UserPreferences', () => {
     await setting;
 
     expect(reloadMe).toHaveBeenCalled();
+  });
+});
+
+describe('provideUserPreferences', () => {
+  it('creates the preferences at start, once config.json has been read', async () => {
+    const create = vi.fn(() => ({}));
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRuntimeConfig(),
+        provideUserPreferences(),
+        { provide: UserPreferences, useFactory: create },
+      ],
+    });
+    // Injecting anything runs the app initializers, as bootstrapApplication does.
+    const status = TestBed.inject(ApplicationInitStatus);
+    // The API client behind the preferences takes its URL from config.json: not before it.
+    expect(create).not.toHaveBeenCalled();
+
+    TestBed.inject(HttpTestingController)
+      .expectOne(RUNTIME_CONFIG_FILE)
+      .flush({ apiUrl: 'https://api.dentasoft.test', authUrl: 'https://auth.dentasoft.test' });
+    await status.donePromise;
+
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start the app without config.json', async () => {
+    const create = vi.fn(() => ({}));
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRuntimeConfig(),
+        provideUserPreferences(),
+        { provide: UserPreferences, useFactory: create },
+      ],
+    });
+    const status = TestBed.inject(ApplicationInitStatus);
+
+    TestBed.inject(HttpTestingController)
+      .expectOne(RUNTIME_CONFIG_FILE)
+      .flush('missing', { status: 404, statusText: 'Not Found' });
+
+    await expect(status.donePromise).rejects.toBeDefined();
+    expect(create).not.toHaveBeenCalled();
   });
 });
