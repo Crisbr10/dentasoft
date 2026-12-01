@@ -101,7 +101,13 @@ ufw_active() { [[ "$(server ufw status 2>/dev/null | head -n 1)" == "Status: act
 ufw_rules() { server ufw show added 2>/dev/null | grep '^ufw ' || true; }
 only_the_ssh_rule() { [[ "$(ufw_rules)" == "ufw allow from $SUBNET to any port 22 proto tcp" ]]; }
 no_ufw_rules() { [[ -z "$(ufw_rules)" ]]; }
-sshd_reports() { server sshd -T 2>/dev/null | grep -Fxq "$1"; }
+# The whole output is read before searching: with pipefail, `sshd -T | grep -q` fails when grep finds the line and
+# leaves before sshd has finished writing.
+sshd_reports() {
+    local effective
+    effective=$(server sshd -T 2>/dev/null) || return 1
+    grep -Fxq "$1" <<<"$effective"
+}
 
 # Everything the script may change: /etc, its own state, groups, packages and enabled units.
 snapshot() {
