@@ -67,8 +67,9 @@ Si alguna falla, el script termina sin cambiar nada:
 
 Los cambios de `ufw` y de SSH pueden dejarte fuera. Antes de hacerlos, el script guarda el estado anterior en `/var/lib/dentasoft-endurecer` y programa un temporizador de systemd que lo restaura a los 5 minutos (`--espera-reversion <segundos>` para otro plazo).
 
-- **`--confirmar`** cancela el temporizador y deja los cambios. Solo vale desde una sesión abierta después de aplicarlos: una que ya estaba abierta, como la que los aplicó, no demuestra que un inicio de sesión nuevo funcione, y el script la rechaza. Desde la consola del servidor siempre vale.
-- **Si el paso de `ufw` o el de SSH falla** (por ejemplo, otro fichero de `sshd_config.d` fija esas opciones antes), la reversión se ejecuta en el momento, sin esperar al temporizador.
+- **`--confirmar`** cancela el temporizador y deja los cambios. Solo vale desde una sesión abierta después de aplicarlos: una que ya estaba abierta, como la que los aplicó, no demuestra que un inicio de sesión nuevo funcione, y el script la rechaza. La sesión tiene que venir de `--red-local`. Desde la consola del servidor siempre vale.
+- **Si la ejecución se corta antes de terminar los cambios de `ufw` y SSH** (por ejemplo, otro fichero de `sshd_config.d` fija esas opciones antes, o falla un comando), la reversión se ejecuta en el momento, sin esperar al temporizador.
+- Confirma desde una sesión SSH normal. Dentro de `tmux` o `screen`, el script no puede saber cuándo se abrió la conexión y la rechaza.
 - **`--revertir`** deshace los cambios de `ufw` y SSH en el momento.
 - La reversión no toca los paquetes, el grupo `docker`, `fail2ban` ni las actualizaciones: ninguno puede dejarte fuera.
 - Si el servidor se reinicia antes de confirmar, el temporizador se pierde. El script lo detecta en la siguiente ejecución y pide `--confirmar` o `--revertir`.
@@ -92,7 +93,7 @@ En este servidor los contenedores publican solo en `127.0.0.1` (`"127.0.0.1:8080
 
 ## Si te quedas fuera
 
-1. Espera 5 minutos: la reversión automática restaura `ufw` y SSH.
+1. Espera 5 minutos: la reversión automática restaura `ufw` y SSH. Si el servidor se reinició después de aplicar los cambios, no esperes: el temporizador se pierde con el reinicio, pasa al punto 2.
 2. Si sigue sin entrar, usa el teclado y la pantalla del servidor: `sudo bash /var/lib/dentasoft-endurecer/endurecer.sh --revertir`.
 3. Si ya habías confirmado, desde la consola: `sudo ufw disable` y `sudo rm /etc/ssh/sshd_config.d/00-dentasoft.conf && sudo systemctl reload ssh`.
 

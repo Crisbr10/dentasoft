@@ -6,7 +6,8 @@
 # It checks that:
 #   - the prechecks refuse a wrong --red-local, root and a session from outside the network, changing nothing;
 #   - --dry-run changes nothing;
-#   - a run that nobody confirms is rolled back by itself, and the session that applied it cannot confirm it;
+#   - a run that nobody confirms is rolled back by itself, and a session that was already open cannot confirm it;
+#   - a run that cannot finish (another sshd file wins) is rolled back at once;
 #   - a confirmed run leaves SSH with key only, ufw with the single SSH rule, fail2ban and the automatic updates;
 #   - an SSH session opened before the changes survives them;
 #   - a second run changes nothing, and rules added by hand are reported, never deleted.
@@ -248,6 +249,21 @@ check "the other port is reachable again" other_port_reachable
 check "the key still logs in" remote true
 if harden --confirmar; then fail "--confirmar after a rollback did not fail"; fi
 check "--confirmar says the changes were rolled back" output_has "the changes were rolled back at"
+
+step "A run that cannot finish is rolled back at once"
+# A file that sshd reads before the script's own keeps password logins on: the script must not reload sshd, and must
+# undo what it had already changed in ufw without waiting for the timer.
+server bash -c "echo 'PasswordAuthentication yes' >/etc/ssh/sshd_config.d/00-a.conf"
+if harden --usuario "$ADMIN" --red-local "$SUBNET"; then fail "the run did not fail with a conflicting sshd file"; fi
+check "it says why" output_has "another file or a Match block sets them"
+check "it rolls back at once" output_has "Rolled back."
+check_not "ufw is inactive again" ufw_active
+check "ufw has no rules" no_ufw_rules
+check_not "the sshd file is gone" server test -e "$DROPIN"
+check_not "no rollback is left scheduled" rollback_timer_active
+check "sshd still offers password login" password_login_offered
+check "the key still logs in" remote true
+server rm /etc/ssh/sshd_config.d/00-a.conf
 
 step "A confirmed run stays"
 check "the run succeeds" harden --usuario "$ADMIN" --red-local "$SUBNET" --espera-reversion 120

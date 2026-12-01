@@ -15,7 +15,7 @@
 # Steps 7 and 8 can lock the administrator out, so they are undone automatically after --espera-reversion seconds
 # unless a NEW session runs --confirmar. A session that was already open, such as the one that applied the changes,
 # cannot confirm them: only a login made afterwards proves that the firewall and sshd still let the administrator in.
-# If the ufw or SSH step fails, the rollback runs at once.
+# If the run stops before finishing the ufw and SSH changes, the rollback runs at once.
 #
 # Nothing here names a host, an address or a user: they are parameters (ADR 0006).
 #
@@ -275,6 +275,8 @@ prechecks() {
         [[ "$sshd_ports" == "port $SSH_PORT" ]] \
             || die "sshd does not listen on port $SSH_PORT only (${sshd_ports//$'\n'/, }): this script only supports that port."
         ok "sshd listens on port $SSH_PORT"
+    else
+        warn "sshd -T could not be read, so the port of sshd was not checked: make sure it listens on port $SSH_PORT"
     fi
 
     validate_red_local
@@ -317,8 +319,9 @@ step_packages() {
     ((${#missing[@]})) || return 0
     todo "install ${missing[*]}"
     ((DRY_RUN)) && return 0
-    apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}" >/dev/null
+    # The lock timeout waits for an automatic update that is running, instead of failing at once.
+    apt-get -o DPkg::Lock::Timeout=120 update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install -y -qq "${missing[@]}" >/dev/null
 }
 
 step_user() {
@@ -405,7 +408,7 @@ step_ufw() {
         ((DRY_RUN)) || ufw allow from "$RED_LOCAL" to any port "$SSH_PORT" proto tcp >/dev/null
     fi
     if ((!DRY_RUN)) && ! grep -Fxq "$rule" <<<"$(ufw_added_rules)"; then
-        abort_risky "ufw does not show the SSH rule after adding it: its policy was not changed and it was not enabled."
+        die "ufw does not show the SSH rule after adding it: its policy was not changed and it was not enabled."
     fi
 
     if [[ "$(ufw_policy INPUT)" == DROP ]]; then
@@ -495,11 +498,11 @@ step_sshd() {
 
     ensure_sshd_runtime_dir
     if ! error=$(sshd -t 2>&1); then
-        abort_risky "sshd -t rejects the configuration, sshd was not reloaded: $error"
+        die "sshd -t rejects the configuration, sshd was not reloaded: $error"
     fi
     if ! sshd_is_hardened; then
         { sshd_effective || true; } | indent >&2
-        abort_risky "sshd would not use the expected values (another file or a Match block sets them): sshd was not reloaded."
+        die "sshd would not use the expected values (another file or a Match block sets them): sshd was not reloaded."
     fi
     if ((file_changed)); then reload_sshd; fi
     ok "effective: no passwords, no root login, keys allowed"
@@ -538,6 +541,7 @@ arm_rollback() {
     if [[ -f "$SSHD_DROPIN" ]]; then cp -p "$SSHD_DROPIN" "$STATE_DIR/sshd-dropin.previo"; fi
     # The timer runs this copy: the rollback still works if the original file is deleted meanwhile.
     install -m 0700 "$self" "$STATE_DIR/endurecer.sh"
+    echo "$RED_LOCAL" >"$STATE_DIR/red-local"
     touch "$STATE_DIR/pendiente"
 
     systemctl stop "$ROLLBACK_UNIT.timer" "$ROLLBACK_UNIT.service" 2>/dev/null || true
@@ -550,15 +554,21 @@ arm_rollback() {
         die "the automatic rollback could not be scheduled: ufw and SSH were left as they were."
     fi
     ROLLBACK_ARMED=1
+    trap roll_back_unfinished_run EXIT
     ok "ufw and SSH will be rolled back in $ROLLBACK_WAIT s unless a new session runs --confirmar"
 }
 
-# Stops after a failed ufw or SSH step. The scheduled rollback runs now, instead of leaving half of the changes in
-# place until the timer fires.
-abort_risky() {
-    echo "ERROR: $*" >&2
-    if ((ROLLBACK_ARMED)); then do_rollback >&2; fi
-    exit 1
+# Runs when the script ends, once the rollback is scheduled. If the run stopped before finishing the ufw and SSH
+# changes, whatever stopped it (a check that failed, a command that failed, a signal), the rollback runs now: half of
+# the changes are not left in place until the timer fires.
+roll_back_unfinished_run() {
+    local status=$?
+    if [[ ! -f "$STATE_DIR/aplicado" ]] && rollback_pending; then
+        echo "ERROR: the run stopped before finishing the ufw and SSH changes." >&2
+        do_rollback >&2 || status=1
+        if ((status == 0)); then status=1; fi
+    fi
+    exit "$status"
 }
 
 do_rollback() {
@@ -567,7 +577,6 @@ do_rollback() {
         echo "Nothing to roll back."
         return 0
     fi
-    systemctl stop "$ROLLBACK_UNIT.timer" 2>/dev/null || true
     echo "Rolling ufw and SSH back to how they were before the last run."
 
     # The firewall first: it is what can cut a session that already works.
@@ -588,8 +597,11 @@ do_rollback() {
     fi
 
     if ((failed)); then
+        # Nobody can confirm a state that is half rolled back. The timer, if it has not fired yet, tries again.
+        rm -f "$STATE_DIR/aplicado"
         die "the rollback finished with errors: check ufw and sshd from the console. The saved state stays in $STATE_DIR."
     fi
+    systemctl stop "$ROLLBACK_UNIT.timer" 2>/dev/null || true
     find "$STATE_DIR" -mindepth 1 -delete
     date -u +%Y-%m-%dT%H:%M:%SZ >"$STATE_DIR/revertido"
     logger -t dentasoft-endurecer "ufw and SSH rolled back to the state before the last run" 2>/dev/null || true
@@ -597,7 +609,7 @@ do_rollback() {
 }
 
 do_confirm() {
-    local connection applied_boot applied_ticks logged_in client_ip client_port method
+    local connection applied_boot applied_ticks logged_in client_ip client_port red_local method
     if ! rollback_pending; then
         if [[ -f "$STATE_DIR/revertido" ]]; then
             die "nothing to confirm: the changes were rolled back at $(cat "$STATE_DIR/revertido"). Run the script again."
@@ -620,6 +632,11 @@ do_confirm() {
             fi
         fi
         read -r client_ip client_port _ <<<"$connection"
+        # A login from the server to itself does not go through the firewall rule.
+        red_local=$(cat "$STATE_DIR/red-local")
+        if ! is_ipv4 "$client_ip" || ! ip_in_cidr "$client_ip" "$red_local"; then
+            die "confirm from a session that comes from the local network ($red_local): this one comes from $client_ip, so it does not prove that the firewall lets you in."
+        fi
         method=$(session_login_method "${SUDO_USER:-}" "$client_ip" "$client_port")
         [[ -z "$method" || "$method" == publickey ]] \
             || die "this session logged in with $method, not with a key."
