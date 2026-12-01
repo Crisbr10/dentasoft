@@ -195,16 +195,16 @@
 
 ### M00-T14 · Sistema de diseño (DESIGN.md) aplicado al tema y a las pantallas
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M00-T05
 - **Descripción**: adoptar el sistema de diseño de `DESIGN.md` (raíz del repositorio) y la regla que lo hace obligatorio en la sección Frontend de `AGENTS.md`, y aplicarlo al tema de Angular Material y a las pantallas existentes. Estilo enterprise y sobrio: esquinas de 4 px (6 px en paneles y diálogos), sin píldoras, sin ripple ni animaciones de movimiento, densidad -1 (issue #169).
 - **Criterios de aceptación**:
-  - [ ] `DESIGN.md` y la regla de `AGENTS.md` en el repositorio; `npx @google/design.md lint DESIGN.md` sin errores y sin añadirlo como dependencia
-  - [ ] Esquinas del tema y de los botones a 4 px (`mat.button-overrides` con todos los `*-container-shape`, también chips, botones de icono y menús); paneles y diálogos a 6 px
-  - [ ] Ripple desactivado globalmente y animaciones de Material desactivadas si la versión lo permite
-  - [ ] Densidad del tema a -1
-  - [ ] Colores y radios de `frontend/src/styles/_tokens.scss` alineados con los tokens de `DESIGN.md` (sin `--ds-radius-md` de 8 px)
-  - [ ] Color terciario índigo cambiado por uno coherente con el sistema
-  - [ ] Las pantallas existentes usan las variables en lugar de colores, tamaños o radios escritos a mano
-  - [ ] Un script con test, como `no-hardcoded-urls`, falla si un `.scss` del proyecto tiene un `border-radius` mayor de 6 px, en forma de píldora (`999px`, `50vh`…) o `50%` fuera de avatares y puntos, o una `transition`/`animation` de movimiento
-  - [ ] Pantallas existentes revisadas a mano en Chrome, con capturas en el PR
+  - [x] `DESIGN.md` y la regla de `AGENTS.md` en el repositorio; `npx @google/design.md lint DESIGN.md` sin errores y sin añadirlo como dependencia
+  - [x] Esquinas del tema y de los botones a 4 px (`mat.button-overrides` con todos los `*-container-shape`, también chips, botones de icono y menús); paneles y diálogos a 6 px
+  - [x] Ripple desactivado globalmente y animaciones de Material desactivadas si la versión lo permite
+  - [x] Densidad del tema a -1
+  - [x] Colores y radios de `frontend/src/styles/_tokens.scss` alineados con los tokens de `DESIGN.md` (sin `--ds-radius-md` de 8 px)
+  - [x] Color terciario índigo cambiado por uno coherente con el sistema
+  - [x] Las pantallas existentes usan las variables en lugar de colores, tamaños o radios escritos a mano
+  - [x] Un script con test, como `no-hardcoded-urls`, falla si un `.scss` del proyecto tiene un `border-radius` mayor de 6 px, en forma de píldora (`999px`, `50vh`…) o `50%` fuera de avatares y puntos, o una `transition`/`animation` de movimiento
+  - [x] Pantallas existentes revisadas a mano en Chrome, con capturas en el PR
