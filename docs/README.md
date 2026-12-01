@@ -8,6 +8,7 @@
 | [`adr/`](adr/) | Decisiones de arquitectura (por qué se hizo cada cosa) |
 | [`operaciones/cambio-de-dominio.md`](operaciones/cambio-de-dominio.md) | Cómo cambiar el dominio sin tocar código |
 | [`operaciones/integracion-continua.md`](operaciones/integracion-continua.md) | Qué comprueba la CI, protección de `main` y mantenimiento |
+| [`operaciones/servidor-de-casa.md`](operaciones/servidor-de-casa.md) | Endurecer el servidor de casa: SSH con clave, `ufw`, `fail2ban` y actualizaciones |
 | [`../AGENTS.md`](../AGENTS.md) | Reglas del proyecto para personas y agentes de código |
 
 La guía completa de arranque (instalación, infraestructura, seguridad, plan de IA y Kubernetes) está en el documento «Guía de arranque — SaaS de gestión para clínicas dentales».
