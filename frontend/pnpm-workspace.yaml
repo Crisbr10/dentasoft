@@ -1,6 +1,12 @@
 packages:
   - '.'
 
+# cross-spawn below 7.1.0 has a critical command injection on Windows (GHSA-ghv9-86vm-4v8m), and
+# 7.1.1 completes that fix. eslint, the only package that brings it, still asks for ^7.0.6, so the
+# lockfile alone would not keep the floor. Remove it when eslint asks for 7.1.1 or later (#174).
+overrides:
+  cross-spawn: ^7.1.1
+
 allowBuilds:
   '@parcel/watcher': false
   esbuild: false
