@@ -132,6 +132,25 @@ html {
       container-shape: var(--ds-radius-none),
     )
   );
+
+  // A card's title is the «section-title» of its block (DESIGN.md «Typography»): Material's
+  // default is larger than the title of the page. A rule and not card-overrides, whose tokens take
+  // the size, the line height and the weight one by one.
+  .mat-mdc-card-title {
+    font: var(--ds-font-section-title);
+  }
+}
+
+// The label of an outlined field sits on its top border: this room keeps it clear of the hint or
+// the error of the field above.
+mat-form-field {
+  margin-block-start: var(--ds-space-2);
+}
+
+// A paginator closes the table above it (DESIGN.md «Components»): it continues its border.
+mat-paginator {
+  border: var(--ds-border-width) solid var(--mat-sys-outline-variant);
+  border-block-start: 0;
 }
 
 body {

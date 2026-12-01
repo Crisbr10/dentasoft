@@ -81,6 +81,8 @@
 // visible as row header.
 .audit-log__table-wrapper {
   overflow: auto;
+  border: var(--ds-border-width) solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
   max-inline-size: 100%;
   container-type: inline-size;
   margin-block-start: var(--ds-space-2);
@@ -94,7 +96,7 @@
   caption {
     text-align: start;
     font: var(--mat-sys-title-small);
-    padding-block-end: var(--ds-space-2);
+    padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-2);
   }
 
   th,
@@ -107,7 +109,13 @@
   }
 
   thead th {
+    background: var(--ds-color-surface-muted);
     font: var(--mat-sys-label-large);
+  }
+
+  // The wrapper's border closes the table.
+  tbody tr:last-child > * {
+    border-block-end: 0;
   }
 
   tbody th {
