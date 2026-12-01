@@ -30,6 +30,7 @@ readonly CLIENT="$RUN_ID-cliente"
 readonly ADMIN=operador
 readonly SCRIPT="/home/$ADMIN/endurecer.sh"
 readonly KEY=/root/.ssh/id_ed25519
+readonly SELF_KEY=a-si-mismo
 readonly STATE_DIR=/var/lib/dentasoft-endurecer
 readonly DROPIN=/etc/ssh/sshd_config.d/00-dentasoft.conf
 readonly OTHER_PORT=8080
@@ -174,6 +175,8 @@ server bash -c "
     chmod 0600 /home/$ADMIN/.ssh/authorized_keys
     systemd-run --quiet --unit=otro-puerto nc -lk $OTHER_PORT
 "
+# A second key, kept on the server, lets the administration user log in from the server to itself.
+server su - "$ADMIN" -c "ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/$SELF_KEY && cat ~/.ssh/$SELF_KEY.pub >>~/.ssh/authorized_keys"
 docker exec -i "$SERVER" tee "$SCRIPT" <"$HERE/endurecer.sh" >/dev/null
 echo "  server and client on $SUBNET"
 
@@ -268,6 +271,12 @@ server rm /etc/ssh/sshd_config.d/00-a.conf
 step "A confirmed run stays"
 check "the run succeeds" harden --usuario "$ADMIN" --red-local "$SUBNET" --espera-reversion 120
 check "it warns about the automatic rollback" output_has "ROLLED BACK automatically in 120 s"
+# A new login, but from the server to itself: it does not go through the firewall rule.
+OUTPUT=$(remote "ssh ${SSH_OPTIONS[*]} -i ~/.ssh/$SELF_KEY $ADMIN@127.0.0.1 \
+    'sudo bash $SCRIPT --confirmar; echo loopback_confirm=\$?'" 2>&1) || true
+check "a login from the server to itself cannot confirm" output_has "loopback_confirm=1"
+check "and it is told why" output_has "confirm from a session that comes from the local network"
+check "the rollback is still scheduled" rollback_timer_active
 check "a new session confirms" harden --confirmar
 check "it says so" output_has "Confirmed:"
 check_not "the rollback is cancelled" rollback_timer_active

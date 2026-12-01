@@ -564,7 +564,8 @@ arm_rollback() {
 roll_back_unfinished_run() {
     local status=$?
     if [[ ! -f "$STATE_DIR/aplicado" ]] && rollback_pending; then
-        echo "ERROR: the run stopped before finishing the ufw and SSH changes." >&2
+        # If the session was cut, there is nobody to write to: a failed message must not stop the rollback.
+        echo "ERROR: the run stopped before finishing the ufw and SSH changes." >&2 || true
         do_rollback >&2 || status=1
         if ((status == 0)); then status=1; fi
     fi
@@ -572,7 +573,11 @@ roll_back_unfinished_run() {
 }
 
 do_rollback() {
-    local failed=0
+    local failed=0 lock
+    # One rollback at a time: the timer may fire while a manual or an immediate rollback is still running. The second
+    # one waits here and then finds nothing left to do. The lock is released when the script ends.
+    exec {lock}>/run/dentasoft-endurecer.lock
+    flock "$lock"
     if ! rollback_pending; then
         echo "Nothing to roll back."
         return 0
@@ -633,6 +638,8 @@ do_confirm() {
         fi
         read -r client_ip client_port _ <<<"$connection"
         # A login from the server to itself does not go through the firewall rule.
+        [[ -f "$STATE_DIR/red-local" ]] \
+            || die "the pending run was made with an older version of this script: run --revertir and apply it again."
         red_local=$(cat "$STATE_DIR/red-local")
         if ! is_ipv4 "$client_ip" || ! ip_in_cidr "$client_ip" "$red_local"; then
             die "confirm from a session that comes from the local network ($red_local): this one comes from $client_ip, so it does not prove that the firewall lets you in."
