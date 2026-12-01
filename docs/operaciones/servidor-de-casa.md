@@ -57,16 +57,18 @@ Si alguna falla, el script termina sin cambiar nada:
 - Es Ubuntu 24.04.
 - Lo lanza con `sudo` el propio `<usuario>`, que no es `root`.
 - `<usuario>` tiene al menos una clave pública válida en `~/.ssh/authorized_keys`.
-- `--red-local` es una red privada y está escrita con su dirección de red.
+- sshd escucha solo en el puerto 22, que es el de la regla del cortafuegos.
+- `--red-local` es una red privada y está escrita con su dirección de red. Un solo equipo se escribe con `/32`.
 - La sesión SSH viene de dentro de `--red-local`.
-- La sesión SSH entró con clave, no con contraseña (según el journal).
+- La sesión SSH entró con clave, no con contraseña. Si el journal no lo dice, el script avisa y sigue.
 - Existe el grupo `docker`.
 
 ## Reversión automática
 
 Los cambios de `ufw` y de SSH pueden dejarte fuera. Antes de hacerlos, el script guarda el estado anterior en `/var/lib/dentasoft-endurecer` y programa un temporizador de systemd que lo restaura a los 5 minutos (`--espera-reversion <segundos>` para otro plazo).
 
-- **`--confirmar`** cancela el temporizador y deja los cambios. Solo vale desde una sesión nueva: la que aplicó los cambios no demuestra que un inicio de sesión nuevo funcione, y el script la rechaza.
+- **`--confirmar`** cancela el temporizador y deja los cambios. Solo vale desde una sesión abierta después de aplicarlos: una que ya estaba abierta, como la que los aplicó, no demuestra que un inicio de sesión nuevo funcione, y el script la rechaza. Desde la consola del servidor siempre vale.
+- **Si el paso de `ufw` o el de SSH falla** (por ejemplo, otro fichero de `sshd_config.d` fija esas opciones antes), la reversión se ejecuta en el momento, sin esperar al temporizador.
 - **`--revertir`** deshace los cambios de `ufw` y SSH en el momento.
 - La reversión no toca los paquetes, el grupo `docker`, `fail2ban` ni las actualizaciones: ninguno puede dejarte fuera.
 - Si el servidor se reinicia antes de confirmar, el temporizador se pierde. El script lo detecta en la siguiente ejecución y pide `--confirmar` o `--revertir`.

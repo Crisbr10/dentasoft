@@ -32,12 +32,16 @@ readonly KEY=/root/.ssh/id_ed25519
 readonly STATE_DIR=/var/lib/dentasoft-endurecer
 readonly DROPIN=/etc/ssh/sshd_config.d/00-dentasoft.conf
 readonly OTHER_PORT=8080
+# In the server: the test creates it once the changes are applied. In the client: what the earlier session answered.
+readonly CHANGES_APPLIED=/tmp/cambios-aplicados
+readonly EARLIER_SESSION_OUTPUT=/tmp/sesion-anterior.txt
 readonly SSH_OPTIONS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5
     -o ControlMaster=no -o ControlPath=none)
 
 PASSED=0
 OUTPUT=""
 SERVER_IP=""
+CLIENT_IP=""
 SUBNET=""
 
 cleanup() {
@@ -95,7 +99,10 @@ password_login_offered() { [[ "$(offered_logins)" == *password* ]]; }
 only_key_login_offered() { [[ "$(offered_logins)" == publickey ]]; }
 
 other_port_reachable() { client nc -z -w 3 "$SERVER_IP" "$OTHER_PORT"; }
-first_session_alive() { server pgrep -u "$ADMIN" -f 'sleep 900'; }
+earlier_session_waiting() { server pgrep -u "$ADMIN" -f "$CHANGES_APPLIED"; }
+earlier_session_output() { client cat "$EARLIER_SESSION_OUTPUT" 2>/dev/null || true; }
+# The script announces each change right before making it, so the order of its output is the order of the changes.
+ssh_rule_announced_before_enabling() { [[ "$OUTPUT" == *"change  add the rule: SSH"*"change  enable ufw"* ]]; }
 rollback_timer_active() { server systemctl is-active --quiet dentasoft-endurecer-revertir.timer; }
 ufw_active() { [[ "$(server ufw status 2>/dev/null | head -n 1)" == "Status: active" ]]; }
 ufw_rules() { server ufw show added 2>/dev/null | grep '^ufw ' || true; }
@@ -145,6 +152,7 @@ SUBNET=$(docker network inspect -f '{{(index .IPAM.Config 0).Subnet}}' "$NETWORK
 docker run -d --name "$SERVER" --network "$NETWORK" --privileged --tmpfs /run --tmpfs /run/lock "$IMAGE" >/dev/null
 docker run -d --name "$CLIENT" --network "$NETWORK" "$IMAGE" sleep infinity >/dev/null
 SERVER_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$SERVER")
+CLIENT_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$CLIENT")
 for _ in $(seq 1 30); do
     state=$(server systemctl is-system-running 2>/dev/null || true)
     if [[ "$state" == running || "$state" == degraded ]]; then break; fi
@@ -194,23 +202,37 @@ check "it says nothing was changed" output_has "Nothing was changed."
 check "nothing changed" test "$(snapshot)" = "$before"
 
 step "A run that nobody confirms is rolled back"
-docker exec -d "$CLIENT" ssh "${SSH_OPTIONS[@]}" -i "$KEY" "$ADMIN@$SERVER_IP" sleep 900
+# A session opened BEFORE the changes. It waits for them, tries to confirm and tells the client: its answer reaching
+# the client proves that the session survived the changes, and the script must have refused it.
+docker exec -d "$CLIENT" bash -c "ssh ${SSH_OPTIONS[*]} -i $KEY $ADMIN@$SERVER_IP \
+    'until [ -e $CHANGES_APPLIED ]; do sleep 1; done; sudo bash $SCRIPT --confirmar; echo earlier_confirm=\$?' \
+    >$EARLIER_SESSION_OUTPUT 2>&1"
 for _ in $(seq 1 10); do
-    if first_session_alive >/dev/null 2>&1; then break; fi
+    if earlier_session_waiting >/dev/null 2>&1; then break; fi
     sleep 1
 done
-check "a first session is open" first_session_alive
-OUTPUT=$(remote "sudo bash $SCRIPT --usuario $ADMIN --red-local $SUBNET --espera-reversion 45; echo run=\$?
+check "a session is open before the changes" earlier_session_waiting
+# The network is the client alone, as a /32: ufw writes that rule without the prefix.
+OUTPUT=$(remote "sudo bash $SCRIPT --usuario $ADMIN --red-local $CLIENT_IP/32 --espera-reversion 60; echo run=\$?
     sudo bash $SCRIPT --confirmar; echo confirm=\$?" 2>&1) || true
-check "the run succeeds" output_has "run=0"
-check "it warns about the automatic rollback" output_has "ROLLED BACK automatically in 45 s"
+check "the run succeeds, with a /32 network" output_has "run=0"
+check "it adds the SSH rule before enabling ufw" ssh_rule_announced_before_enabling
+check "it warns about the automatic rollback" output_has "ROLLED BACK automatically in 60 s"
 check "the session that applied the changes cannot confirm them" output_has "confirm=1"
+check "and it is told why" output_has "confirm from a NEW session"
+server touch "$CHANGES_APPLIED"
+for _ in $(seq 1 15); do
+    if [[ "$(earlier_session_output)" == *earlier_confirm=* ]]; then break; fi
+    sleep 1
+done
+OUTPUT=$(earlier_session_output)
+check "the session opened before the changes survived them" output_has "earlier_confirm="
+check "and it cannot confirm them either" output_has "earlier_confirm=1"
 check "and it is told why" output_has "confirm from a NEW session"
 check "a new session logs in with the key" remote true
 check "sshd offers the key only" only_key_login_offered
 check "ufw is active" ufw_active
 check_not "the other port is no longer reachable" other_port_reachable
-check "the first session is still open" first_session_alive
 check "the rollback is scheduled" rollback_timer_active
 OUTPUT=""
 for _ in $(seq 1 45); do
@@ -224,7 +246,6 @@ check_not "ufw is inactive again" ufw_active
 check "ufw has no rules" no_ufw_rules
 check "the other port is reachable again" other_port_reachable
 check "the key still logs in" remote true
-check "the first session is still open" first_session_alive
 if harden --confirmar; then fail "--confirmar after a rollback did not fail"; fi
 check "--confirmar says the changes were rolled back" output_has "the changes were rolled back at"
 
@@ -247,9 +268,10 @@ check "the only rule is SSH from the network" only_the_ssh_rule
 check_not "the other port is no longer reachable" other_port_reachable
 check "the administration user is in the group docker" server bash -c "id -nG $ADMIN | tr ' ' '\n' | grep -Fxq docker"
 check "fail2ban has the jail sshd" server fail2ban-client status sshd
+check "the jail is the one the script writes" server grep -Fxq "backend = systemd" /etc/fail2ban/jail.d/dentasoft.local
 check "automatic updates are on" server bash -c "apt-config dump | grep -Fxq 'APT::Periodic::Unattended-Upgrade \"1\";'"
+# The package turns the updates on by itself; this value only comes from the script's file.
 check "automatic reboot is off" server bash -c "apt-config dump | grep -Fxq 'Unattended-Upgrade::Automatic-Reboot \"false\";'"
-check "the first session is still open" first_session_alive
 
 step "A second run changes nothing"
 hardened=$(snapshot)
@@ -259,6 +281,7 @@ check_not "it scheduled no rollback" output_has "ROLLED BACK"
 check "nothing changed" test "$(snapshot)" = "$hardened"
 check "the dry run succeeds" harden --usuario "$ADMIN" --red-local "$SUBNET" --dry-run
 check "it has nothing to change" output_has "Dry run: 0 change(s) would be made, 0 warning(s)."
+check "nothing changed" test "$(snapshot)" = "$hardened"
 
 step "Rules added by hand are reported, never deleted"
 server ufw allow "$OTHER_PORT/tcp" >/dev/null

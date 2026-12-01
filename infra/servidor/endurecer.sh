@@ -13,8 +13,9 @@
 #      sessions stay.
 #
 # Steps 7 and 8 can lock the administrator out, so they are undone automatically after --espera-reversion seconds
-# unless a NEW session runs --confirmar. The session that applied the changes cannot confirm them: only a new login
-# proves that the firewall and sshd still let the administrator in.
+# unless a NEW session runs --confirmar. A session that was already open, such as the one that applied the changes,
+# cannot confirm them: only a login made afterwards proves that the firewall and sshd still let the administrator in.
+# If the ufw or SSH step fails, the rollback runs at once.
 #
 # Nothing here names a host, an address or a user: they are parameters (ADR 0006).
 #
@@ -57,7 +58,6 @@ enabled = true
 backend = systemd"
 # Which origins are upgraded is left to /etc/apt/apt.conf.d/50unattended-upgrades: on Ubuntu, security only.
 readonly APT_CONF_CONTENT="// ${MANAGED_HEADER#\# }
-APT::Periodic::Enable \"1\";
 APT::Periodic::Update-Package-Lists \"1\";
 APT::Periodic::Unattended-Upgrade \"1\";
 Unattended-Upgrade::Automatic-Reboot \"false\";"
@@ -156,30 +156,57 @@ validate_red_local() {
 
 # --- The SSH session that runs the script -----------------------------------------------------------------------
 
-# Prints SSH_CONNECTION ("<client ip> <client port> <server ip> <server port>"), or nothing on the console. sudo
-# removes it from the environment, so it is read from the processes above this one.
-current_ssh_connection() {
-    local pid=$$ value
-    if [[ -n "${SSH_CONNECTION:-}" ]]; then
-        echo "$SSH_CONNECTION"
-        return 0
-    fi
+parent_pid() { sed -n 's/^PPid:[[:space:]]*//p' "/proc/$1/status" 2>/dev/null; }
+
+# Prints "<pid> <SSH_CONNECTION>" for the first process of the SSH session this script runs in, or nothing on the
+# console. sudo removes SSH_CONNECTION from the environment, so it is read from the processes above this one: the
+# highest one that has it is the first process of the session.
+ssh_session() {
+    local pid=$$ value found=""
     while [[ "$pid" =~ ^[0-9]+$ ]] && ((pid > 1)); do
         value=$(tr '\0' '\n' 2>/dev/null <"/proc/$pid/environ" | sed -n 's/^SSH_CONNECTION=//p' | head -n 1) || true
-        if [[ -n "$value" ]]; then
-            echo "$value"
-            return 0
-        fi
-        pid=$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$pid/status" 2>/dev/null) || return 0
+        if [[ -n "$value" ]]; then found="$pid $value"; fi
+        pid=$(parent_pid "$pid") || break
     done
+    echo "$found"
 }
 
-# Prints how the session <user> <client ip> <client port> logged in (publickey, password…), or nothing when the
-# journal does not say.
+# Prints SSH_CONNECTION ("<client ip> <client port> <server ip> <server port>"), or nothing on the console.
+current_ssh_connection() {
+    local session
+    session=$(ssh_session)
+    echo "${session#* }"
+}
+
+# Prints the pid of the sshd process that serves this SSH connection: the parent of the session's first process.
+# It is created when the connection logs in, so its age is the age of the login.
+session_sshd_pid() {
+    local session
+    session=$(ssh_session)
+    [[ -n "$session" ]] || return 0
+    parent_pid "${session%% *}"
+}
+
+# Prints when a process started, in clock ticks since boot (field 22 of /proc/<pid>/stat).
+process_start_ticks() {
+    local stat fields
+    stat=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+    # The fields after the command name, which may contain spaces: the state is fields[0].
+    read -r -a fields <<<"${stat##*) }"
+    echo "${fields[19]}"
+}
+
+# Now, in the same unit: this must be called as $(now_ticks), whose subshell is a process that has just started.
+now_ticks() { process_start_ticks "$BASHPID"; }
+
+boot_id() { cat /proc/sys/kernel/random/boot_id; }
+
+# Prints how the session <user> <client ip> <client port> logged in (publickey, password, keyboard-interactive/pam…),
+# or nothing when the journal does not say.
 session_login_method() {
     command -v journalctl >/dev/null || return 0
     journalctl -q --no-pager -o cat -t sshd 2>/dev/null \
-        | sed -n "s/^Accepted \([a-z-]*\) for $1 from $2 port $3 ssh2.*/\1/p" | tail -n 1 || true
+        | sed -n "s/^Accepted \([^ ]*\) for $1 from $2 port $3 ssh2.*/\1/p" | tail -n 1 || true
 }
 
 # --- Checks and changes -------------------------------------------------------------------------------------------
@@ -193,7 +220,10 @@ ensure_file() {
     fi
     todo "write $path"
     indent <<<"$content"
-    ((DRY_RUN)) || install -m 0644 -o root -g root /dev/stdin "$path" <<<"$content"
+    if ((!DRY_RUN)); then
+        # Checked here: the callers test the result of this function, which turns errexit off inside it.
+        install -m 0644 -o root -g root /dev/stdin "$path" <<<"$content" || die "could not write $path."
+    fi
     return 0
 }
 
@@ -210,7 +240,7 @@ ensure_enabled_and_running() {
 rollback_pending() { [[ -f "$STATE_DIR/pendiente" ]]; }
 
 prechecks() {
-    local os home keys key_count connection client_port method
+    local os home keys key_count connection client_port server_port method sshd_dump sshd_ports
     section "Prechecks (if one fails, nothing is changed)"
 
     # shellcheck source=/dev/null
@@ -238,6 +268,15 @@ prechecks() {
         || die "$SSHD_CONFIG does not include /etc/ssh/sshd_config.d/*.conf: the drop-in file would be ignored."
     ok "$SSHD_CONFIG includes sshd_config.d"
 
+    # The firewall rule is for SSH_PORT: with sshd on another port it would close the door on new logins.
+    sshd_dump=$(sshd -T 2>/dev/null) || sshd_dump=""
+    if [[ -n "$sshd_dump" ]]; then
+        sshd_ports=$(grep '^port ' <<<"$sshd_dump" | sort -u) || true
+        [[ "$sshd_ports" == "port $SSH_PORT" ]] \
+            || die "sshd does not listen on port $SSH_PORT only (${sshd_ports//$'\n'/, }): this script only supports that port."
+        ok "sshd listens on port $SSH_PORT"
+    fi
+
     validate_red_local
     ok "--red-local $RED_LOCAL is a private network"
 
@@ -245,7 +284,9 @@ prechecks() {
     if [[ -z "$connection" ]]; then
         ok "not an SSH session (console): there is no connection to cut"
     else
-        read -r CLIENT_IP client_port _ <<<"$connection"
+        read -r CLIENT_IP client_port _ server_port <<<"$connection"
+        [[ "$server_port" == "$SSH_PORT" ]] \
+            || die "this SSH session arrived at port $server_port, and the firewall rule is for port $SSH_PORT."
         is_ipv4 "$CLIENT_IP" \
             || die "this SSH session comes from $CLIENT_IP, which is not IPv4: connect over IPv4 from the local network."
         ip_in_cidr "$CLIENT_IP" "$RED_LOCAL" \
@@ -327,7 +368,8 @@ step_fail2ban() {
     die "fail2ban does not report the jail sshd: see journalctl -u fail2ban."
 }
 
-ufw_rule() { echo "ufw allow from $RED_LOCAL to any port $SSH_PORT proto tcp"; }
+# The rule as `ufw show added` prints it: ufw writes a /32 network as the bare address.
+ufw_rule() { echo "ufw allow from ${RED_LOCAL%/32} to any port $SSH_PORT proto tcp"; }
 
 # The rules added by hand, one "ufw …" command per line, whether ufw is active or not.
 ufw_added_rules() {
@@ -363,7 +405,7 @@ step_ufw() {
         ((DRY_RUN)) || ufw allow from "$RED_LOCAL" to any port "$SSH_PORT" proto tcp >/dev/null
     fi
     if ((!DRY_RUN)) && ! grep -Fxq "$rule" <<<"$(ufw_added_rules)"; then
-        die "the SSH rule is not in ufw: the firewall was left as it was."
+        abort_risky "ufw does not show the SSH rule after adding it: its policy was not changed and it was not enabled."
     fi
 
     if [[ "$(ufw_policy INPUT)" == DROP ]]; then
@@ -453,13 +495,11 @@ step_sshd() {
 
     ensure_sshd_runtime_dir
     if ! error=$(sshd -t 2>&1); then
-        if ((file_changed)); then restore_sshd_dropin; fi
-        die "sshd -t rejects the configuration, sshd was not reloaded: $error"
+        abort_risky "sshd -t rejects the configuration, sshd was not reloaded: $error"
     fi
     if ! sshd_is_hardened; then
         { sshd_effective || true; } | indent >&2
-        if ((file_changed)); then restore_sshd_dropin; fi
-        die "sshd would not use the expected values (another file or a Match block sets them): sshd was not reloaded."
+        abort_risky "sshd would not use the expected values (another file or a Match block sets them): sshd was not reloaded."
     fi
     if ((file_changed)); then reload_sshd; fi
     ok "effective: no passwords, no root login, keys allowed"
@@ -498,7 +538,6 @@ arm_rollback() {
     if [[ -f "$SSHD_DROPIN" ]]; then cp -p "$SSHD_DROPIN" "$STATE_DIR/sshd-dropin.previo"; fi
     # The timer runs this copy: the rollback still works if the original file is deleted meanwhile.
     install -m 0700 "$self" "$STATE_DIR/endurecer.sh"
-    current_ssh_connection >"$STATE_DIR/conexion"
     touch "$STATE_DIR/pendiente"
 
     systemctl stop "$ROLLBACK_UNIT.timer" "$ROLLBACK_UNIT.service" 2>/dev/null || true
@@ -512,6 +551,14 @@ arm_rollback() {
     fi
     ROLLBACK_ARMED=1
     ok "ufw and SSH will be rolled back in $ROLLBACK_WAIT s unless a new session runs --confirmar"
+}
+
+# Stops after a failed ufw or SSH step. The scheduled rollback runs now, instead of leaving half of the changes in
+# place until the timer fires.
+abort_risky() {
+    echo "ERROR: $*" >&2
+    if ((ROLLBACK_ARMED)); then do_rollback >&2; fi
+    exit 1
 }
 
 do_rollback() {
@@ -550,7 +597,7 @@ do_rollback() {
 }
 
 do_confirm() {
-    local connection applied_from client_ip client_port method
+    local connection applied_boot applied_ticks logged_in client_ip client_port method
     if ! rollback_pending; then
         if [[ -f "$STATE_DIR/revertido" ]]; then
             die "nothing to confirm: the changes were rolled back at $(cat "$STATE_DIR/revertido"). Run the script again."
@@ -558,11 +605,20 @@ do_confirm() {
         echo "Nothing to confirm."
         return 0
     fi
+    [[ -f "$STATE_DIR/aplicado" ]] \
+        || die "the last run did not finish applying its changes: wait for the automatic rollback, or run --revertir."
     connection=$(current_ssh_connection)
-    applied_from=$(cat "$STATE_DIR/conexion")
+    # On the console there is nothing to prove. Over SSH, the connection must have logged in after the changes were
+    # applied: one that was already open, such as the one that applied them, does not prove that a new login works.
     if [[ -n "$connection" ]]; then
-        [[ "$connection" != "$applied_from" ]] \
-            || die "confirm from a NEW session: this one applied the changes, so it does not prove that a new login works."
+        read -r applied_boot applied_ticks <"$STATE_DIR/aplicado"
+        # After a reboot every SSH session is new, and the ticks of the two boots cannot be compared.
+        if [[ "$(boot_id)" == "$applied_boot" ]]; then
+            logged_in=$(process_start_ticks "$(session_sshd_pid)") || logged_in=""
+            if [[ ! "$logged_in" =~ ^[0-9]+$ ]] || ((logged_in <= applied_ticks)); then
+                die "confirm from a NEW session, opened after the changes: this one was already open, so it does not prove that a new login works."
+            fi
+        fi
         read -r client_ip client_port _ <<<"$connection"
         method=$(session_login_method "${SUDO_USER:-}" "$client_ip" "$client_port")
         [[ -z "$method" || "$method" == publickey ]] \
@@ -658,6 +714,9 @@ main() {
     fi
     step_ufw
     step_sshd
+    # From here on a new login goes through the new firewall and the new sshd configuration: --confirmar only
+    # accepts sessions that logged in after this moment.
+    if ((ROLLBACK_ARMED)); then echo "$(boot_id) $(now_ticks)" >"$STATE_DIR/aplicado"; fi
     step_exposure
 
     echo
