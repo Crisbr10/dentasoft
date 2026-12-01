@@ -44,7 +44,9 @@ import { SaveFailure } from './save-failure';
     .form-actions__buttons {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
+      gap: var(--ds-space-2);
+      // Clear of the hint or the error of the last field.
+      margin-block-start: var(--ds-space-2);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

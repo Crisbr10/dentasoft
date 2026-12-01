@@ -78,27 +78,27 @@ const DEFAULT_COLOR = '#1E88E5';
   styles: `
     :host {
       display: block;
-      margin-block-start: 32px;
+      margin-block-start: var(--ds-space-8);
     }
 
     .own-color__loading {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--ds-space-2);
     }
 
     .own-color__field {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-block-end: 16px;
+      gap: var(--ds-space-3);
+      margin-block-end: var(--ds-space-4);
 
       input {
         inline-size: 3rem;
         block-size: 2.5rem;
-        padding: 2px;
-        border: 1px solid var(--mat-sys-outline);
-        border-radius: 4px;
+        padding: calc(var(--ds-space-1) / 2);
+        border: var(--ds-border-width) solid var(--mat-sys-outline);
+        border-radius: var(--ds-radius-sm);
         background: var(--mat-sys-surface);
         // The swatch is the information: forced colours must not repaint it.
         forced-color-adjust: none;

@@ -107,7 +107,7 @@ const PERSON_NAME_MAX = 100;
     }
 
     .invite-user__roles {
-      margin: 0 0 8px;
+      margin: 0 0 var(--ds-space-2);
       padding: 0;
       border: none;
 

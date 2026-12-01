@@ -1,13 +1,13 @@
 .clinic-users__loading {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ds-space-2);
 }
 
 .clinic-users__invite {
-  margin-block-start: 32px;
-  padding-block-start: 16px;
-  border-block-start: 1px solid var(--mat-sys-outline-variant);
+  margin-block-start: var(--ds-space-8);
+  padding-block-start: var(--ds-space-4);
+  border-block-start: var(--ds-border-width) solid var(--mat-sys-outline-variant);
 }
 
 .clinic-users__notice:empty {
@@ -18,6 +18,8 @@
 // reached with the keyboard and adapts to its own width; the person stays visible as row header.
 .clinic-users__table-wrapper {
   overflow: auto;
+  border: var(--ds-border-width) solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
   max-inline-size: 100%;
   container-type: inline-size;
 }
@@ -30,26 +32,32 @@
   caption {
     text-align: start;
     font: var(--mat-sys-title-small);
-    padding-block-end: 8px;
+    padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-2);
   }
 
   th,
   td {
-    padding: 8px 12px;
+    padding: var(--ds-space-2) var(--ds-space-3);
     text-align: start;
-    border-block-end: 1px solid var(--mat-sys-outline-variant);
+    border-block-end: var(--ds-border-width) solid var(--mat-sys-outline-variant);
     white-space: nowrap;
   }
 
   thead th {
+    background: var(--ds-color-surface-muted);
     font: var(--mat-sys-label-large);
+  }
+
+  // The wrapper's border closes the table.
+  tbody tr:last-child > * {
+    border-block-end: 0;
   }
 
   tbody th {
     position: sticky;
     inset-inline-start: 0;
     background: var(--mat-sys-surface);
-    font-weight: 500;
+    font-weight: var(--ds-font-weight-medium);
   }
 }
 
@@ -57,7 +65,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--ds-space-2);
 }
 
 .clinic-users__role {
@@ -71,7 +79,7 @@
 
 // The status is always written; the colour only adds to it.
 .clinic-users__status[data-status='PENDING'] {
-  color: var(--mat-sys-tertiary);
+  color: var(--ds-color-warning);
 }
 
 .clinic-users__status[data-status='INACTIVE'] {
@@ -94,8 +102,8 @@
     }
 
     tr {
-      margin-block-end: 16px;
-      border: 1px solid var(--mat-sys-outline-variant);
+      margin-block-end: var(--ds-space-4);
+      border: var(--ds-border-width) solid var(--mat-sys-outline-variant);
     }
 
     th,
@@ -110,7 +118,7 @@
     // The column headers are hidden: each cell says what it is.
     td[data-label]::before {
       content: attr(data-label) ': ';
-      font-weight: 500;
+      font-weight: var(--ds-font-weight-medium);
     }
   }
 }

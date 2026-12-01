@@ -19,7 +19,7 @@
 }
 
 .selector__current {
-  font-weight: 600;
+  font-weight: var(--ds-font-weight-semibold);
 }
 
 .selector__error {

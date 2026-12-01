@@ -246,7 +246,7 @@ function eligible(user: ClinicUserDetails): boolean {
     .practitioner-form__license {
       display: flex;
       flex-direction: column;
-      margin: 0 0 8px;
+      margin: 0 0 var(--ds-space-2);
       padding: 0;
       border: none;
 
@@ -257,7 +257,7 @@ function eligible(user: ClinicUserDetails): boolean {
     }
 
     .practitioner-form__hint {
-      margin-block: 0 8px;
+      margin-block: 0 var(--ds-space-2);
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-small);
     }
@@ -271,15 +271,15 @@ function eligible(user: ClinicUserDetails): boolean {
     .practitioner-form__color {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-block-end: 16px;
+      gap: var(--ds-space-3);
+      margin-block-end: var(--ds-space-4);
 
       input {
         inline-size: 3rem;
         block-size: 2.5rem;
-        padding: 2px;
-        border: 1px solid var(--mat-sys-outline);
-        border-radius: 4px;
+        padding: calc(var(--ds-space-1) / 2);
+        border: var(--ds-border-width) solid var(--mat-sys-outline);
+        border-radius: var(--ds-radius-sm);
         background: var(--mat-sys-surface);
         // The swatch is the information: forced colours must not repaint it.
         forced-color-adjust: none;
@@ -293,7 +293,7 @@ function eligible(user: ClinicUserDetails): boolean {
     .practitioner-form__cancel {
       display: flex;
       justify-content: flex-end;
-      margin-block-start: 8px;
+      margin-block-start: var(--ds-space-2);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
