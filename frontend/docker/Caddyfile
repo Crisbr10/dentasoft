@@ -1,0 +1,58 @@
+# Static server of the frontend image (see ../Dockerfile). Plain HTTP on 8080: TLS belongs to the
+# reverse proxy in front of it, and so does Strict-Transport-Security.
+#
+# The three {$DENTASOFT_...} values are set by docker-entrypoint.sh, which has already checked
+# them: Caddy replaces them when it loads this file.
+#
+# The headers and the fallback to index.html mirror vercel.json. scripts/container-headers.test.mjs
+# fails when one of the two changes without the other.
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {$DENTASOFT_CSP_CONNECT_SRC}; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+	}
+
+	# For the container's health check.
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# The runtime configuration the app loads at startup, from the container's variables.
+	handle /config.json {
+		header Content-Type "application/json"
+		header Cache-Control "no-cache"
+		respond `{"apiUrl":"{$DENTASOFT_CONFIG_API_URL}","authUrl":"{$DENTASOFT_CONFIG_AUTH_URL}"}` 200
+	}
+
+	# Files with a content hash in their name never change.
+	@immutable path_regexp ^/(?:(?:main|chunk|polyfills|styles)-[^/]+\.(?:js|css)|media/.+)$
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+	# A missing file with one of these extensions is a 404, never index.html.
+	@asset path_regexp \.(?:js|mjs|css|map|json|ico|png|jpe?g|gif|avif|svg|webp|woff2?|ttf|otf|eot|txt)$
+	handle @asset {
+		file_server
+	}
+
+	# Any other path is a route of the app: index.html, always revalidated.
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
