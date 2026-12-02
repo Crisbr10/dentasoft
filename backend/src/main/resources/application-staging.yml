@@ -1,0 +1,7 @@
+# Test environment (M03). Never active alone: the test environment runs production's configuration plus this file,
+#   SPRING_PROFILES_ACTIVE=prod,staging
+# so only what differs from production goes here. Today nothing does: the test environment is as strict as
+# production, and its addresses, credentials and limits come from environment variables (infra/compose.staging.yml).
+#
+# This file must never turn on the OpenAPI document or Swagger UI, and never turn off the OTP of the invitations:
+# StagingProfileTests and InvitationOtpConfigurationTests keep both. Never add `local` next to these profiles.
