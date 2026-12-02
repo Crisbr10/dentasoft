@@ -27,8 +27,9 @@ RUN --network=none pnpm exec ng build \
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 # Unprivileged user with a fixed UID, no home directory and no login shell. The binary loses
-# the capability to bind low ports: it listens on 8080, and with that capability it would not
-# even start in a container that drops them all.
+# the file capability to bind low ports: it listens on 8080 and needs none. (The binary also
+# starts with it in a container that drops every capability, because it is permitted only, not
+# effective: the proxy of infra/compose.staging.yml runs the stock image that way.)
 RUN setcap -r /usr/bin/caddy \
     && addgroup -S -g 10001 dentasoft \
     && adduser -S -D -H -u 10001 -G dentasoft -h /nonexistent -s /sbin/nologin dentasoft

@@ -59,7 +59,9 @@ services:
       retries: 6
       start_period: 10s
     # Root inside the container, but with no capability at all: it listens on 8443 and only
-    # writes to its volume.
+    # writes to its volume. The image's binary has a file capability to bind low ports, permitted
+    # only (not effective), so the kernel still runs it with none: staging/probar.sh starts this
+    # image with these same limits.
     read_only: true
     cap_drop: [ALL]
     security_opt:

@@ -10,6 +10,7 @@
 #   - generar-env.sh writes the file with mode 600 and random secrets, never shows a value, changes nothing on a
 #     second run, only adds what is missing, and refuses root, a path Git does not ignore, plain http, a public
 #     address and a file other users can read;
+#   - the image of the proxy starts read-only, with no capabilities, and answers its health endpoint;
 #   - the Compose configuration publishes only the proxy (and Keycloak's console on 127.0.0.1), never port 9000,
 #     gives every service a memory limit and a restart policy, pins every image, keeps PostgreSQL, Redis and
 #     SeaweedFS on internal networks, and runs the backend with `prod,staging` behind the proxy's fixed address;
@@ -106,10 +107,33 @@ COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/loc
 EOF
     pass "image built"
 
+    # The rest of the test only reads the configuration of the proxy. This starts its image for real, with the
+    # limits compose.staging.yml gives it and the Caddyfile of the environment, and asks its health endpoint. The
+    # stock binary carries a file capability (cap_net_bind_service, permitted only): it must still start with none.
+    step "The proxy starts with the limits of the Compose file"
+    docker run -d --name "$RUN_ID-proxy" --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+        --memory 64m --tmpfs /config:size=1m --tmpfs /data:size=8m \
+        -e DENTASOFT_URLS_APP=https://app.dentasoft.test -e DENTASOFT_URLS_API=https://api.dentasoft.test \
+        -e DENTASOFT_URLS_AUTH=https://auth.dentasoft.test \
+        -v "$REPO/infra/staging/Caddyfile:/etc/caddy/Caddyfile:ro" \
+        "$(sed -n 's/^CADDY_IMAGE=//p' "$HERE/imagenes.env")" >/dev/null
+    for _ in $(seq 1 30); do
+        ! docker exec "$RUN_ID-proxy" wget -q -O /dev/null http://127.0.0.1:8081/healthz 2>/dev/null || break
+        [[ "$(docker inspect --format '{{.State.Running}}' "$RUN_ID-proxy")" == true ]] || break
+        sleep 1
+    done
+    docker exec "$RUN_ID-proxy" wget -q -O /dev/null http://127.0.0.1:8081/healthz 2>/dev/null || {
+        OUTPUT=$(docker logs "$RUN_ID-proxy" 2>&1 | tail -n 20)
+        fail "the proxy does not start, or does not answer its health endpoint"
+    }
+    pass "read-only, with no capabilities and no new privileges, it starts and answers its health endpoint"
+    docker rm -f "$RUN_ID-proxy" >/dev/null
+
     # Host network: the scripts look at the addresses and ports of the machine that runs Docker.
     docker run --rm --name "$RUN_ID" --network host \
         -v /var/run/docker.sock:/var/run/docker.sock -v "$REPO:/repo:ro" \
-        -e "RUN_ID=$RUN_ID" -e "CI=${CI:-}" "$IMAGE" bash /repo/infra/staging/probar.sh --dentro
+        -e "RUN_ID=$RUN_ID" -e "CI=${CI:-}" -e "OUTER_PASSED=$PASSED" "$IMAGE" \
+        bash /repo/infra/staging/probar.sh --dentro
     exit 0
 fi
 
@@ -124,6 +148,7 @@ readonly GENERAR_ARGS=(--url-app https://app.dentasoft.test --url-api https://ap
 # the refusals that need root. Then the rest of the test as that administrator.
 # ---------------------------------------------------------------------------------------------------------------
 if [[ "${1:-}" == --dentro ]]; then
+    PASSED=${OUTER_PASSED:-0}
     step "Setup"
     SOCKET_GROUP=$(stat -c %g /var/run/docker.sock)
     useradd --create-home --shell /bin/bash "$ADMIN"
@@ -346,6 +371,9 @@ has "Keycloak mounts the realm and no test users" \
 has "Redis has a password" '.services.redis.environment.DENTASOFT_REDIS_PASSWORD | length > 0'
 has "the proxy, the frontend and the backend are read-only and have no capabilities" \
     '[.services.proxy, .services.frontend, .services.app] | all(.read_only == true and .cap_drop == ["ALL"])'
+# The limits the proxy is started with at the top of this test.
+has "the proxy cannot gain privileges, and its memory limit is the one it is tested with" \
+    '.services.proxy.security_opt == ["no-new-privileges:true"] and (.services.proxy.deploy.resources.limits.memory | tonumber) == 67108864'
 
 step "desplegar.sh --dry-run"
 # Another port than the default for Keycloak's console: a developer's machine may have a local stack on that one.
