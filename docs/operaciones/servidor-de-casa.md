@@ -76,7 +76,7 @@ Los cambios de `ufw` y de SSH pueden dejarte fuera. Antes de hacerlos, el script
 
 ## Comprobar los criterios de M03-T01
 
-Después de confirmar, el script en `--dry-run` debe terminar con `0 change(s) would be made, 0 warning(s)`. Además:
+Después de confirmar, el script en `--dry-run` debe terminar con `0 change(s) would be made, 0 warning(s)`. Si queda un aviso, es el de «Exposure»: un contenedor publicado en todas las interfaces (ver «Docker se salta `ufw`»). Además:
 
 - [ ] No se trabaja como `root`: `sudo sshd -T | grep permitrootlogin` responde `permitrootlogin no`.
 - [ ] Sin contraseñas: `sudo sshd -T | grep passwordauthentication` responde `passwordauthentication no`.
@@ -90,6 +90,16 @@ Después de confirmar, el script en `--dry-run` debe terminar con `0 change(s) w
 Docker publica los puertos de los contenedores con sus propias reglas, que van antes que las de `ufw`. Un contenedor con `ports: "8080:8080"` queda abierto a toda la red aunque `ufw` lo deniegue.
 
 En este servidor los contenedores publican solo en `127.0.0.1` (`"127.0.0.1:8080:8080"`), y el acceso desde fuera llega por Cloudflare Tunnel (M03-T03). El script avisa en el apartado «Exposure» si encuentra un contenedor publicado en todas las interfaces.
+
+## Tailscale también se salta `ufw`
+
+Si el servidor tiene Tailscale, su cadena `ts-input` va antes que las reglas de `ufw` y acepta todo lo que entra por la interfaz `tailscale0`. El puerto 22, y cualquier otro que escuche en todas las interfaces, queda accesible desde los equipos de la tailnet que permitan sus ACL, aunque `ufw` solo lo abra a la red local.
+
+En este servidor es una excepción aceptada (M03-T01): Tailscale se usa para llegar a otros servicios y se queda. SSH sigue pidiendo clave, sin contraseñas ni `root`.
+
+- Comprobarlo: `sudo iptables -S ts-input` muestra `-A ts-input -i tailscale0 -j ACCEPT`.
+- Limitar qué equipos llegan al puerto 22: en las ACL de la tailnet.
+- Cerrar todo lo entrante por Tailscale: `sudo tailscale set --shields-up=true`. Corta también el acceso a los demás servicios.
 
 ## Si te quedas fuera
 
