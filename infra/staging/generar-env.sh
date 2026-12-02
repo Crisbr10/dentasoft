@@ -208,6 +208,9 @@ check --smtp-host "$SMTP_HOST" "$HOST_PATTERN" "a hostname"
 check --smtp-puerto "$SMTP_PORT" '^[0-9]{1,5}$' "a port number"
 check --smtp-usuario "$SMTP_USER" '^[A-Za-z0-9._@+-]+$' "made of letters, digits and . _ @ + -"
 check --smtp-cifrado "$SMTP_ENCRYPTION" '^(ssl|starttls|ninguno)$' "ssl, starttls or ninguno"
+# Without a user there is no authentication: the password would be dropped without a word.
+[[ "$SMTP_PASSWORD_STDIN" -eq 0 || -n "$SMTP_USER" ]] ||
+    die "--smtp-clave-stdin needs --smtp-usuario: without a user, the SMTP password would not be used."
 if [[ -n "$BIND_ADDRESS" ]]; then
     [[ "$BIND_ADDRESS" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ && "$BIND_ADDRESS" =~ $PRIVATE_PATTERN ]] ||
         die "--direccion-red-local must be a private IPv4 address (10.x, 172.16-31.x or 192.168.x): the proxy is" \

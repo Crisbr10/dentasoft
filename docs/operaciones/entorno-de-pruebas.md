@@ -139,7 +139,7 @@ Sin `--backend` o `--frontend`, `desplegar.sh` mantiene la imagen que ya está e
 Antes de arrancar, y lo único que hace con `--dry-run`:
 
 - No se ejecuta como `root`; Docker y Compose responden.
-- `.env.staging` existe, tiene modo `600`, Git no lo sigue y no le falta ninguna variable.
+- `.env.staging` existe, tiene modo `600`, Git no lo sigue, no le falta ninguna variable y no fija ninguna variable `COMPOSE_`.
 - Las imágenes están fijadas por commit o digest.
 - La dirección del proxy es privada y es de este servidor; nunca `0.0.0.0`.
 - Los puertos 443 y el de la consola están libres. **Si los ocupa un contenedor que no es del entorno, lo nombra y se detiene**: pararlo es decisión tuya (`docker stop <nombre>`). El script nunca para ni borra un contenedor que no ha creado.

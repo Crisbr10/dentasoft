@@ -23,6 +23,8 @@
 set -euo pipefail
 # The output of docker, ss and ip is parsed: it must not be translated.
 export LC_ALL=C LANG=C
+# Settings of Compose left in the shell must not change which project or which services this script acts on.
+unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_PROFILES COMPOSE_ENV_FILES
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 readonly HERE
@@ -90,9 +92,11 @@ value() {
     sed -n -e "s/^$1=//p" "$ENV_FILE" | tail -n 1
 }
 
+# The project and the files are fixed here: -p and -f win over COMPOSE_PROJECT_NAME and COMPOSE_FILE, wherever they
+# come from, so this script can never act on the containers or the volumes of another project.
 compose() {
     DENTASOFT_BACKEND_IMAGE=$BACKEND DENTASOFT_FRONTEND_IMAGE=$FRONTEND \
-        docker compose --project-directory "$INFRA" --env-file "$IMAGES_FILE" --env-file "$ENV_FILE" \
+        docker compose -p "$PROJECT" --project-directory "$INFRA" --env-file "$IMAGES_FILE" --env-file "$ENV_FILE" \
         -f "$INFRA/compose.yml" -f "$INFRA/compose.staging.yml" "$@"
 }
 
@@ -211,6 +215,11 @@ if [[ ${#MISSING[@]} -eq 0 ]]; then
 else
     problem "not set in $(basename "$ENV_FILE"): ${MISSING[*]}. Run generar-env.sh again: it adds what is missing."
 fi
+# Compose reads its own settings from the env file too. They are never needed there, and COMPOSE_PROFILES would
+# start services this environment does not have.
+if grep -q -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_' "$ENV_FILE"; then
+    problem "$(basename "$ENV_FILE") sets a COMPOSE_ variable. Remove it: this script fixes the project and its files."
+fi
 if [[ "$(value DENTASOFT_KC_SMTP_AUTH)" == true && -z "$(value DENTASOFT_KC_SMTP_PASSWORD)" ]]; then
     problem "SMTP asks for authentication but DENTASOFT_KC_SMTP_PASSWORD is empty."
 fi
@@ -265,11 +274,12 @@ else
     check_port 127.0.0.1 "$ADMIN_PORT" keycloak
 fi
 # Informative: the proxy does not use port 80, but a container holding it is published to the whole network.
-while read -r line; do
-    [[ -n "$line" ]] || continue
-    note "port 80 is published by the container '${line%% *}', which is not part of this environment. The proxy" \
+# One line per container, even when it holds the port over IPv4 and IPv6.
+while read -r name; do
+    [[ -n "$name" ]] || continue
+    note "port 80 is published by the container '$name', which is not part of this environment. The proxy" \
         "does not need it; stop that container yourself if you no longer use it."
-done < <(holders 80)
+done < <(holders 80 | cut -d ' ' -f 1 | sort -u)
 # The subnet of the proxy's network must be free, unless it is this environment's own network.
 OVERLAP=""
 while read -r network; do
@@ -319,8 +329,13 @@ section "Compose"
 if [[ "$PROBLEMS" -gt 0 ]]; then
     note "skipped: fix the problems above first."
 elif ! CONFIG=$(compose config 2>&1); then
-    # The error of Compose names the variable or the line, never a value of the file.
-    problem "docker compose does not accept the configuration: $(printf '%s\n' "$CONFIG" | tail -n 1)"
+    # The error of Compose is never shown: when a line of the env file is malformed (an unclosed quote, a `${`),
+    # it quotes the value of that line, which may be a secret. Only the line number is taken from it.
+    WHERE=$(printf '%s\n' "$CONFIG" | grep -o -E 'line [0-9]+' | head -n 1 || true)
+    problem "docker compose does not accept the configuration${WHERE:+ ($(basename "$ENV_FILE"), $WHERE)}. Its" \
+        "message is not shown here, because it can quote a secret. A value with quotes, spaces, \$ or # is the" \
+        "usual cause. To read the message, run in your own terminal, from infra/: docker compose --env-file" \
+        "staging/imagenes.env --env-file $(basename "$ENV_FILE") -f compose.yml -f compose.staging.yml config --quiet"
     CONFIG=""
 else
     ok "docker compose accepts the configuration"

@@ -207,6 +207,8 @@ generar --fichero "$WORK/infra/secretos.txt"
 expect_refused "a path Git does not ignore" "is not ignored by Git"
 generar --smtp-usuario resend </dev/null
 expect_refused "an SMTP user with no way to ask for the password" "--smtp-clave-stdin"
+generar --smtp-clave-stdin <<<"clave-smtp-de-prueba-no-es-real"
+expect_refused "an SMTP password with no user to go with it" "needs --smtp-usuario"
 generar --smtp-usuario resend --smtp-clave-stdin <<<"con espacio"
 expect_refused "an SMTP password an env file cannot hold" "cannot hold as is"
 [[ -z "$(find "$WORK/infra" -maxdepth 1 \( -name '.env*' -o -name 'secretos*' \))" ]] ||
@@ -380,6 +382,24 @@ sed -i '/^DENTASOFT_RATE_LIMIT_KEY=/d' "$ENV_FILE"
 desplegar --dry-run
 expect_refused "a missing variable" "not set in .env.staging: DENTASOFT_RATE_LIMIT_KEY"
 cp -p "$ENV_FILE.copia" "$ENV_FILE"
+# Compose quotes the value of a line it cannot read: its message must never reach the output.
+REDIS_SECRET=$(value DENTASOFT_REDIS_PASSWORD)
+sed -i 's/^DENTASOFT_REDIS_PASSWORD=/DENTASOFT_REDIS_PASSWORD="/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "a line of the file Compose cannot read" "does not accept the configuration"
+[[ "$OUTPUT" != *"$REDIS_SECRET"* ]] || fail "the output shows the value of the line Compose could not read"
+pass "the message of Compose, which quotes that value, is not shown"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+echo "COMPOSE_PROJECT_NAME=otro-proyecto" >>"$ENV_FILE"
+desplegar --dry-run
+expect_refused "a setting of Compose in the file" "sets a COMPOSE_ variable"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+run env COMPOSE_PROJECT_NAME=otro-proyecto COMPOSE_PROFILES=antivirus \
+    bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED_WEB" --dry-run
+expect_ok "settings of Compose left in the shell do not stop it"
+expect_output "the project is still the environment's" "project $PROJECT:"
+[[ "$OUTPUT" != *clamav* ]] || fail "a profile left in the shell added a service to the environment"
+pass "a profile left in the shell adds no service"
 sed -i 's/^STAGING_KEYCLOAK_ADMIN_PORT=.*/STAGING_KEYCLOAK_ADMIN_PORT=9000/' "$ENV_FILE"
 desplegar --dry-run
 expect_refused "port 9000 for Keycloak's console" "cannot be 9000"
