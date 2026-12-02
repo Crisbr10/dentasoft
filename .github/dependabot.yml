@@ -62,5 +62,18 @@ updates:
       prefix: build
       include: scope
 
-# Not covered: the service images of infra/ come from variables in infra/.env.example, and the
+  # Base image digests of frontend/Dockerfile (pinned by tag and digest, never `latest`).
+  - package-ecosystem: docker
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+
+# Not covered: the service images of infra/ come from variables in infra/.env.example and
+# infra/staging/imagenes.env, and the
 # tool images of the workflows are referenced with `docker run`. Both are updated by hand.

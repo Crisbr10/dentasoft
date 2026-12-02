@@ -40,6 +40,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       scripts: ${{ steps.filter.outputs.scripts }}
       server: ${{ steps.filter.outputs.server }}
+      staging: ${{ steps.filter.outputs.staging }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +60,12 @@ jobs:
               - '.github/workflows/ci.yml'
             server:
               - 'infra/servidor/**'
+              - '.github/workflows/ci.yml'
+            staging:
+              - 'infra/staging/**'
+              - 'infra/compose.yml'
+              - 'infra/compose.staging.yml'
+              - 'infra/.env.example'
               - '.github/workflows/ci.yml'
 
   secrets:
@@ -183,10 +190,42 @@ jobs:
       - name: Test in disposable containers
         run: bash infra/servidor/probar-endurecer.sh
 
+  # The test environment of the home server (infra/compose.staging.yml and infra/staging/). The
+  # test runs its scripts for real in a disposable Ubuntu 24.04 container and reads the Compose
+  # configuration: published ports, networks, memory limits and pinned images. It never starts
+  # the environment: desplegar.sh only runs with --dry-run.
+  staging:
+    name: staging
+    needs: changes
+    if: needs.changes.outputs.staging == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ShellCheck
+        run: shellcheck infra/staging/*.sh
+      # The test environment runs the same versions as local. Its file also pins the digest, so
+      # only the image and the tag are compared. An image only one of the files has is skipped.
+      - name: Same image versions as local
+        run: |
+          status=0
+          while IFS='=' read -r name staging; do
+            local=$(sed -n "s/^$name=//p" infra/.env.example)
+            if [ -n "$local" ] && [ "${staging%@*}" != "${local%@*}" ]; then
+              echo "::error::$name is ${staging%@*} in infra/staging/imagenes.env and ${local%@*} in infra/.env.example"
+              status=1
+            fi
+          done < <(grep -E '^[A-Z_]+_IMAGE=' infra/staging/imagenes.env)
+          exit "$status"
+      - name: Test in a disposable container
+        run: bash infra/staging/probar.sh
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, secrets, backend, frontend, scripts, server, image]
+    needs: [changes, secrets, backend, frontend, scripts, server, staging, image, frontend-image]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -270,6 +309,78 @@ jobs:
             sleep $((attempt * 20))
           done
           scan=(image --skip-db-update --skip-java-db-update --ignorefile /.trivyignore --scanners vuln)
+          trivy "${scan[@]}" --severity HIGH,CRITICAL --no-progress "$IMAGE"
+          trivy "${scan[@]}" --severity CRITICAL --exit-code 1 --quiet "$IMAGE"
+      - name: Push to GHCR
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          docker logout ghcr.io
+
+  # Runs when the frontend changed, with the same rules as `image`: pull requests build, test
+  # and scan the image, and only a push to main publishes it, tagged with the commit hash.
+  # The image names no domain: it reads its URLs when the container starts (ADR 0006).
+  frontend-image:
+    name: frontend-image
+    needs: [changes, frontend]
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ShellCheck
+        run: shellcheck frontend/docker/*.sh
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dentasoft-frontend:${GITHUB_SHA}" >> "$GITHUB_ENV"
+      # Same cache as the backend image, in a scope of its own: the pnpm dependencies have a
+      # layer that only changes with the lockfile.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: false
+        with:
+          context: frontend
+          load: true
+          push: false
+          provenance: false
+          sbom: false
+          tags: ${{ env.IMAGE }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=frontend-image
+          cache-to: type=gha,scope=frontend-image,mode=max,ignore-error=true
+      # Runs the container as the test environment does (read-only, no capabilities) and asks
+      # it over HTTP: config.json, headers, routes, and the URLs it must refuse.
+      - name: Test the image
+        run: bash frontend/docker/probar-imagen.sh "$IMAGE"
+      # Same policy as the backend image. Temporary exceptions go in frontend/.trivyignore.
+      - name: Scan the image with Trivy
+        run: |
+          trivy() {
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock               -v trivy-cache:/root/.cache/trivy               -v "$GITHUB_WORKSPACE/frontend/.trivyignore:/.trivyignore:ro"               "$TRIVY_IMAGE" "$@"
+          }
+          for attempt in 1 2 3; do
+            if trivy image --download-db-only --no-progress; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep $((attempt * 20))
+          done
+          scan=(image --skip-db-update --ignorefile /.trivyignore --scanners vuln)
           trivy "${scan[@]}" --severity HIGH,CRITICAL --no-progress "$IMAGE"
           trivy "${scan[@]}" --severity CRITICAL --exit-code 1 --quiet "$IMAGE"
       - name: Push to GHCR
