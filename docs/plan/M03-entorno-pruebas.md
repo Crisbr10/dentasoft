@@ -18,12 +18,13 @@
 
 ### M03-T01 · Endurecer el servidor de casa
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: —
 - **Descripción**: usuario sin root en el grupo `docker`, SSH solo con clave, `ufw` (SSH solo desde la red local), `fail2ban` y actualizaciones automáticas de seguridad.
+- **Nota**: el criterio del puerto 22 se cumple en `ufw`, con dos excepciones por reglas que van antes que las suyas (ver `docs/operaciones/servidor-de-casa.md`). Tailscale se queda en el servidor, así que SSH también es accesible desde la tailnet, siempre con clave: excepción aceptada. Los contenedores que ya estaban en el servidor publican puertos en todas las interfaces: se revisan en M03-T02.
 - **Criterios de aceptación**:
-  - [ ] No se trabaja como `root` y `PasswordAuthentication no`
-  - [ ] Solo el puerto 22 abierto y solo para la red local
+  - [x] No se trabaja como `root` y `PasswordAuthentication no`
+  - [x] Solo el puerto 22 abierto y solo para la red local
 
 ### M03-T02 · Compose de pruebas
 

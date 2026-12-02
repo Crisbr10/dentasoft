@@ -39,6 +39,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       scripts: ${{ steps.filter.outputs.scripts }}
+      server: ${{ steps.filter.outputs.server }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,6 +56,9 @@ jobs:
               - '.github/workflows/ci.yml'
             scripts:
               - 'scripts/**'
+              - '.github/workflows/ci.yml'
+            server:
+              - 'infra/servidor/**'
               - '.github/workflows/ci.yml'
 
   secrets:
@@ -161,10 +165,28 @@ jobs:
           if ($result.TotalCount -eq 0) { throw 'No Pester tests were found in scripts/.' }
           if ($result.FailedCount -gt 0) { throw "$($result.FailedCount) Pester test(s) failed." }
 
+  # The hardening script of the home server (infra/servidor/). ShellCheck ships with the runner
+  # image. The test runs the script for real in two disposable Ubuntu 24.04 containers, one of
+  # them privileged because systemd and ufw need it; nothing on the runner itself is changed.
+  server:
+    name: server
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ShellCheck
+        run: shellcheck infra/servidor/*.sh
+      - name: Test in disposable containers
+        run: bash infra/servidor/probar-endurecer.sh
+
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, secrets, backend, frontend, scripts, image]
+    needs: [changes, secrets, backend, frontend, scripts, server, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
