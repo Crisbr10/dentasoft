@@ -89,7 +89,7 @@ Después de confirmar, el script en `--dry-run` debe terminar con `0 change(s) w
 
 Docker publica los puertos de los contenedores con sus propias reglas, que van antes que las de `ufw`. Un contenedor con `ports: "8080:8080"` queda abierto a toda la red aunque `ufw` lo deniegue.
 
-En este servidor los contenedores publican solo en `127.0.0.1` (`"127.0.0.1:8080:8080"`), y el acceso desde fuera llega por Cloudflare Tunnel (M03-T03). El script avisa en el apartado «Exposure» si encuentra un contenedor publicado en todas las interfaces.
+En este servidor los contenedores publican solo en `127.0.0.1` (`"127.0.0.1:8080:8080"`), y el acceso desde fuera llega por Cloudflare Tunnel (M03-T03). La única excepción es el proxy del [entorno de pruebas](entorno-de-pruebas.md), que publica el 443 en la dirección de la red de casa (M03-T02). El script avisa en el apartado «Exposure» si encuentra un contenedor publicado en todas las interfaces.
 
 ## Tailscale también se salta `ufw`
 

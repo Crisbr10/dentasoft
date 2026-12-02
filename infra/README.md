@@ -6,6 +6,7 @@ Servicios de apoyo de Dentasoft para desarrollo, con Docker Compose.
 | --- | --- |
 | `compose.yml` | Servicios comunes a todos los entornos. No se usa solo. |
 | `compose.local.yml` | Desarrollo local: puertos en `127.0.0.1`, Keycloak en `start-dev` y Mailpit. |
+| `compose.staging.yml` y `staging/` | Entorno de pruebas del servidor de casa: ver [entorno-de-pruebas.md](../docs/operaciones/entorno-de-pruebas.md). |
 | `.env.example` | Versiones fijadas de las imágenes y contraseñas de ejemplo (falsas). |
 | `postgres/init/01-init.sh` | Crea bases, roles y la extensión `vector` (solo en el primer arranque). |
 | `postgres/init/02-platform-role.sh` | Crea el rol de plataforma `dentasoft_platform` (primer arranque; se puede repetir a mano). |
@@ -166,7 +167,7 @@ Sin token válido, la respuesta es un 401 con `ProblemDetail` y `WWW-Authenticat
   2. Recrea Keycloak para que la reciba: `docker compose -f compose.yml -f compose.local.yml up -d keycloak`. No borra volúmenes y no reimporta el realm.
 
   Se puede ejecutar más de una vez.
-- **En pruebas y producción** no se borra el realm: los cambios se aplican en la consola de administración (o con `kcadm.sh`) y también en el JSON, para que un entorno nuevo nazca igual. Ver la nota de M03-T02 y [cambio de dominio](../docs/operaciones/cambio-de-dominio.md).
+- **En pruebas y producción** no se borra el realm: los cambios se aplican en la consola de administración (o con `kcadm.sh`) y también en el JSON, para que un entorno nuevo nazca igual. Ver [entorno de pruebas](../docs/operaciones/entorno-de-pruebas.md#realm) y [cambio de dominio](../docs/operaciones/cambio-de-dominio.md).
 
 ### Usuarios de prueba (solo local)
 

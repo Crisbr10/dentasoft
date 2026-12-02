@@ -1,0 +1,413 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016  # the jq filters below are literal: their $variables are jq's, not the shell's
+#
+# Tests the scripts and the Compose file of the test environment (M03-T02) for real, in a disposable Ubuntu 24.04
+# container that talks to the Docker daemon of the machine. It never starts the environment: desplegar.sh only runs
+# with --dry-run, so no container, network or volume of the environment is created. What the test itself creates
+# (the container, one container that holds port 443 and one network) is removed at the end.
+#
+# It checks that:
+#   - generar-env.sh writes the file with mode 600 and random secrets, never shows a value, changes nothing on a
+#     second run, only adds what is missing, and refuses root, a path Git does not ignore, plain http, a public
+#     address and a file other users can read;
+#   - the Compose configuration publishes only the proxy (and Keycloak's console on 127.0.0.1), never port 9000,
+#     gives every service a memory limit and a restart policy, pins every image, keeps PostgreSQL, Redis and
+#     SeaweedFS on internal networks, and runs the backend with `prod,staging` behind the proxy's fixed address;
+#   - desplegar.sh --dry-run accepts a correct setup without creating anything or showing a secret, and reports a
+#     file with the wrong mode, an image that is not pinned, an address that is not the server's, a missing
+#     variable, a subnet in use and a container of another project holding port 443, which it never stops.
+#
+# It needs Docker and Internet access (apt, and the image that holds the port).
+#
+# Usage, from the repository root:
+#   bash infra/staging/probar.sh
+set -euo pipefail
+# Git Bash on Windows would turn the container paths of docker commands into Windows paths.
+export MSYS_NO_PATHCONV=1
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+readonly HERE
+readonly IMAGE=dentasoft-staging-prueba
+readonly ADMIN=operador
+readonly WORK=/home/$ADMIN/dentasoft
+readonly PROJECT=dentasoft-staging
+readonly PINNED_APP=registry.dentasoft.test/dentasoft/dentasoft-backend:0123456789abcdef0123456789abcdef01234567
+readonly PINNED_WEB=registry.dentasoft.test/dentasoft/dentasoft-frontend:89abcdef0123456789abcdef0123456789abcdef
+
+PASSED=0
+SKIPPED=0
+OUTPUT=""
+CODE=0
+
+step() { printf '\n--- %s\n' "$*"; }
+pass() {
+    PASSED=$((PASSED + 1))
+    echo "  pass  $*"
+}
+skip() {
+    SKIPPED=$((SKIPPED + 1))
+    echo "  SKIP  $*"
+}
+fail() {
+    echo "  FAIL  $*" >&2
+    if [[ -n "$OUTPUT" ]]; then
+        echo "  last output of the script:" >&2
+        printf '%s\n' "$OUTPUT" | sed 's/^/    | /' >&2
+    fi
+    exit 1
+}
+# run <command…>: keeps the output (both streams) in OUTPUT and the exit status in CODE.
+run() {
+    CODE=0
+    OUTPUT=$("$@" 2>&1) || CODE=$?
+}
+expect_ok() {
+    [[ "$CODE" -eq 0 ]] || fail "$1: exit status $CODE"
+    pass "$1"
+}
+# expect_refused <what> <text the output must contain>
+expect_refused() {
+    [[ "$CODE" -ne 0 ]] || fail "$1: the script accepted it"
+    [[ "$OUTPUT" == *"$2"* ]] || fail "$1: the output does not say '$2'"
+    pass "refused: $1"
+}
+expect_output() {
+    [[ "$OUTPUT" == *"$2"* ]] || fail "$1: the output does not say '$2'"
+    pass "$1"
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Outside: builds the test image and runs this same script inside it.
+# ---------------------------------------------------------------------------------------------------------------
+if [[ "${1:-}" != --dentro && "${1:-}" != --dentro-usuario ]]; then
+    RUN_ID="staging-prueba-$$"
+    readonly RUN_ID
+    # A Windows path for Docker Desktop when the test runs from Git Bash.
+    REPO=$(cd "$HERE/../.." && { pwd -W 2>/dev/null || pwd; })
+    # shellcheck disable=SC2329  # invoked by the trap
+    cleanup() {
+        docker ps -aq --filter "name=$RUN_ID" | xargs -r docker rm -f >/dev/null 2>&1 || true
+        docker network rm "$RUN_ID-red" >/dev/null 2>&1 || true
+    }
+    trap cleanup EXIT
+
+    step "Test image"
+    # Ubuntu 24.04 as on the server (GNU tools, mawk), by tag: the image is only used by this test. The Docker client
+    # and the Compose plugin come from Docker's own image.
+    docker build -q -t "$IMAGE" - >/dev/null <<'EOF'
+FROM docker:28-cli AS docker
+FROM ubuntu:24.04
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        openssl git jq iproute2 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+EOF
+    pass "image built"
+
+    # Host network: the scripts look at the addresses and ports of the machine that runs Docker.
+    docker run --rm --name "$RUN_ID" --network host \
+        -v /var/run/docker.sock:/var/run/docker.sock -v "$REPO:/repo:ro" \
+        -e "RUN_ID=$RUN_ID" -e "CI=${CI:-}" "$IMAGE" bash /repo/infra/staging/probar.sh --dentro
+    exit 0
+fi
+
+readonly GENERAR="$WORK/infra/staging/generar-env.sh"
+readonly DESPLEGAR="$WORK/infra/staging/desplegar.sh"
+readonly ENV_FILE="$WORK/infra/.env.staging"
+readonly GENERAR_ARGS=(--url-app https://app.dentasoft.test --url-api https://api.dentasoft.test
+    --url-auth https://auth.dentasoft.test --remitente no-reply@dentasoft.test --smtp-host smtp.dentasoft.test)
+
+# ---------------------------------------------------------------------------------------------------------------
+# Inside, as root: a copy of infra/ with real permissions, an unprivileged administrator that can use Docker, and
+# the refusals that need root. Then the rest of the test as that administrator.
+# ---------------------------------------------------------------------------------------------------------------
+if [[ "${1:-}" == --dentro ]]; then
+    step "Setup"
+    SOCKET_GROUP=$(stat -c %g /var/run/docker.sock)
+    useradd --create-home --shell /bin/bash "$ADMIN"
+    # The administrator of the server is in the group docker: here, in whichever group owns the socket.
+    if [[ "$SOCKET_GROUP" -eq 0 ]]; then
+        usermod -aG root "$ADMIN"
+    else
+        groupadd --gid "$SOCKET_GROUP" docker-del-anfitrion 2>/dev/null || true
+        usermod -aG "$SOCKET_GROUP" "$ADMIN"
+    fi
+    # Only what the environment uses: never a .env file of the machine that runs the test.
+    mkdir -p "$WORK/infra"
+    cp -r /repo/infra/compose.yml /repo/infra/compose.staging.yml /repo/infra/staging /repo/infra/postgres \
+        /repo/infra/keycloak "$WORK/infra/"
+    cp /repo/.gitignore "$WORK/.gitignore"
+    cp /repo/infra/staging/probar.sh /usr/local/bin/probar-staging.sh
+    chown -R "$ADMIN:" "/home/$ADMIN"
+    runuser -u "$ADMIN" -- git -C "$WORK" init -q
+    pass "copy of infra/ owned by the administrator"
+
+    step "Root is refused"
+    run bash "$GENERAR" "${GENERAR_ARGS[@]}" --direccion-red-local 192.168.50.10
+    expect_refused "generar-env.sh as root" "without sudo"
+    [[ ! -e "$ENV_FILE" ]] || fail "generar-env.sh as root wrote the file"
+    run bash "$DESPLEGAR" --dry-run
+    expect_refused "desplegar.sh as root" "without sudo"
+
+    runuser -u "$ADMIN" -- env "RUN_ID=$RUN_ID" "CI=${CI:-}" "ROOT_PASSED=$PASSED" \
+        bash /usr/local/bin/probar-staging.sh --dentro-usuario
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------------------------------------------
+# Inside, as the administrator.
+# ---------------------------------------------------------------------------------------------------------------
+PASSED=${ROOT_PASSED:-0}
+docker info >/dev/null 2>&1 || fail "the administrator of the test cannot reach the Docker daemon"
+
+# An address of this machine in a private network, as the server's is in the home network.
+BIND=$(ip -4 -o addr show | awk '{print $4}' | cut -d/ -f1 |
+    grep -E '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | head -n 1)
+[[ -n "$BIND" ]] || fail "this machine has no private IPv4 address to test with"
+
+# value <variable>: its value in the generated file.
+value() { sed -n -e "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
+generar() { run bash "$GENERAR" "${GENERAR_ARGS[@]}" --direccion-red-local "$BIND" "$@"; }
+desplegar() { run bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED_WEB" "$@"; }
+readonly SECRET_NAMES=(POSTGRES_PASSWORD DENTASOFT_DB_OWNER_PASSWORD DENTASOFT_DB_APP_PASSWORD
+    DENTASOFT_DB_PLATFORM_PASSWORD KEYCLOAK_DB_PASSWORD KC_BOOTSTRAP_ADMIN_PASSWORD
+    DENTASOFT_KC_BACKEND_CLIENT_SECRET DENTASOFT_REDIS_PASSWORD DENTASOFT_RATE_LIMIT_KEY DENTASOFT_S3_ACCESS_KEY
+    DENTASOFT_S3_SECRET_KEY DENTASOFT_KC_SMTP_PASSWORD)
+# no_secret_in_output <what>: the last output shows no value of a secret of the file.
+no_secret_in_output() {
+    local name secret
+    for name in "${SECRET_NAMES[@]}"; do
+        secret=$(value "$name")
+        [[ -z "$secret" || "$OUTPUT" != *"$secret"* ]] || fail "$1: the output shows the value of $name"
+    done
+    pass "$1"
+}
+environment_objects() {
+    {
+        docker ps -aq --filter "label=com.docker.compose.project=$PROJECT"
+        docker network ls -q --filter "label=com.docker.compose.project=$PROJECT"
+        docker volume ls -q --filter "label=com.docker.compose.project=$PROJECT"
+    } | wc -l
+}
+
+step "generar-env.sh refuses what it must, writing nothing"
+run bash "$GENERAR" --url-app https://app.dentasoft.test
+expect_refused "a missing option" "--url-api is required"
+generar --url-api http://api.dentasoft.test
+expect_refused "plain http" "--url-api must be an https URL"
+generar --url-auth https://app.dentasoft.test
+expect_refused "two URLs with the same hostname" "three different hostnames"
+run bash "$GENERAR" "${GENERAR_ARGS[@]}" --direccion-red-local 203.0.113.10
+expect_refused "a public address for the proxy" "must be a private IPv4 address"
+run bash "$GENERAR" "${GENERAR_ARGS[@]}" --direccion-red-local 0.0.0.0
+expect_refused "every interface for the proxy" "must be a private IPv4 address"
+generar --fichero "$WORK/infra/secretos.txt"
+expect_refused "a path Git does not ignore" "is not ignored by Git"
+generar --smtp-usuario resend </dev/null
+expect_refused "an SMTP user with no way to ask for the password" "--smtp-clave-stdin"
+generar --smtp-usuario resend --smtp-clave-stdin <<<"con espacio"
+expect_refused "an SMTP password an env file cannot hold" "cannot hold as is"
+[[ -z "$(find "$WORK/infra" -maxdepth 1 \( -name '.env*' -o -name 'secretos*' \))" ]] ||
+    fail "a refused run left a file"
+pass "none of the refused runs left a file"
+
+step "generar-env.sh --dry-run"
+generar --dry-run
+expect_ok "--dry-run ends without error"
+expect_output "--dry-run names the variables it would add" "would add  POSTGRES_PASSWORD"
+expect_output "--dry-run says it wrote nothing" "nothing was written"
+[[ ! -e "$ENV_FILE" ]] || fail "--dry-run wrote the file"
+pass "--dry-run wrote nothing"
+
+step "generar-env.sh writes the file"
+generar --smtp-usuario resend --smtp-clave-stdin <<<"clave-smtp-de-prueba-no-es-real"
+expect_ok "the file is written"
+[[ "$(stat -c %a "$ENV_FILE")" == 600 ]] || fail "the file has mode $(stat -c %a "$ENV_FILE"), not 600"
+pass "the file has mode 600"
+[[ -z "$(find "$WORK/infra" -maxdepth 1 -name '.env.staging.*')" ]] || fail "a temporary file was left"
+pass "no temporary file is left next to it"
+no_secret_in_output "the output shows no secret, not even the SMTP password it was given"
+[[ "$(value DENTASOFT_KC_SMTP_PASSWORD)" == clave-smtp-de-prueba-no-es-real ]] || fail "the SMTP password was not stored"
+[[ "$(value DENTASOFT_KC_SMTP_AUTH)" == true && "$(value DENTASOFT_KC_SMTP_SSL)" == true &&
+    "$(value DENTASOFT_KC_SMTP_PORT)" == 465 ]] || fail "the SMTP settings are not ssl on 465 with authentication"
+pass "SMTP: the password from standard input, ssl on 465 by default"
+SEEN=""
+for name in "${SECRET_NAMES[@]}"; do
+    [[ "$name" != DENTASOFT_KC_SMTP_PASSWORD ]] || continue
+    secret=$(value "$name")
+    [[ "$secret" =~ ^[0-9a-f]{20,64}$ ]] || fail "$name is not a random hexadecimal value"
+    [[ "$SEEN" != *"$secret"* ]] || fail "$name repeats the value of another secret"
+    SEEN+="$secret "
+done
+pass "the ${#SECRET_NAMES[@]} secrets are set, random and all different"
+[[ "$(value STAGING_BIND_ADDRESS)" == "$BIND" ]] || fail "the address of the proxy was not stored"
+pass "the address of the proxy is the one given"
+git -C "$WORK" status --porcelain --untracked-files=all | grep -q -F '.env.staging' &&
+    fail "Git sees the file as something to commit"
+pass "Git ignores the file"
+
+step "generar-env.sh is idempotent"
+BEFORE=$(sha256sum "$ENV_FILE")
+generar
+expect_ok "a second run ends without error"
+expect_output "a second run adds nothing" "Nothing to add"
+[[ "$(sha256sum "$ENV_FILE")" == "$BEFORE" ]] || fail "a second run changed the file"
+pass "a second run does not change the file"
+run bash "$GENERAR"
+expect_ok "with the file complete, no option is needed"
+generar --url-app https://otra.dentasoft.test
+expect_ok "an option that differs from the file is not an error"
+expect_output "it warns that the stored value is kept" "is not changed"
+[[ "$(sha256sum "$ENV_FILE")" == "$BEFORE" ]] || fail "an option changed a value already in the file"
+pass "a value already in the file is never changed"
+OLD_REDIS=$(value DENTASOFT_REDIS_PASSWORD)
+OLD_DB=$(value DENTASOFT_DB_APP_PASSWORD)
+sed -i '/^DENTASOFT_REDIS_PASSWORD=/d' "$ENV_FILE"
+run bash "$GENERAR"
+expect_ok "a missing variable is added"
+expect_output "only the missing variable is added" "1 variable(s) added"
+[[ -n "$(value DENTASOFT_REDIS_PASSWORD)" && "$(value DENTASOFT_REDIS_PASSWORD)" != "$OLD_REDIS" ]] ||
+    fail "the missing secret was not generated again"
+[[ "$(value DENTASOFT_DB_APP_PASSWORD)" == "$OLD_DB" ]] || fail "adding a variable changed another one"
+[[ "$(stat -c %a "$ENV_FILE")" == 600 ]] || fail "the file lost mode 600"
+pass "the other variables and the mode stay as they were"
+chmod 644 "$ENV_FILE"
+run bash "$GENERAR"
+expect_refused "a file other users can read" "not 600"
+chmod 600 "$ENV_FILE"
+
+step "Compose configuration"
+compose_config() {
+    DENTASOFT_BACKEND_IMAGE=$PINNED_APP DENTASOFT_FRONTEND_IMAGE=$PINNED_WEB \
+        docker compose --project-directory "$WORK/infra" --env-file "$WORK/infra/staging/imagenes.env" \
+        --env-file "$ENV_FILE" -f "$WORK/infra/compose.yml" -f "$WORK/infra/compose.staging.yml" \
+        config --format json
+}
+# Never printed: it holds every secret of the file.
+CONFIG=$(compose_config) || fail "docker compose does not accept the configuration"
+pass "docker compose accepts compose.yml with compose.staging.yml"
+# has <what> <jq filter that must be true>
+has() {
+    [[ "$(printf '%s' "$CONFIG" | jq -r --arg bind "$BIND" "$2")" == true ]] || fail "$1"
+    pass "$1"
+}
+has "the project is dentasoft-staging, apart from a local stack" '.name == "dentasoft-staging"'
+has "the services are the eight of the environment, without Mailpit or ClamAV" \
+    '(.services | keys | sort) == ["app","frontend","keycloak","postgres","proxy","redis","seaweedfs","seaweedfs-init"]'
+has "only the proxy and Keycloak publish a port" \
+    '[.services | to_entries[] | select(.value.ports != null) | .key] | sort == ["keycloak","proxy"]'
+has "the proxy publishes 443 on the address of the home network and nothing else" \
+    '.services.proxy.ports | length == 1 and .[0].host_ip == $bind and .[0].published == "443"'
+has "Keycloak publishes only on 127.0.0.1" \
+    '.services.keycloak.ports | length == 1 and .[0].host_ip == "127.0.0.1"'
+has "no service publishes port 9000" \
+    '[.services[].ports[]?.published] | index("9000") == null'
+has "every service has a memory limit" \
+    '[.services[] | .deploy.resources.limits.memory // "" | tonumber? // 0] | all(. > 0)'
+has "every service restarts by itself" \
+    '[.services[].restart] | all(. == "unless-stopped" or . == "on-failure:3")'
+has "every image is pinned by a digest or by a commit, never latest" \
+    '[.services[].image] | all(test("@sha256:[0-9a-f]{64}$") or test(":[0-9a-f]{40}$"))'
+has "the networks data and storage have no route out" \
+    '.networks.data.internal == true and .networks.storage.internal == true and (.networks.edge.internal // false) == false'
+has "PostgreSQL and Redis are only on the network data" \
+    '(.services.postgres.networks | keys) == ["data"] and (.services.redis.networks | keys) == ["data"]'
+has "SeaweedFS and its setup are only on the network storage" \
+    '(.services.seaweedfs.networks | keys) == ["storage"] and (.services["seaweedfs-init"].networks | keys) == ["storage"]'
+has "only the backend reaches SeaweedFS" \
+    '[.services | to_entries[] | select(.value.networks | has("storage")) | .key] | sort == ["app","seaweedfs","seaweedfs-init"]'
+has "Keycloak is on edge and data, the frontend and the proxy only on edge" \
+    '(.services.keycloak.networks | keys) == ["data","edge"] and (.services.frontend.networks | keys) == ["edge"] and (.services.proxy.networks | keys) == ["edge"]'
+has "the backend runs with the profiles prod,staging, never local" \
+    '.services.app.environment.SPRING_PROFILES_ACTIVE == "prod,staging"'
+has "the proxy has a fixed address, the only one the backend and Keycloak trust" \
+    '.services.proxy.networks.edge.ipv4_address as $proxy | $proxy != null and .services.app.environment.DENTASOFT_TRUSTED_PROXIES == $proxy and .services.keycloak.environment.KC_PROXY_TRUSTED_ADDRESSES == $proxy'
+# Docker hands out the first free address of the range: a service that starts before the proxy would take the
+# proxy's address if the range held it.
+has "the addresses Docker hands out on edge never include the proxy's" \
+    'def number: split(".") | map(tonumber) | .[0] * 16777216 + .[1] * 65536 + .[2] * 256 + .[3];
+     (.networks.edge.ipam.config[0].ip_range | split("/")) as $range
+     | ($range[0] | number) as $first
+     | pow(2; 32 - ($range[1] | tonumber)) as $size
+     | (.services.proxy.networks.edge.ipv4_address | number) as $proxy
+     | $proxy < $first or $proxy >= $first + $size'
+has "Keycloak runs in production mode and imports the realm" \
+    '.services.keycloak.command == ["start","--import-realm"]'
+has "Keycloak's hostname is the public URL and its console's the loopback port" \
+    '.services.keycloak.environment.KC_HOSTNAME == "https://auth.dentasoft.test" and (.services.keycloak.environment.KC_HOSTNAME_ADMIN | test("^http://127\\.0\\.0\\.1:[0-9]+$"))'
+has "Keycloak's heap is set as a share of its memory limit" \
+    '.services.keycloak.environment.JAVA_OPTS_KC_HEAP | test("MaxRAMPercentage")'
+has "Keycloak mounts the realm and no test users" \
+    '[.services.keycloak.volumes[].source] | length == 1 and (.[0] | endswith("realm-dentasoft.json"))'
+has "Redis has a password" '.services.redis.environment.DENTASOFT_REDIS_PASSWORD | length > 0'
+has "the proxy, the frontend and the backend are read-only and have no capabilities" \
+    '[.services.proxy, .services.frontend, .services.app] | all(.read_only == true and .cap_drop == ["ALL"])'
+
+step "desplegar.sh --dry-run"
+# Another port than the default for Keycloak's console: a developer's machine may have a local stack on that one.
+echo "STAGING_KEYCLOAK_ADMIN_PORT=18180" >>"$ENV_FILE"
+OBJECTS_BEFORE=$(environment_objects)
+desplegar --dry-run
+expect_ok "a correct setup passes the prechecks"
+expect_output "it reports no problem" "Dry run: 0 problem(s)"
+expect_output "it says nothing was started" "Nothing was started or changed"
+no_secret_in_output "the output shows no secret"
+[[ "$(environment_objects)" == "$OBJECTS_BEFORE" ]] || fail "--dry-run created a container, a network or a volume"
+pass "--dry-run created no container, network or volume"
+
+step "desplegar.sh reports what is wrong, starting nothing"
+run bash "$DESPLEGAR" --dry-run
+expect_refused "no images and nothing running to take them from" "no backend image"
+run bash "$DESPLEGAR" --backend registry.dentasoft.test/dentasoft/dentasoft-backend:latest --frontend "$PINNED_WEB" --dry-run
+expect_refused "the backend image as latest" "must be pinned"
+run bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend registry.dentasoft.test/dentasoft/dentasoft-frontend --dry-run
+expect_refused "the frontend image without a tag" "must be pinned"
+chmod 640 "$ENV_FILE"
+desplegar --dry-run
+expect_refused "a file other users can read" "not 600"
+chmod 600 "$ENV_FILE"
+cp -p "$ENV_FILE" "$ENV_FILE.copia"
+sed -i 's/^STAGING_BIND_ADDRESS=.*/STAGING_BIND_ADDRESS=10.255.255.254/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "an address that is not this machine's" "is not an address of this server"
+sed -i 's/^STAGING_BIND_ADDRESS=.*/STAGING_BIND_ADDRESS=0.0.0.0/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "every interface for the proxy" "never 0.0.0.0"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+sed -i '/^DENTASOFT_RATE_LIMIT_KEY=/d' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "a missing variable" "not set in .env.staging: DENTASOFT_RATE_LIMIT_KEY"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+sed -i 's/^STAGING_KEYCLOAK_ADMIN_PORT=.*/STAGING_KEYCLOAK_ADMIN_PORT=9000/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "port 9000 for Keycloak's console" "cannot be 9000"
+mv -f "$ENV_FILE.copia" "$ENV_FILE"
+
+docker network create --subnet 172.31.250.0/24 "$RUN_ID-red" >/dev/null
+desplegar --dry-run
+expect_refused "the proxy's subnet used by another network" "already uses 172.31.250.0/24"
+docker network rm "$RUN_ID-red" >/dev/null
+
+step "A container of another project holds port 443"
+HOLDER="$RUN_ID-ocupa-443"
+CADDY=$(sed -n 's/^CADDY_IMAGE=//p' "$WORK/infra/staging/imagenes.env")
+if docker run -d --name "$HOLDER" -p 443:80 "$CADDY" >/dev/null 2>&1; then
+    desplegar --dry-run
+    expect_refused "port 443 held by another container" "port 443 is held by the container '$HOLDER'"
+    expect_output "it tells the administrator how to stop it" "docker stop $HOLDER"
+    [[ "$(docker inspect --format '{{.State.Running}}' "$HOLDER")" == true ]] ||
+        fail "desplegar.sh stopped a container that is not part of the environment"
+    pass "the container is still running: the script never stops it"
+    docker rm -f "$HOLDER" >/dev/null
+elif [[ -n "${CI:-}" ]]; then
+    fail "could not start a container on port 443 to test with"
+else
+    docker rm -f "$HOLDER" >/dev/null 2>&1 || true
+    skip "port 443 of this machine is not free, so a container cannot hold it for the test (the CI runs it)"
+fi
+[[ "$(environment_objects)" == "$OBJECTS_BEFORE" ]] || fail "a refused run created a container, a network or a volume"
+pass "no run created a container, a network or a volume of the environment"
+
+printf '\n%d checks passed, %d skipped.\n' "$PASSED" "$SKIPPED"

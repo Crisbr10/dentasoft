@@ -1,0 +1,215 @@
+# Test environment on the home server (M03-T02). Home network only: nothing here is reachable
+# from the Internet. Documentation: docs/operaciones/entorno-de-pruebas.md.
+#
+# Start it with staging/desplegar.sh, which checks the server first and passes the images:
+#   bash staging/desplegar.sh --backend <image> --frontend <image> --dry-run
+# What it runs is:
+#   docker compose --env-file staging/imagenes.env --env-file .env.staging \
+#     -f compose.yml -f compose.staging.yml up -d --wait
+#
+# Docker publishes ports with its own firewall rules, ahead of ufw's (docs/operaciones/
+# servidor-de-casa.md). So the only port published outside the server is the proxy's, on the
+# address of the home network, and the rest of the services publish nothing or only on 127.0.0.1.
+# staging/probar.sh fails if a service publishes anything else, lacks a memory limit or a restart
+# policy, or uses an image that is not pinned.
+#
+# Values come from .env.staging (staging/generar-env.sh writes it; never in Git) and
+# staging/imagenes.env. `${VAR:?}` stops Compose if one is missing.
+
+# Its own project, so it never shares containers or volumes with a local `dentasoft` stack.
+name: dentasoft-staging
+
+services:
+  # The only way in: TLS with Caddy's own authority, then the frontend, the API or Keycloak
+  # by hostname (staging/Caddyfile).
+  proxy:
+    image: ${CADDY_IMAGE:?set CADDY_IMAGE in staging/imagenes.env}
+    environment:
+      DENTASOFT_URLS_APP: ${DENTASOFT_URLS_APP:?set DENTASOFT_URLS_APP in .env.staging}
+      DENTASOFT_URLS_API: ${DENTASOFT_URLS_API:?set DENTASOFT_URLS_API in .env.staging}
+      DENTASOFT_URLS_AUTH: ${DENTASOFT_URLS_AUTH:?set DENTASOFT_URLS_AUTH in .env.staging}
+      # Short while the certificate authority is Caddy's own (see staging/Caddyfile).
+      DENTASOFT_HSTS_MAX_AGE: ${DENTASOFT_HSTS_MAX_AGE:-300}
+    volumes:
+      - ./staging/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Caddy's certificate authority and the certificates it issues. Deleting this volume
+      # creates a new authority: every device would have to import its root certificate again.
+      - caddy-data:/data
+    tmpfs:
+      - /config:size=1m
+    ports:
+      # The address of the server in the home network, never 0.0.0.0: Tailscale and any other
+      # interface stay out. desplegar.sh checks it is a private address of this server.
+      - "${STAGING_BIND_ADDRESS:?set STAGING_BIND_ADDRESS in .env.staging}:443:8443"
+    networks:
+      edge:
+        # Fixed: the backend and Keycloak only believe the forwarding headers of this address.
+        ipv4_address: ${STAGING_PROXY_ADDRESS:-172.31.250.2}
+    depends_on:
+      frontend:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    # Root inside the container, but with no capability at all: it listens on 8443 and only
+    # writes to its volume.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+    restart: unless-stopped
+
+  # The frontend image published to GHCR. It reads its URLs when it starts (ADR 0006).
+  frontend:
+    image: ${DENTASOFT_FRONTEND_IMAGE:?pass --frontend to staging/desplegar.sh}
+    environment:
+      DENTASOFT_URLS_API: ${DENTASOFT_URLS_API:?set DENTASOFT_URLS_API in .env.staging}
+      DENTASOFT_URLS_AUTH: ${DENTASOFT_URLS_AUTH:?set DENTASOFT_URLS_AUTH in .env.staging}
+    networks: [edge]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+    restart: unless-stopped
+
+  # The backend image published to GHCR (M00-T07), with production's profile plus `staging`.
+  # Never `local`: it turns the API documentation on and the OTP of the invitations off.
+  app:
+    image: ${DENTASOFT_BACKEND_IMAGE:?pass --backend to staging/desplegar.sh}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,staging
+      # Graceful shutdown timeout: keep it below stop_grace_period.
+      SHUTDOWN_TIMEOUT: 30s
+      DENTASOFT_URLS_APP: ${DENTASOFT_URLS_APP:?set DENTASOFT_URLS_APP in .env.staging}
+      DENTASOFT_URLS_API: ${DENTASOFT_URLS_API:?set DENTASOFT_URLS_API in .env.staging}
+      DENTASOFT_URLS_AUTH: ${DENTASOFT_URLS_AUTH:?set DENTASOFT_URLS_AUTH in .env.staging}
+      # Forwarding headers are only read from the proxy (ClientIpResolver).
+      DENTASOFT_TRUSTED_PROXIES: ${STAGING_PROXY_ADDRESS:-172.31.250.2}
+      DENTASOFT_RATE_LIMIT_KEY: ${DENTASOFT_RATE_LIMIT_KEY:?set DENTASOFT_RATE_LIMIT_KEY in .env.staging}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dentasoft
+      SPRING_DATASOURCE_USERNAME: dentasoft_app
+      SPRING_DATASOURCE_PASSWORD: ${DENTASOFT_DB_APP_PASSWORD:?set DENTASOFT_DB_APP_PASSWORD in .env.staging}
+      SPRING_FLYWAY_USER: dentasoft_owner
+      SPRING_FLYWAY_PASSWORD: ${DENTASOFT_DB_OWNER_PASSWORD:?set DENTASOFT_DB_OWNER_PASSWORD in .env.staging}
+      DENTASOFT_PLATFORM_DATASOURCE_USERNAME: dentasoft_platform
+      DENTASOFT_PLATFORM_DATASOURCE_PASSWORD: ${DENTASOFT_DB_PLATFORM_PASSWORD:?set DENTASOFT_DB_PLATFORM_PASSWORD in .env.staging}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${DENTASOFT_REDIS_PASSWORD:?set DENTASOFT_REDIS_PASSWORD in .env.staging}
+      # Prepared for M05, like in compose.local.yml: nothing reads them yet.
+      DENTASOFT_S3_ENDPOINT: http://seaweedfs:8333
+      DENTASOFT_S3_REGION: ${DENTASOFT_S3_REGION:?set DENTASOFT_S3_REGION in .env.staging}
+      DENTASOFT_S3_BUCKET: ${DENTASOFT_S3_BUCKET:?set DENTASOFT_S3_BUCKET in .env.staging}
+      DENTASOFT_S3_ACCESS_KEY: ${DENTASOFT_S3_ACCESS_KEY:?set DENTASOFT_S3_ACCESS_KEY in .env.staging}
+      DENTASOFT_S3_SECRET_KEY: ${DENTASOFT_S3_SECRET_KEY:?set DENTASOFT_S3_SECRET_KEY in .env.staging}
+      # Tokens carry the public URL (DENTASOFT_URLS_AUTH) as issuer, but the backend reaches
+      # Keycloak inside Docker, without leaving through the proxy.
+      DENTASOFT_AUTH_JWK_SET_URI: http://keycloak:8080/realms/dentasoft/protocol/openid-connect/certs
+      DENTASOFT_KEYCLOAK_ADMIN_BASE_URL: http://keycloak:8080
+      DENTASOFT_KEYCLOAK_ADMIN_CLIENT_SECRET: ${DENTASOFT_KC_BACKEND_CLIENT_SECRET:?set DENTASOFT_KC_BACKEND_CLIENT_SECRET in .env.staging}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      seaweedfs-init:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks: [edge, data, storage]
+    # Nothing writes to the image: only /tmp (JVM temporary files) is writable.
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Longer than SHUTDOWN_TIMEOUT (above). If you raise one, raise the other.
+    stop_grace_period: 40s
+    deploy:
+      resources:
+        limits:
+          # The image starts the JVM with -XX:MaxRAMPercentage=75 (backend/Dockerfile): the heap
+          # gets about 576 MB of this limit, not the 25 % a JVM takes by default. The rest is for
+          # metaspace, thread stacks and the 64 MB /tmp tmpfs, which also counts here.
+          memory: 768m
+    restart: unless-stopped
+
+  postgres:
+    networks: [data]
+
+  redis:
+    networks: [data]
+
+  keycloak:
+    # Production mode. --import-realm only creates the realm when it does not exist: later
+    # changes to realm-dentasoft.json do not reach an existing realm (infra/README.md,
+    # "Cambios en el realm"). No test users are mounted: keycloak/local/ is local only.
+    command: ["start", "--import-realm"]
+    environment:
+      # The public URL, fixed: Keycloak never takes its own address from a request.
+      KC_HOSTNAME: ${DENTASOFT_URLS_AUTH:?set DENTASOFT_URLS_AUTH in .env.staging}
+      # The administration console is not behind the proxy. It is opened through an SSH tunnel
+      # to the loopback port below, and Keycloak builds the console's links for that address.
+      # The local port of the tunnel must be this same one.
+      KC_HOSTNAME_ADMIN: http://127.0.0.1:${STAGING_KEYCLOAK_ADMIN_PORT:-8180}
+      # TLS ends at the proxy; Keycloak believes X-Forwarded-* only from the proxy's address.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_PROXY_TRUSTED_ADDRESSES: ${STAGING_PROXY_ADDRESS:-172.31.250.2}
+      # Heap as a share of the container's memory limit (1 GB in compose.yml): about 614 MB,
+      # and the rest for metaspace and threads. The image's default is 70 %.
+      JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=30
+    ports:
+      # Loopback only, for the SSH tunnel. Never 9000 (Keycloak's management port, and the one
+      # Portainer and MinIO use on this server): it stays inside the container.
+      - "127.0.0.1:${STAGING_KEYCLOAK_ADMIN_PORT:-8180}:8080"
+    networks: [edge, data]
+    healthcheck:
+      # `start` builds the optimised server on the first run before it listens.
+      start_period: 180s
+
+  # Only the backend and the bucket setup share its network: its master, volume and filer ports
+  # have no authentication (ADR 0007), and nothing else can reach them.
+  seaweedfs:
+    networks: [storage]
+
+  seaweedfs-init:
+    networks: [storage]
+
+networks:
+  # The proxy and what it serves. Its subnet is fixed so the proxy keeps its address, and Docker
+  # hands out the other addresses from the upper half only: otherwise a service that starts
+  # before the proxy takes the proxy's address, and the proxy cannot start.
+  # If another network of the server uses this subnet, set the three STAGING_ variables together.
+  edge:
+    ipam:
+      config:
+        - subnet: ${STAGING_EDGE_SUBNET:-172.31.250.0/24}
+          ip_range: ${STAGING_EDGE_RANGE:-172.31.250.128/25}
+  # No route out of the server: PostgreSQL and Redis.
+  data:
+    internal: true
+  # No route out of the server: SeaweedFS.
+  storage:
+    internal: true
+
+volumes:
+  caddy-data:

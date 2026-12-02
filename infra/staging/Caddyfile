@@ -1,0 +1,69 @@
+# Reverse proxy of the test environment (infra/compose.staging.yml). It is the only service with a
+# port published outside the server; everything else is reached through it.
+#
+# No domain is written here (ADR 0006): the three site addresses are the public URLs of
+# .env.staging. Caddy replaces the {$...} values when it loads this file.
+#
+# HTTPS with Caddy's own certificate authority (`local_certs`): the environment is only reachable
+# from the home network, so no public authority can validate it. Each device that uses it imports
+# the root certificate once (docs/operaciones/entorno-de-pruebas.md). The authority lives in the
+# volume caddy-data: deleting that volume means importing a new root certificate everywhere.
+{
+	admin off
+	persist_config off
+	local_certs
+	# The root certificate is imported by hand on each device, not into this container.
+	skip_install_trust
+	# Only HTTPS is published. Nothing listens for plain HTTP, so there is nothing to redirect.
+	auto_https disable_redirects
+	# Unprivileged ports inside the container: compose.staging.yml publishes 8443 as 443.
+	https_port 8443
+	http_port 8080
+	servers {
+		# No HTTP/3: its UDP port is not published, and Alt-Svc would advertise it.
+		protocols h1 h2
+	}
+}
+
+# Applied when the response is written, so it also replaces what the service behind sent.
+# The backend and Keycloak send a one-year Strict-Transport-Security: with a private certificate
+# authority, a browser that stopped trusting it would be locked out for that long.
+(public_site) {
+	header {
+		Strict-Transport-Security "max-age={$DENTASOFT_HSTS_MAX_AGE:300}"
+		-Server
+		-Via
+	}
+}
+
+# Frontend. Its image sends the Content-Security-Policy and the other security headers.
+{$DENTASOFT_URLS_APP} {
+	import public_site
+	reverse_proxy frontend:8080
+}
+
+# API.
+{$DENTASOFT_URLS_API} {
+	import public_site
+	reverse_proxy app:8080
+}
+
+# Keycloak: only what browsers and the app need. The administration console and its API (/admin),
+# /metrics and /health never leave the server: the console is reached through an SSH tunnel to the
+# port Keycloak publishes on 127.0.0.1 (KC_HOSTNAME_ADMIN in compose.staging.yml).
+{$DENTASOFT_URLS_AUTH} {
+	import public_site
+	@public path /realms/* /resources/*
+	handle @public {
+		reverse_proxy keycloak:8080
+	}
+	handle {
+		respond 404
+	}
+}
+
+# For the container's health check. Loopback only.
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
+}
