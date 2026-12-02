@@ -256,7 +256,7 @@ setting STAGING_BIND_ADDRESS --direccion-red-local "$BIND_ADDRESS"
 setting DENTASOFT_MAIL_FROM --remitente "$MAIL_FROM"
 setting DENTASOFT_KC_SMTP_HOST --smtp-host "$SMTP_HOST"
 
-# The SMTP settings go together: either the file has them all or this run writes them all.
+# The SMTP settings go together: this script writes the six of them in one run, so the port stands for the group.
 if has DENTASOFT_KC_SMTP_PORT; then
     KEPT=$((KEPT + 6))
     [[ -z "$SMTP_PORT$SMTP_ENCRYPTION$SMTP_USER" && "$SMTP_PASSWORD_STDIN" -eq 0 ]] ||

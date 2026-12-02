@@ -108,7 +108,7 @@ running_image() {
     [[ -z "$id" ]] || docker inspect --format '{{.Config.Image}}' "$id"
 }
 
-# holder <port>: "<container> <host address>" for each container of another project that publishes the port.
+# holders <port>: "<container> <host address>" for each container of another project that publishes the port.
 holders() {
     local port=$1 id name project ports
     while read -r id; do
@@ -195,6 +195,8 @@ section "Settings and secrets"
 if [[ ! -f "$ENV_FILE" || -L "$ENV_FILE" ]]; then
     die "$ENV_FILE does not exist (or is not a regular file). Create it with generar-env.sh."
 fi
+# An absolute path from here on: Git and Compose would each resolve a relative one from a different directory.
+ENV_FILE="$(cd "$(dirname "$ENV_FILE")" && pwd)/$(basename "$ENV_FILE")"
 [[ -O "$ENV_FILE" ]] || die "$ENV_FILE belongs to another user."
 MODE=$(stat -c %a "$ENV_FILE")
 if [[ "$MODE" == 600 ]]; then
@@ -381,8 +383,15 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
 fi
 
 section "Start"
-compose pull --quiet
-compose up -d --wait
+compose pull --quiet ||
+    die "the images could not be pulled. Nothing was started or changed: check the image names and the network."
+if ! compose up -d --wait; then
+    # Service, state and health only: nothing of the env file.
+    compose ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' || true
+    die "the environment did not start, or a service is not healthy (table above). Nothing is rolled back: the" \
+        "containers stay as they are, for you to look at (docker compose -p $PROJECT logs <service>, which may" \
+        "show personal data). To go back, run this script again with the previous images."
+fi
 
 section "After the start"
 UNHEALTHY=$(compose ps --format '{{.Service}} {{.Health}}' | awk '$2 != "healthy" { print $1 }' | tr '\n' ' ')

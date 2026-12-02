@@ -114,7 +114,7 @@ EOF
     docker run -d --name "$RUN_ID-proxy" --read-only --cap-drop ALL --security-opt no-new-privileges:true \
         --memory 64m --tmpfs /config:size=1m --tmpfs /data:size=8m \
         -e DENTASOFT_URLS_APP=https://app.dentasoft.test -e DENTASOFT_URLS_API=https://api.dentasoft.test \
-        -e DENTASOFT_URLS_AUTH=https://auth.dentasoft.test \
+        -e DENTASOFT_URLS_AUTH=https://auth.dentasoft.test --add-host auth.dentasoft.test:127.0.0.1 \
         -v "$REPO/infra/staging/Caddyfile:/etc/caddy/Caddyfile:ro" \
         "$(sed -n 's/^CADDY_IMAGE=//p' "$HERE/imagenes.env")" >/dev/null
     for _ in $(seq 1 30); do
@@ -127,6 +127,28 @@ EOF
         fail "the proxy does not start, or does not answer its health endpoint"
     }
     pass "read-only, with no capabilities and no new privileges, it starts and answers its health endpoint"
+
+    # Which paths of Keycloak's site the proxy lets through, asked from inside the container. Keycloak is not
+    # there: a path the proxy forwards answers 502, and one it keeps to itself answers 404.
+    # proxy_status <path>: the status code of the answer.
+    proxy_status() {
+        { docker exec "$RUN_ID-proxy" wget -S --no-check-certificate -O /dev/null \
+            "https://auth.dentasoft.test:8443$1" 2>&1 || true; } |
+            sed -n -E 's#^ *HTTP/[0-9.]+ ([0-9]+).*#\1#p' | head -n 1
+    }
+    # The certificate is issued a moment after the start.
+    for _ in $(seq 1 15); do
+        [[ -z "$(proxy_status /admin/)" ]] || break
+        sleep 1
+    done
+    for path in /admin/ /admin/master/console/ /admin/realms/dentasoft/users /health /health/ready /metrics /; do
+        [[ "$(proxy_status "$path")" == 404 ]] || fail "the proxy does not answer 404 to $path of Keycloak's site"
+    done
+    pass "Keycloak's console, its administration API, /health and /metrics answer 404 at the proxy"
+    for path in /realms/dentasoft/protocol/openid-connect/certs /resources/x; do
+        [[ "$(proxy_status "$path")" == 502 ]] || fail "the proxy does not forward $path to Keycloak"
+    done
+    pass "only /realms/ and /resources/ are forwarded to Keycloak"
     docker rm -f "$RUN_ID-proxy" >/dev/null
 
     # Host network: the scripts look at the addresses and ports of the machine that runs Docker.
@@ -422,6 +444,14 @@ echo "COMPOSE_PROJECT_NAME=otro-proyecto" >>"$ENV_FILE"
 desplegar --dry-run
 expect_refused "a setting of Compose in the file" "sets a COMPOSE_ variable"
 cp -p "$ENV_FILE.copia" "$ENV_FILE"
+# A file Git tracks, given by a relative path with a directory: the check must still find it.
+cp -p "$ENV_FILE" "$WORK/infra/staging/seguido.env"
+git -C "$WORK" add -f infra/staging/seguido.env
+run env -C "$WORK" bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED_WEB" \
+    --fichero-env infra/staging/seguido.env --dry-run
+expect_refused "a file Git tracks, given by a relative path" "is tracked by Git"
+git -C "$WORK" rm -q --cached infra/staging/seguido.env
+rm -f "$WORK/infra/staging/seguido.env"
 run env COMPOSE_PROJECT_NAME=otro-proyecto COMPOSE_PROFILES=antivirus \
     bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED_WEB" --dry-run
 expect_ok "settings of Compose left in the shell do not stop it"

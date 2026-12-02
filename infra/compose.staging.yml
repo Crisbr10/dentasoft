@@ -149,7 +149,7 @@ services:
       resources:
         limits:
           # The image starts the JVM with -XX:MaxRAMPercentage=75 (backend/Dockerfile): the heap
-          # gets about 576 MB of this limit, not the 25 % a JVM takes by default. The rest is for
+          # gets about 557 MB of this limit (measured), not the 25 % a JVM takes by default. The rest is for
           # metaspace, thread stacks and the 64 MB /tmp tmpfs, which also counts here.
           memory: 768m
     restart: unless-stopped

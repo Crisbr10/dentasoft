@@ -12,7 +12,7 @@ La CI corre en GitHub Actions. Este documento explica qué comprueba, qué bloqu
 
 ### Jobs de `ci.yml`
 
-- **`changes`**: decide qué partes cambiaron. `backend` corre si cambia `backend/**`; `frontend`, si cambia `frontend/**`; `scripts`, si cambia `scripts/**`; `server`, si cambia `infra/servidor/**`; `staging`, si cambia `infra/staging/**`, `infra/compose.yml`, `infra/compose.staging.yml` o `infra/.env.example`. Los cinco corren si cambia el propio `ci.yml`.
+- **`changes`**: decide qué partes cambiaron. `backend` corre si cambia `backend/**`; `frontend`, si cambia `frontend/**`; `scripts`, si cambia `scripts/**`; `server`, si cambia `infra/servidor/**`; `staging`, si cambia `infra/staging/**`, `infra/keycloak/**`, `infra/postgres/**`, `infra/compose.yml`, `infra/compose.staging.yml` o `infra/.env.example`. Los cinco corren si cambia el propio `ci.yml`.
 - **`secrets`**: gitleaks sobre **todo** el historial, en cada ejecución. Tarda segundos y también detecta un secreto que se añadió y se quitó dentro del mismo PR.
 - **`backend`**: `mvnw verify` (compilación, tests unitarios y de integración con Testcontainers, y formato).
 - **`frontend`**: `pnpm install --frozen-lockfile`, `pnpm audit --audit-level high`, `format:check`, `lint`, `test` y `build`. El build usa dominios reservados `.test` (ADR 0006).

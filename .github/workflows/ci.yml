@@ -63,6 +63,8 @@ jobs:
               - '.github/workflows/ci.yml'
             staging:
               - 'infra/staging/**'
+              - 'infra/keycloak/**'
+              - 'infra/postgres/**'
               - 'infra/compose.yml'
               - 'infra/compose.staging.yml'
               - 'infra/.env.example'
