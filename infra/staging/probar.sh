@@ -85,7 +85,7 @@ if [[ "${1:-}" != --dentro && "${1:-}" != --dentro-usuario ]]; then
     readonly RUN_ID
     # A Windows path for Docker Desktop when the test runs from Git Bash.
     REPO=$(cd "$HERE/../.." && { pwd -W 2>/dev/null || pwd; })
-    # shellcheck disable=SC2329  # invoked by the trap
+    # shellcheck disable=SC2317,SC2329  # invoked by the trap (older ShellCheck reports it as SC2317)
     cleanup() {
         docker ps -aq --filter "name=$RUN_ID" | xargs -r docker rm -f >/dev/null 2>&1 || true
         docker network rm "$RUN_ID-red" >/dev/null 2>&1 || true
