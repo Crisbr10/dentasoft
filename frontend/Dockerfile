@@ -8,7 +8,7 @@
 # them and Caddy answers /config.json and the Content-Security-Policy header with them. One
 # image therefore serves any environment, unlike the Vercel build, which fixes them at build time.
 
-FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
+FROM node:26.13.1-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS build
 WORKDIR /build
 ENV CI=true
 # pnpm in the version of package.json (`packageManager`), and the dependencies in a layer of
