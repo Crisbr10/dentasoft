@@ -92,11 +92,26 @@ El sistema de diseño está en [`DESIGN.md`](../DESIGN.md), en la raíz del repo
 `vercel.json` define la reescritura de SPA a `index.html` y las cabeceras de seguridad. La reescritura excluye las rutas que acaban en una extensión de fichero del build (`.js`, `.css`, `.json`, `.svg`, `.woff2`…; la lista está en `vercel.json`), así que ninguna ruta de la app debe acabar así: un fichero que no existe, como un chunk de una versión anterior, da 404 en lugar de devolver `index.html` con la caché larga de los ficheros con hash.
 
 - **CSP en dos capas**. La cabecera de `vercel.json` no nombra ningún dominio (Vercel no lee variables en ese fichero) y lleva `frame-ancestors 'none'`, que solo funciona en cabecera. Las dos capas llevan `frame-src 'none'`: la sesión se renueva con el refresh token, sin iframes de Keycloak. Tras el build, `scripts/csp.mjs` añade a `index.html` una CSP en `<meta>`, lo primero de `<head>`, que limita `connect-src` a la API y a Keycloak de ese build. El navegador aplica las dos: una petición debe cumplir ambas.
-- `config.json` y la CSP del `<meta>` se generan juntos en el build. Si algún día se cambia `config.json` después del build (por ejemplo, en una imagen de contenedor), hay que regenerar también la CSP, o el navegador bloqueará los dominios nuevos.
+- `config.json` y la CSP del `<meta>` se generan juntos en el build. La imagen de contenedor no usa ninguno de los dos: genera `config.json` y la CSP al arrancar, a partir de las mismas variables (ver «Imagen de contenedor»).
 - `style-src` admite `'unsafe-inline'` porque Angular inyecta los estilos de los componentes en tiempo de ejecución. Los scripts no: `inlineCritical` está desactivado en `angular.json` porque genera `<link … onload="…">`, un manejador en línea que `script-src 'self'` bloquea.
 - `X-Frame-Options: DENY`, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy` y `Cross-Origin-Resource-Policy`.
 - **`Cross-Origin-Opener-Policy: same-origin`** funciona porque el login con Keycloak es **por redirección** (M02-T07). Un login en ventana emergente rompería con esta cabecera: no lo cambies a popup sin revisar la COOP.
 - **Caché**: `config.json` va con `Cache-Control: no-cache`, para que un cambio de variables y un redespliegue se vean al momento. Los ficheros con hash (`main-*`, `chunk-*`, `polyfills-*`, `styles-*` y `media/`) van con caché larga e inmutable.
+
+## Imagen de contenedor
+
+El entorno de pruebas del servidor de casa (M03-T02) sirve el frontend desde una imagen propia, `ghcr.io/<propietario>/dentasoft-frontend:<sha-del-commit>`, que la CI publica al fusionar en `main` un cambio del frontend. El [`Dockerfile`](Dockerfile) compila con `ng build` y deja los ficheros en una imagen de [Caddy](https://caddyserver.com/) que escucha en el puerto 8080, sin TLS: el TLS y `Strict-Transport-Security` son del proxy que tiene delante.
+
+```powershell
+docker build -t dentasoft-frontend:local frontend     # desde la raíz del repositorio
+bash frontend/docker/probar-imagen.sh                 # construye la imagen y la prueba
+```
+
+- **Las URL se leen al arrancar, no al compilar** ([ADR 0006](../docs/adr/0006-dominio-intercambiable.md)). La imagen no lleva ningún dominio: el contenedor recibe `DENTASOFT_URLS_API` y `DENTASOFT_URLS_AUTH`, y Caddy responde con ellas `/config.json` y la cabecera `Content-Security-Policy`. La misma imagen vale para cualquier entorno.
+- **Qué URL acepta**: `https`, con un nombre de host en minúsculas (letras, dígitos, puntos y guiones), sin credenciales, consulta ni fragmento; la misma regla que `scripts/runtime-config.mjs`. Esos valores acaban dentro de un JSON y de una cabecera, así que con cualquier otra cosa el contenedor no arranca. El mensaje nombra la variable y no repite su valor ([`docker/docker-entrypoint.sh`](docker/docker-entrypoint.sh)).
+- **Mismas cabeceras y mismas rutas que en Vercel** ([`docker/Caddyfile`](docker/Caddyfile)): la CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP y CORP, la caché y la vuelta a `index.html`. Aquí la CSP va en una sola capa, en la cabecera, con `connect-src` limitado a los dos orígenes. No se envía la cabecera `Server`. `scripts/container-headers.test.mjs` (dentro de `pnpm test`) falla si `vercel.json` y el `Caddyfile` dejan de coincidir.
+- **Sin privilegios**: usuario sin root (UID 10001), y funciona con el sistema de ficheros de solo lectura y sin capacidades. Solo escribe en `/tmp`.
+- **`probar-imagen.sh`** arranca el contenedor así y le pregunta por HTTP: `config.json`, las cabeceras, una ruta de la app, un fichero que no existe y las URL que debe rechazar. La CI lo ejecuta en el job `frontend-image`, antes de escanear la imagen con Trivy.
 
 ## Licencias de terceros
 

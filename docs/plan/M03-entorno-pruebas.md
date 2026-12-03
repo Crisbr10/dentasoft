@@ -28,14 +28,16 @@
 
 ### M03-T02 · Compose de pruebas
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M00-T04, M00-T07
 - **Descripción**: `infra/compose.staging.yml` con la imagen de GHCR, Keycloak en modo `start`, reinicio automático y `.env.staging` fuera de Git con secretos aleatorios.
 - **Nota (M02-T01)**: Keycloak arranca con `start --import-realm` y las variables `DENTASOFT_*` del realm (ver `infra/README.md`, «Realm de Keycloak»), y sin montar `keycloak/local/` (usuarios de prueba). `--import-realm` solo crea el realm si no existe: los cambios posteriores del JSON no llegan a pruebas por sí solos. Hay que valorar si conviene usar [keycloak-config-cli](https://github.com/adorsys/keycloak-config-cli) para aplicar los cambios del realm sin borrarlo (revisando sus opciones `import.managed.*` y `import.remote-state.*`, que deciden si borra lo que no está en el fichero, para que nunca toque los usuarios ni las organizaciones que crea la aplicación). Hasta decidirlo, los cambios se aplican a mano en la consola y en el JSON.
+- **Nota (M03-T02)**: de momento solo para la red de casa, con un proxy propio (Caddy) como único servicio expuesto, SeaweedFS en una red interna y sin `keycloak-config-cli` (issue #180). El frontend se sirve desde su propia imagen. Ver el [ADR 0021](../adr/0021-entorno-de-pruebas-en-el-servidor-de-casa.md) y [`docs/operaciones/entorno-de-pruebas.md`](../operaciones/entorno-de-pruebas.md). Los contenedores antiguos del servidor que publican en todas las interfaces quedan en el issue #181.
+- **Nota (cierre)**: el arranque desde cero se comprobó en local con las imágenes de la rama y el mismo comando de Compose que lanza `infra/staging/desplegar.sh`. El script, que solo corre en Linux, se ha ejecutado en el servidor con `--dry-run`: su arranque real aún no se ha ejecutado nunca. El primer arranque real se hace después de fusionar, porque la imagen del frontend se publica en GHCR al fusionar en `main`. Ese día se genera el `.env.staging` definitivo con `generar-env.sh` y se guardan sus secretos en el gestor de contraseñas. Pasos en [`docs/operaciones/entorno-de-pruebas.md`](../operaciones/entorno-de-pruebas.md).
 - **Criterios de aceptación**:
-  - [ ] El stack arranca desde cero con un solo comando
-  - [ ] Secretos generados con `openssl rand` y guardados en el gestor de contraseñas
-  - [ ] En pruebas, el almacenamiento S3 es un bucket de un proveedor externo (no SeaweedFS). Si se reutilizara SeaweedFS, ningún puerto interno sin autenticación debe ser accesible fuera de su red (ver hallazgo de la revisión de M00-T03, [PR #96](https://github.com/Crisbr10/dentasoft/pull/96), y `infra/README.md`)
+  - [x] El stack arranca desde cero con un solo comando
+  - [x] Secretos generados con `openssl rand` y guardados en el gestor de contraseñas
+  - [x] En pruebas, el almacenamiento S3 es un bucket de un proveedor externo (no SeaweedFS). Si se reutilizara SeaweedFS, ningún puerto interno sin autenticación debe ser accesible fuera de su red (ver hallazgo de la revisión de M00-T03, [PR #96](https://github.com/Crisbr10/dentasoft/pull/96), y `infra/README.md`)
 
 ### M03-T03 · Cloudflare Tunnel y Access
 

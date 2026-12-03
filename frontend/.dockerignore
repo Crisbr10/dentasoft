@@ -1,0 +1,15 @@
+# Only what the image build needs (see Dockerfile).
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!angular.json
+!tsconfig.json
+!tsconfig.app.json
+!public/
+!src/
+!docker/Caddyfile
+!docker/docker-entrypoint.sh
+# Written by scripts/runtime-config.mjs for a local or Vercel build: the image takes its URLs
+# from the container's variables, never from a file left by another build.
+public/config.json

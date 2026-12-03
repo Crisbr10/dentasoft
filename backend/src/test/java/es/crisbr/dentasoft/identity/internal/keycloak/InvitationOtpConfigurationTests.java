@@ -61,6 +61,15 @@ class InvitationOtpConfigurationTests {
         });
     }
 
+    /** The test environment: production's profile plus {@code application-staging.yml} (M03-T02). */
+    @Test
+    void withTheProdAndStagingProfilesInvitationsAskToConfigureTheOtp() {
+        runner.withPropertyValues("spring.profiles.active=prod,staging").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(invitationActions(context.getBean(KeycloakAdmin.class))).isEqualTo(WITH_OTP);
+        });
+    }
+
     @Test
     void theLocalProfileInvitationsDoNotAskForTheOtp() {
         runner.withPropertyValues("spring.profiles.active=local").run(context -> {
