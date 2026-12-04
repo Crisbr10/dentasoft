@@ -195,7 +195,7 @@ jobs:
   # The test environment of the home server (infra/compose.staging.yml and infra/staging/). The
   # test runs its scripts for real in a disposable Ubuntu 24.04 container and reads the Compose
   # configuration: published ports, networks, memory limits and pinned images. It never starts
-  # the environment: desplegar.sh only runs with --dry-run.
+  # the environment: desplegar.sh only runs with --dry-run, or stops at its prechecks.
   staging:
     name: staging
     needs: changes
@@ -223,6 +223,9 @@ jobs:
           exit "$status"
       - name: Test in a disposable container
         run: bash infra/staging/probar.sh
+      # The automatic deployment (ADR 0023), with GitHub, the registry, cosign and desplegar.sh simulated.
+      - name: Test the automatic deployment
+        run: bash infra/staging/probar-despliegue.sh
 
   ci-ok:
     name: ci-ok
@@ -238,28 +241,43 @@ jobs:
           exit 1
       - run: echo "All required jobs passed or were skipped by the path filter."
 
-  # Runs when the backend changed. Pull requests build and scan the image, so a broken base
-  # image (for example a Dependabot digest update) fails before the merge. Only a push to main
+  # Pull requests build and scan the image when the backend changed, so a broken base image
+  # (for example a Dependabot digest update) fails before the merge. Only a push to main
   # publishes it, tagged with the commit hash: tags are never reused, so a deployment always
   # knows which code it runs.
+  # A push to main builds and publishes it always, also when the backend did not change: the
+  # automatic deployment of the test environment (ADR 0023) deploys a commit of main with the
+  # two images of that same commit. `backend` is then skipped, so the condition names the
+  # results it accepts: a job that needs a skipped job is skipped unless its `if` says otherwise.
   # `packages: write` also applies on pull requests: GitHub makes the token read-only for
   # pull requests from forks and Dependabot, and same-repository branches come from people
   # who can already push.
+  # `id-token: write` and `attestations: write` are for the provenance attestation, which only
+  # a push to main creates. A same-repository branch could ask for one in its own pull request,
+  # but its certificate would name that pull request's ref, and the deployment only accepts
+  # this workflow on refs/heads/main at the commit it deploys.
   image:
     name: image
     needs: [changes, backend]
-    if: needs.changes.outputs.backend == 'true'
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success'
+      && (needs.backend.result == 'success' || needs.backend.result == 'skipped')
+      && (github.event_name == 'push' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Image name
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dentasoft-backend:${GITHUB_SHA}" >> "$GITHUB_ENV"
+        run: |
+          echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dentasoft-backend" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dentasoft-backend:${GITHUB_SHA}" >> "$GITHUB_ENV"
       # Buildx keeps the layers of every stage (`mode=max`) in the GitHub Actions cache. The
       # Maven distribution and the dependencies have a layer of their own in the Dockerfile, so
       # a build only downloads them again when pom.xml or the wrapper changes (#144). Pull
@@ -313,27 +331,53 @@ jobs:
           scan=(image --skip-db-update --skip-java-db-update --ignorefile /.trivyignore --scanners vuln)
           trivy "${scan[@]}" --severity HIGH,CRITICAL --no-progress "$IMAGE"
           trivy "${scan[@]}" --severity CRITICAL --exit-code 1 --quiet "$IMAGE"
+      # The digest the registry gives the image is the one the attestation names, and the one
+      # the deployment asks the registry for with the commit tag.
       - name: Push to GHCR
+        id: push
         if: github.event_name == 'push'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE"
+          docker push "$IMAGE" | tee push.log
           docker logout ghcr.io
+          digest=$(sed -n -E 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' push.log | tail -n 1)
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::docker push did not report the digest of the image."
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      # Signed build provenance (SLSA), kept by GitHub and public as the repository is: it says
+      # that this workflow built this digest from this commit of main. The deployment of the
+      # test environment verifies it with cosign before it starts an image (ADR 0023). Nothing
+      # is added to the registry, so no storage record is created either.
+      - name: Attest the provenance of the image
+        if: github.event_name == 'push'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: false
+          create-storage-record: false
 
-  # Runs when the frontend changed, with the same rules as `image`: pull requests build, test
-  # and scan the image, and only a push to main publishes it, tagged with the commit hash.
+  # Same rules as `image`: pull requests build, test and scan the image when the frontend
+  # changed, and a push to main always publishes and attests it, tagged with the commit hash.
   # The image names no domain: it reads its URLs when the container starts (ADR 0006).
   frontend-image:
     name: frontend-image
     needs: [changes, frontend]
-    if: needs.changes.outputs.frontend == 'true'
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success'
+      && (needs.frontend.result == 'success' || needs.frontend.result == 'skipped')
+      && (github.event_name == 'push' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -341,7 +385,9 @@ jobs:
       - name: ShellCheck
         run: shellcheck frontend/docker/*.sh
       - name: Image name
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dentasoft-frontend:${GITHUB_SHA}" >> "$GITHUB_ENV"
+        run: |
+          echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dentasoft-frontend" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dentasoft-frontend:${GITHUB_SHA}" >> "$GITHUB_ENV"
       # Same cache as the backend image, in a scope of its own: the pnpm dependencies have a
       # layer that only changes with the lockfile.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -385,11 +431,32 @@ jobs:
           scan=(image --skip-db-update --ignorefile /.trivyignore --scanners vuln)
           trivy "${scan[@]}" --severity HIGH,CRITICAL --no-progress "$IMAGE"
           trivy "${scan[@]}" --severity CRITICAL --exit-code 1 --quiet "$IMAGE"
+      # The digest the registry gives the image is the one the attestation names, and the one
+      # the deployment asks the registry for with the commit tag.
       - name: Push to GHCR
+        id: push
         if: github.event_name == 'push'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE"
+          docker push "$IMAGE" | tee push.log
           docker logout ghcr.io
+          digest=$(sed -n -E 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' push.log | tail -n 1)
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::docker push did not report the digest of the image."
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      # Signed build provenance (SLSA), kept by GitHub and public as the repository is: it says
+      # that this workflow built this digest from this commit of main. The deployment of the
+      # test environment verifies it with cosign before it starts an image (ADR 0023). Nothing
+      # is added to the registry, so no storage record is created either.
+      - name: Attest the provenance of the image
+        if: github.event_name == 'push'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: false
+          create-storage-record: false
