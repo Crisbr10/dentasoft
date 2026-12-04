@@ -2,7 +2,7 @@
 
 El entorno de pruebas (M03-T02) corre en el servidor de casa con Docker Compose: [`infra/compose.yml`](../../infra/compose.yml) más [`infra/compose.staging.yml`](../../infra/compose.staging.yml). Las decisiones están en el [ADR 0021](../adr/0021-entorno-de-pruebas-en-el-servidor-de-casa.md).
 
-De momento **solo se llega desde la red de casa**. Nada queda abierto a Internet: exponerlo con un dominio es otra tarea (M03-T03).
+**Se llega desde la red de casa y, desde fuera, por Tailscale** (M03-T08, [ADR 0022](../adr/0022-acceso-al-entorno-de-pruebas-por-tailscale.md)): ver [«Acceso desde fuera de casa»](#acceso-desde-fuera-de-casa-tailscale). Nada queda abierto a Internet: exponerlo con un dominio es otra tarea (M03-T03), aplazada.
 
 ## Camino rápido
 
@@ -40,7 +40,7 @@ Después, una sola vez: [guardar los secretos](#secretos), [resolver los nombres
 
 En total, unos 3,2 GB como máximo. `desplegar.sh` compara esa suma con la memoria libre del servidor antes de arrancar.
 
-- **Solo el proxy queda expuesto**, y solo en la dirección de la red de casa: nunca en `0.0.0.0`, así que tampoco por Tailscale. Docker publica los puertos por delante de `ufw` ([servidor-de-casa.md](servidor-de-casa.md#docker-se-salta-ufw)), por eso ningún otro servicio publica nada fuera de `127.0.0.1`.
+- **Solo el proxy queda expuesto**, y solo en la dirección de la red de casa: nunca en `0.0.0.0`, así que no responde en la dirección de Tailscale del servidor. Desde fuera se llega a esa misma dirección de casa por una ruta de subred ([«Acceso desde fuera de casa»](#acceso-desde-fuera-de-casa-tailscale)). Docker publica los puertos por delante de `ufw` ([servidor-de-casa.md](servidor-de-casa.md#docker-se-salta-ufw)), por eso ningún otro servicio publica nada fuera de `127.0.0.1`.
 - **`data` y `storage` son redes internas**: PostgreSQL, Redis y SeaweedFS no tienen salida del servidor ni puerto publicado. Los puertos sin autenticación de SeaweedFS (ADR 0007) solo los alcanza el backend.
 - **Ningún servicio publica el puerto 9000**, que en este servidor usan Portainer y MinIO.
 - **El proxy tiene una dirección fija** en `edge` (`172.31.250.2`). El backend y Keycloak solo se creen las cabeceras `X-Forwarded-*` que llegan de ella. Docker reparte el resto de direcciones de la mitad alta de la subred, para que ningún servicio ocupe la del proxy. Si otra red de Docker ya usa esa subred, cambia juntas `STAGING_EDGE_SUBNET`, `STAGING_EDGE_RANGE` y `STAGING_PROXY_ADDRESS` en `.env.staging`.
@@ -87,7 +87,25 @@ docker exec dentasoft-staging-proxy-1 cat /data/caddy/pki/authorities/local/root
 | Firefox | *Ajustes* → *Privacidad y seguridad* → *Certificados* → *Ver certificados* → *Autoridades* → *Importar* |
 | macOS | Abrirlo con *Acceso a Llaveros* (llavero *Sistema*) y marcarlo como *Confiar siempre* |
 | iPad | Enviarlo al iPad, instalar el perfil en *Ajustes* → *Perfil descargado* y activarlo en *General* → *Información* → *Ajustes de confianza de certificados* |
-| Tablet de firma (Android) | *Ajustes* → *Seguridad* → *Cifrado y credenciales* → *Instalar un certificado* → *Certificado de CA*. Las apps de Android solo confían en autoridades instaladas por el usuario si lo declaran: la app de Expo (`mobile/`) tendrá que permitirlo en su build de pruebas |
+| Android (móvil y tablet de firma) | *Ajustes* → *Seguridad y privacidad* → *Cifrado y credenciales* → *Instalar un certificado* → *Certificado de CA*. Ver [«Android, paso a paso»](#android-paso-a-paso) |
+
+### Android, paso a paso
+
+Vale para el móvil y para la tablet. Los nombres de los menús cambian con el fabricante y la versión: si no los encuentras, busca «certificado» en los ajustes.
+
+1. **Pasa `caddy-root.crt` al dispositivo**: por cable, por correo o desde una carpeta compartida. Es un certificado público, no un secreto.
+2. **Pon un bloqueo de pantalla** (PIN, patrón o huella) si no lo tiene: Android lo exige para instalar una autoridad.
+3. **Instálalo como autoridad**: *Ajustes* → *Seguridad y privacidad* → *Más ajustes de seguridad* → *Cifrado y credenciales* → *Instalar un certificado* → *Certificado de CA*. Acepta el aviso (*Instalar de todas formas*) y elige el fichero.
+   - En Samsung: *Ajustes* → *Seguridad y privacidad* → *Más ajustes de seguridad* → *Instalar desde almacenamiento del dispositivo* → *Certificado de CA*.
+   - Desde Android 11, abrir el fichero desde el gestor de archivos no sirve: solo ofrece instalarlo como certificado de VPN y aplicaciones o de wifi, no como autoridad.
+4. **Compruébalo**: aparece en *Cifrado y credenciales* → *Credenciales de confianza* → pestaña *Usuario*. Abre la URL de la aplicación (`DENTASOFT_URLS_APP`) en Chrome: carga sin aviso de certificado.
+
+- **Chrome confía en las autoridades instaladas por el usuario.** Firefox para Android no lo hace por defecto: usa Chrome para probar.
+- **Las aplicaciones no confían en ellas** salvo que lo declaren. La app de Expo (`mobile/`) tendrá que permitirlo en su build de pruebas.
+- Android puede avisar de que la red puede estar supervisada. Es lo esperado con una autoridad propia.
+- Para quitarla: *Credenciales de confianza* → *Usuario* → el certificado → *Quitar*.
+
+### Notas
 
 - La autoridad vive en el volumen `caddy-data`. **Si se borra ese volumen, Caddy crea otra** y hay que volver a importar el certificado en todos los dispositivos.
 - `Strict-Transport-Security` va con `max-age=300` mientras el certificado sea de esta autoridad (`DENTASOFT_HSTS_MAX_AGE`): un navegador que la recuerde un año dejaría de entrar el día que cambie el certificado. El proxy sustituye la cabecera de un año que envían el backend y Keycloak.
@@ -105,6 +123,120 @@ ssh -L 8180:127.0.0.1:8180 homeserver
 - **El puerto local del túnel tiene que ser el mismo** que el del servidor (`STAGING_KEYCLOAK_ADMIN_PORT`, por defecto `8180`) y la dirección, `127.0.0.1`, no `localhost`: Keycloak genera los enlaces de la consola para esa URL exacta (`KC_HOSTNAME_ADMIN`). Si tienes el Keycloak local arrancado en ese puerto, páralo antes.
 - **El inicio de sesión de la consola pasa por el nombre público** (`DENTASOFT_URLS_AUTH`), no por el túnel: Keycloak solo sirve por la URL de administración la consola y su API. El equipo desde el que administras necesita, por tanto, los nombres y el certificado del apartado anterior.
 - Por eso `/realms/master` es accesible desde la red de casa. El administrador inicial (`KC_BOOTSTRAP_ADMIN_USERNAME`) tiene una contraseña aleatoria de 64 caracteres; aun así, Keycloak lo considera temporal: crea tu propio administrador con OTP en el realm `master` y borra el inicial.
+
+## Acceso desde fuera de casa (Tailscale)
+
+Desde fuera de casa se usan **los mismos nombres, el mismo certificado y las mismas URL**, con Tailscale conectado. El Compose y el proxy no cambian (M03-T08, [ADR 0022](../adr/0022-acceso-al-entorno-de-pruebas-por-tailscale.md)).
+
+- **El servidor hace de *subnet router*** y anuncia dos rutas `/32`: su dirección en la red de casa y la del router. Nunca la red entera.
+- **El dominio de los tres nombres se resuelve con *split DNS***: Tailscale envía sus consultas al DNS del router.
+- **Las reglas de acceso de la tailnet** dejan pasar solo el 443 del servidor y el 53 del router.
+
+En los ejemplos, `192.168.50.10` es el servidor y `192.168.50.1` el router: usa tus direcciones.
+
+### 1. Reglas de acceso, antes que las rutas
+
+Primero las reglas: una ruta aprobada con una política que lo permite todo deja esas direcciones abiertas a toda la tailnet. En el panel de Tailscale, *Access controls*. La política real vive en el panel y **no se copia al repositorio ni a un issue**. Este ejemplo tiene su forma:
+
+```jsonc
+{
+  "grants": [
+    // Los dispositivos de cada usuario, entre sí (SSH y los demás servicios por la dirección de Tailscale)
+    { "src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"] },
+    // Uso del exit node
+    { "src": ["autogroup:member"], "dst": ["autogroup:internet"], "ip": ["*"] },
+    // Entorno de pruebas: solo el 443 del proxy
+    { "src": ["autogroup:member"], "dst": ["192.168.50.10/32"], "ip": ["tcp:443"] },
+    // DNS del router, para el split DNS
+    { "src": ["autogroup:member"], "dst": ["192.168.50.1/32"], "ip": ["tcp:53", "udp:53"] }
+  ],
+  "tests": [
+    {
+      "src": "usuario@example.com",
+      "proto": "tcp",
+      "accept": ["192.168.50.10:443", "192.168.50.1:53"],
+      "deny": ["192.168.50.10:22", "192.168.50.10:5050", "192.168.50.1:80", "192.168.50.1:443"]
+    },
+    { "src": "usuario@example.com", "proto": "udp", "accept": ["192.168.50.1:53"] }
+  ]
+}
+```
+
+- Las pruebas (`tests`) se ejecutan al guardar: si un cambio abriera el 22 del servidor o la administración del router por estas rutas, el panel lo rechaza.
+- El *exit node* solo da acceso a direcciones públicas: por él no se llega a la red de casa.
+- Si la política ya restringe accesos, se añaden las dos últimas reglas y las pruebas sin quitar lo que había.
+
+### 2. Servidor
+
+Con `sudo`, una sola vez:
+
+```bash
+echo 'net.ipv4.ip_forward = 1' | sudo tee /etc/sysctl.d/99-tailscale.conf
+sudo sysctl -p /etc/sysctl.d/99-tailscale.conf
+sudo tailscale set --advertise-exit-node --advertise-routes=192.168.50.10/32,192.168.50.1/32
+tailscale debug prefs | grep -A6 '"AdvertiseRoutes"'
+```
+
+- **`--advertise-routes` sustituye la lista entera.** Mira antes qué anuncia el servidor (`tailscale debug prefs`) e incluye lo que quieras conservar. Este servidor es *exit node*: por eso va `--advertise-exit-node` en el mismo comando. El último comando debe mostrar cuatro rutas.
+- El reenvío IPv4 ya estaba activo, pero solo porque Docker lo activa al arrancar: el fichero lo deja fijado. El de IPv6 no se toca: no se anuncia ninguna ruta IPv6.
+- **`ufw` no necesita ninguna regla.** Su política de reenvío es `DROP`, pero el tráfico reenviado desde `tailscale0` pasa igualmente (comprobado: el DNS del router responde por la tailnet). Si el 53 del router dejara de responder, **no cambies la política general**. Añade solo esta regla, con la interfaz de la red de casa (`ip -o -4 addr show`):
+
+  ```bash
+  sudo ufw route allow in on tailscale0 out on <interfaz> to 192.168.50.1 port 53
+  ```
+
+### 3. Panel de Tailscale
+
+1. *Machines* → el servidor → *Edit route settings*: aprueba las dos rutas `/32`.
+2. *DNS* → *Nameservers* → *Add nameserver* → *Custom*: la dirección del router, con *Restrict to domain* y el dominio de los tres nombres (por ejemplo, `home.arpa`).
+
+### 4. Cada dispositivo
+
+Solo los dispositivos que **salen de casa** necesitan las rutas:
+
+- **Tailscale conectado, aceptando subredes y su DNS.** En Windows, Android, iOS y macOS es lo que viene por defecto; en Linux, `sudo tailscale set --accept-routes`.
+- **La autoridad de Caddy importada** ([«Nombres y certificado»](#nombres-y-certificado)).
+
+Los que están siempre en casa **no deben aceptar las rutas de subred**, y los que salen deben dejar de usarlas al volver: ver [«En casa, con Tailscale conectado»](#en-casa-con-tailscale-conectado).
+
+### Comprobar
+
+Desde un equipo con Windows de la tailnet:
+
+```powershell
+Find-NetRoute -RemoteIPAddress 192.168.50.10 | Select-Object -Last 1   # interfaz Tailscale, prefijo /32
+nslookup <nombre-de-la-app> 192.168.50.1                               # responde con la dirección del servidor
+curl.exe --ssl-no-revoke -s -o NUL -w "%{http_code}`n" https://<nombre-de-la-app>/   # 200
+Test-NetConnection 192.168.50.10 -Port 22                              # TcpTestSucceeded : False
+```
+
+- `curl.exe` necesita `--ssl-no-revoke`: la autoridad de Caddy no publica listas de revocación y Windows no puede comprobarla. Los navegadores no lo exigen.
+- En el servidor, `tailscale debug netmap` muestra en `PacketFilter` qué destinos y puertos acepta: las dos direcciones deben aparecer solo con el 443 y el 53.
+- **Desde fuera** (móvil con datos y el wifi apagado): la aplicación carga y el inicio de sesión funciona; la administración del router y los demás puertos del servidor por su dirección de casa no responden.
+
+### En casa, con Tailscale conectado
+
+Una ruta `/32` gana a la de la red local. Con Tailscale conectado, el equipo llega al servidor y al router **por la tailnet aunque esté en casa**, y solo a los puertos que permiten las reglas de acceso.
+
+- **La aplicación funciona igual.**
+- **El SSH al servidor por su dirección de casa no responde.** Entra por su dirección o su nombre de Tailscale. Lo mismo para Portainer, MinIO y pgAdmin.
+- **La página de administración del router no se abre.**
+- **Si el DNS del equipo es el router, todas sus consultas pasan por el servidor.** Con el servidor apagado, el equipo se queda sin DNS, también para Internet.
+
+Por eso hay una regla para cada tipo de dispositivo:
+
+- **Los que están siempre en casa** (un PC de sobremesa, por ejemplo) **no aceptan las rutas de subred.** Si las aceptan, el router y el DNS pasan por el servidor. En Windows, desmarca *Preferences* → *Use Tailscale subnets*; por línea de comandos, `tailscale set --accept-routes=false`. Tailscale puede seguir conectado: lo demás de la tailnet funciona igual, y el entorno de pruebas se alcanza por la red local.
+- **El móvil, y cualquier otro que entre y salga**, al llegar a casa desconecta Tailscale o desactiva sus subredes. Al salir, las vuelve a activar: sin ellas no llega al entorno.
+
+Comprobado en un PC con Windows: con *Use Tailscale subnets* desmarcado, el SSH al servidor por su dirección de casa vuelve a responder.
+
+### Deshacer
+
+```bash
+sudo tailscale set --advertise-exit-node --advertise-routes=
+```
+
+Deja solo el *exit node*. Quita después el servidor de nombres del dominio en *DNS* y las dos reglas y sus pruebas en *Access controls*. El fichero de `sysctl` puede quedarse: Docker y el *exit node* necesitan el reenvío igualmente.
 
 ## Realm
 

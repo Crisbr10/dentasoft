@@ -89,7 +89,7 @@ Después de confirmar, el script en `--dry-run` debe terminar con `0 change(s) w
 
 Docker publica los puertos de los contenedores con sus propias reglas, que van antes que las de `ufw`. Un contenedor con `ports: "8080:8080"` queda abierto a toda la red aunque `ufw` lo deniegue.
 
-En este servidor los contenedores publican solo en `127.0.0.1` (`"127.0.0.1:8080:8080"`), y el acceso desde fuera llega por Cloudflare Tunnel (M03-T03). La única excepción es el proxy del [entorno de pruebas](entorno-de-pruebas.md), que publica el 443 en la dirección de la red de casa (M03-T02). El script avisa en el apartado «Exposure» si encuentra un contenedor publicado en todas las interfaces.
+En este servidor los contenedores publican solo en `127.0.0.1` (`"127.0.0.1:8080:8080"`), y el acceso desde fuera llega por Tailscale (M03-T08); Cloudflare Tunnel (M03-T03) está aplazado. La única excepción es el proxy del [entorno de pruebas](entorno-de-pruebas.md), que publica el 443 en la dirección de la red de casa (M03-T02). El script avisa en el apartado «Exposure» si encuentra un contenedor publicado en todas las interfaces.
 
 ## Tailscale también se salta `ufw`
 
@@ -100,6 +100,15 @@ En este servidor es una excepción aceptada (M03-T01): Tailscale se usa para lle
 - Comprobarlo: `sudo iptables -S ts-input` muestra `-A ts-input -i tailscale0 -j ACCEPT`.
 - Limitar qué equipos llegan al puerto 22: en las ACL de la tailnet.
 - Cerrar todo lo entrante por Tailscale: `sudo tailscale set --shields-up=true`. Corta también el acceso a los demás servicios.
+
+### El servidor reenvía tráfico de la tailnet
+
+Desde M03-T08 el servidor es *subnet router* ([ADR 0022](../adr/0022-acceso-al-entorno-de-pruebas-por-tailscale.md)), además de *exit node*. Anuncia dos rutas `/32`: su dirección en la red de casa, para el [entorno de pruebas](entorno-de-pruebas.md#acceso-desde-fuera-de-casa-tailscale), y la del router, para su DNS.
+
+- **Qué se alcanza por esas rutas lo deciden las reglas de acceso de la tailnet**, no `ufw`: solo el 443 del servidor y el 53 del router. El puerto 22 por la dirección de casa no está permitido desde la tailnet; por la dirección de Tailscale, sí. Un equipo de casa que acepte las rutas de subred pierde el SSH por la dirección de casa: [no debe aceptarlas](entorno-de-pruebas.md#en-casa-con-tailscale-conectado).
+- **El reenvío IPv4 está fijado** en `/etc/sysctl.d/99-tailscale.conf`. No lo gestiona `endurecer.sh`.
+- **`ufw` mantiene su política de reenvío en `DROP`.** El tráfico reenviado desde `tailscale0` pasa igualmente. Si hiciera falta abrir algo, se añade una regla concreta (`sudo ufw route allow in on tailscale0 out on <interfaz> to <dirección> port <puerto>`), nunca se cambia la política.
+- Comprobar qué anuncia: `tailscale debug prefs | grep -A6 '"AdvertiseRoutes"'`. Comprobar qué acepta: `tailscale debug netmap`, en `PacketFilter`.
 
 ## Si te quedas fuera
 
