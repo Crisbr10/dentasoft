@@ -20,6 +20,9 @@
 #   bash desplegar.sh --backend <image> --frontend <image> --dry-run    shows what it would do, changes nothing
 #   bash desplegar.sh --backend <image> --frontend <image>              starts or updates the environment
 #   bash desplegar.sh [--dry-run]                                       the same, with the images already running
+#
+# Only one real run at a time: it holds a lock next to the secrets file (<file>.lock), shared with the automatic
+# deployment (despliegue-automatico.sh, ADR 0023). Pause that one before deploying by hand.
 set -euo pipefail
 # The output of docker, ss and ip is parsed: it must not be translated.
 export LC_ALL=C LANG=C
@@ -198,6 +201,24 @@ fi
 # An absolute path from here on: Git and Compose would each resolve a relative one from a different directory.
 ENV_FILE="$(cd "$(dirname "$ENV_FILE")" && pwd)/$(basename "$ENV_FILE")"
 [[ -O "$ENV_FILE" ]] || die "$ENV_FILE belongs to another user."
+# One deployment of this environment at a time (ADR 0023). A real run holds the lock until it ends. The automatic
+# deployment (despliegue-automatico.sh) takes the same lock for its whole run and names its descriptor in
+# DENTASOFT_DEPLOY_LOCK_FD: when that descriptor is open on the lock file, this run was launched by it and does not
+# wait for itself. A dry run changes nothing and takes no lock.
+if [[ "$DRY_RUN" -eq 0 ]]; then
+    command -v flock >/dev/null || die "flock is required (package util-linux)."
+    LOCK_FILE="$ENV_FILE.lock"
+    INHERITED=${DENTASOFT_DEPLOY_LOCK_FD:-}
+    if [[ "$INHERITED" =~ ^[0-9]+$ && -e "$LOCK_FILE" &&
+        "$(readlink -f "/proc/$$/fd/$INHERITED" 2>/dev/null)" == "$(readlink -f "$LOCK_FILE")" ]]; then
+        note "launched by the automatic deployment, which holds the lock of the environment"
+    else
+        exec {LOCK_FD}>>"$LOCK_FILE"
+        flock --nonblock "$LOCK_FD" ||
+            die "another deployment of this environment is running (the automatic one or one by hand). Nothing was" \
+                "started: wait for it to end, or pause the automatic deployment (despliegue-automatico.sh pausar)."
+    fi
+fi
 MODE=$(stat -c %a "$ENV_FILE")
 if [[ "$MODE" == 600 ]]; then
     ok "$(basename "$ENV_FILE") has mode 600"
