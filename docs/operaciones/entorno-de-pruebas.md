@@ -192,8 +192,12 @@ tailscale debug prefs | grep -A6 '"AdvertiseRoutes"'
 
 ### 4. Cada dispositivo
 
+Solo los dispositivos que **salen de casa** necesitan las rutas:
+
 - **Tailscale conectado, aceptando subredes y su DNS.** En Windows, Android, iOS y macOS es lo que viene por defecto; en Linux, `sudo tailscale set --accept-routes`.
 - **La autoridad de Caddy importada** ([«Nombres y certificado»](#nombres-y-certificado)).
+
+Los que están siempre en casa **no deben aceptar las rutas de subred**, y los que salen deben dejar de usarlas al volver: ver [«En casa, con Tailscale conectado»](#en-casa-con-tailscale-conectado).
 
 ### Comprobar
 
@@ -219,7 +223,12 @@ Una ruta `/32` gana a la de la red local. Con Tailscale conectado, el equipo lle
 - **La página de administración del router no se abre.**
 - **Si el DNS del equipo es el router, todas sus consultas pasan por el servidor.** Con el servidor apagado, el equipo se queda sin DNS, también para Internet.
 
-Para volver a la red local en ese equipo: desconecta Tailscale o desactiva las subredes (*Preferences* → *Use Tailscale subnets*, o `tailscale set --accept-routes=false`). Fuera de casa hay que volver a activarlas.
+Por eso hay una regla para cada tipo de dispositivo:
+
+- **Los que están siempre en casa** (un PC de sobremesa, por ejemplo) **no aceptan las rutas de subred.** Si las aceptan, el router y el DNS pasan por el servidor. En Windows, desmarca *Preferences* → *Use Tailscale subnets*; por línea de comandos, `tailscale set --accept-routes=false`. Tailscale puede seguir conectado: lo demás de la tailnet funciona igual, y el entorno de pruebas se alcanza por la red local.
+- **El móvil, y cualquier otro que entre y salga**, al llegar a casa desconecta Tailscale o desactiva sus subredes. Al salir, las vuelve a activar: sin ellas no llega al entorno.
+
+Comprobado en un PC con Windows: con *Use Tailscale subnets* desmarcado, el SSH al servidor por su dirección de casa vuelve a responder.
 
 ### Deshacer
 

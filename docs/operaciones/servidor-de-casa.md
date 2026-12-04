@@ -105,7 +105,7 @@ En este servidor es una excepción aceptada (M03-T01): Tailscale se usa para lle
 
 Desde M03-T08 el servidor es *subnet router* ([ADR 0022](../adr/0022-acceso-al-entorno-de-pruebas-por-tailscale.md)), además de *exit node*. Anuncia dos rutas `/32`: su dirección en la red de casa, para el [entorno de pruebas](entorno-de-pruebas.md#acceso-desde-fuera-de-casa-tailscale), y la del router, para su DNS.
 
-- **Qué se alcanza por esas rutas lo deciden las reglas de acceso de la tailnet**, no `ufw`: solo el 443 del servidor y el 53 del router. El puerto 22 por la dirección de casa no está permitido desde la tailnet; por la dirección de Tailscale, sí.
+- **Qué se alcanza por esas rutas lo deciden las reglas de acceso de la tailnet**, no `ufw`: solo el 443 del servidor y el 53 del router. El puerto 22 por la dirección de casa no está permitido desde la tailnet; por la dirección de Tailscale, sí. Un equipo de casa que acepte las rutas de subred pierde el SSH por la dirección de casa: [no debe aceptarlas](entorno-de-pruebas.md#en-casa-con-tailscale-conectado).
 - **El reenvío IPv4 está fijado** en `/etc/sysctl.d/99-tailscale.conf`. No lo gestiona `endurecer.sh`.
 - **`ufw` mantiene su política de reenvío en `DROP`.** El tráfico reenviado desde `tailscale0` pasa igualmente. Si hiciera falta abrir algo, se añade una regla concreta (`sudo ufw route allow in on tailscale0 out on <interfaz> to <dirección> port <puerto>`), nunca se cambia la política.
 - Comprobar qué anuncia: `tailscale debug prefs | grep -A6 '"AdvertiseRoutes"'`. Comprobar qué acepta: `tailscale debug netmap`, en `PacketFilter`.

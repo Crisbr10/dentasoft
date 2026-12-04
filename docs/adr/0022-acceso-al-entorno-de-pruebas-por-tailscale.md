@@ -30,6 +30,7 @@ Había que decidir cómo llegar al entorno desde fuera de casa sin abrir puertos
   - El SSH al servidor por su dirección de casa deja de responder: se entra por su dirección de la tailnet.
   - La página de administración del router no se abre.
   - Si el DNS del equipo es el router, todas sus consultas pasan por el servidor. Con el servidor apagado, ese equipo se queda sin DNS hasta que desconecte Tailscale o deje de aceptar subredes.
+- Por eso **los dispositivos que están siempre en casa no aceptan las rutas de subred**, y el móvil, en casa, desconecta Tailscale o sus subredes. Es un paso manual en cada dispositivo.
 - No hizo falta ninguna regla de `ufw`: con su política de reenvío en `DROP`, el tráfico reenviado desde `tailscale0` pasa igualmente. Si un día el 53 del router dejara de responder, se añade una regla concreta y no se cambia la política general.
 - Sigue sin haber una URL pública. Los webhooks de WhatsApp y Resend (M07) la necesitan: M03-T03, u otra forma de exponer solo los webhooks, tendrá que estar hecha antes.
 - Añadir un probador es añadir su dispositivo a la tailnet y a las reglas de acceso. Para alguien de fuera no sirve: es el caso que cubre M03-T03.

@@ -91,7 +91,7 @@
 - **Estado**: pendiente
 - **Depende de**: M03-T02
 - **Descripción**: el servidor hace de subnet router de Tailscale y anuncia solo dos rutas `/32`, la suya (`192.168.0.22/32`) y la del router (`192.168.0.1/32`), no toda la red de casa. Split DNS de `home.arpa` hacia el router en el panel de Tailscale y ACL que limitan el acceso a los dispositivos de Cristhian, al 443 del servidor y al 53 del router. Sin cambios en el compose ni en el proxy.
-- **Nota (M03-T08)**: el servidor ya era *exit node* y lo sigue siendo. `ufw` no necesitó ninguna regla. En casa, con Tailscale conectado, las dos direcciones van por la tailnet: el SSH al servidor se hace por su dirección de Tailscale. Ver el [ADR 0022](../adr/0022-acceso-al-entorno-de-pruebas-por-tailscale.md) y [`docs/operaciones/entorno-de-pruebas.md`](../operaciones/entorno-de-pruebas.md#acceso-desde-fuera-de-casa-tailscale).
+- **Nota (M03-T08)**: el servidor ya era *exit node* y lo sigue siendo. `ufw` no necesitó ninguna regla. En casa, un dispositivo que acepta las rutas llega al servidor y al router por la tailnet: los que están siempre en casa no las aceptan, y el móvil desconecta Tailscale o sus subredes. Ver el [ADR 0022](../adr/0022-acceso-al-entorno-de-pruebas-por-tailscale.md) y [`docs/operaciones/entorno-de-pruebas.md`](../operaciones/entorno-de-pruebas.md#acceso-desde-fuera-de-casa-tailscale).
 - **Criterios de aceptación**:
   - [ ] Desde fuera de casa, con Tailscale, los tres nombres resuelven y el login funciona sin abrir puertos en el router
   - [ ] Por esas rutas solo responden el 443 del servidor y el 53 del router: ningún otro puerto ni equipo de la red de casa
