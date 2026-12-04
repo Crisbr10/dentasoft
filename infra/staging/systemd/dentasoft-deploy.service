@@ -1,0 +1,61 @@
+# Automatic deployment of the Dentasoft test environment (M03-T04, ADR 0023).
+# Installed in /etc/systemd/system/ by infra/staging/instalar-despliegue.sh; started by dentasoft-deploy.timer.
+#
+# One run asks GitHub for the last commit of main whose CI passed and, when it is new and its images are verified,
+# deploys it. Paused, or with nothing new, it ends at once.
+#
+# The user dentasoft-deploy has no sudo and no login shell, but it is in the group docker, and membership of that
+# group is equivalent to root on this server: whoever talks to the Docker daemon can mount any path into a
+# container. The sandbox below therefore limits accidents (a bug that writes outside its directory), not a hostile
+# script. What keeps a hostile script out is what the poller verifies before it runs anything from the repository.
+
+[Unit]
+Description=Dentasoft: deploy to the test environment the last commit of main that passed CI
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=dentasoft-deploy
+Group=dentasoft-deploy
+# The repository and the state directory. No secret is in that file.
+EnvironmentFile=/etc/dentasoft-deploy/despliegue.env
+# git and the Docker client keep their settings in the home directory. It is not under /home, so ProtectHome= does
+# not hide it.
+Environment=HOME=/var/lib/dentasoft-deploy
+WorkingDirectory=/var/lib/dentasoft-deploy
+# What the service writes (state, log) is for the user and its group, where the administrator is, and nobody else.
+# The files of the clone that Compose mounts into containers are another matter: their containers read them as
+# other users, so git must not check them out with this umask.
+UMask=0027
+ExecStart=/usr/bin/bash /var/lib/dentasoft-deploy/repo/infra/staging/despliegue-automatico.sh comprobar
+# A deployment pulls images and waits until every service is healthy.
+TimeoutStartSec=30min
+
+# The whole file system is read-only, except the directory of the user: its clone and its state.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/dentasoft-deploy
+ProtectHome=yes
+# This /tmp is not the one the Docker daemon sees: a file that a container must read has to be under
+# /var/lib/dentasoft-deploy, never in /tmp.
+PrivateTmp=yes
+
+# The rest takes away what the service never uses. It runs bash, git and curl over https, jq, the Docker client
+# against the socket of the daemon, ss, ip and getent.
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+# The socket of Docker (AF_UNIX), https (AF_INET, AF_INET6), and ip and ss (AF_NETLINK).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=

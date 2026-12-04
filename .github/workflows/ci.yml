@@ -201,7 +201,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.staging == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -226,6 +226,10 @@ jobs:
       # The automatic deployment (ADR 0023), with GitHub, the registry, cosign and desplegar.sh simulated.
       - name: Test the automatic deployment
         run: bash infra/staging/probar-despliegue.sh
+      # Its installer, for real, in a disposable Ubuntu 24.04 container with systemd (privileged, like the one
+      # of the `server` job): the user, the clone, the units and a deployment under the sandbox of the service.
+      - name: Test the installer of the automatic deployment
+        run: bash infra/staging/probar-instalacion.sh
 
   ci-ok:
     name: ci-ok
