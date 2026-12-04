@@ -44,6 +44,7 @@
 - **Estado**: pendiente
 - **Depende de**: M03-T02
 - **Descripción**: túnel `cloudflared` como contenedor, hostnames públicos de la tabla y Cloudflare Access para `/admin` de Keycloak.
+- **Nota (aplazada, 2026-12-04)**: para probar desde fuera de casa se usa Tailscale (M03-T08), no Cloudflare. Cloudflare Tunnel queda para cuando una clínica externa tenga que entrar con un navegador. Mientras tanto no hay URL pública del entorno de pruebas: M07 la necesita para los webhooks de WhatsApp y Resend. El issue #27 sigue abierto.
 - **Criterios de aceptación**:
   - [ ] API y Keycloak responden por HTTPS sin abrir puertos en el router
   - [ ] La consola de administración de Keycloak pide autenticación de Cloudflare Access
@@ -84,3 +85,15 @@
   - [ ] El bundle de producción arranca en un navegador real y pinta el login sin errores en la consola
   - [ ] El flujo pasa en la CI con datos de prueba inventados y secretos solo de prueba por variables de entorno
   - [ ] Un fallo deja en la CI las trazas y capturas de Playwright como artefacto
+
+### M03-T08 · Acceso al entorno de pruebas por Tailscale
+
+- **Estado**: pendiente
+- **Depende de**: M03-T02
+- **Descripción**: el servidor hace de subnet router de Tailscale y anuncia solo dos rutas `/32`, la suya (`192.168.0.22/32`) y la del router (`192.168.0.1/32`), no toda la red de casa. Split DNS de `home.arpa` hacia el router en el panel de Tailscale y ACL que limitan el acceso a los dispositivos de Cristhian, al 443 del servidor y al 53 del router. Sin cambios en el compose ni en el proxy.
+- **Criterios de aceptación**:
+  - [ ] Desde fuera de casa, con Tailscale, los tres nombres resuelven y el login funciona sin abrir puertos en el router
+  - [ ] Por esas rutas solo responden el 443 del servidor y el 53 del router: ningún otro puerto ni equipo de la red de casa
+  - [ ] Lo que ya se usaba por la tailnet (SSH al servidor, Portainer, MinIO, pgAdmin) sigue funcionando
+  - [ ] Desde casa, el PC con las rutas aceptadas sigue llegando a la app
+  - [ ] Documentados la política de Tailscale (sin datos personales), la regla de `ufw` si hace falta y cómo instalar la CA de Caddy en Android
