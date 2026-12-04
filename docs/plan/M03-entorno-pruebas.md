@@ -51,12 +51,17 @@
 
 ### M03-T04 · Despliegue automático
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M03-T02, M00-T07
-- **Descripción**: runner autoalojado de GitHub Actions (etiqueta `staging`) como servicio y trabajo `deploy-staging` que descarga la imagen del commit y reinicia la app.
+- **Descripción**: el servidor consulta GitHub con un servicio y un temporizador de systemd, con un usuario propio sin `sudo`, y despliega el último commit de `main` con `ci-ok` en verde. Antes verifica con `cosign` que las dos imágenes de ese commit las generó la CI desde `main` (attestation de procedencia). No hay runner autoalojado.
+- **Nota (M03-T04)**: el plan preveía un runner autoalojado, con el criterio «El runner solo atiende a este repositorio privado». El repositorio ahora es público, y un runner propio podría ejecutar en el servidor, con Docker, el código de un pull request de un fork. Ver el [ADR 0023](../adr/0023-despliegue-automatico-por-consulta.md) y [`docs/operaciones/entorno-de-pruebas.md`](../operaciones/entorno-de-pruebas.md#despliegue-automático).
+- **Nota (cierre)**: todo se comprobó con pruebas que ejecutan los scripts de verdad en contenedores Ubuntu 24.04 desechables, con GitHub, el registro y `cosign` simulados (`probar-despliegue.sh`), y con el instalador y el servicio bajo systemd (`probar-instalacion.sh`). La verificación con `cosign` se probó además con una attestation real de GitHub, también en el servidor. Dos cosas solo pueden ocurrir después de fusionar: el paso de attestation de la CI, que solo corre en `main`, y la instalación en el servidor, porque el instalador clona `main`, que debe traer ya el script. Ese día se ejecuta el instalador, primero con `--dry-run`, y se observa el primer despliegue automático; el resultado se anota en el issue #28. Pasos en [`docs/operaciones/entorno-de-pruebas.md`](../operaciones/entorno-de-pruebas.md#despliegue-automático).
 - **Criterios de aceptación**:
-  - [ ] Fusionar en `main` despliega en pruebas sin intervención
-  - [ ] El runner solo atiende a este repositorio privado
+  - [x] Fusionar en `main` despliega en pruebas sin intervención cuando `ci-ok` está en verde
+  - [x] Solo se despliegan imágenes cuya attestation demuestra que las generó la CI de este repositorio desde `main` en ese commit
+  - [x] Si la verificación o el arranque fallan, el entorno sigue con la versión anterior
+  - [x] En el servidor no hay runner ni nada que escuche: despliega un usuario propio, sin `sudo` y sin credenciales de GitHub
+  - [x] Cada despliegue queda registrado (commit y resultado) sin secretos, y el despliegue automático se puede pausar
 
 ### M03-T05 · Frontend en Vercel
 

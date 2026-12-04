@@ -4,6 +4,8 @@ El entorno de pruebas (M03-T02) corre en el servidor de casa con Docker Compose:
 
 **Se llega desde la red de casa y, desde fuera, por Tailscale** (M03-T08, [ADR 0022](../adr/0022-acceso-al-entorno-de-pruebas-por-tailscale.md)): ver [«Acceso desde fuera de casa»](#acceso-desde-fuera-de-casa-tailscale). Nada queda abierto a Internet: exponerlo con un dominio es otra tarea (M03-T03), aplazada.
 
+**Se despliega solo con cada fusión en `main`** (M03-T04, [ADR 0023](../adr/0023-despliegue-automatico-por-consulta.md)): ver [«Despliegue automático»](#despliegue-automático). Con él instalado, el clon y `.env.staging` son del usuario `dentasoft-deploy` y están en `/var/lib/dentasoft-deploy/repo`, no en `~/dentasoft`.
+
 ## Camino rápido
 
 En el servidor, con el usuario de administración y **sin `sudo`** (los dos scripts lo rechazan). Las URL y las direcciones de los ejemplos son inventadas.
@@ -52,7 +54,7 @@ En total, unos 3,2 GB como máximo. `desplegar.sh` compara esa suma con la memor
 ## Imágenes
 
 - **Backend y frontend**: las publica la CI en GHCR al fusionar en `main`, con la etiqueta del commit ([integracion-continua.md](integracion-continua.md#imagen-del-backend)). Se pasan a `desplegar.sh` con `--backend` y `--frontend`: por ejemplo, `ghcr.io/<propietario>/dentasoft-backend:<sha-del-commit>`. El script rechaza `latest` y cualquier imagen sin la etiqueta de 40 dígitos de un commit o un digest.
-  - Cada imagen se publica solo cuando cambia su parte del repositorio: usa, de cada una, la del último commit de `main` que la publicó.
+  - Desde M03-T04, cada fusión en `main` publica las dos, con una attestation de procedencia. Los commits anteriores solo tienen la imagen de la parte que cambió.
   - Los paquetes de GHCR son públicos, así que el servidor no necesita `docker login`. Si algún día dejan de serlo: un token de solo lectura (`read:packages`) con `docker login ghcr.io` en el servidor, nunca en `.env.staging`.
 - **El resto** (PostgreSQL, Keycloak, Redis, SeaweedFS, Caddy): fijadas por etiqueta y digest en [`infra/staging/imagenes.env`](../../infra/staging/imagenes.env), con las mismas versiones que en local.
 
@@ -255,7 +257,102 @@ No se monta `keycloak/local/`: **no hay usuarios de prueba con contraseña conoc
 
 Para trabajar dentro de la clínica se usa esa segunda cuenta, no la de plataforma.
 
+## Despliegue automático
+
+Un temporizador de systemd ejecuta cada 5 minutos [`infra/staging/despliegue-automatico.sh`](../../infra/staging/despliegue-automatico.sh) con el usuario `dentasoft-deploy`. El servidor pregunta a GitHub: no hay runner, ni puerto abierto, ni credenciales de GitHub en el servidor. Las decisiones están en el [ADR 0023](../adr/0023-despliegue-automatico-por-consulta.md).
+
+En cada pasada:
+
+1. Trae `main`. Si no ha avanzado, termina sin preguntar nada a la API.
+2. Busca el último commit con `ci-ok` en verde. Debe descender del commit desplegado.
+3. Descarga las dos imágenes de ese commit y verifica su attestation con `cosign`: firmada por `ci.yml` de este repositorio, en `refs/heads/main` y en ese commit.
+4. Deja el clon en ese commit exacto y comprueba que no tiene cambios locales.
+5. Ejecuta `desplegar.sh` con las dos imágenes fijadas por el digest verificado: primero `--dry-run` y luego de verdad.
+
+### Instalar
+
+Una sola vez, **después de fusionar M03-T04**: el instalador clona `main`, que debe traer ya el script. Lo ejecutas tú, con `sudo`:
+
+```bash
+cd ~/dentasoft && git pull
+sudo bash infra/staging/instalar-despliegue.sh --repositorio <propietario>/<repositorio> --dry-run   # enseña cada paso; no cambia nada
+sudo bash infra/staging/instalar-despliegue.sh --repositorio <propietario>/<repositorio>
+```
+
+- Crea el usuario `dentasoft-deploy`: sin `sudo`, sin contraseña, con shell `nologin` y en el grupo `docker`.
+- Clona el repositorio en `/var/lib/dentasoft-deploy/repo` y **mueve allí `.env.staging`** (modo `600`). El de `~/dentasoft/infra` desaparece: desde entonces solo se despliega desde el clon nuevo.
+- Anota como desplegado el commit de las imágenes que están en marcha.
+- Instala el servicio y el temporizador, y lo deja todo **en pausa**.
+- Te añade al grupo `dentasoft-deploy`, para usar `estado`, `pausar` y `reanudar` sin `sudo`. Cierra la sesión y vuelve a entrar para que el grupo se aplique.
+
+Para activarlo:
+
+```bash
+bash /var/lib/dentasoft-deploy/repo/infra/staging/despliegue-automatico.sh estado
+bash /var/lib/dentasoft-deploy/repo/infra/staging/despliegue-automatico.sh reanudar
+```
+
+Los volúmenes no cambian, porque el proyecto de Compose es el mismo. En el primer despliegue los contenedores se recrean una vez: los ficheros que montan están ahora en otra ruta.
+
+### Día a día
+
+```bash
+cd /var/lib/dentasoft-deploy/repo/infra/staging
+bash despliegue-automatico.sh estado                   # versión desplegada, si está en pausa y últimos despliegues
+bash despliegue-automatico.sh pausar "motivo"          # no hace nada hasta reanudar
+bash despliegue-automatico.sh reanudar                 # quita la pausa y permite reintentar un commit que falló
+sudo -u dentasoft-deploy bash despliegue-automatico.sh comprobar --dry-run   # qué desplegaría; no despliega ni anota nada, y funciona en pausa
+journalctl -u dentasoft-deploy.service --since today   # salida de cada pasada
+systemctl list-timers dentasoft-deploy.timer           # cuándo es la siguiente
+```
+
+El registro está en `/var/lib/dentasoft-deploy/estado/despliegues.log`: una línea por despliegue o rechazo, con la fecha, el commit y el resultado. No contiene secretos: el script no lee `.env.staging`. Se rota solo y guarda cinco ficheros antiguos.
+
+| Resultado | Qué ha pasado | Qué queda en marcha |
+| --- | --- | --- |
+| `ok` | Se ha desplegado el commit | La versión nueva |
+| `rechazado` | Falta una imagen o una attestation, la attestation no es de la CI de `main`, el clon tiene cambios locales o `main` no desciende de lo desplegado | La versión anterior; se reintenta en la siguiente pasada |
+| `fallo` | Fallaron las comprobaciones de `desplegar.sh` o el arranque | La versión anterior; ese commit no se reintenta |
+| `restaurado` | Tras un arranque fallido, la versión anterior vuelve a estar en marcha | La versión anterior |
+| `pausado` | Tampoco arrancó la versión anterior, no se pudo fijar por digest, o el clon no quedó como estaba | Lo que haya: hay que mirarlo a mano |
+
+- **Un commit que falla no se reintenta** hasta que `main` avance o hasta `reanudar`.
+- **Volver a la versión anterior no deshace una migración de Flyway** que la versión nueva ya aplicó.
+- **La versión anterior se arranca fijada por digest**: el que el script verificó al desplegarla o, si se arrancó a mano desde una etiqueta, el de la imagen local que estaba en marcha. Nunca se vuelve a preguntar al registro qué es una etiqueta.
+- **Pausar durante un despliegue no impide volver atrás** si el arranque falla: la pausa solo detiene las pasadas siguientes.
+- **Un cambio en las unidades de systemd no llega solo**: hay que volver a ejecutar el instalador.
+- **El usuario `dentasoft-deploy` está en el grupo `docker`, que equivale a `root`.** Que no tenga `sudo` separa ficheros y limita accidentes; no es una barrera de seguridad.
+
+### Cuando un commit necesita una variable nueva
+
+El despliegue automático no toca `.env.staging`. Si un commit añade una variable obligatoria, las comprobaciones de `desplegar.sh` fallan, el resultado es `fallo` y sigue en marcha la versión anterior. Para añadirla:
+
+```bash
+cd /var/lib/dentasoft-deploy/repo/infra/staging
+bash despliegue-automatico.sh pausar "variable nueva"
+sudo -u dentasoft-deploy git switch --detach <commit-nuevo>
+sudo -u dentasoft-deploy bash generar-env.sh               # añade lo que falta; no muestra ningún valor
+sudo -u dentasoft-deploy git switch --detach <commit-desplegado>
+bash despliegue-automatico.sh reanudar                     # el automático reintenta el commit nuevo
+```
+
+### Desplegar a mano
+
+Con el despliegue automático instalado, un despliegue a mano se hace con su usuario y con el automático en pausa. Los dos comparten un bloqueo: nunca corren dos a la vez.
+
+```bash
+cd /var/lib/dentasoft-deploy/repo/infra/staging
+bash despliegue-automatico.sh pausar "despliegue a mano"
+sudo -u dentasoft-deploy bash desplegar.sh --backend <imagen> --frontend <imagen> --dry-run
+sudo -u dentasoft-deploy bash desplegar.sh --backend <imagen> --frontend <imagen>
+bash despliegue-automatico.sh reanudar
+```
+
+Al reanudar, el automático despliega el último commit en verde de `main` que sea posterior al que tiene anotado.
+
 ## Actualizar
+
+Sin el despliegue automático instalado:
 
 ```bash
 git pull
@@ -290,7 +387,9 @@ Después de arrancar comprueba que todos los servicios están sanos y qué puert
 ## Pruebas
 
 ```bash
-bash infra/staging/probar.sh
+bash infra/staging/probar.sh               # scripts del entorno y configuración de Compose
+bash infra/staging/probar-despliegue.sh    # despliegue automático, con GitHub, el registro y cosign simulados
+bash infra/staging/probar-instalacion.sh   # instalador del despliegue automático, en un contenedor con systemd
 ```
 
-Ejecuta los scripts de verdad en un contenedor Ubuntu 24.04 desechable y revisa la configuración de Compose. No arranca el entorno: `desplegar.sh` solo corre con `--dry-run`. Necesita Docker. En un equipo con el puerto 443 ocupado se salta el caso del contenedor ajeno en ese puerto; la CI lo ejecuta siempre.
+`probar.sh` ejecuta los scripts de verdad en un contenedor Ubuntu 24.04 desechable y revisa la configuración de Compose. No arranca el entorno: `desplegar.sh` solo corre con `--dry-run` o se detiene en sus comprobaciones. Necesita Docker. En un equipo con el puerto 443 ocupado se salta el caso del contenedor ajeno en ese puerto; la CI lo ejecuta siempre.

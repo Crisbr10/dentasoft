@@ -14,6 +14,8 @@
 #   - the Compose configuration publishes only the proxy (and Keycloak's console on 127.0.0.1), never port 9000,
 #     gives every service a memory limit and a restart policy, pins every image, keeps PostgreSQL, Redis and
 #     SeaweedFS on internal networks, and runs the backend with `prod,staging` behind the proxy's fixed address;
+#   - desplegar.sh never runs for real while another deployment holds the lock of the environment, unless that
+#     deployment launched it, and a dry run takes no lock;
 #   - desplegar.sh --dry-run accepts a correct setup without creating anything or showing a secret, and reports a
 #     file with the wrong mode, an image that is not pinned, an address that is not the server's, a missing
 #     variable, a subnet in use and a container of another project holding port 443, which it never stops.
@@ -408,6 +410,29 @@ expect_output "it says nothing was started" "Nothing was started or changed"
 no_secret_in_output "the output shows no secret"
 [[ "$(environment_objects)" == "$OBJECTS_BEFORE" ]] || fail "--dry-run created a container, a network or a volume"
 pass "--dry-run created no container, network or volume"
+
+step "One deployment at a time"
+# The runs below name an image that is not pinned: whatever the lock does, the prechecks stop them, so this test
+# can never start the environment.
+UNPINNED=registry.dentasoft.test/dentasoft/dentasoft-backend:latest
+exec 9>>"$ENV_FILE.lock"
+flock --nonblock 9 || fail "the test could not take the lock of the environment"
+run bash "$DESPLEGAR" --backend "$UNPINNED" --frontend "$PINNED_WEB"
+expect_refused "a real run while another deployment holds the lock" "another deployment of this environment is running"
+[[ "$OUTPUT" != *"must be pinned"* ]] || fail "it went on to the prechecks while another deployment held the lock"
+pass "it stopped before the prechecks"
+run env DENTASOFT_DEPLOY_LOCK_FD=0 bash "$DESPLEGAR" --backend "$UNPINNED" --frontend "$PINNED_WEB"
+expect_refused "a descriptor that is not open on the lock file" "another deployment of this environment is running"
+desplegar --dry-run
+expect_ok "a dry run takes no lock: it still passes while another deployment holds it"
+run env DENTASOFT_DEPLOY_LOCK_FD=9 bash "$DESPLEGAR" --backend "$UNPINNED" --frontend "$PINNED_WEB"
+expect_refused "launched by the holder of the lock, it goes on to the prechecks" "must be pinned"
+expect_output "it says who holds the lock" "launched by the automatic deployment"
+exec 9>&-
+run bash "$DESPLEGAR" --backend "$UNPINNED" --frontend "$PINNED_WEB"
+expect_refused "with the lock free, a real run takes it and goes on to the prechecks" "must be pinned"
+[[ "$(environment_objects)" == "$OBJECTS_BEFORE" ]] || fail "a run of the lock test created a container, a network or a volume"
+pass "no run created a container, a network or a volume"
 
 step "desplegar.sh reports what is wrong, starting nothing"
 run bash "$DESPLEGAR" --dry-run

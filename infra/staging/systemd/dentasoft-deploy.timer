@@ -1,0 +1,18 @@
+# Runs dentasoft-deploy.service, the automatic deployment of the Dentasoft test environment (M03-T04, ADR 0023),
+# three minutes after the boot and every five minutes from then on.
+# Installed in /etc/systemd/system/ and enabled by infra/staging/instalar-despliegue.sh.
+#
+# Enabled long after the boot, as the installer does, the first run comes at once: the installer pauses the
+# automatic deployment before it enables this timer.
+
+[Unit]
+Description=Dentasoft: look every five minutes for a commit of main to deploy to the test environment
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=5min
+# The requests to GitHub do not all leave on the same second of every fifth minute.
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target
