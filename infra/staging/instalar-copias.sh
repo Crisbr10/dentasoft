@@ -221,12 +221,20 @@ fi
 # ---------------------------------------------------------------------------------------------------------------
 section "Settings"
 ensure_directory "$CONFIG_DIR" 755 root:root
+# The optional settings the administrator added to the file are kept: without them, the next copy would prune
+# with the default retention.
+OPTIONAL=""
+if [[ -f "$CONFIG" && ! -L "$CONFIG" ]]; then
+    OPTIONAL=$(grep -E '^DENTASOFT_BACKUP_(KEEP_DAILY|KEEP_WEEKLY|MIN_FREE_MB|MAX_AGE_HOURS|WAIT_SECONDS)=[0-9]+$' "$CONFIG" || true)
+fi
 ensure_file "$CONFIG" 644 root:root "# Backups of the Dentasoft test environment (M03-T06). Written by instalar-copias.sh.
 # No secret goes here: everyone can read it. The key below is the PUBLIC one.
+# Optional, kept when the installer runs again: DENTASOFT_BACKUP_KEEP_DAILY (7), DENTASOFT_BACKUP_KEEP_WEEKLY (4),
+# DENTASOFT_BACKUP_MIN_FREE_MB (1024), DENTASOFT_BACKUP_MAX_AGE_HOURS (26), DENTASOFT_BACKUP_WAIT_SECONDS (300).
 DENTASOFT_BACKUP_DESTINATION=$DESTINATION
 DENTASOFT_BACKUP_MOUNT=$MOUNT
 DENTASOFT_BACKUP_RECIPIENT=$RECIPIENT
-DENTASOFT_BACKUP_STATE=$STATE" || true
+DENTASOFT_BACKUP_STATE=$STATE${OPTIONAL:+$'\n'$OPTIONAL}" || true
 if [[ -e "$SIGNALS" ]]; then
     if ! is "$SIGNALS" 600 "$DEPLOY_USER:$DEPLOY_USER"; then
         change "set $SIGNALS to mode 600 and owner $DEPLOY_USER (its content is not touched)"

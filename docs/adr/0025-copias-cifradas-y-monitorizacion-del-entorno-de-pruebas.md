@@ -30,7 +30,7 @@ Restaurar una copia exige la clave privada, y la clave no está en el servidor. 
 
 | Pieza | Dónde | Qué demuestra |
 | --- | --- | --- |
-| `copias.sh verificar`, cada semana | Servidor, sin clave | Las copias guardadas no han cambiado, la última tiene menos de 26 horas, y un volcado hecho en el momento se restaura en un PostgreSQL desechable igual que el original |
+| `copias.sh verificar`, cada semana, tras una copia propia | Servidor, sin clave | Las copias guardadas no han cambiado, la última tiene menos de 26 horas, y un volcado hecho en el momento se restaura en un PostgreSQL desechable igual que el original |
 | `restaurar.sh`, a mano | PC del administrador, con la clave | La clave abre una copia real, las dos bases se restauran y coinciden con el manifiesto cifrado, y el volumen de Caddy trae su autoridad |
 
 - **El desechable es otro proyecto de Compose** (`dentasoft-restauracion`): sin puertos, en una red sin salida y con los datos en memoria. Los scripts se niegan a tocar un proyecto con otro nombre.

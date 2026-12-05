@@ -43,7 +43,7 @@ source "$HERE/copias-comun.sh"
 
 readonly CONFIG=${DENTASOFT_BACKUP_CONFIG:-/etc/dentasoft-copias/copias.env}
 readonly SIGNALS=${DENTASOFT_BACKUP_SIGNALS:-/etc/dentasoft-copias/avisos.env}
-readonly REQUIRED_TOOLS=(docker flock mountpoint sha256sum curl openssl find df)
+readonly REQUIRED_TOOLS=(docker flock mountpoint sha256sum curl openssl find df realpath)
 
 DESTINATION="" MOUNT="" RECIPIENT="" STATE="" LOCK_FILE=""
 KEEP_DAILY=7 KEEP_WEEKLY=4 MIN_FREE_MB=1024 MAX_AGE_HOURS=26
@@ -88,6 +88,7 @@ load_settings() {
     KEEP_WEEKLY=$(number DENTASOFT_BACKUP_KEEP_WEEKLY 4)
     MIN_FREE_MB=$(number DENTASOFT_BACKUP_MIN_FREE_MB 1024)
     MAX_AGE_HOURS=$(number DENTASOFT_BACKUP_MAX_AGE_HOURS 26)
+    WAIT_SECONDS=$(number DENTASOFT_BACKUP_WAIT_SECONDS 300)
 
     [[ "$DESTINATION" == /* && "$DESTINATION" != *[[:space:]]* ]] || die "DENTASOFT_BACKUP_DESTINATION must be an absolute path."
     [[ "$MOUNT" == /* ]] || die "DENTASOFT_BACKUP_MOUNT must be an absolute path."
@@ -114,6 +115,8 @@ record() {
     local line
     line="$(now) operacion=$OPERATION copia=${SET_ID:--} resultado=$1 detalle=\"$(printf '%s' "$2" | one_line)\""
     echo "$line"
+    # A run that fails on its settings may not know where the record is: the line above is in the journal.
+    [[ -n "${STATE:-}" && -d "$STATE" && -w "$STATE" ]] || return 0
     # Group members (the administrator) read the record without sudo, like the deployment's.
     (umask 027 && echo "$line" >>"$STATE/copias.log") || true
 }
@@ -139,12 +142,20 @@ on_exit() {
     exit "$code"
 }
 
-# begin <operation> <signal url>: the trap, the lock and the start signal.
-begin() {
+# start <operation> <name of the variable with its signal URL>: from here on, a run that fails leaves a line in
+# the record and tells healthchecks.io, also when what fails is a setting or the disk of the copies. So the
+# signals are read before the settings.
+start() {
     OPERATION=$1
-    SIGNAL_URL=$2
-    require_operator
     trap on_exit EXIT
+    load_signals "$SIGNALS"
+    SIGNAL_URL=${!2}
+    load_settings
+}
+
+# The lock and the start signal.
+begin() {
+    require_operator
     # The lock of the deployment (desplegar.sh, despliegue-automatico.sh): held until this script exits. The
     # poller does not wait for it: it looks again five minutes later.
     [[ -w "$LOCK_FILE" || (! -e "$LOCK_FILE" && -w "$(dirname "$LOCK_FILE")") ]] || die "the lock file $LOCK_FILE cannot be written"
@@ -152,6 +163,21 @@ begin() {
     flock --wait 900 "$LOCK_FD" || die "a deployment held the lock for 15 minutes"
     signal "$SIGNAL_URL" /start
     ensure_tools_image
+}
+
+# The container of the environment's PostgreSQL, once it answers. A copy that was due while the server was off
+# starts with the boot, when the environment may still be starting: it waits for it instead of failing.
+source_postgres() {
+    local container deadline=$((SECONDS + WAIT_SECONDS))
+    while :; do
+        container=$(container_of "$PROJECT" postgres)
+        if [[ -n "$container" ]] && docker exec "$container" pg_isready --quiet >/dev/null 2>&1; then
+            echo "$container"
+            return 0
+        fi
+        [[ "$SECONDS" -lt "$deadline" ]] || return 1
+        sleep 2
+    done
 }
 
 list_sets() {
@@ -213,16 +239,14 @@ prune() {
 
 copiar() {
     local source db file fingerprint free manifest
-    load_settings
-    load_signals "$SIGNALS"
-    begin copia "$HC_BACKUP"
+    start copia HC_BACKUP
+    begin
 
     SET_ID=$(date -u +%Y-%m-%dT%H%M%SZ)
     [[ ! -e "$DESTINATION/$SET_ID" ]] || die "the copy $SET_ID already exists"
     free=$(df --output=avail -m "$DESTINATION" | tail -n 1 | tr -d ' ')
     [[ "$free" -ge "$MIN_FREE_MB" ]] || die "only $free MB free in the destination (minimum $MIN_FREE_MB)"
-    source=$(container_of "$PROJECT" postgres)
-    [[ -n "$source" ]] || die "the PostgreSQL of $PROJECT is not running"
+    source=$(source_postgres) || die "the PostgreSQL of $PROJECT is not running or does not answer"
     docker volume inspect "$CADDY_VOLUME" >/dev/null 2>&1 || die "the volume $CADDY_VOLUME does not exist"
 
     # Leftovers of a run that was killed: nothing else writes here while the lock is held.
@@ -277,9 +301,8 @@ check_set() {
 
 verificar() {
     local name newest age_hours count=0 source db expected actual
-    load_settings
-    load_signals "$SIGNALS"
-    begin verificacion "$HC_RESTORE_TEST"
+    start verificacion HC_RESTORE_TEST
+    begin
 
     newest=$(list_sets | head -n 1)
     [[ -n "$newest" ]] || die "there is no copy in $DESTINATION"
@@ -292,8 +315,7 @@ verificar() {
     done < <(list_sets)
 
     # The restore: a dump taken now, the same way as `copiar`, into a PostgreSQL that is removed afterwards.
-    source=$(container_of "$PROJECT" postgres)
-    [[ -n "$source" ]] || die "the PostgreSQL of $PROJECT is not running"
+    source=$(source_postgres) || die "the PostgreSQL of $PROJECT is not running or does not answer"
     DISPOSABLE=1
     disposable_up
     for db in "${DATABASES[@]}"; do

@@ -5,7 +5,7 @@ El entorno de pruebas del servidor de casa se copia cada noche, cifrado, a otro 
 | Pieza | Qué hace | Cuándo |
 | --- | --- | --- |
 | [`copias.sh copiar`](../../infra/staging/copias.sh) | Copia cifrada de las dos bases de datos y del volumen de Caddy; poda las antiguas | Cada noche, 03:15 (hora de Madrid) |
-| `copias.sh verificar` | Sumas de todas las copias y restauración de un volcado en un PostgreSQL desechable | Domingos, 04:30 |
+| `copias.sh verificar` | Sumas de todas las copias y restauración de un volcado en un PostgreSQL desechable | Domingos, 04:30, después de una copia propia |
 | [`restaurar.sh`](../../infra/staging/restaurar.sh) | Simulacro completo con la clave privada, **desde tu PC** | A mano: la primera vez y una vez al mes |
 | [`latido.sh`](../../infra/staging/latido.sh) | Señal a healthchecks.io: el servidor y Uptime Kuma siguen en pie | Cada minuto |
 | [Uptime Kuma](../../infra/compose.monitor.yml) | Vigila el frontend, la API y Keycloak y avisa por Telegram | Siempre |
@@ -75,6 +75,7 @@ Cómo se hace, para que nada salga en claro:
 - **Destino**: `/mnt/raid1/dentasoft-copias`, un RAID1 de dos discos distinto del disco del sistema. `copias.sh` se niega a copiar si ese disco no está montado.
 - **Retención**: la más reciente de cada uno de los últimos **7 días** y de cada una de las últimas **4 semanas**. Dos copias el mismo día: queda la última.
 - **Solo se poda tras una copia nueva correcta**, y una copia solo aparece cuando está completa.
+- La retención y otros márgenes se cambian añadiendo líneas a `/etc/dentasoft-copias/copias.env` (`DENTASOFT_BACKUP_KEEP_DAILY`, `DENTASOFT_BACKUP_KEEP_WEEKLY`…; la lista está en el propio fichero). El instalador las conserva.
 - **Falta la copia fuera de casa.** El RAID1 no cubre robo, incendio ni un borrado con acceso al servidor. La segunda copia, en un almacenamiento de la UE, es la tarea M03-T09 y **tiene que estar hecha antes de que haya datos reales**.
 
 Cada copia es un directorio con el segundo UTC en que empezó:
@@ -111,15 +112,19 @@ Termina con `Restore verified: copy <copia>, on <fecha>`. Con `--conservar` deja
 
 ### Recuperar el entorno de verdad
 
-Solo si se han perdido los datos. **No está ensayado sobre el entorno**, por diseño: el simulacro ensaya los mismos comandos sobre el desechable. La clave sigue sin ir al servidor: se descifra en tu PC y el contenido viaja por SSH.
+Solo si se han perdido los datos. **No está ensayado sobre el entorno**, por diseño: el simulacro ensaya la misma restauración sobre el desechable. La clave sigue sin ir al servidor: se descifra en tu PC y el contenido viaja por SSH.
+
+**Antes, haz el simulacro con esa misma copia y esa clave** (`restaurar.sh --copia ./copia --clave …`). Si no termina en `Restore verified`, no sigas: lo que quede en el servidor vale más que una copia que no se abre.
 
 1. En el servidor, pausa el despliegue automático (`bash infra/staging/despliegue-automatico.sh pausar`) y para lo que usa las bases y el proxy: `docker compose -p dentasoft-staging stop app keycloak proxy frontend`. PostgreSQL sigue en marcha. En un servidor nuevo, antes se instala el entorno con el `.env.staging` del gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#camino-rápido)).
 2. Desde tu PC, por cada base (`dentasoft` y `keycloak`):
 
    ```bash
    bash infra/staging/restaurar.sh --copia ./copia --clave ~/dentasoft-copias.key --extraer dentasoft.dump.age |
-     ssh homeserver 'docker exec -i dentasoft-staging-postgres-1 sh -c "dropdb -U postgres --if-exists --force dentasoft && pg_restore -U postgres --create --exit-on-error -d postgres"'
+     ssh homeserver 'docker exec -i dentasoft-staging-postgres-1 bash -c "IFS= read -r -N 5 inicio; [ \"\$inicio\" = PGDMP ] || { echo \"No llega un volcado: no se ha tocado nada.\" >&2; exit 1; }; dropdb -U postgres --if-exists --force dentasoft && { printf %s \"\$inicio\"; cat; } | pg_restore -U postgres --create --exit-on-error -d postgres"'
    ```
+
+   El lado del servidor **no borra la base hasta ver que llega un volcado**: si `restaurar.sh` falla en tu PC (clave equivocada, copia dañada, Docker parado), termina con «No llega un volcado» y la base sigue como estaba. Para `keycloak`, cambia el nombre en los dos sitios (`keycloak.dump.age` y `--force keycloak`). Si la conexión se corta a medias, repite el comando: la copia sigue intacta en tu PC.
 
 3. El volumen de Caddy, con el proxy parado, para no tener que reinstalar la autoridad en cada dispositivo:
 
@@ -188,6 +193,7 @@ El registro está en `/var/lib/dentasoft-deploy/estado/copias.log`: una línea p
 | Síntoma | Qué mirar |
 | --- | --- |
 | Aviso de «copia nocturna» | `copias.sh estado`. El registro nombra el paso; el error de `pg_dump` no se guarda (puede citar una fila): repite el paso a mano |
+| `is not running or does not answer` | PostgreSQL no respondió en 5 minutos (tras un arranque, la copia lo espera ese tiempo): mira el entorno y lanza la copia a mano |
 | `is not mounted` | El RAID1 no está montado: no se ha copiado nada en el disco del sistema |
 | `a deployment held the lock` | Un despliegue duró más de 15 minutos; la copia siguiente lo reintenta |
 | Aviso de «servidor» pero el servidor responde | Uptime Kuma: `monitor.sh estado` y `docker logs` de su contenedor |

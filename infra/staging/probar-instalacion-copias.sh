@@ -242,6 +242,9 @@ pass "the backup is scheduled every night, in the time of Europe/Madrid"
 # The heartbeat may already have run, as its user: its timer starts with the installation.
 same "the installer itself talks to no container" "$(server grep -c '^root:' /dev/shm/docker.llamadas || true)" 0
 
+same "the weekly check starts with a copy of its own, and waits for it" \
+    "$(server systemctl show -p Wants --value dentasoft-restore-test.service | tr ' ' '\n' | grep -c -x dentasoft-backup.service) $(server systemctl show -p After --value dentasoft-restore-test.service | tr ' ' '\n' | grep -c -x dentasoft-backup.service)" "1 1"
+
 step "A second run"
 INSTALLED=$(snapshot)
 run instalar "${ARGUMENTS[@]}"
@@ -263,6 +266,14 @@ expect_ok "the installer runs with the signals filled in"
 no_secret "the installer"
 same "the signals are kept" "$(server sha256sum /etc/dentasoft-copias/avisos.env)" "$FILLED"
 same "and closed again to other users" "$(mode_of /etc/dentasoft-copias/avisos.env)" "600 $DEPLOY_USER:$DEPLOY_USER"
+# An optional setting added by hand survives the installer, also when the public key is rotated.
+server bash -c 'echo DENTASOFT_BACKUP_KEEP_DAILY=14 >>/etc/dentasoft-copias/copias.env'
+run instalar --destino "$DESTINATION" --montaje /mnt/raid1 --destinatario "${RECIPIENT%q}p"
+expect_ok "the installer runs with a new public key"
+same "the new key is in the settings, and the optional setting is kept" \
+    "$(server grep -c -x -e "DENTASOFT_BACKUP_RECIPIENT=${RECIPIENT%q}p" -e DENTASOFT_BACKUP_KEEP_DAILY=14 /etc/dentasoft-copias/copias.env)" 2
+run instalar "${ARGUMENTS[@]}"
+expect_ok "the installer runs with the first key again"
 
 # ---------------------------------------------------------------------------------------------------------------
 step "The services, under their sandbox"
@@ -276,7 +287,8 @@ same "the administrator reads the record without sudo" \
     "$(server usermod -aG "$DEPLOY_USER" "$ADMIN" && server sudo -u "$ADMIN" grep -c ' operacion=copia .* resultado=ok ' /var/lib/dentasoft-deploy/estado/copias.log)" 1
 run server systemctl start dentasoft-restore-test.service
 expect_ok "dentasoft-restore-test.service runs"
-same "the check is in the record" "$(server grep -c ' operacion=verificacion .* resultado=ok ' /var/lib/dentasoft-deploy/estado/copias.log)" 1
+same "the check is in the record, after a copy of its own" \
+    "$(server grep -c ' operacion=verificacion .* resultado=ok ' /var/lib/dentasoft-deploy/estado/copias.log) $(server grep -c ' operacion=copia .* resultado=ok ' /var/lib/dentasoft-deploy/estado/copias.log)" "1 2"
 run server systemctl start dentasoft-heartbeat.service
 expect_ok "dentasoft-heartbeat.service runs"
 same "the three signals were sent, each to its URL" "$(server sort -u /dev/shm/curl.entrada)" \

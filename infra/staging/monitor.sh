@@ -82,7 +82,12 @@ arrancar() {
             failed=1
         fi
     done < <(watched_urls)
-    [[ -n "$(watched_urls)" ]] || echo "  (the proxy of $PROJECT is not running: nothing to check)"
+    if [[ -z "$(container_of "$PROJECT" proxy)" ]]; then
+        echo "  (the proxy of $PROJECT is not running: nothing to check)"
+    elif [[ -z "$(watched_urls)" ]]; then
+        # Saying nothing here would pass for a check that went well.
+        die "the proxy of $PROJECT does not say its https URLs (DENTASOFT_URLS_*): nothing could be checked."
+    fi
     [[ "$failed" -eq 0 ]] || die "Uptime Kuma does not reach the environment: its monitors would fail."
 }
 

@@ -255,15 +255,29 @@ run copias copiar
 expect_refused "a recipient that is not a public key" "must be an age public key"
 write_config "DENTASOFT_BACKUP_MOUNT=$WORK" "DENTASOFT_BACKUP_DESTINATION=$WORK/fuera"
 mkdir -p "$WORK/fuera"
+: >"$WORK/curl.entrada"
 run copias copiar
 expect_refused "a destination whose disk is not mounted" "is not mounted"
 same "and nothing is written there" "$(find "$WORK/fuera" -mindepth 1 | wc -l)" 0
-write_config
+# A run that fails on its settings is a failed run like any other: in the record, and signalled.
+[[ "$OUTPUT" == *"resultado=fallo detalle=\""*"is not mounted"* ]] || fail "a copy refused for its settings is not in the record"
+pass "a copy refused for its settings is in the record"
+check "and it is signalled as a failure" grep -q -x -F "url = \"https://hc.test/ping/$HC_BACKUP/fail\"" "$WORK/curl.entrada"
+# A PostgreSQL that is still starting is waited for; one that never answers fails the copy.
+write_config DENTASOFT_BACKUP_WAIT_SECONDS=20
+docker pause "$SOURCE_PG" >/dev/null
+(sleep 6 && docker unpause "$SOURCE_PG" >/dev/null) &
+sleep 1 # the next copy needs another second in its name
+run copias copiar
+wait
+expect_ok "a copy waits for a PostgreSQL that is starting"
+write_config DENTASOFT_BACKUP_WAIT_SECONDS=1
 docker pause "$SOURCE_PG" >/dev/null
 : >"$WORK/curl.entrada"
+sleep 1
 run copias copiar
 docker unpause "$SOURCE_PG" >/dev/null
-expect_refused "a PostgreSQL that does not answer" "the facts of dentasoft could not be read"
+expect_refused "a PostgreSQL that does not answer" "is not running or does not answer"
 [[ "$OUTPUT" == *"resultado=fallo"* ]] || fail "the failure is not in the record"
 same "a failed copy leaves no directory" "$(sets | wc -l) $(find "$DESTINATION" -name '.en-curso-*' | wc -l)" "1 0"
 check "and it is signalled as a failure" grep -q -x -F "url = \"https://hc.test/ping/$HC_BACKUP/fail\"" "$WORK/curl.entrada"
