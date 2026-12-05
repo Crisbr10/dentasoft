@@ -50,6 +50,22 @@ updates:
       prefix: build
       include: scope
 
+  # Playwright and the tools of the end-to-end tests (e2e/). The browser is installed from this
+  # lockfile when the image is built, so an update of Playwright brings its Chromium with it.
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      e2e-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
+
   # Base image digests of backend/Dockerfile (pinned by tag and digest, never `latest`).
   - package-ecosystem: docker
     directory: /backend
@@ -74,6 +90,18 @@ updates:
       prefix: build
       include: scope
 
-# Not covered: the service images of infra/ come from variables in infra/.env.example and
-# infra/staging/imagenes.env, and the
+  # Base image digest of e2e/Dockerfile (pinned by tag and digest, never `latest`).
+  - package-ecosystem: docker
+    directory: /e2e
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+
+# Not covered: the service images of infra/ come from variables in infra/.env.example,
+# infra/staging/imagenes.env and infra/e2e/imagenes.env, and the
 # tool images of the workflows are referenced with `docker run`. Both are updated by hand.
