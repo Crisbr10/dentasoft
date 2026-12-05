@@ -66,8 +66,9 @@ En total, unos 3,2 GB como máximo. `desplegar.sh` compara esa suma con la memor
 - El fichero se crea con modo `600` y solo donde Git lo ignora. `desplegar.sh` no arranca si otro usuario puede leerlo o si Git lo sigue.
 - **Es idempotente**: nunca cambia una variable que ya está en el fichero. Una segunda ejecución solo añade lo que falte.
 - La contraseña de SMTP es el único secreto que no es aleatorio: la da el proveedor de correo. Nunca es un argumento: el script la pide sin mostrarla, o lee una línea de la entrada estándar con `--smtp-clave-stdin`.
+- **Las claves de los campos cifrados** (`DENTASOFT_CRYPTO_FIELD_KEYS`, `DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY` y `DENTASOFT_CRYPTO_BLIND_INDEX_KEY`, [ADR 0026](../adr/0026-cifrado-de-campos-sensibles.md)) son distintas de una contraseña: **una clave perdida no se puede volver a poner**, porque lo que cifró ya no se lee, ni en la base ni en ninguna copia. El script las añade si faltan las tres, nunca cambia una que ya está y se niega a seguir si el fichero tiene la de los campos y no la del índice ciego, o al revés: esa línea se ha perdido y está en el gestor de contraseñas.
 
-**Guárdalos en el gestor de contraseñas** después de generarlos: abre el fichero en el servidor (`less ~/dentasoft/infra/.env.staging`) y copia su contenido a una nota segura. Si se pierde el fichero y el volumen de PostgreSQL sigue ahí, las contraseñas nuevas no coincidirían con las de la base de datos.
+**Guárdalos en el gestor de contraseñas** después de generarlos: abre el fichero en el servidor (`less ~/dentasoft/infra/.env.staging`) y copia su contenido a una nota segura. Si se pierde el fichero y el volumen de PostgreSQL sigue ahí, las contraseñas nuevas no coincidirían con las de la base de datos, y los campos cifrados no se podrían leer. Las claves `DENTASOFT_CRYPTO_*` no van en las copias: restaurar una copia exige sacarlas del gestor ([copias-y-monitorizacion.md](copias-y-monitorizacion.md#las-claves-de-los-campos-cifrados)).
 
 Nunca pegues en un issue, un PR o un chat la salida de `docker compose config` ni la de `docker inspect` de estos contenedores: muestran todos los secretos.
 
@@ -335,6 +336,58 @@ sudo -u dentasoft-deploy bash generar-env.sh               # añade lo que falta
 sudo -u dentasoft-deploy git switch --detach <commit-desplegado>
 bash despliegue-automatico.sh reanudar                     # el automático reintenta el commit nuevo
 ```
+
+Es mejor no llegar al `fallo`: con la variable añadida **antes de fusionar**, el primer despliegue ya la encuentra. Se hace igual, con el último commit de la rama del PR en lugar del commit nuevo de `main`. El caso de M04-T01 está a continuación.
+
+### Antes de fusionar M04-T01: las claves de los campos cifrados
+
+M04-T01 añade tres variables obligatorias, las claves de los campos cifrados ([ADR 0026](../adr/0026-cifrado-de-campos-sensibles.md)), y la migración `V016`. Sin las claves, `desplegar.sh` falla en sus comprobaciones y el commit queda en `fallo`. Hazlo con el PR aprobado y justo antes de fusionarlo, en el servidor, con tu usuario (del grupo `dentasoft-deploy`):
+
+```bash
+cd /var/lib/dentasoft-deploy/repo/infra/staging
+bash despliegue-automatico.sh estado                     # anota el commit desplegado
+bash despliegue-automatico.sh pausar "claves de M04-T01"
+
+# El generar-env.sh de la rama, que es el que conoce las claves.
+sudo -u dentasoft-deploy git fetch --no-tags origin feature/31-M04-T01-modelo-pacientes-cifrado
+sudo -u dentasoft-deploy git switch --detach FETCH_HEAD
+sudo -u dentasoft-deploy bash generar-env.sh --dry-run   # debe decir: would add las tres DENTASOFT_CRYPTO_* y
+                                                         # «3 variable(s) would be added»; nada más
+sudo -u dentasoft-deploy bash generar-env.sh             # las añade; no muestra ningún valor
+
+# Al gestor de contraseñas, ahora: no están en ninguna copia.
+sudo -u dentasoft-deploy grep '^DENTASOFT_CRYPTO_' ../.env.staging
+clear
+
+# El clon, como estaba: el automático rechaza un clon con cambios o en otro commit.
+sudo -u dentasoft-deploy git switch --detach <commit-desplegado>
+sudo -u dentasoft-deploy git status --porcelain          # no debe mostrar nada
+bash despliegue-automatico.sh reanudar
+```
+
+- **Si el `--dry-run` dice otra cosa, para.** Si dice que falta solo una de las claves, se niega a seguir: esa línea se perdió y hay que restaurarla del gestor de contraseñas, nunca generar otra. Si dice que no añadiría ninguna, ya estaban: comprueba que están en el gestor.
+- Las variables de más no molestan a la versión en marcha: su Compose no las usa.
+- Copia en el gestor de contraseñas **las tres líneas**, en la misma nota que el resto de `.env.staging`. Después, `clear` borra la pantalla.
+- Fusiona el PR. Cuando la CI de `main` termine, el automático lo despliega en su siguiente pasada. Comprueba:
+
+  ```bash
+  bash despliegue-automatico.sh estado                   # ok, en el commit de la fusión
+  docker compose -p dentasoft-staging ps                 # todo healthy
+  ```
+
+- El primer simulacro de restauración después de esto ya pide `--claves-cifrado` ([copias-y-monitorizacion.md](copias-y-monitorizacion.md#simulacro)).
+
+### Si el despliegue de M04-T01 falla
+
+Mira primero por qué: `bash despliegue-automatico.sh estado` y `journalctl -u dentasoft-deploy.service --since today`. **Un commit en `fallo` no se reintenta** hasta que `main` avance o hasta `reanudar`.
+
+- **`fallo` en las comprobaciones** (lo normal si faltan las claves): no se ha arrancado nada nuevo y `V016` no se ha aplicado. Haz los pasos de [«Cuando un commit necesita una variable nueva»](#cuando-un-commit-necesita-una-variable-nueva) con el commit de la fusión (ya está en el clon: sin `git fetch` de la rama), guarda las claves en el gestor y termina con `reanudar`, que reintenta ese mismo commit.
+- **`restaurado`** (la versión nueva no arrancó y la anterior vuelve a estar en marcha): si Flyway llegó a aplicar `V016`, **se queda aplicada**. La versión anterior arranca igual, porque Flyway ignora las migraciones que no conoce, y no usa las tablas nuevas, que están vacías. Corrige la causa:
+  - si es del entorno (una variable, la memoria, el disco), arréglala y ejecuta `reanudar`;
+  - si es del código, el arreglo va en un PR nuevo, y el automático lo despliega cuando `main` avance. **Nunca se edita `V016`** una vez fusionada: un cambio de esquema va en otra migración.
+- **`pausado`**: tampoco arrancó la versión anterior. Se mira a mano, como cualquier `pausado` (tabla de resultados de arriba).
+- **No borres una clave para que se genere otra.** Mientras no haya pacientes no se pierde nada, pero en cuanto los haya, lo cifrado con la clave borrada no se vuelve a leer. Si una clave está mal, recupérala del gestor.
+- Deshacer `V016` a mano (su cabecera dice cómo) solo tiene sentido si hay que volver atrás del todo, y nunca con datos reales.
 
 ### Desplegar a mano
 
