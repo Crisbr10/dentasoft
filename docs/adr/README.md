@@ -27,6 +27,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0021](0021-entorno-de-pruebas-en-el-servidor-de-casa.md) | Entorno de pruebas en el servidor de casa: proxy propio, redes internas y sin `keycloak-config-cli` | Aceptada |
 | [0022](0022-acceso-al-entorno-de-pruebas-por-tailscale.md) | Acceso al entorno de pruebas desde fuera de casa por Tailscale, no por Cloudflare Tunnel | Aceptada |
 | [0023](0023-despliegue-automatico-por-consulta.md) | Despliegue automático en pruebas por consulta desde el servidor, no con un runner propio | Aceptada |
+| [0024](0024-tests-de-extremo-a-extremo-con-playwright.md) | Tests de extremo a extremo con Playwright, en contenedor y sobre el compose de pruebas | Aceptada |
 
 ## Plantilla
 

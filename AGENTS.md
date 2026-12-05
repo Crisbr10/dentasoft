@@ -33,6 +33,7 @@ SaaS multi-clínica de gestión para clínicas dentales: pacientes, agenda, odon
 backend/    Spring Boot (paquete raíz es.crisbr.dentasoft)
 frontend/   Angular (src/app/core, shared, api, features)
 mobile/     App Expo de firma en tablet
+e2e/        Tests de extremo a extremo con Playwright (ver e2e/README.md)
 infra/      Docker Compose, Keycloak, PostgreSQL
 docs/adr/   Decisiones de arquitectura
 docs/plan/  Plan por módulos y tareas
@@ -56,6 +57,9 @@ cd frontend; pnpm install; pnpm start   # http://localhost:4200
 cd frontend; pnpm lint; pnpm test --watch=false; pnpm build
 cd frontend; pnpm format                # aplica Prettier (pnpm format:check solo comprueba)
 cd frontend; pnpm api:gen               # regenera el cliente desde el OpenAPI del backend (con el backend arrancado)
+
+# Tests de extremo a extremo (Git Bash; ver e2e/README.md)
+bash infra/e2e/stack.sh up; bash infra/e2e/stack.sh test; bash infra/e2e/stack.sh down
 ```
 
 ## Reglas obligatorias

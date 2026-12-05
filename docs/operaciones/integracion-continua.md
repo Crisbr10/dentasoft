@@ -6,9 +6,9 @@ La CI corre en GitHub Actions. Este documento explica qué comprueba, qué bloqu
 
 | Fichero | Cuándo | Qué hace |
 | --- | --- | --- |
-| [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | Cada PR y cada push a `main` | Filtro por rutas, gitleaks, backend, frontend, scripts, server, staging, `ci-ok` y, en `main`, las imágenes del backend y del frontend |
+| [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) | Cada PR y cada push a `main` | Filtro por rutas, gitleaks, backend, frontend, scripts, server, staging, e2e, `ci-ok` y, en `main`, las imágenes del backend y del frontend |
 | [`.github/workflows/codeql.yml`](../../.github/workflows/codeql.yml) | Cada PR, cada push a `main` y los lunes | CodeQL de Java y TypeScript (`security-extended`) |
-| [`.github/dependabot.yml`](../../.github/dependabot.yml) | Los lunes | Actualizaciones de Actions, Maven, npm y las imágenes base de los dos Dockerfile |
+| [`.github/dependabot.yml`](../../.github/dependabot.yml) | Los lunes | Actualizaciones de Actions, Maven, npm (`frontend/` y `e2e/`) y las imágenes base de los tres Dockerfile |
 
 ### Jobs de `ci.yml`
 
@@ -19,6 +19,7 @@ La CI corre en GitHub Actions. Este documento explica qué comprueba, qué bloqu
 - **`scripts`**: los tests de Pester de `scripts/` (todos los `*.Tests.ps1`), en Windows con Windows PowerShell 5.1, como se ejecutan en local. Usa Pester 3.4.0, el que trae Windows y para el que está escrita la sintaxis de los tests (`Should Be`); lo importa por versión porque la imagen del runner puede traer también Pester 5, que no la admite. Falla si falla algún test o si no encuentra ninguno. Los tests usan ficheros `.env` de prueba: no leen `infra/.env` ni necesitan secretos. En local: `Invoke-Pester .\scripts`.
 - **`server`**: `shellcheck` sobre `infra/servidor/*.sh` y `probar-endurecer.sh`, que ejecuta de verdad el script de endurecimiento en dos contenedores Ubuntu 24.04 desechables (uno privilegiado, porque systemd y `ufw` lo necesitan). No cambia nada en el runner. Ver [`servidor-de-casa.md`](servidor-de-casa.md). En local: `bash infra/servidor/probar-endurecer.sh`.
 - **`staging`**: `shellcheck` sobre `infra/staging/*.sh`, la comparación de versiones de imágenes con las de local y `probar.sh`, que ejecuta de verdad los scripts del entorno de pruebas en un contenedor Ubuntu 24.04 desechable y revisa la configuración de Compose (puertos publicados, redes, límites de memoria e imágenes fijadas). No arranca el entorno: `desplegar.sh` solo corre con `--dry-run` o se detiene en sus comprobaciones. También ejecuta `probar-despliegue.sh` (el despliegue automático, con GitHub, el registro y `cosign` simulados) y `probar-instalacion.sh` (su instalador, en un contenedor con systemd). Ver [`entorno-de-pruebas.md`](entorno-de-pruebas.md). En local: `bash infra/staging/probar.sh`.
+- **`e2e`**: los tests de extremo a extremo con Playwright ([más abajo](#tests-de-extremo-a-extremo)). Corre si cambia `e2e/**`, `backend/**`, `frontend/**`, `infra/e2e/**`, `infra/keycloak/**`, `infra/postgres/**`, los tres ficheros de Compose que usa, el `Caddyfile` o las imágenes de pruebas, `infra/.env.example` o el propio `ci.yml`.
 - **`image`**: construye la imagen del backend y la escanea con Trivy. En un PR corre si cambió el backend y no publica nada: así un PR que rompe la imagen (por ejemplo, una actualización de Dependabot de la imagen base) falla antes de fusionarse. En push a `main` corre **siempre**, la publica en GHCR y atestigua su procedencia ([más abajo](#attestation-de-procedencia)).
 - **`frontend-image`**: lo mismo para el frontend. Además de construir y escanear la imagen, la prueba: `frontend/docker/probar-imagen.sh` arranca el contenedor y le pregunta por HTTP.
 - **`ci-ok`**: el **único check obligatorio**. Corre siempre y falla si algún job del que depende ha fallado o se ha cancelado. Los jobs saltados por el filtro no lo bloquean, así que un PR que solo toca el frontend no espera al backend.
@@ -47,6 +48,17 @@ Cada construcción de la imagen descargaba de Maven Central la distribución de 
 - La imagen no lleva atestaciones (`provenance` y `sbom` desactivados) y el registro de la build no se sube como artefacto: la imagen es la misma que con `docker build`.
 
 En local, `docker build -t dentasoft-backend:local backend` funciona igual y usa la caché de capas de Docker de la misma forma. La diferencia con la antigua caché `--mount=type=cache` es que un cambio de `pom.xml` vuelve a descargar todas las dependencias, no solo las nuevas. Para forzar una descarga limpia: `docker build --no-cache`.
+
+## Tests de extremo a extremo
+
+El job `e2e` levanta el stack completo con Docker Compose y lo recorre con un navegador: login con contraseña y OTP, alta de una clínica e invitaciones aceptadas desde el email. Qué prueba cada test y cómo ejecutarlos en local está en [`e2e/README.md`](../../e2e/README.md); las decisiones, en el [ADR 0024](../adr/0024-tests-de-extremo-a-extremo-con-playwright.md).
+
+- **Qué construye**: las imágenes del backend y del frontend de ese commit y la de los tests (`e2e/Dockerfile`, con Playwright y Chromium). Lee la caché de los jobs `image` y `frontend-image`, sin escribir en ella, y guarda la suya en el ámbito `e2e-image`.
+- **No espera a `backend` ni a `frontend`**: corre a la vez que los tests unitarios.
+- **Nada sale del runner**: el stack no publica puertos, los correos van a Mailpit y las contraseñas se generan en cada ejecución.
+- **Reintentos**: como mucho uno por test. Un test que pasa al reintentar aparece como *flaky* en el log del paso `Test` y en la anotación «Playwright Run Summary» del job. El job queda en verde, pero ese test hay que arreglarlo.
+- **Si falla**: el job imprime los logs del stack y sube el artefacto `playwright-report` (informe HTML, trazas y capturas de los intentos fallidos), que se borra a los 7 días. Es público, como el repositorio: solo contiene datos inventados y contraseñas de un stack que ya no existe.
+- **Dependencias**: `pnpm audit --audit-level high` sobre `e2e/`, con las mismas reglas que el del frontend.
 
 ## Attestation de procedencia
 
@@ -91,7 +103,7 @@ Todo esto necesita que el repositorio sea **público**: en el plan gratuito, Git
 
 - **Actions fijadas por hash**: cada `uses:` lleva el SHA del commit y la versión en un comentario (`# v7.0.1`). Dependabot actualiza los dos. Nunca uses una etiqueta (`@v7`): se puede mover a otro código.
 - **Imágenes de herramientas** (gitleaks, Trivy y BuildKit): fijadas por etiqueta y digest en las variables `GITLEAKS_IMAGE`, `TRIVY_IMAGE` y `BUILDKIT_IMAGE` de `ci.yml`. Dependabot no las ve; se actualizan a mano, igual que la versión de Trivy de `backend/README.md`.
-- **Imágenes de `infra/`**: salen de variables de `infra/.env.example` (local) y de `infra/staging/imagenes.env` (entorno de pruebas, con etiqueta y digest), así que también se actualizan a mano, en los dos ficheros a la vez. `COSIGN_IMAGE`, que verifica las imágenes antes de desplegarlas, solo está en el segundo. El job `staging` falla si una etiqueta no coincide.
+- **Imágenes de `infra/`**: salen de variables de `infra/.env.example` (local) y de `infra/staging/imagenes.env` (entorno de pruebas, con etiqueta y digest), así que también se actualizan a mano, en los dos ficheros a la vez. `COSIGN_IMAGE`, que verifica las imágenes antes de desplegarlas, solo está en el segundo. El job `staging` falla si una etiqueta no coincide. La imagen de Mailpit del stack de los tests de extremo a extremo está en `infra/e2e/imagenes.env`, y la compara el job `e2e`.
 - **Espera de una semana** (`cooldown`): Dependabot no propone una versión hasta 7 días después de publicarse, para dar tiempo a detectar y retirar una versión comprometida. Las actualizaciones de seguridad no esperan.
 - **`pnpm audit` bloquea a propósito**: depende de la base de avisos del registro, así que un aviso alto nuevo sobre una dependencia que ya teníamos hace fallar cualquier PR que toque el frontend, aunque no tenga relación. Lo normal es actualizar la dependencia (Dependabot suele abrir ya el PR de seguridad). Si no hay versión corregida, se hace una excepción temporal añadiendo `--ignore GHSA-xxxx-xxxx-xxxx` al paso *Audit dependencies* de `ci.yml`, con un comentario que enlace el issue que la justifica y la fecha de revisión.
 - **Añadir un job obligatorio**: añádelo a `needs` de `ci-ok`. No lo añadas al ruleset: el ruleset solo exige `ci-ok`.
