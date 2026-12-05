@@ -1,0 +1,100 @@
+# End-to-end tests (M03-T07, ADR 0024). A throwaway copy of the test environment plus Mailpit and
+# the container that runs Playwright. Never used on the server: e2e/stack.sh starts it, locally and
+# in the CI, with a project name of its own and secrets it generates for each run.
+#   bash e2e/stack.sh up && bash e2e/stack.sh test; bash e2e/stack.sh down
+# What it runs is:
+#   docker compose -p dentasoft-e2e --env-file staging/imagenes.env --env-file e2e/imagenes.env \
+#     --env-file e2e/.stack/e2e.env -f compose.yml -f compose.staging.yml -f compose.e2e.yml up -d --wait
+#
+# It goes on top of compose.staging.yml on purpose: the tests go through the same proxy, the same
+# images and the same Spring profiles (`prod,staging`) that are deployed. Only this changes:
+#   - nothing is published on the host: the browser runs in a container of the proxy's network;
+#   - Keycloak sends every email to Mailpit, and imports the invented users of keycloak/local/.
+
+services:
+  proxy:
+    # The browser is in the `edge` network, so it reaches the three public hostnames here, on the
+    # port Caddy listens on inside the container. That is why the URLs of this stack carry a port.
+    ports: !reset []
+    networks:
+      edge:
+        aliases:
+          - ${E2E_HOST_APP:?e2e/stack.sh sets E2E_HOST_APP}
+          - ${E2E_HOST_API:?e2e/stack.sh sets E2E_HOST_API}
+          - ${E2E_HOST_AUTH:?e2e/stack.sh sets E2E_HOST_AUTH}
+
+  keycloak:
+    ports: !reset []
+    environment:
+      # Fixed here, whatever the env file says: an email of this stack can only go to Mailpit.
+      DENTASOFT_KC_SMTP_HOST: mailpit
+      DENTASOFT_KC_SMTP_PORT: "1025"
+      DENTASOFT_KC_SMTP_AUTH: "false"
+      DENTASOFT_KC_SMTP_STARTTLS: "false"
+      DENTASOFT_KC_SMTP_SSL: "false"
+      DENTASOFT_KC_SMTP_USER: ""
+      DENTASOFT_KC_SMTP_PASSWORD: ""
+      DENTASOFT_KC_LOCAL_USERS_PASSWORD: ${DENTASOFT_KC_LOCAL_USERS_PASSWORD:?e2e/stack.sh sets DENTASOFT_KC_LOCAL_USERS_PASSWORD}
+    volumes:
+      # The invented users of local development: the tests log in as the platform administrator.
+      # compose.staging.yml alone never mounts them, and the server never runs this file.
+      - ./keycloak/local/dentasoft-users-0.json:/opt/keycloak/data/import/dentasoft-users-0.json:ro
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+  # Catches every email Keycloak sends. The tests read the invitations through its API.
+  mailpit:
+    image: ${MAILPIT_IMAGE:?set MAILPIT_IMAGE in e2e/imagenes.env}
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+    restart: "no"
+
+  # Playwright and Chromium (e2e/Dockerfile). Not started by `up`: e2e/stack.sh runs it once the
+  # stack is healthy, and copies the report out of the container when a test fails.
+  tests:
+    profiles: ["tests"]
+    build:
+      context: ../e2e
+    image: ${E2E_TESTS_IMAGE:-dentasoft-e2e-tests:local}
+    environment:
+      CI: ${CI:-}
+      E2E_URL_APP: ${DENTASOFT_URLS_APP}
+      E2E_URL_AUTH: ${DENTASOFT_URLS_AUTH}
+      E2E_URL_MAILPIT: http://mailpit:8025
+      E2E_PLATFORM_USER: plataforma@dentasoft.test
+      E2E_PLATFORM_PASSWORD: ${DENTASOFT_KC_LOCAL_USERS_PASSWORD}
+    volumes:
+      # The root certificate of this stack's Caddy, copied out of its volume by e2e/stack.sh.
+      # The entrypoint of the image adds it to the certificates Chromium trusts.
+      - ./e2e/.stack/caddy-root.crt:/run/e2e/caddy-root.crt:ro
+      # What a later run against this same stack needs (e2e/support/state.ts). `down` removes it.
+      - tests-state:/var/lib/e2e
+    networks: [edge]
+    # Chromium keeps its shared memory in /dev/shm, and Docker's default 64 MB makes it crash.
+    shm_size: 1gb
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+    restart: "no"
+
+volumes:
+  tests-state:
