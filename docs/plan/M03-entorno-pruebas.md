@@ -68,6 +68,7 @@
 - **Estado**: pendiente
 - **Depende de**: M00-T05
 - **Descripción**: proyecto Vercel con *Root Directory* `frontend`, *Ignored Build Step* para cambios fuera de `frontend/`, configuración `staging` y dominio `dentasoft-staging.crisbr.es`; redirect URIs y orígenes en Keycloak y CORS del backend.
+- **Nota (aplazada, 2026-12-05)**: en pruebas el frontend ya se sirve desde su propia imagen en el servidor de casa ([ADR 0021](../adr/0021-entorno-de-pruebas-en-el-servidor-de-casa.md)), y la API y Keycloak no tienen URL pública: solo se llega a ellos desde la red de casa o por Tailscale (M03-T08). Si el frontend se publica en Vercel o sigue en su imagen se decide al planificar producción (M13). El issue #29 sigue abierto.
 - **Criterios de aceptación**:
   - [ ] Login completo desde Vercel contra Keycloak de pruebas
   - [ ] Los previews de PR funcionan con el patrón de redirect URI acotado
