@@ -1,0 +1,210 @@
+# Copias y monitorización del entorno de pruebas
+
+El entorno de pruebas del servidor de casa se copia cada noche, cifrado, a otro disco; cada semana se comprueba que las copias se pueden restaurar; y dos vigilantes avisan si algo cae: Uptime Kuma (la API y Keycloak) y healthchecks.io (el servidor entero, las copias y el propio Uptime Kuma). Tarea M03-T06; las decisiones están en el [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md).
+
+| Pieza | Qué hace | Cuándo |
+| --- | --- | --- |
+| [`copias.sh copiar`](../../infra/staging/copias.sh) | Copia cifrada de las dos bases de datos y del volumen de Caddy; poda las antiguas | Cada noche, 03:15 (hora de Madrid) |
+| `copias.sh verificar` | Sumas de todas las copias y restauración de un volcado en un PostgreSQL desechable | Domingos, 04:30 |
+| [`restaurar.sh`](../../infra/staging/restaurar.sh) | Simulacro completo con la clave privada, **desde tu PC** | A mano: la primera vez y una vez al mes |
+| [`latido.sh`](../../infra/staging/latido.sh) | Señal a healthchecks.io: el servidor y Uptime Kuma siguen en pie | Cada minuto |
+| [Uptime Kuma](../../infra/compose.monitor.yml) | Vigila el frontend, la API y Keycloak y avisa por Telegram | Siempre |
+
+## Camino rápido
+
+Los pasos 2 a 4 necesitan que el commit con estos scripts ya esté desplegado: se ejecutan desde el clon de `dentasoft-deploy`.
+
+```bash
+# 1. EN TU PC. El par de claves: la privada no sale de aquí. Ver «La clave».
+bash infra/staging/restaurar.sh --generar-clave ~/dentasoft-copias.key   # muestra la pública (age1...)
+
+# 2. EN EL SERVIDOR. Ver qué haría, e instalar (ajustes, directorio y temporizadores).
+sudo bash infra/staging/instalar-copias.sh --destino /mnt/raid1/dentasoft-copias --montaje /mnt/raid1 \
+  --destinatario age1... --dry-run
+sudo bash infra/staging/instalar-copias.sh --destino /mnt/raid1/dentasoft-copias --montaje /mnt/raid1 \
+  --destinatario age1...
+
+# 3. EN EL SERVIDOR. Las URL de healthchecks.io (son secretos) y una primera copia.
+sudoedit /etc/dentasoft-copias/avisos.env
+sudo systemctl start dentasoft-backup.service
+bash infra/staging/copias.sh estado
+
+# 4. EN EL SERVIDOR, sin sudo. Uptime Kuma, solo en 127.0.0.1.
+cd infra && bash staging/monitor.sh arrancar
+
+# 5. EN TU PC. El simulacro: trae una copia y restáurala con la clave.
+scp -r homeserver:/mnt/raid1/dentasoft-copias/<copia> ./copia
+bash infra/staging/restaurar.sh --copia ./copia --clave ~/dentasoft-copias.key
+```
+
+Después quedan dos cosas a mano: los monitores de [Uptime Kuma](#uptime-kuma) y las comprobaciones de [healthchecks.io](#healthchecksio).
+
+## La clave
+
+Las copias se cifran con [age](https://age-encryption.org) para una clave pública. En el servidor solo está la pública: **nada de lo que hay en el servidor puede leer una copia**.
+
+- **Genérala en tu PC**, nunca en el servidor: `restaurar.sh --generar-clave <fichero>` usa la misma imagen de herramientas (necesita Docker) y solo muestra la pública.
+- **Guarda la privada en dos sitios**: el gestor de contraseñas (el contenido del fichero, como nota segura) y una copia fuera de línea y fuera de casa (papel o USB). El fichero del PC se puede borrar después de cada simulacro.
+- **Si se pierde, las copias no se pueden leer.** No hay puerta trasera. Si se filtra, quien tenga además una copia la puede leer: genera otro par, repite el paso 2 con la pública nueva y borra las copias antiguas cuando ya no hagan falta.
+- El instalador rechaza una clave privada como `--destinatario` y no la muestra.
+
+## Qué se copia
+
+| Se copia | Por qué |
+| --- | --- |
+| Base `dentasoft` | Los datos de la aplicación |
+| Base `keycloak` | Usuarios, credenciales y OTP |
+| Volumen `caddy-data` | La autoridad de certificados que los dispositivos tienen instalada |
+| Manifiesto | Qué debe tener la copia al restaurarla (estructura, migraciones, huella del certificado raíz) |
+
+| No se copia | Por qué |
+| --- | --- |
+| `.env.staging` | Está en el gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#secretos)). Hace falta para recuperar el entorno |
+| SeaweedFS | No guarda ficheros hasta M05; su copia entra con esa tarea |
+| Redis | Caché y límites de peticiones: se reconstruye solo |
+| Uptime Kuma | Media docena de monitores que se vuelven a crear con esta guía |
+
+Cómo se hace, para que nada salga en claro:
+
+- `pg_dump` corre **dentro del contenedor de PostgreSQL**, por su socket local: sin contraseña y sin un rol nuevo. Hace falta el superusuario porque las tablas tienen `FORCE ROW LEVEL SECURITY`: con otro rol el volcado fallaría.
+- Su salida pasa por una tubería a `age`, en otro contenedor sin red. Al disco solo llegan ficheros `.age` y sus sumas.
+- El volumen de Caddy se empaqueta y se cifra en el mismo contenedor: la clave privada de la autoridad no sale de él.
+
+## Dónde y cuánto
+
+- **Destino**: `/mnt/raid1/dentasoft-copias`, un RAID1 de dos discos distinto del disco del sistema. `copias.sh` se niega a copiar si ese disco no está montado.
+- **Retención**: la más reciente de cada uno de los últimos **7 días** y de cada una de las últimas **4 semanas**. Dos copias el mismo día: queda la última.
+- **Solo se poda tras una copia nueva correcta**, y una copia solo aparece cuando está completa.
+- **Falta la copia fuera de casa.** El RAID1 no cubre robo, incendio ni un borrado con acceso al servidor. La segunda copia, en un almacenamiento de la UE, es la tarea M03-T09 y **tiene que estar hecha antes de que haya datos reales**.
+
+Cada copia es un directorio con el segundo UTC en que empezó:
+
+```text
+2026-12-05T021500Z/
+  dentasoft.dump.age  keycloak.dump.age  caddy-data.tar.age  manifiesto.txt.age  SHA256SUMS
+```
+
+## Restauración
+
+Nunca se restaura sobre el entorno de pruebas para probar. Hay tres niveles:
+
+| Nivel | Qué prueba | Qué no prueba |
+| --- | --- | --- |
+| `copias.sh verificar` (semanal, automática) | Que las copias guardadas no han cambiado y que un volcado de hoy se restaura igual que el original | El descifrado: el servidor no tiene la clave |
+| `restaurar.sh` (simulacro, desde tu PC) | Todo: la clave abre la copia, las dos bases se restauran y coinciden con el manifiesto, y el volumen de Caddy trae su autoridad | Nada del entorno real |
+| [Recuperar el entorno](#recuperar-el-entorno-de-verdad) | — | Es el procedimiento real: solo se usa si hace falta |
+
+Las dos primeras usan el proyecto `dentasoft-restauracion` ([`compose.restauracion.yml`](../../infra/compose.restauracion.yml)): un PostgreSQL sin puertos, sin salida de red y con los datos en memoria, que se elimina al terminar. Los scripts solo arrancan, escriben y borran proyectos con ese nombre.
+
+### Simulacro
+
+```bash
+scp -r homeserver:/mnt/raid1/dentasoft-copias/<copia> ./copia
+bash infra/staging/restaurar.sh --copia ./copia --clave ~/dentasoft-copias.key
+```
+
+Termina con `Restore verified: copy <copia>, on <fecha>`. Con `--conservar` deja el PostgreSQL en marcha para mirar los datos, y `--retirar` lo elimina. Anota cada simulacro en la tabla de abajo, y abre después en el navegador la URL de la comprobación «simulacro» de healthchecks.io.
+
+| Fecha | Copia | Dónde | Resultado |
+| --- | --- | --- | --- |
+| — | — | — | Pendiente del primer simulacro (criterio de aceptación de M03-T06) |
+
+### Recuperar el entorno de verdad
+
+Solo si se han perdido los datos. **No está ensayado sobre el entorno**, por diseño: el simulacro ensaya los mismos comandos sobre el desechable. La clave sigue sin ir al servidor: se descifra en tu PC y el contenido viaja por SSH.
+
+1. En el servidor, pausa el despliegue automático (`bash infra/staging/despliegue-automatico.sh pausar`) y deja en marcha solo PostgreSQL: `docker compose -p dentasoft-staging stop app keycloak proxy frontend`. En un servidor nuevo, antes se instala el entorno con el `.env.staging` del gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#camino-rápido)).
+2. Desde tu PC, por cada base (`dentasoft` y `keycloak`):
+
+   ```bash
+   bash infra/staging/restaurar.sh --copia ./copia --clave ~/dentasoft-copias.key --extraer dentasoft.dump.age |
+     ssh homeserver 'docker exec -i dentasoft-staging-postgres-1 sh -c "dropdb -U postgres --if-exists --force dentasoft && pg_restore -U postgres --create --exit-on-error -d postgres"'
+   ```
+
+3. El volumen de Caddy, con el proxy parado, para no tener que reinstalar la autoridad en cada dispositivo:
+
+   ```bash
+   bash infra/staging/restaurar.sh --copia ./copia --clave ~/dentasoft-copias.key --extraer caddy-data.tar.age |
+     ssh homeserver 'docker run --rm -i --user 0 --network none -v dentasoft-staging_caddy-data:/data "$(docker inspect --format "{{.Image}}" dentasoft-staging-postgres-1)" tar -xf - -C /data'
+   ```
+
+   Usa la imagen de PostgreSQL que ya está en el servidor, solo por su `tar`.
+
+4. Arranca el resto (`docker compose -p dentasoft-staging start`), comprueba el inicio de sesión y reanuda el despliegue automático (`despliegue-automatico.sh reanudar`).
+
+## Uptime Kuma
+
+Corre en su propio proyecto (`dentasoft-monitor`), fuera de las redes del entorno: lo ve como un navegador, por el proxy. `monitor.sh arrancar` le copia el certificado raíz de Caddy (solo el público) y comprueba que llega a las tres URL.
+
+**Abrirlo** (solo escucha en `127.0.0.1` del servidor):
+
+```bash
+ssh -N -L 3001:127.0.0.1:3001 homeserver     # y en el navegador: http://127.0.0.1:3001
+```
+
+La primera vez pide crear el usuario administrador: contraseña del gestor de contraseñas y 2FA activado.
+
+**Monitores** (tipo HTTP; `monitor.sh arrancar` imprime las URL exactas):
+
+| Monitor | URL | Espera |
+| --- | --- | --- |
+| API | `<API>/actuator/health/readiness` | 200 |
+| Keycloak | `<AUTH>/realms/dentasoft/.well-known/openid-configuration` | 200 |
+| Frontend | `<APP>/` | 200 |
+
+En cada uno: intervalo **60 s**, **4 reintentos** con 60 s entre ellos, y sin aviso de caducidad del certificado (los de Caddy duran horas y se renuevan solos). Así una caída continua se avisa **entre 4 y 5 minutos** después de empezar, y un reinicio de un despliegue no avisa.
+
+**Telegram**: crea un bot con `@BotFather`, escríbele un mensaje y añade en *Settings → Notifications* el canal Telegram con su token y tu *chat ID*. Márcalo como predeterminado y pulsa *Test*. El token queda en el volumen de Uptime Kuma: es un secreto.
+
+**Comprobar el aviso**: `docker pause dentasoft-staging-keycloak-1`, espera el aviso (menos de 6 minutos) y `docker unpause dentasoft-staging-keycloak-1`. Debe llegar también el de recuperación.
+
+## healthchecks.io
+
+Uptime Kuma vive en el mismo servidor: si el servidor se apaga, se queda sin red o Uptime Kuma se cae, no avisa nadie. healthchecks.io está fuera y avisa cuando **deja de recibir** una señal. Como nada del entorno es público, un vigilante externo no puede entrar a mirar: tiene que ser el servidor quien llame.
+
+| Comprobación | Periodo | Gracia | Quién la envía | Variable en `avisos.env` |
+| --- | --- | --- | --- | --- |
+| Servidor y Uptime Kuma | 1 minuto | 5 minutos | `latido.sh`; dice «fail» si Uptime Kuma no está sano | `DENTASOFT_HC_HEARTBEAT_URL` |
+| Copia nocturna | 1 día | 2 horas | `copias.sh copiar` (inicio, éxito o fallo) | `DENTASOFT_HC_BACKUP_URL` |
+| Verificación semanal | 1 semana | 6 horas | `copias.sh verificar` | `DENTASOFT_HC_RESTORE_TEST_URL` |
+| Simulacro | 35 días | 1 día | Tú, al terminar cada simulacro | — |
+
+- Añade Telegram (o email) como integración en healthchecks.io y asígnala a las cuatro.
+- **Las URL son secretos**: quien tenga una puede silenciar su aviso. Van solo en `/etc/dentasoft-copias/avisos.env` (modo `600`), nunca en Git. Los scripts no las muestran ni las pasan como argumento de un proceso, e ignoran el fichero si otros lo pueden leer.
+- El plan gratuito da 20 comprobaciones y está pensado para uso no comercial. Con clínicas reales toca el plan de pago o una instancia propia (M13).
+
+## Día a día
+
+```bash
+bash infra/staging/copias.sh estado                          # copias y últimas líneas del registro
+sudo systemctl start dentasoft-backup.service                # una copia ahora
+journalctl -u dentasoft-backup.service -n 20 --no-pager      # cómo fue
+systemctl list-timers 'dentasoft-*'                          # próximas ejecuciones
+cd infra && bash staging/monitor.sh estado                   # Uptime Kuma
+```
+
+El registro está en `/var/lib/dentasoft-deploy/estado/copias.log`: una línea por ejecución, con `resultado=ok` o `resultado=fallo` y el paso que falló.
+
+| Síntoma | Qué mirar |
+| --- | --- |
+| Aviso de «copia nocturna» | `copias.sh estado`. El registro nombra el paso; el error de `pg_dump` no se guarda (puede citar una fila): repite el paso a mano |
+| `is not mounted` | El RAID1 no está montado: no se ha copiado nada en el disco del sistema |
+| `a deployment held the lock` | Un despliegue duró más de 15 minutos; la copia siguiente lo reintenta |
+| Aviso de «servidor» pero el servidor responde | Uptime Kuma: `monitor.sh estado` y `docker logs` de su contenedor |
+| Cambió la autoridad de Caddy | `monitor.sh arrancar` vuelve a copiar el certificado; reinicia Uptime Kuma |
+
+## Lo que no se hace
+
+- **No se restaura sobre el entorno de pruebas para probar.** Para eso está el desechable.
+- **La clave privada no se copia al servidor**, ni un momento.
+- No se añaden las URL de healthchecks.io a `.env.staging`, a Git ni a un comando: solo a `avisos.env`.
+- No se publica Uptime Kuma en el proxy ni en otra interfaz.
+
+## Pruebas
+
+```bash
+bash infra/staging/probar-copias.sh               # copias, restauración, Uptime Kuma y latido, con contenedores reales
+bash infra/staging/probar-instalacion-copias.sh   # instalador y unidades, en un contenedor con systemd
+```
+
+Las dos necesitan solo Docker y corren en el job `staging` de la CI.

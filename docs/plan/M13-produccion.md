@@ -37,6 +37,7 @@
 - **Estado**: pendiente
 - **Depende de**: M13-T03
 - **Descripción**: pgBackRest (completa semanal, incremental diaria y WAL continuo) a otro proveedor, copia de documentos con `rclone`, copia de Keycloak y procedimiento de recuperación ante desastres.
+- **Nota**: en pruebas ya hay copias con `pg_dump` cifradas con `age`, con la clave privada fuera del servidor y la prueba de restauración en dos piezas (M03-T06 y M03-T09, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)). Aquí se conservan esas tres reglas.
 - **Criterios de aceptación**:
   - [ ] Restauración a un minuto concreto probada y anotada
   - [ ] Objetivos de recuperación (RPO y RTO) documentados
@@ -46,6 +47,7 @@
 - **Estado**: pendiente
 - **Depende de**: M13-T03
 - **Descripción**: métricas con Prometheus y Grafana, logs con Loki, errores con Sentry (región UE) o GlitchTip, y alertas (API caída, disco, copia fallida, certificado, picos de 401/403).
+- **Nota**: el plan gratuito de healthchecks.io que se usa en pruebas (M03-T06) está planteado para uso no comercial: con clínicas reales, plan de pago o instancia propia.
 - **Criterios de aceptación**:
   - [ ] Una alerta de prueba llega por el canal elegido
   - [ ] Ningún dato personal en métricas, logs ni errores enviados a terceros

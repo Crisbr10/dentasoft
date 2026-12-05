@@ -13,6 +13,8 @@
 
 Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El bucket es privado y con versionado.
 
+**Copias**: las copias del entorno de pruebas (M03-T06, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)) no incluyen SeaweedFS, porque todavía no guarda nada. Cuando este módulo guarde documentos, hay que añadirlo a `infra/staging/copias.sh`.
+
 ## Tareas
 
 ### M05-T01 · Abstracción de almacenamiento S3

@@ -378,6 +378,10 @@ Antes de arrancar, y lo único que hace con `--dry-run`:
 
 Después de arrancar comprueba que todos los servicios están sanos y qué puertos han quedado publicados de verdad.
 
+## Copias y monitorización
+
+Copia cifrada cada noche a otro disco, prueba de restauración semanal, Uptime Kuma y avisos externos (M03-T06): ver [copias-y-monitorizacion.md](copias-y-monitorizacion.md).
+
 ## Lo que no se hace
 
 - **Nunca `docker compose down -v`** ni borrar volúmenes: se pierden la base de datos, el realm con sus usuarios y OTP, los ficheros y la autoridad de certificados. Para parar el entorno sin perder nada: `docker compose -p dentasoft-staging stop`.
@@ -390,6 +394,8 @@ Después de arrancar comprueba que todos los servicios están sanos y qué puert
 bash infra/staging/probar.sh               # scripts del entorno y configuración de Compose
 bash infra/staging/probar-despliegue.sh    # despliegue automático, con GitHub, el registro y cosign simulados
 bash infra/staging/probar-instalacion.sh   # instalador del despliegue automático, en un contenedor con systemd
+bash infra/staging/probar-copias.sh        # copias, restauración, Uptime Kuma y latido (ver copias-y-monitorizacion.md)
+bash infra/staging/probar-instalacion-copias.sh   # instalador y unidades de las copias
 ```
 
 `probar.sh` ejecuta los scripts de verdad en un contenedor Ubuntu 24.04 desechable y revisa la configuración de Compose. No arranca el entorno: `desplegar.sh` solo corre con `--dry-run` o se detiene en sus comprobaciones. Necesita Docker. En un equipo con el puerto 443 ocupado se salta el caso del contenedor ajeno en ese puerto; la CI lo ejecuta siempre.
