@@ -21,7 +21,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
  * Spring Boot's {@code applicationTaskExecutor}, which it keeps for an {@link AsyncConfigurer} with no executor.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(DentasoftUrls.class)
+@EnableConfigurationProperties({DentasoftUrls.class, CryptoProperties.class})
 @EnableAsync
 class SharedConfiguration {
 

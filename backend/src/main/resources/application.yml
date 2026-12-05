@@ -131,6 +131,16 @@ dentasoft:
     user-per-minute: ${DENTASOFT_RATE_LIMIT_USER_PER_MINUTE:600}
     # Secret for the HMAC of IPs and user IDs in Redis keys. No default: required outside local.
     key: ${DENTASOFT_RATE_LIMIT_KEY:}
+  # Field encryption (M04-T01, ADR 0026). No default in any profile, local included: the application does not start
+  # without the three. Whoever loses the keys loses the encrypted data: they are not in the database nor its backups.
+  crypto:
+    # AES-256 keys as version:key pairs separated by commas; each key, 64 hexadecimal digits (openssl rand -hex 32).
+    # Keep every version that still has stored values.
+    field-keys: ${DENTASOFT_CRYPTO_FIELD_KEYS:}
+    # The version new values are encrypted with.
+    active-field-key: ${DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY:}
+    # HMAC key of the blind indexes (search by DNI/NIE), 64 hexadecimal digits. Not one of the field keys.
+    blind-index-key: ${DENTASOFT_CRYPTO_BLIND_INDEX_KEY:}
 
 # One JSON object per line (Elastic Common Schema), with the request ID from the MDC.
 # Never log personal or clinical data: use identifiers.

@@ -2,6 +2,7 @@ package es.crisbr.dentasoft.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import es.crisbr.dentasoft.WithTestEnvironment;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -9,8 +10,13 @@ import org.springframework.validation.FieldError;
 
 class DentasoftUrlsTests {
 
-    private final ApplicationContextRunner runner =
-            new ApplicationContextRunner().withUserConfiguration(SharedConfiguration.class);
+    /** With the encryption keys, which the same configuration binds: only the URLs are missing or wrong here. */
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withUserConfiguration(SharedConfiguration.class)
+            .withPropertyValues(
+                    "dentasoft.crypto.field-keys=" + WithTestEnvironment.CRYPTO_FIELD_KEYS,
+                    "dentasoft.crypto.active-field-key=" + WithTestEnvironment.CRYPTO_ACTIVE_FIELD_KEY,
+                    "dentasoft.crypto.blind-index-key=" + WithTestEnvironment.CRYPTO_BLIND_INDEX_KEY);
 
     @Test
     void bindsTheThreeUrls() {

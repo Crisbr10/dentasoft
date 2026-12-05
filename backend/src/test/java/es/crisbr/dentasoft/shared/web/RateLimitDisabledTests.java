@@ -27,6 +27,9 @@ import org.springframework.test.context.TestPropertySource;
             "dentasoft.urls.auth=" + WithTestEnvironment.AUTH,
             "dentasoft.rate-limit.enabled=false",
             "dentasoft.rate-limit.key=",
+            "dentasoft.crypto.field-keys=" + WithTestEnvironment.CRYPTO_FIELD_KEYS,
+            "dentasoft.crypto.active-field-key=" + WithTestEnvironment.CRYPTO_ACTIVE_FIELD_KEY,
+            "dentasoft.crypto.blind-index-key=" + WithTestEnvironment.CRYPTO_BLIND_INDEX_KEY,
             "dentasoft.keycloak-admin.client-secret=" + FakeKeycloak.CLIENT_SECRET
         })
 class RateLimitDisabledTests {
