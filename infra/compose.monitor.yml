@@ -1,0 +1,62 @@
+# Uptime Kuma: watches the test environment from the same server and sends the alerts (M03-T06, ADR 0025).
+# Documentation: docs/operaciones/copias-y-monitorizacion.md.
+#
+# Start it with staging/monitor.sh, which copies Caddy's root certificate (only the public one) into the `ca`
+# volume first:
+#   bash staging/monitor.sh arrancar
+#
+# Its own project: a deployment of the environment never restarts it, and it keeps watching while the
+# environment is down. It is not in any network of the environment: it reaches the frontend, the API and
+# Keycloak the way a browser does, through the proxy and by their public names.
+#
+# Nothing here is reachable from outside the server: the only port is on 127.0.0.1 and is opened through an
+# SSH tunnel, like Keycloak's console. staging/probar-copias.sh fails if it publishes anything else, lacks a
+# memory limit, uses an image that is not pinned or mounts anything of the server.
+name: dentasoft-monitor
+
+services:
+  uptime-kuma:
+    # The `slim` variant has no embedded browser or MariaDB, and `rootless` runs as an unprivileged user.
+    image: ${UPTIME_KUMA_IMAGE:?set UPTIME_KUMA_IMAGE in staging/imagenes.env}
+    environment:
+      # Without it, the first start waits for someone to choose a database in the browser.
+      UPTIME_KUMA_DB_TYPE: sqlite
+      # Caddy's own authority signs the certificates of the environment: Node trusts it in addition to its own.
+      NODE_EXTRA_CA_CERTS: /ca/root.crt
+      TZ: ${MONITOR_TZ:-Europe/Madrid}
+    volumes:
+      # Monitors, history and the tokens of the alert channels.
+      - uptime-kuma-data:/app/data
+      - ca:/ca:ro
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    ports:
+      # Loopback only, for the SSH tunnel: ssh -N -L 3001:127.0.0.1:3001 <server>
+      - "127.0.0.1:${MONITOR_PORT:-3001}:3001"
+    networks: [monitor]
+    healthcheck:
+      # The image's own check, sooner than its default of one minute.
+      test: ["CMD-SHELL", "extra/healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+      start_interval: 5s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          # It uses about 110 MB with nothing to watch (measured with 2.5.12).
+          memory: 256m
+    restart: unless-stopped
+
+networks:
+  # With a route out: the alerts leave through it (Telegram), and the proxy is reached on the server's address.
+  monitor:
+
+volumes:
+  uptime-kuma-data:
+  ca:

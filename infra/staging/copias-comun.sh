@@ -22,6 +22,10 @@ readonly RESTORE_PREFIX=dentasoft-restauracion
 RESTORE_PROJECT=${DENTASOFT_RESTORE_PROJECT:-$RESTORE_PREFIX}
 readonly RESTORE_PROJECT
 readonly DISPOSABLE_LABEL=es.crisbr.dentasoft.desechable
+# Uptime Kuma (compose.monitor.yml). DENTASOFT_MONITOR_PROJECT is a test hook.
+MONITOR_PROJECT=${DENTASOFT_MONITOR_PROJECT:-dentasoft-monitor}
+readonly MONITOR_PROJECT
+readonly MONITOR_SERVICE=uptime-kuma
 readonly DATABASES=(dentasoft keycloak)
 readonly CADDY_VOLUME=${PROJECT}_caddy-data
 # Caddy's certificate authority inside its volume: the public certificate and its private key.

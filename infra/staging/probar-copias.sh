@@ -74,7 +74,7 @@ if [[ "${1:-}" != --dentro ]]; then
 FROM docker:28-cli AS docker
 FROM ubuntu:24.04
 RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates openssl \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates openssl jq \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins /usr/local/libexec/docker/cli-plugins
@@ -98,6 +98,7 @@ readonly RUN_ID
 # The project that stands in for the environment, and the disposable one of this run.
 readonly SOURCE=dentasoft-copias-prueba-$RUN_ID
 readonly RESTORE=dentasoft-restauracion-$RUN_ID
+readonly MONITOR=dentasoft-monitor-prueba-$RUN_ID
 # Made up on every run: nothing that looks like a secret is in Git. The first is a row of a table, the second the
 # private key of the authority, the others the secret part of the signal URLs.
 random() { head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
@@ -108,8 +109,12 @@ readonly ROW_MARKER CA_KEY_MARKER HC_HEARTBEAT HC_BACKUP HC_RESTORE_TEST
 
 export DENTASOFT_BACKUP_PROJECT=$SOURCE DENTASOFT_RESTORE_PROJECT=$RESTORE
 export DENTASOFT_BACKUP_CONFIG=$WORK/copias.env DENTASOFT_BACKUP_SIGNALS=$WORK/avisos.env
+# A port of the machine for Uptime Kuma that the real one (3001) does not use.
+export DENTASOFT_MONITOR_PROJECT=$MONITOR MONITOR_PORT=$((20000 + RANDOM % 20000))
 
 copias() { PATH="$WORK/bin:$PATH" bash "$INFRA/staging/copias.sh" "$@"; }
+monitor() { bash "$INFRA/staging/monitor.sh" "$@"; }
+latido() { PATH="$WORK/bin:$PATH" bash "$INFRA/staging/latido.sh" "$@"; }
 restaurar() { bash "$INFRA/staging/restaurar.sh" "$@"; }
 source_compose() {
     (cd "$INFRA" && POSTGRES_IMAGE=$POSTGRES_IMAGE RESTORE_PASSWORD=$(random) \
@@ -146,13 +151,13 @@ write_config() {
 cleanup() {
     local code=$?
     trap - EXIT
-    for project in "$SOURCE" "$RESTORE"; do
+    for project in "$SOURCE" "$RESTORE" "$MONITOR"; do
         ids=$(containers_of "$project")
         # shellcheck disable=SC2086  # a list of container identifiers
         [[ -z "$ids" ]] || docker rm -f -v $ids >/dev/null 2>&1 || true
         docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm >/dev/null 2>&1 || true
     done
-    docker volume rm -f "${SOURCE}_caddy-data" >/dev/null 2>&1 || true
+    docker volume rm -f "${SOURCE}_caddy-data" "${MONITOR}_ca" "${MONITOR}_uptime-kuma-data" >/dev/null 2>&1 || true
     exit "$code"
 }
 trap cleanup EXIT
@@ -386,6 +391,70 @@ pass "nothing older than 4 weeks is kept ($COUNT copies)"
 for name in $(head -n $((COUNT - 7)) <<<"$KEPT"); do
     same "the weekly copy $name is a Sunday's" "$(date -u -d "${name:0:10}" +%u)" 7
 done
+
+# ---------------------------------------------------------------------------------------------------------------
+step "Uptime Kuma: what its Compose file may do"
+CONFIG_JSON=$(cd "$INFRA" && docker compose --env-file staging/imagenes.env --file compose.monitor.yml config --format json)
+# has <what> <jq expression that must be true>
+has() {
+    jq -e "$2" <<<"$CONFIG_JSON" >/dev/null || fail "$1"
+    pass "$1"
+}
+has "one service and its own project" '.name == "dentasoft-monitor" and (.services | keys == ["uptime-kuma"])'
+has "its image is pinned by digest" '.services["uptime-kuma"].image | test(":[^:@]+@sha256:[0-9a-f]{64}$")'
+has "its only port is on 127.0.0.1" \
+    '.services["uptime-kuma"].ports | length == 1 and .[0].host_ip == "127.0.0.1" and .[0].target == 3001'
+has "it has a memory limit" '(.services["uptime-kuma"].deploy.resources.limits.memory | tonumber) > 0'
+has "it restarts with the server" '.services["uptime-kuma"].restart == "unless-stopped"'
+has "nothing is writable but its data, and it has no capability" \
+    '.services["uptime-kuma"] | .read_only == true and .cap_drop == ["ALL"] and (.security_opt | index("no-new-privileges:true") != null)'
+has "it mounts nothing of the server: two volumes of its own" \
+    '[.services["uptime-kuma"].volumes[] | select(.type != "volume")] == [] and (.volumes | keys == ["ca", "uptime-kuma-data"]) and ([.volumes[] | select(.external == true)] == [])'
+has "it is in no network of the environment" \
+    '(.services["uptime-kuma"].networks | keys == ["monitor"]) and ([.networks[] | select(.external == true)] == [])'
+same "imagenes.env pins the slim, rootless variant" "$(grep -c 'UPTIME_KUMA_IMAGE=louislam/uptime-kuma:[0-9.]*-slim-rootless@sha256:' "$INFRA/staging/imagenes.env")" 1
+
+step "Uptime Kuma: started by monitor.sh"
+run monitor arrancar
+expect_ok "Uptime Kuma starts"
+[[ "$OUTPUT" == *"is not running: nothing to check"* ]] || fail "it does not say that there is no proxy to check"
+KUMA=$(docker ps -q --filter "label=com.docker.compose.project=$MONITOR" --filter label=com.docker.compose.service=uptime-kuma)
+same "it is healthy" "$(docker inspect --format '{{.State.Health.Status}}' "$KUMA")" healthy
+same "it is published on the loopback address only" "$(docker port "$KUMA")" "3001/tcp -> 127.0.0.1:$MONITOR_PORT"
+same "it runs as an unprivileged user" "$(docker exec "$KUMA" id -u)" 1000
+same "it has Caddy's root certificate" "$(docker exec "$KUMA" cat /ca/root.crt)" "certificado raiz de prueba"
+same "and nothing else of Caddy's volume" "$(docker exec "$KUMA" sh -c 'ls -A /ca | wc -l')" 1
+same "Node trusts that certificate file" "$(docker exec "$KUMA" printenv NODE_EXTRA_CA_CERTS)" /ca/root.crt
+run monitor arrancar
+expect_ok "starting it again changes nothing"
+same "the same container" "$(docker ps -q --filter "label=com.docker.compose.project=$MONITOR")" "$KUMA"
+
+step "latido: the heartbeat"
+: >"$WORK/curl.entrada"
+: >"$WORK/curl.argumentos"
+run latido
+expect_ok "the heartbeat runs"
+same "healthy: it says so" "$(cat "$WORK/curl.entrada")" "url = \"https://hc.test/ping/$HC_HEARTBEAT\""
+docker pause "$KUMA" >/dev/null
+: >"$WORK/curl.entrada"
+run latido
+docker unpause "$KUMA" >/dev/null
+expect_ok "the heartbeat runs with Uptime Kuma paused"
+same "paused: it says fail" "$(cat "$WORK/curl.entrada")" "url = \"https://hc.test/ping/$HC_HEARTBEAT/fail\""
+no_secret "latido"
+run monitor parar
+expect_ok "Uptime Kuma stops"
+: >"$WORK/curl.entrada"
+run latido
+expect_ok "the heartbeat runs without Uptime Kuma"
+same "missing: it says fail" "$(cat "$WORK/curl.entrada")" "url = \"https://hc.test/ping/$HC_HEARTBEAT/fail\""
+same "its data is kept" "$(docker volume ls -q --filter "name=${MONITOR}_uptime-kuma-data")" "${MONITOR}_uptime-kuma-data"
+check "no signal URL is an argument of curl" bash -c "! grep -q -F -e hc.test -e '$HC_HEARTBEAT' $WORK/curl.argumentos"
+chmod 644 "$WORK/avisos.env"
+: >"$WORK/curl.entrada"
+run latido
+expect_ok "the heartbeat runs with a signals file others can read"
+same "and sends nothing" "$(wc -c <"$WORK/curl.entrada")" 0
 
 echo
 echo "All $PASSED checks passed."
