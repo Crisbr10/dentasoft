@@ -188,6 +188,14 @@ run instalar --destino /srv/copias --montaje /srv --destinatario "$RECIPIENT"
 expect_refused "a destination that is not on its own mount" "is not a mount point"
 run instalar --destino /srv/copias --montaje /mnt/raid1 --destinatario "$RECIPIENT"
 expect_refused "a destination outside the mount" "must be a directory inside /mnt/raid1"
+run instalar --destino '/mnt/raid1/co%pias' --montaje /mnt/raid1 --destinatario "$RECIPIENT"
+expect_refused "a destination that systemd would read as a specifier" "without spaces or %"
+server ln -s /srv /mnt/raid1/enlace
+run instalar --destino /mnt/raid1/enlace/copias --montaje /mnt/raid1 --destinatario "$RECIPIENT"
+expect_refused "a destination that leaves the mount through a link" "goes through, a symbolic link"
+run instalar --destino /mnt/raid1/enlace --montaje /mnt/raid1 --destinatario "$RECIPIENT"
+expect_refused "a destination that is a link" "goes through, a symbolic link"
+server rm /mnt/raid1/enlace
 run instalar --destino / --montaje / --destinatario "$RECIPIENT"
 expect_refused "the system disk" "is the system disk"
 server mv "$CLONE/infra/staging/latido.sh" /srv/latido.aparte

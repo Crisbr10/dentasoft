@@ -36,8 +36,10 @@ readonly SET_PATTERN='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z$'
 readonly AGE_HEADER='age-encryption.org/v1'
 readonly RECIPIENT_PATTERN='^age1[0-9a-z]{58}$'
 readonly SIGNAL_URL_PATTERN='^https://[A-Za-z0-9.-]+(:[0-9]+)?/[A-Za-z0-9/_-]+$'
-# What every tools container runs with: no network, nothing writable, no capability.
-readonly SANDBOX=(--rm --interactive --network none --read-only --cap-drop ALL
+# What every tools container runs with: no network, nothing writable, no capability, and no log. Docker's
+# default log driver keeps what a container writes to its standard output in a file of the host until the
+# container is removed: for a container that decrypts, or that makes a key, that is clear text on a disk.
+readonly SANDBOX=(--rm --interactive --network none --read-only --cap-drop ALL --log-driver none
     --security-opt no-new-privileges:true --memory 256m --pids-limit 64)
 
 TOOLS_IMAGE=""
@@ -231,10 +233,11 @@ load_signals() {
 
 # signal <url> [/start|/fail]: tells healthchecks.io. The URL reaches curl on its standard input, so it is not
 # in the argument list of any process, and nothing curl says is shown. A signal that fails never fails the run.
+# Three tries of 10 seconds at most: less than the 50 seconds dentasoft-heartbeat.service gives one run.
 signal() {
     local url=$1 suffix=${2:-}
     [[ -n "$url" ]] || return 0
     printf 'url = "%s%s"\n' "$url" "$suffix" |
-        curl --config - --silent --fail --max-time 10 --retry 3 --output /dev/null 2>/dev/null ||
+        curl --config - --silent --fail --max-time 10 --retry 2 --output /dev/null 2>/dev/null ||
         note "a signal to healthchecks.io could not be sent"
 }

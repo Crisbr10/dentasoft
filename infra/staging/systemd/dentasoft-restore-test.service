@@ -8,7 +8,9 @@
 [Unit]
 Description=Dentasoft: check the backups of the test environment and restore a dump into a disposable PostgreSQL
 Wants=network-online.target
-After=network-online.target docker.service
+# After a time with the server off, both timers are due at once: the copy goes first, or this check would find
+# the newest copy too old.
+After=network-online.target docker.service dentasoft-backup.service
 
 [Service]
 Type=oneshot

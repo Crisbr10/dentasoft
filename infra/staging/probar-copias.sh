@@ -381,6 +381,38 @@ expect_refused "a path instead of a file of the copy" "takes the name of one fil
 run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/otra-clave.txt" --extraer dentasoft.dump.age
 expect_refused "extracting with the wrong key" "this key does not open the copy"
 
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --extraer manifiesto.txt.age --conservar
+same "an option that --extraer would ignore is bad usage" "$CODE" 2
+run restaurar --retirar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt"
+same "an option that --retirar would ignore is bad usage" "$CODE" 2
+run restaurar --generar-clave "$WORK/tercera-clave.txt" --copia "$DESTINATION/$SET"
+same "an option that --generar-clave would ignore is bad usage" "$CODE" 2
+[[ ! -e "$WORK/tercera-clave.txt" ]] || fail "a refused --generar-clave made a key"
+pass "a refused --generar-clave makes no key"
+cp -r "$DESTINATION/$SET" "$WORK/con-extra"
+cp "$WORK/con-extra/manifiesto.txt.age" "$WORK/con-extra/extra.txt.age"
+run restaurar --copia "$WORK/con-extra" --clave "$WORK/clave.txt" --extraer extra.txt.age
+expect_refused "a file the sums do not cover" "is not among the files of SHA256SUMS"
+
+step "Clear text never rests in Docker's logs"
+# A container that decrypts, kept alive long enough to look at how Docker runs it.
+# shellcheck disable=SC2016  # expanded by the bash that is started, not by this one
+env HERE="$HERE_STAGING" INFRA="$INFRA" bash -c '
+    source "$HERE/copias-comun.sh"
+    ensure_tools_image >&2
+    decrypt_with "$1" bash -c "age --decrypt --identity /run/clave/identidad >/dev/null; sleep 20" <"$2"
+' probe "$WORK/clave.txt" "$DESTINATION/$SET/manifiesto.txt.age" &
+PROBE=""
+for _ in $(seq 1 40); do
+    PROBE=$(docker ps --quiet --filter "ancestor=$TOOLS_IMAGE" | head -n 1)
+    [[ -z "$PROBE" ]] || break
+    sleep 0.5
+done
+[[ -n "$PROBE" ]] || fail "the container that decrypts did not start"
+same "a tools container has no log driver" "$(docker inspect --format '{{.HostConfig.LogConfig.Type}}' "$PROBE")" none
+docker kill "$PROBE" >/dev/null 2>&1 || true
+wait || true
+
 step "Retention: 7 daily and 4 weekly"
 rm -rf "${DESTINATION:?}"/*
 # One copy a day for the last 60 days, and a second one on some of them.

@@ -86,6 +86,20 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+# One use per run: an option that would be ignored is refused instead.
+bad_usage() {
+    usage >&2
+    echo "ERROR: $*" >&2
+    exit 2
+}
+if [[ "$REMOVE" -eq 1 && (-n "$COPY$KEY$NEW_KEY$EXTRACT" || "$KEEP" -eq 1) ]]; then
+    bad_usage "--retirar takes no other option."
+fi
+if [[ -n "$NEW_KEY" && (-n "$COPY$KEY$EXTRACT" || "$KEEP" -eq 1) ]]; then
+    bad_usage "--generar-clave takes no other option."
+fi
+[[ -z "$EXTRACT" || "$KEEP" -eq 0 ]] || bad_usage "--extraer starts no PostgreSQL: --conservar does not apply."
+
 command -v docker >/dev/null || die "docker is required."
 docker info >/dev/null 2>&1 || die "Docker is not reachable."
 
@@ -100,10 +114,16 @@ if [[ -n "$NEW_KEY" ]]; then
     [[ ! -e "$NEW_KEY" ]] || die "$NEW_KEY already exists: a key is never overwritten."
     ensure_tools_image
     # The key goes from the container to the file. What age-keygen says on stderr is not needed.
-    (umask 077 && docker run "${SANDBOX[@]}" --user 65534:65534 "$TOOLS_IMAGE" age-keygen >"$NEW_KEY" 2>/dev/null) ||
+    # A failed run leaves no file behind: it would block the next one.
+    (umask 077 && docker run "${SANDBOX[@]}" --user 65534:65534 "$TOOLS_IMAGE" age-keygen >"$NEW_KEY" 2>/dev/null) || {
+        rm -f -- "$NEW_KEY"
         die "the key could not be made."
+    }
     RECIPIENT=$(sed -n 's/^# public key: //p' "$NEW_KEY")
-    [[ "$RECIPIENT" =~ $RECIPIENT_PATTERN ]] || die "age-keygen did not write a key."
+    [[ "$RECIPIENT" =~ $RECIPIENT_PATTERN ]] || {
+        rm -f -- "$NEW_KEY"
+        die "age-keygen did not write a key."
+    }
     echo "The private key is in $NEW_KEY. Keep it in the password manager and in an offline copy outside the"
     echo "house, and never on the server: without it no copy can be read."
     echo "The public key, for instalar-copias.sh --destinatario:"
@@ -145,6 +165,9 @@ if [[ -n "$EXTRACT" ]]; then
     [[ ! -t 1 ]] || die "--extraer writes clear text: pipe it into the command that restores it, never to a terminal."
     (cd "$COPY" && sha256sum --check --quiet --strict SHA256SUMS) >/dev/null 2>&1 ||
         die "the files do not match SHA256SUMS: the copy is damaged or incomplete."
+    # Only what the sums cover: a file somebody added to the directory is not part of the copy.
+    grep --quiet --line-regexp --extended-regexp "[0-9a-f]{64} [ *]$EXTRACT" "$COPY/SHA256SUMS" ||
+        die "$EXTRACT is not among the files of SHA256SUMS."
     ensure_tools_image >&2
     decrypt "$COPY/manifiesto.txt.age" >/dev/null || die "this key does not open the copy."
     decrypt "$COPY/$EXTRACT" || die "$EXTRACT could not be decrypted."

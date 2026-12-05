@@ -45,7 +45,7 @@ readonly SERVICES=(dentasoft-backup dentasoft-restore-test dentasoft-heartbeat)
 # The scripts the units run. Without them in the clone, the timers would only fail.
 readonly SCRIPTS=(copias.sh copias-comun.sh latido.sh copias/Dockerfile)
 readonly RECIPIENT_PATTERN='^age1[0-9a-z]{58}$'
-readonly REQUIRED_TOOLS=(systemctl install stat mountpoint id getent cmp mktemp docker flock curl openssl sha256sum)
+readonly REQUIRED_TOOLS=(systemctl install stat mountpoint id getent cmp mktemp docker flock curl openssl sha256sum realpath)
 
 DRY_RUN=0
 DESTINATION="" MOUNT="" RECIPIENT=""
@@ -181,10 +181,13 @@ elif [[ "$MOUNT" == /* ]] && mountpoint -q "$MOUNT"; then
 else
     problem "$MOUNT is not a mount point: the copies would end up on the system disk"
 fi
-if [[ "$DESTINATION" == "$MOUNT"/* && "$DESTINATION" != *[[:space:]]* && "$DESTINATION" != *..* ]]; then
-    ok "the destination is inside $MOUNT"
+# systemd reads % in a path of a unit as a specifier, and a link on the way could lead out of the mount.
+if [[ "$DESTINATION" != "$MOUNT"/* || "$DESTINATION" == *[[:space:]%]* || "$DESTINATION" == *..* ]]; then
+    problem "--destino must be a directory inside $MOUNT, without spaces or %"
+elif [[ -e "$DESTINATION" && ! -d "$DESTINATION" ]] || [[ "$(realpath -m -- "$DESTINATION")" != "$DESTINATION" ]]; then
+    problem "--destino must be a real directory: $DESTINATION is, or goes through, a symbolic link or a file"
 else
-    problem "--destino must be a directory inside $MOUNT, without spaces"
+    ok "the destination is inside $MOUNT"
 fi
 if id "$DEPLOY_USER" >/dev/null 2>&1 && [[ -d "$CLONE/.git" && -d "$STATE" ]]; then
     ok "the automatic deployment is installed (user $DEPLOY_USER, its clone and its state)"

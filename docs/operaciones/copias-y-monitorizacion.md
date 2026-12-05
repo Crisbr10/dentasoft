@@ -113,7 +113,7 @@ Termina con `Restore verified: copy <copia>, on <fecha>`. Con `--conservar` deja
 
 Solo si se han perdido los datos. **No está ensayado sobre el entorno**, por diseño: el simulacro ensaya los mismos comandos sobre el desechable. La clave sigue sin ir al servidor: se descifra en tu PC y el contenido viaja por SSH.
 
-1. En el servidor, pausa el despliegue automático (`bash infra/staging/despliegue-automatico.sh pausar`) y deja en marcha solo PostgreSQL: `docker compose -p dentasoft-staging stop app keycloak proxy frontend`. En un servidor nuevo, antes se instala el entorno con el `.env.staging` del gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#camino-rápido)).
+1. En el servidor, pausa el despliegue automático (`bash infra/staging/despliegue-automatico.sh pausar`) y para lo que usa las bases y el proxy: `docker compose -p dentasoft-staging stop app keycloak proxy frontend`. PostgreSQL sigue en marcha. En un servidor nuevo, antes se instala el entorno con el `.env.staging` del gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#camino-rápido)).
 2. Desde tu PC, por cada base (`dentasoft` y `keycloak`):
 
    ```bash
@@ -191,7 +191,7 @@ El registro está en `/var/lib/dentasoft-deploy/estado/copias.log`: una línea p
 | `is not mounted` | El RAID1 no está montado: no se ha copiado nada en el disco del sistema |
 | `a deployment held the lock` | Un despliegue duró más de 15 minutos; la copia siguiente lo reintenta |
 | Aviso de «servidor» pero el servidor responde | Uptime Kuma: `monitor.sh estado` y `docker logs` de su contenedor |
-| Cambió la autoridad de Caddy | `monitor.sh arrancar` vuelve a copiar el certificado; reinicia Uptime Kuma |
+| Cambió la autoridad de Caddy | `monitor.sh parar` y `monitor.sh arrancar`: vuelve a copiar el certificado y Uptime Kuma lo lee al arrancar |
 
 ## Lo que no se hace
 

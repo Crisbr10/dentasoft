@@ -95,6 +95,8 @@ load_settings() {
     # Without this, a disk that is not mounted would send the copies to the system disk, silently.
     mountpoint -q "$MOUNT" || die "$MOUNT is not mounted: no copy is written anywhere else."
     [[ -d "$DESTINATION" && ! -L "$DESTINATION" ]] || die "$DESTINATION is not a directory."
+    # A link on the way could lead out of the mount that was just checked.
+    [[ "$(realpath -- "$DESTINATION")" == "${DESTINATION%/}" ]] || die "$DESTINATION goes through a symbolic link."
     [[ "$(stat -c %a "$DESTINATION")" =~ 0$ ]] || die "$DESTINATION must not be open to other users (mode 750 or 700)."
     [[ "$RECIPIENT" =~ $RECIPIENT_PATTERN ]] || die "DENTASOFT_BACKUP_RECIPIENT must be an age public key (age1...)."
     [[ -d "$STATE" ]] || die "DENTASOFT_BACKUP_STATE ($STATE) is not a directory."
