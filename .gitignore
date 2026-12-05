@@ -15,6 +15,11 @@ frontend/dist/
 frontend/.angular/
 frontend/coverage/
 
+# Tests de extremo a extremo (Playwright)
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+
 # IDE y sistema
 .vscode/*
 !.vscode/extensions.json
