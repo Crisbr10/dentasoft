@@ -1,0 +1,10 @@
+# Only what the image build needs (see Dockerfile).
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!playwright.config.ts
+!docker-entrypoint.sh
+!support/
+!tests/
