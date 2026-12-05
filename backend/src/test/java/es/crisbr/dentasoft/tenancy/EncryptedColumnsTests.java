@@ -9,14 +9,19 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
@@ -43,6 +48,24 @@ class EncryptedColumnsTests {
         assertThat(encryptedAttributes(BASE_PACKAGE))
                 .extracting(EncryptedAttribute::mappedColumn)
                 .contains("patient.national_id", "allergy.substance", "allergy.notes", "medical_history.conditions");
+    }
+
+    /** The restore drill checks one value of each encrypted column: it must know them all (restaurar.sh). */
+    @Test
+    void theRestoreDrillChecksEveryEncryptedColumnOfTheApplication() throws IOException {
+        List<String> application = encryptedAttributes(BASE_PACKAGE).stream()
+                .filter(attribute -> !isTestClass(attribute.field().getDeclaringClass()))
+                .map(EncryptedAttribute::mappedColumn)
+                .toList();
+        Matcher list = Pattern.compile("(?m)^readonly ENCRYPTED_COLUMNS=\\(([^)]*)\\)$")
+                .matcher(Files.readString(repositoryFile(Path.of("infra", "staging", "restaurar.sh"))));
+
+        assertThat(list.find())
+                .as("restaurar.sh declares ENCRYPTED_COLUMNS on one line")
+                .isTrue();
+        assertThat(List.of(list.group(1).trim().split("\\s+")))
+                .doesNotHaveDuplicates()
+                .containsExactlyInAnyOrderElementsOf(application);
     }
 
     @Test
@@ -124,6 +147,26 @@ class EncryptedColumnsTests {
             }
         }
         return attributes;
+    }
+
+    /** Compiled from src/test: the entities of the tests are not part of the application's database. */
+    private static boolean isTestClass(Class<?> type) {
+        return type.getProtectionDomain()
+                .getCodeSource()
+                .getLocation()
+                .toString()
+                .contains("test-classes");
+    }
+
+    /** From backend/ (Maven) or from the repository root (some IDEs). */
+    private static Path repositoryFile(Path relative) {
+        for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
+            if (Files.isRegularFile(dir.resolve(relative))) {
+                return dir.resolve(relative);
+            }
+        }
+        throw new IllegalStateException(
+                relative + " not found from " + Path.of("").toAbsolutePath());
     }
 
     /** As Hibernate does through Spring: the constructor that takes the cipher. */

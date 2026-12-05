@@ -1,0 +1,10 @@
+# An invented encrypted value for the tests of the restore drill: probar-copias.sh puts it in the copy it restores,
+# and RestoreDrillCheckTests (backend) checks that FieldCipher and BlindIndex read it as written here.
+# Encrypted with the test-only keys of the backend tests (WithTestEnvironment): never a real key nor a real document.
+clinica=0192f0a0-0000-7000-8000-00000000000a
+columna=patient.national_id
+claro=Y0000000Z
+cifrado=v1:4suzJxIzPmp0O72UGt/fpB1bjJgLrfR5Rsr9vVEqsF+ZCa/YfQ==
+indice=5b4dabe87848f9b5708c973ea37f30fbac945a7d8615af7c31f930402d94e780
+clave_campos=1:0101010101010101010101010101010101010101010101010101010101010101
+clave_indice=0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a
