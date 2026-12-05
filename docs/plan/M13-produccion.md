@@ -37,7 +37,7 @@
 - **Estado**: pendiente
 - **Depende de**: M13-T03
 - **Descripción**: pgBackRest (completa semanal, incremental diaria y WAL continuo) a otro proveedor, copia de documentos con `rclone`, copia de Keycloak y procedimiento de recuperación ante desastres.
-- **Nota**: en pruebas ya hay copias con `pg_dump` cifradas con `age`, con la clave privada fuera del servidor y la prueba de restauración en dos piezas (M03-T06 y M03-T09, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)). Aquí se conservan esas tres reglas.
+- **Nota**: en pruebas ya hay copias con `pg_dump` cifradas con `age`, con la clave privada fuera del servidor y la prueba de restauración en dos piezas (M03-T06 y M03-T09, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)). Aquí se conservan esas tres reglas. M03-T09 está aplazada (2026-12-05) y se hace junto a esta tarea, antes de cargar datos reales y nunca después.
 - **Criterios de aceptación**:
   - [ ] Restauración a un minuto concreto probada y anotada
   - [ ] Objetivos de recuperación (RPO y RTO) documentados
@@ -64,7 +64,7 @@
 ### M13-T07 · Puesta en marcha de la primera clínica
 
 - **Estado**: pendiente
-- **Depende de**: M13-T02, M13-T04, M13-T05, M13-T06
+- **Depende de**: M13-T02, M13-T04, M13-T05, M13-T06, M03-T09
 - **Descripción**: guía de usuario básica, alta de la clínica, configuración (gabinetes, profesionales, catálogo, plantillas), formación y periodo de acompañamiento.
 - **Criterios de aceptación**:
   - [ ] La clínica trabaja una semana completa con Dentasoft
