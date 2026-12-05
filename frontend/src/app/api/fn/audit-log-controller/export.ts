@@ -11,7 +11,7 @@ import { RequestBuilder } from '../../request-builder';
 export interface Export$Params {
   actorId?: (string | null);
   action?: ('CREATE' | 'READ' | 'UPDATE' | 'DELETE' | null);
-  entityType?: ('CLINIC' | 'CLINIC_SETTINGS' | 'LOCATION' | 'HOURS_OF_OPERATION' | 'CLINIC_MEMBERSHIP' | 'PRACTITIONER_ROLE' | 'AUDIT_LOG' | 'AUDIT_LOG_EXPORT' | null);
+  entityType?: ('CLINIC' | 'CLINIC_SETTINGS' | 'LOCATION' | 'HOURS_OF_OPERATION' | 'CLINIC_MEMBERSHIP' | 'PRACTITIONER_ROLE' | 'PATIENT' | 'PATIENT_CONTACT' | 'MEDICAL_HISTORY' | 'ALLERGY' | 'AUDIT_LOG' | 'AUDIT_LOG_EXPORT' | null);
   from?: (string | null);
   to?: (string | null);
 }

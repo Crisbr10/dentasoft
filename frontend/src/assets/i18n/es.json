@@ -537,6 +537,10 @@
       "HOURS_OF_OPERATION": "Horario",
       "CLINIC_MEMBERSHIP": "Usuario de la clínica",
       "PRACTITIONER_ROLE": "Profesional",
+      "PATIENT": "Paciente",
+      "PATIENT_CONTACT": "Contacto del paciente",
+      "MEDICAL_HISTORY": "Antecedentes médicos",
+      "ALLERGY": "Alergia",
       "AUDIT_LOG": "Registro de auditoría",
       "AUDIT_LOG_EXPORT": "Exportación del registro de auditoría"
     },
