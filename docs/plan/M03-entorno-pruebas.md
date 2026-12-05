@@ -75,9 +75,11 @@
 
 ### M03-T06 · Copias y monitorización
 
-- **Estado**: pendiente
+- **Estado**: en curso
 - **Depende de**: M03-T02
 - **Descripción**: `pg_dump` nocturno comprimido a otro destino, prueba de restauración documentada y Uptime Kuma con avisos.
+- **Nota (en curso, 2026-12-05)**: el código, los tests y la documentación están en el PR #194. Faltan los dos criterios de aceptación, que exigen los scripts ya desplegados en el servidor: instalar con `instalar-copias.sh`, hacer y anotar el primer simulacro de restauración y probar el aviso. Después, un PR pequeño marca la tarea como hecha, anota el simulacro y cierra el issue #30. Tres avisos menores de la revisión quedan en el issue #196.
+- **Nota (M03-T06)**: las copias incluyen la base de Keycloak y el volumen de Caddy, se cifran con `age` antes de llegar al disco (la clave privada no está en el servidor) y van al RAID1 del servidor; la copia fuera de casa es M03-T09. Además de Uptime Kuma, healthchecks.io avisa si el servidor entero, las copias o el propio Uptime Kuma dejan de dar señal. Ver el [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md) y [`copias-y-monitorizacion.md`](../operaciones/copias-y-monitorizacion.md).
 - **Criterios de aceptación**:
   - [ ] Restauración probada al menos una vez y anotada
   - [ ] Aviso si la API o Keycloak caen más de 5 minutos
@@ -104,3 +106,14 @@
   - [x] Lo que ya se usaba por la tailnet (SSH al servidor, Portainer, MinIO, pgAdmin) sigue funcionando
   - [x] Desde casa, el PC con las rutas aceptadas sigue llegando a la app
   - [x] Documentados la política de Tailscale (sin datos personales), la regla de `ufw` si hace falta y cómo instalar la CA de Caddy en Android
+
+### M03-T09 · Segunda copia cifrada fuera de casa (UE)
+
+- **Estado**: pendiente
+- **Depende de**: M03-T06
+- **Descripción**: las copias cifradas del RAID1 (M03-T06, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)) se replican cada noche a un almacenamiento de objetos en la UE (Hetzner, OVHcloud o Scaleway). El servidor usa una credencial que solo puede añadir: no puede borrar ni sobrescribir copias (versionado u *object lock*), para que quien entre en el servidor no las destruya. La retención la aplica el proveedor. Se elige la herramienta (`rclone` o `restic`) y se justifica en un ADR.
+- **Nota**: **tiene que estar hecha antes de que el entorno tenga datos reales**. El RAID1 cubre el fallo de un disco, no un robo, un incendio ni un borrado. Las copias ya salen cifradas con `age`, así que el proveedor nunca ve datos en claro. Sirve de ensayo para M13-T04.
+- **Criterios de aceptación**:
+  - [ ] Cada copia nocturna está también en el almacenamiento remoto, y un fallo de la réplica avisa
+  - [ ] Con la credencial del servidor no se puede borrar ni sobrescribir una copia remota
+  - [ ] Simulacro de restauración hecho desde una copia remota y anotado

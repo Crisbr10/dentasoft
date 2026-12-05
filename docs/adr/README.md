@@ -28,6 +28,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0022](0022-acceso-al-entorno-de-pruebas-por-tailscale.md) | Acceso al entorno de pruebas desde fuera de casa por Tailscale, no por Cloudflare Tunnel | Aceptada |
 | [0023](0023-despliegue-automatico-por-consulta.md) | Despliegue automático en pruebas por consulta desde el servidor, no con un runner propio | Aceptada |
 | [0024](0024-tests-de-extremo-a-extremo-con-playwright.md) | Tests de extremo a extremo con Playwright, en contenedor y sobre el compose de pruebas | Aceptada |
+| [0025](0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md) | Copias cifradas con `age` y monitorización en dos capas (Uptime Kuma y healthchecks.io) del entorno de pruebas | Aceptada |
 
 ## Plantilla
 

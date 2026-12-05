@@ -1,0 +1,53 @@
+# Nightly encrypted backup of the Dentasoft test environment (M03-T06, ADR 0025).
+# Installed in /etc/systemd/system/ by infra/staging/instalar-copias.sh; started by dentasoft-backup.timer.
+#
+# The destination is not here: the installer writes it in a drop-in (dentasoft-backup.service.d/destino.conf),
+# with ReadWritePaths= and RequiresMountsFor=, because it is a setting of each server.
+#
+# It runs as the user of the deployment, on purpose: it shares its lock, so the environment does not change
+# while it is copied, and a second account in the group docker would be a second root, not a boundary (ADR 0025).
+
+[Unit]
+Description=Dentasoft: encrypted backup of the test environment
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=dentasoft-deploy
+Group=dentasoft-deploy
+# The Docker client keeps its settings in the home directory. It is not under /home, so ProtectHome= does not
+# hide it.
+Environment=HOME=/var/lib/dentasoft-deploy
+WorkingDirectory=/var/lib/dentasoft-deploy
+UMask=0027
+ExecStart=/usr/bin/bash /var/lib/dentasoft-deploy/repo/infra/staging/copias.sh copiar
+# It waits up to 15 minutes for a deployment to end, and builds its tools image once per version.
+TimeoutStartSec=45min
+# The record (estado/copias.log), the lock of the deployment and the Docker client's cache. The destination of
+# the copies comes from the drop-in.
+ReadWritePaths=/var/lib/dentasoft-deploy
+
+# The same sandbox as dentasoft-deploy.service, for the same reason: this user is in the group docker, which is
+# equivalent to root, so the sandbox limits accidents, not a hostile script.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+# The socket of Docker (AF_UNIX), https to healthchecks.io (AF_INET, AF_INET6) and what the resolver asks the
+# kernel about the addresses of the host (AF_NETLINK).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
