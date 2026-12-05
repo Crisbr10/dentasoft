@@ -84,13 +84,13 @@
 
 ### M03-T07 · Tests de extremo a extremo con Playwright
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M03-T02, M02-T08
 - **Descripción**: tests de extremo a extremo con Playwright contra el stack completo (backend, frontend, Keycloak real y Mailpit) levantado con Docker Compose en la CI. El primer caso es de humo: el bundle de producción del frontend arranca en un navegador real y pinta el login sin errores en la consola (el test de humo de #171 corre en jsdom y no cubre el build optimizado). El siguiente recorre el flujo de M02-T08: crear clínica → invitar administrador → el administrador invita a un odontólogo, aceptando cada invitación desde el email de Mailpit, con su contraseña y su OTP. Playwright es una dependencia nueva: se justifica en el PR (licencia, mantenimiento y vulnerabilidades).
 - **Criterios de aceptación**:
-  - [ ] El bundle de producción arranca en un navegador real y pinta el login sin errores en la consola
-  - [ ] El flujo pasa en la CI con datos de prueba inventados y secretos solo de prueba por variables de entorno
-  - [ ] Un fallo deja en la CI las trazas y capturas de Playwright como artefacto
+  - [x] El bundle de producción arranca en un navegador real y pinta el login sin errores en la consola
+  - [x] El flujo pasa en la CI con datos de prueba inventados y secretos solo de prueba por variables de entorno
+  - [x] Un fallo deja en la CI las trazas y capturas de Playwright como artefacto
 
 ### M03-T08 · Acceso al entorno de pruebas por Tailscale
 
