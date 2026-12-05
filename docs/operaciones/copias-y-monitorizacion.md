@@ -108,7 +108,7 @@ Termina con `Restore verified: copy <copia>, on <fecha>`. Con `--conservar` deja
 
 | Fecha | Copia | Dónde | Resultado |
 | --- | --- | --- | --- |
-| — | — | — | Pendiente del primer simulacro (criterio de aceptación de M03-T06) |
+| 2026-12-05, 14:28 UTC | `2026-12-05T135621Z` | PC del administrador | `Restore verified`: `dentasoft` y `keycloak` iguales al manifiesto (15 migraciones de Flyway, realm `dentasoft`) y la autoridad de Caddy, correcta. Primer simulacro (M03-T06) |
 
 ### Recuperar el entorno de verdad
 
@@ -161,7 +161,15 @@ En cada uno: intervalo **60 s**, **4 reintentos** con 60 s entre ellos, y sin av
 
 **Telegram**: crea un bot con `@BotFather`, escríbele un mensaje y añade en *Settings → Notifications* el canal Telegram con su token y tu *chat ID*. Márcalo como predeterminado y pulsa *Test*. El token queda en el volumen de Uptime Kuma: es un secreto.
 
-**Comprobar el aviso**: `docker pause dentasoft-staging-keycloak-1`, espera el aviso (menos de 6 minutos) y `docker unpause dentasoft-staging-keycloak-1`. Debe llegar también el de recuperación.
+**Comprobar el aviso**: `docker pause dentasoft-staging-keycloak-1`, espera el aviso (menos de 6 minutos) y `docker unpause dentasoft-staging-keycloak-1`. Debe llegar también el de recuperación. Probado el 2026-12-05: avisó por Telegram.
+
+**Si Keycloak se reinicia solo al pausarlo**, otro proyecto del servidor tiene un `willfarrell/autoheal` con `AUTOHEAL_CONTAINER_LABEL=all`: con ese valor reinicia cualquier contenedor del servidor que no esté sano, también los de este entorno, y un contenedor pausado deja de estarlo. Pasó en la primera prueba. Para encontrarlo sin mostrar las demás variables de ningún contenedor:
+
+```bash
+docker ps -q | xargs docker inspect --format '{{.Name}}{{range .Config.Env}}{{if eq . "AUTOHEAL_CONTAINER_LABEL=all"}} vigila todos los contenedores{{end}}{{end}}' | grep 'vigila todos'
+```
+
+Limítalo en su proyecto a una etiqueta propia (`AUTOHEAL_CONTAINER_LABEL=autoheal`, y `autoheal=true` solo en sus contenedores). Que `desplegar.sh --dry-run` avise de esto está pendiente en el issue #197.
 
 ## healthchecks.io
 
@@ -197,6 +205,7 @@ El registro está en `/var/lib/dentasoft-deploy/estado/copias.log`: una línea p
 | `is not mounted` | El RAID1 no está montado: no se ha copiado nada en el disco del sistema |
 | `a deployment held the lock` | Un despliegue duró más de 15 minutos; la copia siguiente lo reintenta |
 | `run this as the user of the copies` | `copias.sh copiar` y `verificar` solo corren como `dentasoft-deploy`: usa `sudo systemctl start dentasoft-backup.service` |
+| Un contenedor del entorno se reinicia sin despliegue, o el aviso de prueba no llega | Un autoheal de otro proyecto que vigila todos los contenedores: ver [Uptime Kuma](#uptime-kuma) |
 | Aviso de «servidor» pero el servidor responde | Uptime Kuma: `monitor.sh estado` y `docker logs` de su contenedor |
 | Cambió la autoridad de Caddy | `monitor.sh parar` y `monitor.sh arrancar`: vuelve a copiar el certificado y Uptime Kuma lo lee al arrancar |
 
