@@ -405,6 +405,10 @@ class KeycloakRealmFileTests {
                 .allSatisfy(email -> assertThat(email).endsWith(".test"));
         assertThat(list(keycloakService("compose.local.yml"), "volumes")).contains(USERS_MOUNT);
         assertThat(readString(INFRA.resolve("compose.yml"))).doesNotContain("keycloak/local");
+        // The end-to-end tests (compose.e2e.yml) mount them on top of the test environment's file,
+        // which must never do it itself: the server only runs compose.yml and compose.staging.yml.
+        assertThat(readString(INFRA.resolve("compose.staging.yml"))).doesNotContain("dentasoft-users-0.json");
+        assertThat(readString(INFRA.resolve("compose.e2e.yml"))).contains(USERS_MOUNT);
     }
 
     /** Confidential, client credentials only, no browser or redirect, and only the token scopes it needs. */
