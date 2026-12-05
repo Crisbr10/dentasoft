@@ -27,6 +27,15 @@ docker compose -f compose.yml -f compose.local.yml up -d --wait
 
 Si tu `.env` es de antes de una tarea que añade variables (por ejemplo, las del realm de Keycloak de M02-T01), Compose no arranca ningún servicio y dice cuál falta (`required variable … is missing a value`). Copia las líneas nuevas de `.env.example` a tu `.env` y vuelve a lanzar el comando.
 
+Las claves de los campos cifrados de pacientes (`DENTASOFT_CRYPTO_*`, M04-T01, ADR 0026) no tienen valor por defecto en ningún perfil. Los valores de `.env.example` son falsos: genera los tuyos y no los reutilices en otro entorno. Desde Git Bash, que trae `openssl`, añade a tu `.env` (sin mostrar los valores):
+
+```bash
+printf 'DENTASOFT_CRYPTO_FIELD_KEYS=1:%s\nDENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=1\nDENTASOFT_CRYPTO_BLIND_INDEX_KEY=%s\n' \
+    "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" >> infra/.env
+```
+
+Antes, quita de `.env` las líneas `DENTASOFT_CRYPTO_*` que hubieras copiado de `.env.example`. Si cambias una clave en local, los pacientes ya guardados dejan de leerse: borra esos datos o conserva la clave. En el entorno de pruebas las genera `staging/generar-env.sh`.
+
 Para parar sin borrar datos:
 
 ```powershell

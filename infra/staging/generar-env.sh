@@ -7,6 +7,8 @@
 #   - Idempotent: a variable that is already in the file is never changed. A second run adds what is missing (after
 #     an update that needs a new variable, for example) and otherwise changes nothing.
 #   - Nothing here names a host, an address or a domain: they are parameters (ADR 0006).
+#   - The keys that encrypt patient fields (DENTASOFT_CRYPTO_*, ADR 0026) are generated like the other secrets, but
+#     they cannot be replaced: keep them in the password manager, as they are in no backup of the database.
 #
 # The SMTP password is the only secret that is not random: it comes from the email provider. It is never an
 # argument (it would stay in the shell history): the script asks for it without showing it, or reads one line from
@@ -41,6 +43,7 @@ readonly SECRETS=(
     DENTASOFT_KC_BACKEND_CLIENT_SECRET:32
     DENTASOFT_REDIS_PASSWORD:32
     DENTASOFT_RATE_LIMIT_KEY:32
+    DENTASOFT_CRYPTO_BLIND_INDEX_KEY:32
     DENTASOFT_S3_ACCESS_KEY:10
     DENTASOFT_S3_SECRET_KEY:20
 )
@@ -137,6 +140,39 @@ random_secret() {
     value=$(openssl rand -hex "$bytes")
     [[ ${#value} -eq $((bytes * 2)) ]] || die "openssl rand did not return $bytes bytes for $name."
     append "$name" "$value"
+}
+
+# The keys that encrypt the sensitive fields of patients (ADR 0026). DENTASOFT_CRYPTO_FIELD_KEYS holds
+# <version>:<key>, and after a rotation several of them separated by commas; DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY is the
+# version new values are encrypted with. A key that is already in the file is never changed nor replaced.
+#
+# Unlike a password, a lost key cannot be set again: what it encrypted is not read any more. So, of the key of the
+# fields and the key of the blind index, a file that has one and not the other is refused instead of completed: the
+# missing line was lost, and it is in the password manager.
+field_keys() {
+    local key active
+    if has DENTASOFT_CRYPTO_FIELD_KEYS; then
+        KEPT=$((KEPT + 1))
+        has DENTASOFT_CRYPTO_BLIND_INDEX_KEY ||
+            die "the file sets DENTASOFT_CRYPTO_FIELD_KEYS and not DENTASOFT_CRYPTO_BLIND_INDEX_KEY. A new key would" \
+                "not find the patients indexed with the lost one: restore that line from the password manager."
+    else
+        ! has DENTASOFT_CRYPTO_BLIND_INDEX_KEY ||
+            die "the file sets DENTASOFT_CRYPTO_BLIND_INDEX_KEY and not DENTASOFT_CRYPTO_FIELD_KEYS. A new key would" \
+                "not read what the lost one encrypted: restore that line from the password manager."
+        key=$(openssl rand -hex 32)
+        [[ ${#key} -eq 64 ]] || die "openssl rand did not return 32 bytes for DENTASOFT_CRYPTO_FIELD_KEYS."
+        append DENTASOFT_CRYPTO_FIELD_KEYS "1:$key"
+    fi
+    if has DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY; then
+        KEPT=$((KEPT + 1))
+        return
+    fi
+    # The newest version the file has: 1 for the key generated above.
+    active=$(stored DENTASOFT_CRYPTO_FIELD_KEYS | tr ',' '\n' | sed -n -e 's/^\([1-9][0-9]*\):.*$/\1/p' |
+        sort -n | tail -n 1)
+    [[ -n "$active" ]] || die "DENTASOFT_CRYPTO_FIELD_KEYS in the file has no <version>:<key> entry."
+    append DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY "$active"
 }
 
 check() {
@@ -287,6 +323,8 @@ setting DENTASOFT_S3_REGION "" "" us-east-1
 setting DENTASOFT_S3_BUCKET "" "" dentasoft-staging-documents
 # Keycloak's first administrator. It is temporary: create a personal one and delete it (see the documentation).
 setting KC_BOOTSTRAP_ADMIN_USERNAME "" "" bootstrap-admin
+# Before the random secrets: it refuses a file that lost one of the two keys, which they would otherwise complete.
+field_keys
 for secret in "${SECRETS[@]}"; do
     random_secret "${secret%%:*}" "${secret##*:}"
 done
@@ -316,3 +354,7 @@ trap - EXIT
 
 echo "${#ADDED[@]} variable(s) added. $WARNINGS warning(s)."
 echo "Copy the file into the password manager from your own terminal. Its values are never shown here."
+if [[ " ${ADDED[*]} " == *" DENTASOFT_CRYPTO_"* ]]; then
+    echo "Do it now: the keys DENTASOFT_CRYPTO_* are in no backup of the database, and without them the encrypted" \
+        "fields of patients cannot be read again, not even from a restored backup (ADR 0026)."
+fi

@@ -5,7 +5,8 @@
 $script = Join-Path $PSScriptRoot 'run-backend.ps1'
 . $script
 
-$secretValues = @('app-pw-123', 'owner-pw-456', 'platform-pw-789', 'redis-pw-000', 'kc-secret-abc', 's3-secret-xyz')
+$secretValues = @('app-pw-123', 'owner-pw-456', 'platform-pw-789', 'redis-pw-000', 'kc-secret-abc', 's3-secret-xyz',
+  'crypto-fields-pw', 'crypto-index-pw')
 
 function New-TestEnvFile([string[]] $Lines) {
   $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('run-backend-tests-' + [guid]::NewGuid())
@@ -28,6 +29,9 @@ function Get-CompleteEnvLines {
     'DENTASOFT_S3_BUCKET=dentasoft-docs',
     'DENTASOFT_S3_ACCESS_KEY=s3-access',
     'DENTASOFT_S3_SECRET_KEY=s3-secret-xyz',
+    'DENTASOFT_CRYPTO_FIELD_KEYS=1:crypto-fields-pw',
+    'DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=1',
+    'DENTASOFT_CRYPTO_BLIND_INDEX_KEY=crypto-index-pw',
     'POSTGRES_IMAGE=pgvector/pgvector:pg18',
     'KC_BOOTSTRAP_ADMIN_PASSWORD=kc-admin-pw',
     'DENTASOFT_URLS_APP=https://app.dentasoft.test'
@@ -44,7 +48,7 @@ Describe 'Read-DotEnvFile' {
       $values['DENTASOFT_DB_PLATFORM_PASSWORD'] | Should Be 'platform-pw-789'
       $values['DENTASOFT_REDIS_PASSWORD'] | Should Be 'redis-pw-000'
       $values['DENTASOFT_KC_BACKEND_CLIENT_SECRET'] | Should Be 'kc-secret-abc'
-      $values.Count | Should Be 12
+      $values.Count | Should Be 15
     } finally { Remove-Item -Recurse -Force (Split-Path $file) }
   }
 
@@ -104,6 +108,9 @@ Describe 'Get-BackendEnvironment' {
       $result['SPRING_DATA_REDIS_PASSWORD'] | Should Be 'redis-pw-000'
       $result['DENTASOFT_S3_SECRET_KEY'] | Should Be 's3-secret-xyz'
       $result['DENTASOFT_S3_BUCKET'] | Should Be 'dentasoft-docs'
+      $result['DENTASOFT_CRYPTO_FIELD_KEYS'] | Should Be '1:crypto-fields-pw'
+      $result['DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY'] | Should Be '1'
+      $result['DENTASOFT_CRYPTO_BLIND_INDEX_KEY'] | Should Be 'crypto-index-pw'
     } finally { Remove-Item -Recurse -Force (Split-Path $file) }
   }
 
@@ -111,7 +118,7 @@ Describe 'Get-BackendEnvironment' {
     $file = New-TestEnvFile (Get-CompleteEnvLines)
     try {
       $result = Get-BackendEnvironment (Read-DotEnvFile $file) @{}
-      $result.Count | Should Be 9
+      $result.Count | Should Be 12
       $result.Contains('KC_BOOTSTRAP_ADMIN_PASSWORD') | Should Be $false
       $result.Contains('POSTGRES_IMAGE') | Should Be $false
       $result.Contains('DENTASOFT_URLS_APP') | Should Be $false
@@ -142,6 +149,9 @@ Describe 'Get-BackendEnvironment' {
       $message | Should Match 'DENTASOFT_REDIS_PASSWORD'
       $message | Should Match 'DENTASOFT_KC_BACKEND_CLIENT_SECRET'
       $message | Should Match 'DENTASOFT_S3_SECRET_KEY'
+      $message | Should Match 'DENTASOFT_CRYPTO_FIELD_KEYS'
+      $message | Should Match 'DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY'
+      $message | Should Match 'DENTASOFT_CRYPTO_BLIND_INDEX_KEY'
       $message | Should Not Match 'DENTASOFT_DB_APP_PASSWORD'
       $message | Should Not Match 'app-pw-123'
     } finally { Remove-Item -Recurse -Force (Split-Path $file) }
@@ -202,6 +212,7 @@ Describe 'run-backend.ps1 -ListVariables' {
       'echo args=%*',
       'if defined DENTASOFT_KEYCLOAK_ADMIN_CLIENT_SECRET echo secret-received',
       'if defined SPRING_DATASOURCE_PASSWORD echo datasource-received',
+      'if defined DENTASOFT_CRYPTO_FIELD_KEYS echo crypto-received',
       'if defined KC_BOOTSTRAP_ADMIN_PASSWORD echo extra-secret-passed',
       'exit /b 7'
     ))
@@ -211,6 +222,7 @@ Describe 'run-backend.ps1 -ListVariables' {
       $output | Should Match 'args=spring-boot:run -Dx=1'
       $output | Should Match 'secret-received'
       $output | Should Match 'datasource-received'
+      $output | Should Match 'crypto-received'
       $output | Should Not Match 'extra-secret-passed'
       foreach ($value in $secretValues) { $output | Should Not Match ([regex]::Escape($value)) }
     } finally { Remove-Item -Recurse -Force $root }

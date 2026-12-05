@@ -87,12 +87,17 @@ write_env() {
         DENTASOFT_KC_LOCAL_USERS_PASSWORD:16 \
         DENTASOFT_REDIS_PASSWORD:32 \
         DENTASOFT_RATE_LIMIT_KEY:32 \
+        DENTASOFT_CRYPTO_BLIND_INDEX_KEY:32 \
         DENTASOFT_S3_ACCESS_KEY:10 \
         DENTASOFT_S3_SECRET_KEY:20; do
         name=${entry%:*}
         value=$(secret "${entry#*:}") || die "could not generate $name."
         generated+="$name=$value"$'\n'
     done
+    # The key of the encrypted fields of patients goes with its version (ADR 0026).
+    value=$(secret 32) || die "could not generate DENTASOFT_CRYPTO_FIELD_KEYS."
+    generated+="DENTASOFT_CRYPTO_FIELD_KEYS=1:$value"$'\n'
+    generated+="DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=1"$'\n'
     mkdir -p "$STATE"
     cat >"$ENV_FILE" <<EOF
 DENTASOFT_BACKEND_IMAGE=$BACKEND_IMAGE

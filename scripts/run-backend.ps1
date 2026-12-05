@@ -47,6 +47,10 @@ $BackendNames = [ordered]@{
   'DENTASOFT_S3_BUCKET'                    = 'DENTASOFT_S3_BUCKET'
   'DENTASOFT_S3_ACCESS_KEY'                = 'DENTASOFT_S3_ACCESS_KEY'
   'DENTASOFT_S3_SECRET_KEY'                = 'DENTASOFT_S3_SECRET_KEY'
+  # Claves de los campos cifrados de pacientes (ADR 0026): ni el perfil local tiene valor por defecto.
+  'DENTASOFT_CRYPTO_FIELD_KEYS'            = 'DENTASOFT_CRYPTO_FIELD_KEYS'
+  'DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY'      = 'DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY'
+  'DENTASOFT_CRYPTO_BLIND_INDEX_KEY'       = 'DENTASOFT_CRYPTO_BLIND_INDEX_KEY'
 }
 
 <#

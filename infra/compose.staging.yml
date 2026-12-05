@@ -105,6 +105,11 @@ services:
       # Forwarding headers are only read from the proxy (ClientIpResolver).
       DENTASOFT_TRUSTED_PROXIES: ${STAGING_PROXY_ADDRESS:-172.31.250.2}
       DENTASOFT_RATE_LIMIT_KEY: ${DENTASOFT_RATE_LIMIT_KEY:?set DENTASOFT_RATE_LIMIT_KEY in .env.staging}
+      # The keys of the encrypted fields of patients (ADR 0026). They are in no backup of the database: without
+      # them, what is encrypted cannot be read again.
+      DENTASOFT_CRYPTO_FIELD_KEYS: ${DENTASOFT_CRYPTO_FIELD_KEYS:?set DENTASOFT_CRYPTO_FIELD_KEYS in .env.staging}
+      DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY: ${DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY:?set DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY in .env.staging}
+      DENTASOFT_CRYPTO_BLIND_INDEX_KEY: ${DENTASOFT_CRYPTO_BLIND_INDEX_KEY:?set DENTASOFT_CRYPTO_BLIND_INDEX_KEY in .env.staging}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dentasoft
       SPRING_DATASOURCE_USERNAME: dentasoft_app
       SPRING_DATASOURCE_PASSWORD: ${DENTASOFT_DB_APP_PASSWORD:?set DENTASOFT_DB_APP_PASSWORD in .env.staging}
