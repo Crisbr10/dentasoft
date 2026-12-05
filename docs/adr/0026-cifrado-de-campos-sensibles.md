@@ -37,14 +37,26 @@ M04-T01 crea las tablas de pacientes. Algunos de sus datos son de salud o identi
 ### Copias
 
 - **Las claves no van en ninguna copia.** Están en el `.env.staging` (y en producción, en su gestor de secretos) y en el gestor de contraseñas. Quien tenga una copia y la clave privada de las copias sigue sin poder leer estos campos.
-- **El simulacro de restauración lo comprueba** (`restaurar.sh --claves-cifrado`, ADR 0025): después de restaurar, descifra un valor de cada columna cifrada con las claves del gestor de contraseñas y comprueba el índice ciego, sin mostrar ninguna clave ni ningún valor. La comprobación (`infra/staging/copias/CheckEncryptedFields.java`) repite el formato para necesitar solo un JDK, y `RestoreDrillCheckTests` la ejecuta contra `FieldCipher` y `BlindIndex` para que no se separen.
+- **El simulacro de restauración lo comprueba** (`restaurar.sh --claves-cifrado`, ADR 0025): después de restaurar, descifra un valor de cada versión de clave de cada columna cifrada con las claves del gestor de contraseñas y comprueba el índice ciego, sin mostrar ninguna clave ni ningún valor. La comprobación (`infra/staging/copias/CheckEncryptedFields.java`) repite el formato para necesitar solo un JDK, y `RestoreDrillCheckTests` la ejecuta contra `FieldCipher` y `BlindIndex` para que no se separen.
+
+### Modelo de amenazas
+
+**Protege:**
+
+- **La confidencialidad** de esos campos frente a quien tenga la base, un volcado, una copia o el disco sin las claves: una base o una copia robada no revela documentos, antecedentes ni alergias.
+- **Que un valor no se mueva entre clínicas ni entre columnas**: copiado a otra clínica o a otra columna, no se descifra.
+
+**No protege:**
+
+- **La integridad frente a quien escribe directamente en la base como superusuario.** Puede mover una alergia a otro paciente cambiando su `patient_id`, que va en claro, sin tocar el valor cifrado. También puede copiar un valor cifrado a otra fila de la misma clínica y la misma columna, y se descifra. Ligar el id de la fila a los datos autenticados no cambiaría lo primero, así que no se hace.
+- Contra ese atacante protegen los permisos de la base, la RLS forzada, la auditoría y las copias, no el cifrado.
 
 ## Consecuencias
 
 - Un volcado, una copia o un disco leído sin las claves no revela documentos, antecedentes ni alergias.
 - **Perder las claves es perder esos datos**, en la base y en todas las copias. Por eso están en el gestor de contraseñas y el simulacro comprueba que las guardadas abren la copia.
 - No se puede buscar ni ordenar por un campo cifrado, salvo el documento por igualdad. Si M04-T02 o una tarea posterior necesita buscar por otro campo cifrado, hará falta otro índice ciego, con sus límites.
-- Un superusuario de la base puede mover un valor cifrado de sitio, pero la aplicación lo rechaza al leerlo, en lugar de mostrarlo en otro paciente o en otra columna.
+- Un valor cifrado movido a otra columna o a otra clínica se rechaza al leerlo, en lugar de mostrarse en otro sitio. Lo que un superusuario cambie dentro de la misma clínica y columna queda fuera del cifrado ([Modelo de amenazas](#modelo-de-amenazas)).
 - La rotación de la clave de los campos es barata. La del índice ciego exige un trabajo de recálculo.
 
 ## Alternativas descartadas
