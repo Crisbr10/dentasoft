@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# Restore drill of a backup of the test environment (M03-T06, ADR 0025): decrypts one copy with the private
+# key, restores both databases into a disposable PostgreSQL and checks them against the manifest of the copy.
+# Documentation: docs/operaciones/copias-y-monitorizacion.md.
+#
+# It runs where the private key is, which is never the server: on the administrator's computer (Linux, or Git
+# Bash on Windows with Docker Desktop), on a copy brought from the server with scp.
+#
+# What it guarantees:
+#   - It never touches the test environment: it only starts, writes and removes the Compose project
+#     `dentasoft-restauracion`, which publishes no port, has no route out and keeps its data in memory.
+#   - The private key and the clear text only exist in the memory of containers without network. Nothing
+#     decrypted is written to a disk, and Caddy's private key is never shown: only its presence is checked.
+#   - It changes nothing in the copy.
+#
+# Usage:
+#   bash infra/staging/restaurar.sh --copia <directory of one copy> --clave <age identity file>
+#   bash infra/staging/restaurar.sh --copia <dir> --clave <file> --conservar   leaves the PostgreSQL running
+#   bash infra/staging/restaurar.sh --retirar                                  removes it
+set -euo pipefail
+export LC_ALL=C LANG=C
+# Git Bash would rewrite the container paths in the arguments of docker.
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+readonly HERE
+INFRA=$(dirname "$HERE")
+readonly INFRA
+# shellcheck source=infra/staging/copias-comun.sh
+source "$HERE/copias-comun.sh"
+
+readonly IDENTITY=/run/clave/identidad
+COPY="" KEY="" KEEP=0 REMOVE=0 STARTED=0
+
+usage() {
+    cat <<'EOF'
+Usage: bash infra/staging/restaurar.sh --copia <directory> --clave <age identity file> [--conservar]
+       bash infra/staging/restaurar.sh --retirar
+
+  --copia      one copy, as it is in the destination (its *.age files and SHA256SUMS)
+  --clave      the private key of the copies (the file age-keygen wrote); it never leaves this machine
+  --conservar  leave the disposable PostgreSQL running, to look at the restored data
+  --retirar    remove the disposable PostgreSQL left by --conservar
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --copia | --clave)
+            [[ $# -ge 2 ]] || die "$1 needs a value."
+            if [[ "$1" == --copia ]]; then COPY=$2; else KEY=$2; fi
+            shift 2
+            ;;
+        --conservar)
+            KEEP=1
+            shift
+            ;;
+        --retirar)
+            REMOVE=1
+            shift
+            ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            usage >&2
+            die "unknown option: $1"
+            ;;
+    esac
+done
+
+command -v docker >/dev/null || die "docker is required."
+docker info >/dev/null 2>&1 || die "Docker is not reachable."
+
+if [[ "$REMOVE" -eq 1 ]]; then
+    disposable_down
+    echo "The disposable PostgreSQL ($RESTORE_PROJECT) is removed."
+    exit 0
+fi
+
+[[ -n "$COPY" && -n "$KEY" ]] || { usage >&2; exit 2; }
+[[ -d "$COPY" && -s "$COPY/SHA256SUMS" ]] || die "$COPY is not a copy: it has no SHA256SUMS."
+[[ -r "$KEY" ]] || die "the key file cannot be read."
+grep -q '^AGE-SECRET-KEY-1' "$KEY" || die "the key file is not an age identity (a line that starts with AGE-SECRET-KEY-1)."
+
+on_exit() {
+    local code=$?
+    trap - EXIT
+    if [[ "$STARTED" -eq 1 && "$KEEP" -eq 0 ]]; then disposable_down; fi
+    exit "$code"
+}
+trap on_exit EXIT
+
+# decrypt <age file> [command...]: the clear text on stdout, or the output of the command that reads it.
+decrypt() {
+    local file=$1
+    shift
+    [[ $# -gt 0 ]] || set -- age --decrypt --identity "$IDENTITY"
+    decrypt_with "$KEY" "$@" <"$file" 2>/dev/null
+}
+
+# expect <label> <expected> <actual>
+expect() {
+    [[ "$2" == "$3" ]] || die "$1: the restored copy differs from its manifest."
+    echo "  ok   $1"
+}
+
+echo "== Copy"
+(cd "$COPY" && sha256sum --check --quiet --strict SHA256SUMS) >/dev/null 2>&1 ||
+    die "the files do not match SHA256SUMS: the copy is damaged or incomplete."
+echo "  ok   the files match their sums"
+ensure_tools_image
+MANIFEST=$(decrypt "$COPY/manifiesto.txt.age") || die "this key does not open the copy."
+SET_NAME=$(sed -n 's/^copia=//p' <<<"$MANIFEST")
+[[ "$SET_NAME" =~ $SET_PATTERN ]] || die "the manifest of the copy is not valid."
+echo "  ok   the key opens it: copy $SET_NAME of $(sed -n 's/^proyecto=//p' <<<"$MANIFEST")"
+
+echo "== Databases, into the disposable PostgreSQL ($RESTORE_PROJECT)"
+STARTED=1
+disposable_up
+for db in "${DATABASES[@]}"; do
+    decrypt "$COPY/$db.dump.age" | restore_database "$db" >/dev/null 2>&1 || die "$db could not be restored."
+    expected=$(grep "^$db\." <<<"$MANIFEST" || true)
+    actual=$(facts "$(disposable_container)" "$db" 2>/dev/null) || die "the restored $db could not be read."
+    [[ -n "$expected" ]] || die "the manifest says nothing about $db."
+    expect "$db restored and equal to the manifest" "$expected" "$actual"
+    while IFS= read -r line; do echo "         $line"; done <<<"$actual"
+done
+
+echo "== Caddy's certificate authority"
+# In one container: decrypt, read one file of the archive, and only its hash comes out.
+# shellcheck disable=SC2016  # expanded by the bash of the container, not by this one
+fingerprint=$(decrypt "$COPY/caddy-data.tar.age" bash -o pipefail -c \
+    'age --decrypt --identity "$1" | tar --extract --to-stdout --file - "./$2" | sha256sum' \
+    caddy "$IDENTITY" "$CA_CERTIFICATE" | cut -d' ' -f1) || die "Caddy's archive could not be read."
+expect "root certificate equal to the manifest" "$(sed -n 's/^caddy\.raiz_sha256=//p' <<<"$MANIFEST")" "$fingerprint"
+# shellcheck disable=SC2016  # expanded by the bash of the container, not by this one
+keys=$(decrypt "$COPY/caddy-data.tar.age" bash -o pipefail -c \
+    'age --decrypt --identity "$1" | tar --list --file - | grep --count --line-regexp --fixed-strings "./$2"' \
+    caddy "$IDENTITY" "$CA_KEY") || die "Caddy's archive does not hold the authority's private key."
+expect "the authority's private key is in the archive" 1 "$keys"
+
+echo
+echo "Restore verified: copy $SET_NAME, on $(now)."
+if [[ "$KEEP" -eq 1 ]]; then
+    echo "The disposable PostgreSQL is still running. Look at it with:"
+    echo "  docker exec -it $(disposable_container) psql -U postgres -d dentasoft"
+    echo "and remove it with: bash infra/staging/restaurar.sh --retirar"
+fi

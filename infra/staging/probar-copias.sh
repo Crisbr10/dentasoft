@@ -1,0 +1,391 @@
+#!/usr/bin/env bash
+# Tests of the backups of the test environment (M03-T06, ADR 0025): copias.sh and restaurar.sh against real
+# containers. Nothing is faked but curl: a PostgreSQL stands in for the environment's, with a table under forced
+# row level security, and a volume stands in for Caddy's.
+#
+# It needs Docker and nothing else: it builds a small Ubuntu image with the Docker client and runs itself inside
+# it with the Docker socket, so it runs the same on the CI and from Git Bash on Windows.
+#
+#   bash infra/staging/probar-copias.sh
+#
+# Everything it creates (two Compose projects, one volume, their containers) carries the identifier of the run
+# in its name and is removed at the end, also when a check fails.
+set -euo pipefail
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+readonly HERE
+readonly IMAGE=dentasoft-probar-copias
+
+PASSED=0
+OUTPUT=""
+CODE=0
+
+step() { printf '\n--- %s\n' "$*"; }
+pass() {
+    PASSED=$((PASSED + 1))
+    echo "  pass  $*"
+}
+fail() {
+    echo "  FAIL  $*" >&2
+    if [[ -n "$OUTPUT" ]]; then
+        echo "  last output of the script:" >&2
+        printf '%s\n' "$OUTPUT" | sed 's/^/    | /' >&2
+    fi
+    exit 1
+}
+run() {
+    CODE=0
+    OUTPUT=$("$@" 2>&1) || CODE=$?
+}
+expect_ok() {
+    [[ "$CODE" -eq 0 ]] || fail "$1: exit status $CODE"
+    pass "$1"
+}
+# expect_refused <what> <text the output must contain>
+expect_refused() {
+    [[ "$CODE" -ne 0 ]] || fail "$1: the script ended with status 0"
+    [[ "$OUTPUT" == *"$2"* ]] || fail "$1: the output does not say '$2'"
+    pass "refused: $1"
+}
+# same <what> <actual> <expected>
+same() {
+    [[ "$2" == "$3" ]] || fail "$1: got '$2', expected '$3'"
+    pass "$1"
+}
+# check <what> <command...>
+check() {
+    local what=$1
+    shift
+    "$@" || fail "$what"
+    pass "$what"
+}
+
+# ---------------------------------------------------------------------------------------------------------------
+# Outside: builds the test image and runs this same script inside it, with the Docker socket.
+# ---------------------------------------------------------------------------------------------------------------
+if [[ "${1:-}" != --dentro ]]; then
+    # A Windows path for Docker Desktop when the test runs from Git Bash.
+    REPO=$(cd "$HERE/../.." && { pwd -W 2>/dev/null || pwd; })
+    step "Test image"
+    # Ubuntu 24.04 as on the server (GNU tools, flock and mountpoint from util-linux), and the Docker client with
+    # Compose and Buildx from Docker's own image. By tag: these images are only used by this test.
+    docker build -q -t "$IMAGE" - >/dev/null <<'EOF'
+FROM docker:28-cli AS docker
+FROM ubuntu:24.04
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates openssl \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker /usr/local/libexec/docker/cli-plugins /usr/local/libexec/docker/cli-plugins
+EOF
+    pass "image built"
+    # /mnt/copias is its own mount: copias.sh refuses a destination that is not on one.
+    docker run --rm --user root --tmpfs /mnt/copias \
+        -v /var/run/docker.sock:/var/run/docker.sock -v "$REPO:/src:ro" \
+        "$IMAGE" bash /src/infra/staging/probar-copias.sh --dentro
+    exit 0
+fi
+
+# ---------------------------------------------------------------------------------------------------------------
+# Inside the container.
+# ---------------------------------------------------------------------------------------------------------------
+readonly INFRA=/src/infra
+readonly WORK=/work
+readonly DESTINATION=/mnt/copias/destino
+RUN_ID=p$(head -c 4 /dev/urandom | od -An -tx1 | tr -d ' \n')
+readonly RUN_ID
+# The project that stands in for the environment, and the disposable one of this run.
+readonly SOURCE=dentasoft-copias-prueba-$RUN_ID
+readonly RESTORE=dentasoft-restauracion-$RUN_ID
+# Made up on every run: nothing that looks like a secret is in Git. The first is a row of a table, the second the
+# private key of the authority, the others the secret part of the signal URLs.
+random() { head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+ROW_MARKER=fila-$(random)
+CA_KEY_MARKER=clave-$(random)
+HC_HEARTBEAT=$(random) HC_BACKUP=$(random) HC_RESTORE_TEST=$(random)
+readonly ROW_MARKER CA_KEY_MARKER HC_HEARTBEAT HC_BACKUP HC_RESTORE_TEST
+
+export DENTASOFT_BACKUP_PROJECT=$SOURCE DENTASOFT_RESTORE_PROJECT=$RESTORE
+export DENTASOFT_BACKUP_CONFIG=$WORK/copias.env DENTASOFT_BACKUP_SIGNALS=$WORK/avisos.env
+
+copias() { PATH="$WORK/bin:$PATH" bash "$INFRA/staging/copias.sh" "$@"; }
+restaurar() { bash "$INFRA/staging/restaurar.sh" "$@"; }
+source_compose() {
+    (cd "$INFRA" && POSTGRES_IMAGE=$POSTGRES_IMAGE RESTORE_PASSWORD=$(random) \
+        docker compose --project-name "$SOURCE" --file compose.restauracion.yml "$@")
+}
+source_psql() { docker exec -i "$SOURCE_PG" psql -U postgres -X -q -At -v ON_ERROR_STOP=1 "$@"; }
+containers_of() { docker ps -a -q --filter "label=com.docker.compose.project=$1"; }
+sets() { find "$DESTINATION" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort; }
+newest_set() { sets | tail -n 1; }
+# no_secret <what>: no signal URL, row or private key of the authority in the last output or in the record.
+no_secret() {
+    local secret
+    for secret in "$HC_HEARTBEAT" "$HC_BACKUP" "$HC_RESTORE_TEST" "$ROW_MARKER" "$CA_KEY_MARKER"; do
+        if [[ "$OUTPUT" == *"$secret"* ]]; then
+            OUTPUT=""
+            fail "$1: the output shows a secret"
+        fi
+        ! grep -q -F -e "$secret" "$WORK/estado/copias.log" 2>/dev/null || fail "$1: the record holds a secret"
+    done
+    pass "$1: no secret in the output or in the record"
+}
+# write_config [KEY=value...]: the settings of copias.sh, with overrides.
+write_config() {
+    {
+        echo "DENTASOFT_BACKUP_DESTINATION=$DESTINATION"
+        echo "DENTASOFT_BACKUP_MOUNT=/mnt/copias"
+        echo "DENTASOFT_BACKUP_RECIPIENT=$RECIPIENT"
+        echo "DENTASOFT_BACKUP_STATE=$WORK/estado"
+        echo "DENTASOFT_BACKUP_LOCK=$WORK/candado"
+        printf '%s\n' "$@"
+    } >"$WORK/copias.env"
+}
+
+cleanup() {
+    local code=$?
+    trap - EXIT
+    for project in "$SOURCE" "$RESTORE"; do
+        ids=$(containers_of "$project")
+        # shellcheck disable=SC2086  # a list of container identifiers
+        [[ -z "$ids" ]] || docker rm -f -v $ids >/dev/null 2>&1 || true
+        docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm >/dev/null 2>&1 || true
+    done
+    docker volume rm -f "${SOURCE}_caddy-data" >/dev/null 2>&1 || true
+    exit "$code"
+}
+trap cleanup EXIT
+
+step "The stand-in for the environment"
+mkdir -p "$WORK/bin" "$WORK/estado" "$DESTINATION"
+chmod 750 "$DESTINATION"
+# curl is the only fake: it keeps what it was given, to prove where the signal URLs travel.
+cat >"$WORK/bin/curl" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >>$WORK/curl.argumentos
+cat >>$WORK/curl.entrada
+EOF
+chmod 755 "$WORK/bin/curl"
+(umask 077 && cat >"$WORK/avisos.env" <<EOF
+DENTASOFT_HC_HEARTBEAT_URL=https://hc.test/ping/$HC_HEARTBEAT
+DENTASOFT_HC_BACKUP_URL=https://hc.test/ping/$HC_BACKUP
+DENTASOFT_HC_RESTORE_TEST_URL=https://hc.test/ping/$HC_RESTORE_TEST
+EOF
+)
+
+# The tools image, built the way the scripts build it, and a key pair of this run.
+HERE_STAGING=$INFRA/staging
+# shellcheck disable=SC2016  # expanded by the bash that sources the library
+TOOLS_IMAGE=$(env HERE="$HERE_STAGING" INFRA="$INFRA" bash -c 'set -euo pipefail; source "$HERE/copias-comun.sh"; ensure_tools_image >&2; echo "$TOOLS_IMAGE"')
+POSTGRES_IMAGE=$(sed -n 's/^POSTGRES_IMAGE=//p' "$INFRA/staging/imagenes.env")
+(umask 077 && docker run --rm "$TOOLS_IMAGE" age-keygen 2>/dev/null >"$WORK/clave.txt")
+(umask 077 && docker run --rm "$TOOLS_IMAGE" age-keygen 2>/dev/null >"$WORK/otra-clave.txt")
+RECIPIENT=$(sed -n 's/^# public key: //p' "$WORK/clave.txt")
+[[ "$RECIPIENT" == age1* ]] || fail "age-keygen did not write a key"
+pass "tools image built, with age $(docker run --rm "$TOOLS_IMAGE" age --version)"
+write_config
+
+source_compose up --detach --wait --quiet-pull >/dev/null 2>&1 || fail "the stand-in PostgreSQL did not start"
+SOURCE_PG=$(docker ps -q --filter "label=com.docker.compose.project=$SOURCE" --filter label=com.docker.compose.service=postgres)
+for script in "$INFRA"/postgres/init/*.sh; do
+    docker exec -i "$SOURCE_PG" bash -s <"$script" >/dev/null
+done
+source_psql -d dentasoft <<SQL
+SET ROLE dentasoft_owner;
+CREATE TABLE flyway_schema_history (installed_rank int PRIMARY KEY, version varchar(50), success boolean NOT NULL);
+INSERT INTO flyway_schema_history VALUES (1, '001', true), (2, '002', true);
+CREATE TABLE paciente_de_prueba (id int PRIMARY KEY, tenant_id uuid NOT NULL, nombre text NOT NULL);
+CREATE INDEX paciente_de_prueba_tenant ON paciente_de_prueba (tenant_id, id);
+ALTER TABLE paciente_de_prueba ENABLE ROW LEVEL SECURITY;
+ALTER TABLE paciente_de_prueba FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON paciente_de_prueba
+    USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+GRANT SELECT ON paciente_de_prueba TO dentasoft_app;
+RESET ROLE;
+INSERT INTO paciente_de_prueba VALUES (1, gen_random_uuid(), '$ROW_MARKER');
+SQL
+source_psql -d keycloak <<'SQL'
+SET ROLE keycloak;
+CREATE TABLE realm (id varchar(36) PRIMARY KEY, name varchar(255));
+INSERT INTO realm VALUES ('r1', 'master'), ('r2', 'dentasoft');
+SQL
+# The owner of the table cannot read its rows: pg_dump as that role would fail or copy nothing.
+same "the table is under forced row level security" \
+    "$(source_psql -d dentasoft -c "SET ROLE dentasoft_owner; SELECT count(*) FROM paciente_de_prueba")" 0
+docker volume create "${SOURCE}_caddy-data" >/dev/null
+docker run --rm -i --user 0:0 -v "${SOURCE}_caddy-data:/data" "$TOOLS_IMAGE" bash -c '
+    set -e; umask 077; mkdir -p /data/caddy/pki/authorities/local /data/caddy/certificates
+    echo "certificado raiz de prueba" >/data/caddy/pki/authorities/local/root.crt
+    cat >/data/caddy/pki/authorities/local/root.key
+    chown -R 1000:1000 /data/caddy/certificates' <<<"$CA_KEY_MARKER"
+pass "PostgreSQL with both databases and a volume like Caddy's"
+FACTS_BEFORE=$(source_psql -d dentasoft -c "SELECT count(*) FROM paciente_de_prueba")
+
+# ---------------------------------------------------------------------------------------------------------------
+step "copiar"
+run copias copiar
+expect_ok "a copy is made"
+SET=$(newest_set)
+[[ "$SET" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}Z$ ]] || fail "the copy has no directory named after its second"
+same "the copy has its five files and nothing else" "$(find "$DESTINATION/$SET" -mindepth 1 -printf '%f\n' | sort | tr '\n' ' ')" \
+    "SHA256SUMS caddy-data.tar.age dentasoft.dump.age keycloak.dump.age manifiesto.txt.age "
+for file in "$DESTINATION/$SET"/*.age; do
+    [[ "$(head -c 21 "$file")" == age-encryption.org/v1 ]] || fail "$(basename "$file") is not an age file"
+done
+pass "every file is an age file"
+check "no clear text in the destination or in the state" \
+    bash -c "! grep -r -a -q -F -e '$ROW_MARKER' -e '$CA_KEY_MARKER' -e PGDMP /mnt/copias $WORK/estado"
+same "nothing is left half written" "$(find "$DESTINATION" -name '.en-curso-*' | wc -l)" 0
+same "the copy is closed to other users" "$(stat -c %a "$DESTINATION/$SET" "$DESTINATION/$SET/dentasoft.dump.age" | tr '\n' ' ')" "750 640 "
+check "the record says ok" grep -q " operacion=copia copia=$SET resultado=ok " "$WORK/estado/copias.log"
+no_secret "copiar"
+check "the signals say start and success" bash -c \
+    "grep -q -x -F 'url = \"https://hc.test/ping/$HC_BACKUP/start\"' $WORK/curl.entrada && grep -q -x -F 'url = \"https://hc.test/ping/$HC_BACKUP\"' $WORK/curl.entrada"
+check "no signal URL is an argument of curl" bash -c "! grep -q -F -e hc.test -e '$HC_BACKUP' $WORK/curl.argumentos"
+
+step "copiar: what it refuses"
+write_config "DENTASOFT_BACKUP_RECIPIENT=AGE-SECRET-KEY-1NOTAPUBLICKEY"
+run copias copiar
+expect_refused "a recipient that is not a public key" "must be an age public key"
+write_config "DENTASOFT_BACKUP_MOUNT=$WORK" "DENTASOFT_BACKUP_DESTINATION=$WORK/fuera"
+mkdir -p "$WORK/fuera"
+run copias copiar
+expect_refused "a destination whose disk is not mounted" "is not mounted"
+same "and nothing is written there" "$(find "$WORK/fuera" -mindepth 1 | wc -l)" 0
+write_config
+docker pause "$SOURCE_PG" >/dev/null
+: >"$WORK/curl.entrada"
+run copias copiar
+docker unpause "$SOURCE_PG" >/dev/null
+expect_refused "a PostgreSQL that does not answer" "the facts of dentasoft could not be read"
+[[ "$OUTPUT" == *"resultado=fallo"* ]] || fail "the failure is not in the record"
+same "a failed copy leaves no directory" "$(sets | wc -l) $(find "$DESTINATION" -name '.en-curso-*' | wc -l)" "1 0"
+check "and it is signalled as a failure" grep -q -x -F "url = \"https://hc.test/ping/$HC_BACKUP/fail\"" "$WORK/curl.entrada"
+no_secret "a failed copy"
+chmod 644 "$WORK/avisos.env"
+: >"$WORK/curl.entrada"
+sleep 1 # the next copy needs another second in its name
+run copias copiar
+expect_ok "a copy is made without signals"
+[[ "$OUTPUT" == *"must have mode 600"* ]] || fail "a signals file others can read is not reported"
+same "a signals file others can read is not used" "$(wc -c <"$WORK/curl.entrada")" 0
+chmod 600 "$WORK/avisos.env"
+
+step "copiar waits for a deployment"
+exec {HELD}>>"$WORK/candado"
+flock "$HELD"
+(sleep 4 && date +%s >"$WORK/liberado" && flock --unlock "$HELD") &
+run copias copiar
+wait
+expect_ok "a copy is made after the deployment"
+exec {HELD}>&-
+SET=$(newest_set)
+[[ "$(stat -c %Y "$DESTINATION/$SET/SHA256SUMS")" -ge "$(cat "$WORK/liberado")" ]] || fail "the copy did not wait for the lock"
+pass "it waited for the lock of the deployment"
+
+# ---------------------------------------------------------------------------------------------------------------
+step "verificar"
+: >"$WORK/curl.entrada"
+run copias verificar
+expect_ok "the copies are verified and a dump is restored"
+[[ "$OUTPUT" == *"sums match in 1 copies"*"both databases restored and equal"* ]] || fail "the record does not say what was verified"
+same "the disposable PostgreSQL is removed" "$(containers_of "$RESTORE" | wc -l)" 0
+same "the environment is untouched" "$(source_psql -d dentasoft -c "SELECT count(*) FROM paciente_de_prueba")" "$FACTS_BEFORE"
+check "it is signalled as a success" grep -q -x -F "url = \"https://hc.test/ping/$HC_RESTORE_TEST\"" "$WORK/curl.entrada"
+no_secret "verificar"
+
+step "verificar: what it catches"
+cp -p "$DESTINATION/$SET/keycloak.dump.age" "$WORK/original"
+printf 'x' | dd of="$DESTINATION/$SET/keycloak.dump.age" bs=1 seek=200 conv=notrunc status=none
+: >"$WORK/curl.entrada"
+run copias verificar
+expect_refused "a copy that changed on disk" "does not match its sums"
+check "and it is signalled as a failure" grep -q -x -F "url = \"https://hc.test/ping/$HC_RESTORE_TEST/fail\"" "$WORK/curl.entrada"
+cp -p "$WORK/original" "$DESTINATION/$SET/keycloak.dump.age"
+mv "$DESTINATION/$SET/caddy-data.tar.age" "$WORK/original"
+run copias verificar
+expect_refused "a copy with a file missing" "does not match its sums"
+mv "$WORK/original" "$DESTINATION/$SET/caddy-data.tar.age"
+write_config "DENTASOFT_BACKUP_MAX_AGE_HOURS=1"
+mkdir "$WORK/aparte" && mv "$DESTINATION"/* "$WORK/aparte/"
+cp -rp "$WORK/aparte/$SET" "$DESTINATION/2020-01-05T031500Z"
+run copias verificar
+expect_refused "copies that stopped being made" "hours old"
+rm -rf "$DESTINATION/2020-01-05T031500Z"
+run copias verificar
+expect_refused "a destination without copies" "there is no copy"
+mv "$WORK/aparte"/* "$DESTINATION/"
+write_config
+SET=$(sets | head -n 1)
+
+# ---------------------------------------------------------------------------------------------------------------
+step "restaurar: the drill, with the private key"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --conservar
+expect_ok "the copy is decrypted, restored and equal to its manifest"
+[[ "$OUTPUT" == *"Restore verified: copy $SET"* ]] || fail "the drill does not say which copy it verified"
+[[ "$OUTPUT" == *"dentasoft.rls_forzado=1"*"dentasoft.flyway=2 migraciones, la ultima 002"*"keycloak.realm_dentasoft=1"* ]] ||
+    fail "the drill does not show the facts of the restored databases"
+no_secret "restaurar"
+RESTORED_PG=$(docker ps -q --filter "label=com.docker.compose.project=$RESTORE" --filter label=com.docker.compose.service=postgres)
+restored_psql() { docker exec -i "$RESTORED_PG" psql -U postgres -X -q -At -v ON_ERROR_STOP=1 -d dentasoft "$@"; }
+same "the rows are there" "$(restored_psql -c "SELECT count(*) FROM paciente_de_prueba WHERE nombre = '$ROW_MARKER'")" 1
+same "and still closed to the owner of the table" \
+    "$(restored_psql -c "SET ROLE dentasoft_owner; SELECT count(*) FROM paciente_de_prueba")" 0
+same "the application role keeps its privileges" \
+    "$(restored_psql -c "SELECT has_table_privilege('dentasoft_app', 'paciente_de_prueba', 'SELECT') AND has_database_privilege('dentasoft_app', 'dentasoft', 'CONNECT') AND NOT has_database_privilege('keycloak', 'dentasoft', 'CONNECT')")" t
+same "the disposable PostgreSQL publishes no port" "$(docker port "$RESTORED_PG" | wc -l)" 0
+same "and keeps its data in memory" "$(docker inspect --format '{{range .Mounts}}{{.Type}} {{end}}' "$RESTORED_PG")" ""
+run restaurar --retirar
+expect_ok "the disposable PostgreSQL is removed on request"
+same "nothing of it is left" "$(containers_of "$RESTORE" | wc -l)" 0
+
+step "restaurar: what it refuses"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/otra-clave.txt"
+expect_refused "another key" "does not open the copy"
+same "and it starts nothing" "$(containers_of "$RESTORE" | wc -l)" 0
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/copias.env"
+expect_refused "a file that is not a key" "not an age identity"
+cp -rp "$DESTINATION/$SET" "$WORK/alterada"
+printf 'x' | dd of="$WORK/alterada/dentasoft.dump.age" bs=1 seek=300 conv=notrunc status=none
+run restaurar --copia "$WORK/alterada" --clave "$WORK/clave.txt"
+expect_refused "a copy that changed" "do not match SHA256SUMS"
+run env DENTASOFT_RESTORE_PROJECT="$SOURCE" bash "$INFRA/staging/restaurar.sh" --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt"
+expect_refused "restoring into the project that was copied" "refusing to restore"
+run env DENTASOFT_RESTORE_PROJECT=dentasoft-staging bash "$INFRA/staging/restaurar.sh" --retirar
+expect_refused "removing the test environment" "refusing to restore"
+same "the environment is still running, with its rows" "$(source_psql -d dentasoft -c "SELECT count(*) FROM paciente_de_prueba")" "$FACTS_BEFORE"
+
+# ---------------------------------------------------------------------------------------------------------------
+step "Retention: 7 daily and 4 weekly"
+rm -rf "${DESTINATION:?}"/*
+# One copy a day for the last 60 days, and a second one on some of them.
+for days in $(seq 1 60); do
+    mkdir "$DESTINATION/$(date -u -d "$days days ago" +%Y-%m-%d)T031500Z"
+    [[ $((days % 9)) -ne 0 ]] || mkdir "$DESTINATION/$(date -u -d "$days days ago" +%Y-%m-%d)T010000Z"
+done
+run copias copiar
+expect_ok "a copy is made and the old ones are pruned"
+KEPT=$(sets)
+for days in 0 1 2 3 4 5 6; do
+    grep -q "^$(date -u -d "$days days ago" +%Y-%m-%d)T" <<<"$KEPT" || fail "the copy of $days days ago was pruned"
+done
+pass "the last 7 days are kept"
+same "one copy per day" "$(cut -c1-10 <<<"$KEPT" | sort | uniq -d | wc -l)" 0
+WEEKS=$(while read -r name; do date -u -d "${name:0:10}" +%G-%V; done <<<"$KEPT" | sort -u)
+for back in 0 1 2 3; do
+    grep -q -x "$(date -u -d "$((back * 7)) days ago" +%G-%V)" <<<"$WEEKS" || fail "no copy is kept of the week $back weeks ago"
+done
+pass "the last 4 weeks have a copy"
+OLDEST=$(head -n 1 <<<"$KEPT")
+[[ "$(date -u -d "${OLDEST:0:10}" +%s)" -ge "$(date -u -d '28 days ago 00:00' +%s)" ]] || fail "a copy older than 4 weeks is kept: $OLDEST"
+COUNT=$(wc -l <<<"$KEPT")
+[[ "$COUNT" -ge 7 && "$COUNT" -le 10 ]] || fail "$COUNT copies are kept, expected between 7 and 10"
+pass "nothing older than 4 weeks is kept ($COUNT copies)"
+# The newest of each earlier week is its last day: the Sunday, when there is a copy every day.
+for name in $(head -n $((COUNT - 7)) <<<"$KEPT"); do
+    same "the weekly copy $name is a Sunday's" "$(date -u -d "${name:0:10}" +%u)" 7
+done
+
+echo
+echo "All $PASSED checks passed."
