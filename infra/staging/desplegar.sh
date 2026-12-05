@@ -239,6 +239,21 @@ if [[ ${#MISSING[@]} -eq 0 ]]; then
 else
     problem "not set in $(basename "$ENV_FILE"): ${MISSING[*]}. Run generar-env.sh again: it adds what is missing."
 fi
+# The keys of the encrypted fields (ADR 0026): a malformed one would only fail when the application starts. Their
+# values are never shown. A key that is set but wrong cannot be fixed by generating another one: it is restored
+# from the password manager.
+FIELD_KEYS=$(value DENTASOFT_CRYPTO_FIELD_KEYS)
+ACTIVE_FIELD_KEY=$(value DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY)
+if [[ -n "$FIELD_KEYS" && ! "$FIELD_KEYS" =~ ^[1-9][0-9]{0,5}:[0-9a-fA-F]{64}(,[1-9][0-9]{0,5}:[0-9a-fA-F]{64})*$ ]]; then
+    problem "DENTASOFT_CRYPTO_FIELD_KEYS is not a list of <version>:<64 hexadecimal digits>: restore it from the password manager."
+elif [[ -n "$ACTIVE_FIELD_KEY" && ",$FIELD_KEYS" != *",$ACTIVE_FIELD_KEY:"* ]]; then
+    problem "DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY is not one of the versions of DENTASOFT_CRYPTO_FIELD_KEYS."
+fi
+INDEX_KEY=$(value DENTASOFT_CRYPTO_BLIND_INDEX_KEY)
+if [[ -n "$INDEX_KEY" && ! "$INDEX_KEY" =~ ^[0-9a-fA-F]{64}$ ]]; then
+    problem "DENTASOFT_CRYPTO_BLIND_INDEX_KEY is not 64 hexadecimal digits: restore it from the password manager."
+fi
+unset FIELD_KEYS ACTIVE_FIELD_KEY INDEX_KEY
 # Compose reads its own settings from the env file too. They are never needed there, and COMPOSE_PROFILES would
 # start services this environment does not have.
 if grep -q -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_' "$ENV_FILE"; then

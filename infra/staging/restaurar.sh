@@ -197,8 +197,10 @@ jdk_image() {
     printf '%s' "$image"
 }
 
-# encrypted_values <container>: one stored value of each encrypted column of the restored dentasoft that has one,
-# as <clinic>|<table.column>|<value>|<its blind index, or nothing>. Encrypted values only: never clear text.
+# encrypted_values <container>: for each encrypted column of the restored dentasoft, one stored value of each key
+# version it holds (after a rotation, the older versions too), as <clinic>|<table.column>|<value>|<its blind index,
+# or nothing>. Encrypted values only: never clear text. A query that fails fails the whole function: a column must
+# never be left unchecked without saying so.
 encrypted_values() {
     local container=$1 entry table column columns index
     for entry in "${ENCRYPTED_COLUMNS[@]}"; do
@@ -207,12 +209,13 @@ encrypted_values() {
         # the column existed has nothing to check in it.
         columns=$(restored_query "$container" "SELECT string_agg(column_name, ',' ORDER BY column_name)
             FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '$table'
-            AND column_name IN ('$column', '${column}_hash')")
+            AND column_name IN ('$column', '${column}_hash')") || return 1
         [[ ",$columns," == *",$column,"* ]] || continue
         index="''"
         [[ ",$columns," != *",${column}_hash,"* ]] || index="coalesce(${column}_hash, '')"
-        restored_query "$container" "SELECT tenant_id || '|$entry|' || $column || '|' || $index
-            FROM public.$table WHERE $column IS NOT NULL LIMIT 1"
+        restored_query "$container" "SELECT DISTINCT ON (split_part($column, ':', 1))
+            tenant_id || '|$entry|' || $column || '|' || $index
+            FROM public.$table WHERE $column IS NOT NULL ORDER BY split_part($column, ':', 1)" || return 1
     done
 }
 
@@ -221,14 +224,14 @@ restored_query() {
         --no-align --set ON_ERROR_STOP=1 --command "$2"
 }
 
-# check_fields <values>: the keys and the values on the standard input of a JDK container without network, where
-# copias/CheckEncryptedFields.java checks them. The source goes in an environment variable: it is no secret.
+# check_fields <JDK image> <values>: the keys and the values on the standard input of a JDK container without
+# network, where copias/CheckEncryptedFields.java checks them. The source goes in an environment variable: it is no
+# secret.
 check_fields() {
-    local image source
-    image=$(jdk_image)
+    local image=$1 source
     source=$(cat "$HERE/copias/CheckEncryptedFields.java")
     # shellcheck disable=SC2016  # expanded by the shell of the container, not by this one
-    { printf 'field-keys=%s\nblind-index-key=%s\n' "$FIELD_KEYS" "$INDEX_KEY"; printf '%s\n' "$1"; } |
+    { printf 'field-keys=%s\nblind-index-key=%s\n' "$FIELD_KEYS" "$INDEX_KEY"; printf '%s\n' "$2"; } |
         docker run "${SANDBOX[@]}" --user 65534:65534 --tmpfs /tmp:size=64m,mode=1777 \
             --env "CHECK_SOURCE=$source" "$image" sh -c '
                 printf "%s\n" "$CHECK_SOURCE" >/tmp/CheckEncryptedFields.java
@@ -253,6 +256,8 @@ if [[ -n "$EXTRACT" ]]; then
 fi
 
 echo "== Copy"
+# Before anything starts: the image that checks the encrypted fields.
+JDK_IMAGE=$(jdk_image)
 (cd "$COPY" && sha256sum --check --quiet --strict SHA256SUMS) >/dev/null 2>&1 ||
     die "the files do not match SHA256SUMS: the copy is damaged or incomplete."
 echo "  ok   the files match their sums"
@@ -278,11 +283,12 @@ echo "== Encrypted fields, with the keys from the password manager"
 RESTORED=$(disposable_container)
 VALUES=$(encrypted_values "$RESTORED") || die "the encrypted columns of the restored dentasoft could not be read."
 FIELDS_CODE=0
-check_fields "$VALUES" || FIELDS_CODE=$?
+check_fields "$JDK_IMAGE" "$VALUES" || FIELDS_CODE=$?
 case "$FIELDS_CODE" in
     0) ;;
-    1) die "the encrypted fields of the copy do not match these keys: they are not the keys of this copy, and without them its encrypted fields are lost." ;;
-    *) die "the keys could not be checked (status $FIELDS_CODE)." ;;
+    3) die "the encrypted fields of the copy do not match these keys: they are not the keys of this copy, and without them its encrypted fields are lost." ;;
+    2) die "the check of the encrypted fields got input it does not understand: the keys could not be checked." ;;
+    *) die "the check of the encrypted fields failed (status $FIELDS_CODE). This says nothing about the keys: the check itself did not run." ;;
 esac
 if [[ -z "$VALUES" ]]; then
     echo "  --   the copy has no encrypted value yet: the keys are well formed, but nothing could be decrypted with them"

@@ -29,7 +29,8 @@ import javax.crypto.spec.SecretKeySpec;
  * </pre>
  *
  * <p>It prints which columns pass, and never a key, a stored value nor a decrypted one. Exit status: 0 when every value
- * decrypts (and every blind index matches), 1 when one does not, 2 when the input is not valid.
+ * decrypts (and every blind index matches), 3 when one does not, 2 when the input is not valid. Any other status (1 is
+ * what the JVM returns when it cannot compile or run this file) means the check itself failed, not the keys.
  *
  * <p>The format is the one of {@code es.crisbr.dentasoft.shared.FieldCipher} and {@code BlindIndex}, written again
  * here so the drill needs nothing but a JDK: {@code RestoreDrillCheckTests} in the backend runs this file against
@@ -43,6 +44,9 @@ public final class CheckEncryptedFields {
     private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
+    private static final int OK = 0;
+    private static final int INVALID_INPUT = 2;
+    private static final int MISMATCH = 3;
 
     private CheckEncryptedFields() {}
 
@@ -63,25 +67,29 @@ public final class CheckEncryptedFields {
                     "DENTASOFT_CRYPTO_BLIND_INDEX_KEY");
         } catch (IllegalArgumentException e) {
             System.out.println("  FAIL " + e.getMessage());
-            System.exit(2);
+            System.exit(INVALID_INPUT);
             return;
         }
-        int failures = 0;
+        int result = OK;
         for (String line : lines) {
             if (line.startsWith("field-keys=") || line.startsWith("blind-index-key=")) {
                 continue;
             }
-            failures += check(line, fieldKeys, indexKey) ? 0 : 1;
+            int status = check(line, fieldKeys, indexKey);
+            // Invalid input wins: then nothing can be said about the keys.
+            if (status == INVALID_INPUT || (status == MISMATCH && result == OK)) {
+                result = status;
+            }
         }
-        System.exit(failures == 0 ? 0 : 1);
+        System.exit(result);
     }
 
     /** One value: prints whether it decrypts, and whether its blind index matches. Never prints the value. */
-    private static boolean check(String line, Map<Integer, byte[]> fieldKeys, byte[] indexKey) {
+    private static int check(String line, Map<Integer, byte[]> fieldKeys, byte[] indexKey) {
         String[] parts = line.split("\\|", -1);
         if (parts.length != 4 || !COLUMN.matcher(parts[1]).matches()) {
             System.out.println("  FAIL a line of the input is not <clinic>|<table.column>|<value>|<index>");
-            return false;
+            return INVALID_INPUT;
         }
         String column = parts[1];
         String clinic;
@@ -89,27 +97,27 @@ public final class CheckEncryptedFields {
             clinic = UUID.fromString(parts[0]).toString();
         } catch (IllegalArgumentException e) {
             System.out.println("  FAIL " + column + ": the clinic is not a UUID");
-            return false;
+            return INVALID_INPUT;
         }
         String plaintext;
         try {
             plaintext = decrypt(parts[2], clinic, column, fieldKeys);
         } catch (IllegalArgumentException | GeneralSecurityException e) {
             System.out.println("  FAIL " + column + " does not decrypt with these keys");
-            return false;
+            return MISMATCH;
         }
         System.out.println("  ok   " + column + " decrypts with these keys");
         if (parts[3].isEmpty()) {
-            return true;
+            return OK;
         }
         if (!HASH.matcher(parts[3]).matches() || !MessageDigest.isEqual(
                 parts[3].getBytes(StandardCharsets.US_ASCII),
                 blindIndex(plaintext, clinic, column, indexKey).getBytes(StandardCharsets.US_ASCII))) {
             System.out.println("  FAIL " + column + "_hash does not match the blind index key");
-            return false;
+            return MISMATCH;
         }
         System.out.println("  ok   " + column + "_hash matches the blind index key");
-        return true;
+        return OK;
     }
 
     private static String decrypt(String stored, String clinic, String column, Map<Integer, byte[]> fieldKeys)

@@ -521,6 +521,21 @@ sed -i '/^DENTASOFT_RATE_LIMIT_KEY=/d' "$ENV_FILE"
 desplegar --dry-run
 expect_refused "a missing variable" "not set in .env.staging: DENTASOFT_RATE_LIMIT_KEY"
 cp -p "$ENV_FILE.copia" "$ENV_FILE"
+# A malformed key of the encrypted fields would only fail when the application starts.
+sed -i 's/^DENTASOFT_CRYPTO_FIELD_KEYS=.*/DENTASOFT_CRYPTO_FIELD_KEYS=1:clave-que-no-se-muestra/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "a malformed key of the fields" "DENTASOFT_CRYPTO_FIELD_KEYS is not a list"
+[[ "$OUTPUT" != *clave-que-no-se-muestra* ]] || fail "the output shows the malformed key"
+pass "the malformed key is not shown"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+sed -i 's/^DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=.*/DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=7/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "an active version without its key" "DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY is not one of the versions"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+sed -i 's/^DENTASOFT_CRYPTO_BLIND_INDEX_KEY=.*/DENTASOFT_CRYPTO_BLIND_INDEX_KEY=abc/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "a malformed key of the blind index" "DENTASOFT_CRYPTO_BLIND_INDEX_KEY is not 64 hexadecimal digits"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
 # Compose quotes the value of a line it cannot read: its message must never reach the output.
 REDIS_SECRET=$(value DENTASOFT_REDIS_PASSWORD)
 sed -i 's/^DENTASOFT_REDIS_PASSWORD=/DENTASOFT_REDIS_PASSWORD="/' "$ENV_FILE"

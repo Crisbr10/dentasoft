@@ -355,9 +355,9 @@ sudo -u dentasoft-deploy bash generar-env.sh --dry-run   # debe decir: would add
                                                          # «3 variable(s) would be added»; nada más
 sudo -u dentasoft-deploy bash generar-env.sh             # las añade; no muestra ningún valor
 
-# Al gestor de contraseñas, ahora: no están en ninguna copia.
-sudo -u dentasoft-deploy grep '^DENTASOFT_CRYPTO_' ../.env.staging
-clear
+# Al gestor de contraseñas, ahora: no están en ninguna copia. less usa su propia pantalla, y al salir (q)
+# las claves no quedan en el historial de la terminal.
+sudo -u dentasoft-deploy grep '^DENTASOFT_CRYPTO_' ../.env.staging | less
 
 # El clon, como estaba: el automático rechaza un clon con cambios o en otro commit.
 sudo -u dentasoft-deploy git switch --detach <commit-desplegado>
@@ -367,7 +367,7 @@ bash despliegue-automatico.sh reanudar
 
 - **Si el `--dry-run` dice otra cosa, para.** Si dice que falta solo una de las claves, se niega a seguir: esa línea se perdió y hay que restaurarla del gestor de contraseñas, nunca generar otra. Si dice que no añadiría ninguna, ya estaban: comprueba que están en el gestor.
 - Las variables de más no molestan a la versión en marcha: su Compose no las usa.
-- Copia en el gestor de contraseñas **las tres líneas**, en la misma nota que el resto de `.env.staging`. Después, `clear` borra la pantalla.
+- Copia en el gestor de contraseñas **las tres líneas**, en la misma nota que el resto de `.env.staging`.
 - Fusiona el PR. Cuando la CI de `main` termine, el automático lo despliega en su siguiente pasada. Comprueba:
 
   ```bash

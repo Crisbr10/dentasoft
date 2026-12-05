@@ -223,9 +223,11 @@ CREATE POLICY tenant_isolation ON patient
     USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 RESET ROLE;
 INSERT INTO paciente_de_prueba VALUES (1, gen_random_uuid(), '$ROW_MARKER');
-INSERT INTO patient VALUES (1, '$(vector clinica)', '$(vector cifrado)', '$(vector indice)');
+INSERT INTO patient VALUES (1, '$(vector clinica)', '$(vector cifrado)', '$(vector indice)'),
+    (2, '$(vector clinica)', '$(vector cifrado_v2)', '$(vector indice_v2)');
 SQL
-write_field_keys "$WORK/claves-cifrado.env" "$(vector clave_campos)" "$(vector clave_indice)"
+# After a rotation: version 2 is active, version 1 still reads the older row.
+write_field_keys "$WORK/claves-cifrado.env" "$(vector clave_campos_rotadas)" "$(vector clave_indice)"
 source_psql -d keycloak <<'SQL'
 SET ROLE keycloak;
 CREATE TABLE realm (id varchar(36) PRIMARY KEY, name varchar(255));
@@ -381,7 +383,10 @@ expect_ok "the copy is decrypted, restored and equal to its manifest"
 [[ "$OUTPUT" == *"ok   patient.national_id decrypts with these keys"*"ok   patient.national_id_hash matches the blind index key"* ]] ||
     fail "the drill does not say that an encrypted field decrypts with the keys of the password manager"
 no_secret "restaurar"
-for secret in "$(vector claro)" "$(vector cifrado)" "$(vector indice)" "$(vector clave_campos)" "$(vector clave_indice)"; do
+same "a value of each key version is checked" \
+    "$(grep -c -F "ok   patient.national_id decrypts with these keys" <<<"$OUTPUT")" 2
+for secret in "$(vector claro)" "$(vector cifrado)" "$(vector indice)" "$(vector claro_v2)" "$(vector cifrado_v2)" \
+    "$(vector indice_v2)" "$(vector clave_campos_rotadas | cut -d, -f1)" "$(vector clave_campos)" "$(vector clave_indice)"; do
     [[ "$OUTPUT" != *"$secret"* ]] || { OUTPUT=""; fail "the drill shows a key, an encrypted value or a decrypted one"; }
 done
 pass "the drill shows no key of the fields, no encrypted value and no decrypted one"
@@ -423,7 +428,10 @@ write_field_keys "$WORK/otras-claves.env" "1:$(printf '%.0s02' {1..32})" "$(vect
 run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/otras-claves.env"
 expect_refused "keys of the fields that are not the ones of the copy" "do not match these keys"
 same "and the disposable PostgreSQL is removed" "$(containers_of "$RESTORE" | wc -l)" 0
-write_field_keys "$WORK/otro-indice.env" "$(vector clave_campos)" "$(printf '%.0s0b' {1..32})"
+write_field_keys "$WORK/sin-rotar.env" "$(vector clave_campos)" "$(vector clave_indice)"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/sin-rotar.env"
+expect_refused "keys without the version of the newer rows" "do not match these keys"
+write_field_keys "$WORK/otro-indice.env" "$(vector clave_campos_rotadas)" "$(printf '%.0s0b' {1..32})"
 run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/otro-indice.env"
 expect_refused "a blind index key that is not the one of the copy" "do not match these keys"
 [[ "$OUTPUT" == *"FAIL patient.national_id_hash does not match the blind index key"* ]] || fail "it does not say which key is wrong"
