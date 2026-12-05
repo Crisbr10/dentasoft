@@ -19,13 +19,13 @@
 
 ### M04-T01 · Modelo de pacientes y cifrado de campos
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M01-T04, M02-T04
 - **Descripción**: migraciones con RLS, entidades y conversor JPA de cifrado AES-GCM para campos sensibles (clave por variable de entorno, con versión de clave para poder rotarla) e índice ciego (HMAC) para buscar por DNI/NIE.
 - **Criterios de aceptación**:
-  - [ ] En la base de datos, los campos sensibles no se leen en claro
-  - [ ] Buscar por DNI funciona sin descifrar toda la tabla
-  - [ ] Test de aislamiento entre clínicas
+  - [x] En la base de datos, los campos sensibles no se leen en claro
+  - [x] Buscar por DNI funciona sin descifrar toda la tabla
+  - [x] Test de aislamiento entre clínicas
 
 ### M04-T02 · API de pacientes y búsqueda
 
