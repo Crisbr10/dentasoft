@@ -75,7 +75,7 @@ Cómo se hace, para que nada salga en claro:
 - **Destino**: `/mnt/raid1/dentasoft-copias`, un RAID1 de dos discos distinto del disco del sistema. `copias.sh` se niega a copiar si ese disco no está montado.
 - **Retención**: la más reciente de cada uno de los últimos **7 días** y de cada una de las últimas **4 semanas**. Dos copias el mismo día: queda la última.
 - **Solo se poda tras una copia nueva correcta**, y una copia solo aparece cuando está completa.
-- La retención y otros márgenes se cambian añadiendo líneas a `/etc/dentasoft-copias/copias.env` (`DENTASOFT_BACKUP_KEEP_DAILY`, `DENTASOFT_BACKUP_KEEP_WEEKLY`…; la lista está en el propio fichero). El instalador las conserva.
+- La retención y otros márgenes se cambian añadiendo líneas a `/etc/dentasoft-copias/copias.env` (`DENTASOFT_BACKUP_KEEP_DAILY`, `DENTASOFT_BACKUP_KEEP_WEEKLY`…; la lista está en el propio fichero). El instalador conserva las que son exactamente `NOMBRE=número`, sin espacios ni comentarios, y avisa de las que no.
 - **Falta la copia fuera de casa.** El RAID1 no cubre robo, incendio ni un borrado con acceso al servidor. La segunda copia, en un almacenamiento de la UE, es la tarea M03-T09 y **tiene que estar hecha antes de que haya datos reales**.
 
 Cada copia es un directorio con el segundo UTC en que empezó:
@@ -124,7 +124,7 @@ Solo si se han perdido los datos. **No está ensayado sobre el entorno**, por di
      ssh homeserver 'docker exec -i dentasoft-staging-postgres-1 bash -c "IFS= read -r -N 5 inicio; [ \"\$inicio\" = PGDMP ] || { echo \"No llega un volcado: no se ha tocado nada.\" >&2; exit 1; }; dropdb -U postgres --if-exists --force dentasoft && { printf %s \"\$inicio\"; cat; } | pg_restore -U postgres --create --exit-on-error -d postgres"'
    ```
 
-   El lado del servidor **no borra la base hasta ver que llega un volcado**: si `restaurar.sh` falla en tu PC (clave equivocada, copia dañada, Docker parado), termina con «No llega un volcado» y la base sigue como estaba. Para `keycloak`, cambia el nombre en los dos sitios (`keycloak.dump.age` y `--force keycloak`). Si la conexión se corta a medias, repite el comando: la copia sigue intacta en tu PC.
+   El lado del servidor **no borra la base hasta ver que empieza a llegar un volcado**: si `restaurar.sh` falla en tu PC antes de enviar nada (clave equivocada, sumas que no coinciden, Docker parado), termina con «No llega un volcado» y la base sigue como estaba. **Esa protección solo cubre el principio**: si la conexión se corta a medias, la base ya está borrada y la restauración queda incompleta; repite el comando, que la copia sigue intacta en tu PC. Por eso el simulacro va antes. Para `keycloak`, cambia el nombre en los dos sitios (`keycloak.dump.age` y `--force keycloak`).
 
 3. El volumen de Caddy, con el proxy parado, para no tener que reinstalar la autoridad en cada dispositivo:
 
@@ -196,6 +196,7 @@ El registro está en `/var/lib/dentasoft-deploy/estado/copias.log`: una línea p
 | `is not running or does not answer` | PostgreSQL no respondió en 5 minutos (tras un arranque, la copia lo espera ese tiempo): mira el entorno y lanza la copia a mano |
 | `is not mounted` | El RAID1 no está montado: no se ha copiado nada en el disco del sistema |
 | `a deployment held the lock` | Un despliegue duró más de 15 minutos; la copia siguiente lo reintenta |
+| `run this as the user of the copies` | `copias.sh copiar` y `verificar` solo corren como `dentasoft-deploy`: usa `sudo systemctl start dentasoft-backup.service` |
 | Aviso de «servidor» pero el servidor responde | Uptime Kuma: `monitor.sh estado` y `docker logs` de su contenedor |
 | Cambió la autoridad de Caddy | `monitor.sh parar` y `monitor.sh arrancar`: vuelve a copiar el certificado y Uptime Kuma lo lee al arrancar |
 

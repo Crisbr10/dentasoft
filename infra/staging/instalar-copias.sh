@@ -226,6 +226,15 @@ ensure_directory "$CONFIG_DIR" 755 root:root
 OPTIONAL=""
 if [[ -f "$CONFIG" && ! -L "$CONFIG" ]]; then
     OPTIONAL=$(grep -E '^DENTASOFT_BACKUP_(KEEP_DAILY|KEEP_WEEKLY|MIN_FREE_MB|MAX_AGE_HOURS|WAIT_SECONDS)=[0-9]+$' "$CONFIG" || true)
+    # Anything else of the administrator's would be lost without a word: only its name is shown.
+    while IFS= read -r line; do
+        [[ "$line" =~ ^(DENTASOFT_BACKUP_[A-Z_]+)= ]] || continue
+        name=${BASH_REMATCH[1]}
+        case "$name" in
+            DENTASOFT_BACKUP_DESTINATION | DENTASOFT_BACKUP_MOUNT | DENTASOFT_BACKUP_RECIPIENT | DENTASOFT_BACKUP_STATE) ;;
+            *) grep -q -x -F -e "$line" <<<"$OPTIONAL" || warn "$name in $CONFIG is not NAME=number, or is not a setting of the copies: it is not kept" ;;
+        esac
+    done <"$CONFIG"
 fi
 ensure_file "$CONFIG" 644 root:root "# Backups of the Dentasoft test environment (M03-T06). Written by instalar-copias.sh.
 # No secret goes here: everyone can read it. The key below is the PUBLIC one.

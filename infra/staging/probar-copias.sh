@@ -260,8 +260,8 @@ run copias copiar
 expect_refused "a destination whose disk is not mounted" "is not mounted"
 same "and nothing is written there" "$(find "$WORK/fuera" -mindepth 1 | wc -l)" 0
 # A run that fails on its settings is a failed run like any other: in the record, and signalled.
-[[ "$OUTPUT" == *"resultado=fallo detalle=\""*"is not mounted"* ]] || fail "a copy refused for its settings is not in the record"
-pass "a copy refused for its settings is in the record"
+same "a copy refused for its settings is in the record" \
+    "$(grep -c ' operacion=copia .* resultado=fallo detalle=".*is not mounted' "$WORK/estado/copias.log")" 1
 check "and it is signalled as a failure" grep -q -x -F "url = \"https://hc.test/ping/$HC_BACKUP/fail\"" "$WORK/curl.entrada"
 # A PostgreSQL that is still starting is waited for; one that never answers fails the copy.
 write_config DENTASOFT_BACKUP_WAIT_SECONDS=20
@@ -278,10 +278,27 @@ sleep 1
 run copias copiar
 docker unpause "$SOURCE_PG" >/dev/null
 expect_refused "a PostgreSQL that does not answer" "is not running or does not answer"
+# A copy that fails after it started: the first database is already dumped when the second cannot be read.
+write_config
+docker exec "$SOURCE_PG" psql -U postgres -q -c 'ALTER DATABASE keycloak RENAME TO keycloak_aparte' >/dev/null
+: >"$WORK/curl.entrada"
+sleep 1
+run copias copiar
+docker exec "$SOURCE_PG" psql -U postgres -q -c 'ALTER DATABASE keycloak_aparte RENAME TO keycloak' >/dev/null
+expect_refused "a copy that fails halfway" "the facts of keycloak could not be read"
+same "the failure halfway is in the record" "$(grep -c ' operacion=copia .* resultado=fallo detalle=".*the facts of keycloak' "$WORK/estado/copias.log")" 1
 [[ "$OUTPUT" == *"resultado=fallo"* ]] || fail "the failure is not in the record"
 same "a failed copy leaves no directory" "$(sets | wc -l) $(find "$DESTINATION" -name '.en-curso-*' | wc -l)" "1 0"
 check "and it is signalled as a failure" grep -q -x -F "url = \"https://hc.test/ping/$HC_BACKUP/fail\"" "$WORK/curl.entrada"
 no_secret "a failed copy"
+# Somebody else running the copies by hand is refused, and that is not a failed run of the copies.
+BEFORE_LOG=$(sha256sum <"$WORK/estado/copias.log")
+chown 12345 "$WORK/estado"
+: >"$WORK/curl.entrada"
+run copias copiar
+chown "$(id -u)" "$WORK/estado"
+expect_refused "a run by somebody who is not the user of the copies" "run this as the user of the copies"
+same "it leaves no line in the record and sends no signal" "$(sha256sum <"$WORK/estado/copias.log") $(wc -c <"$WORK/curl.entrada")" "$BEFORE_LOG 0"
 chmod 644 "$WORK/avisos.env"
 : >"$WORK/curl.entrada"
 sleep 1 # the next copy needs another second in its name
@@ -493,6 +510,22 @@ same "Node trusts that certificate file" "$(docker exec "$KUMA" printenv NODE_EX
 run monitor arrancar
 expect_ok "starting it again changes nothing"
 same "the same container" "$(docker ps -q --filter "label=com.docker.compose.project=$MONITOR")" "$KUMA"
+# A stand-in for the proxy of the environment: first without its URLs, then with one nobody answers at.
+fake_proxy() {
+    docker rm -f "$SOURCE-proxy" >/dev/null 2>&1 || true
+    docker run -d --name "$SOURCE-proxy" --label "com.docker.compose.project=$SOURCE" \
+        --label com.docker.compose.service=proxy "$@" "$TOOLS_IMAGE" sleep 600 >/dev/null
+}
+fake_proxy
+run monitor arrancar
+expect_refused "a proxy that does not say its URLs" "does not say its https URLs"
+fake_proxy --env DENTASOFT_URLS_API=https://api.dentasoft.test
+run monitor arrancar
+expect_refused "an environment Uptime Kuma cannot reach" "Uptime Kuma does not reach the environment"
+[[ "$OUTPUT" == *"FAILED  https://api.dentasoft.test/actuator/health/readiness"* ]] ||
+    fail "the URL that failed is not named, with the path that is watched"
+pass "the URL that failed is named, with the path that is watched"
+docker rm -f "$SOURCE-proxy" >/dev/null
 
 step "latido: the heartbeat"
 : >"$WORK/curl.entrada"

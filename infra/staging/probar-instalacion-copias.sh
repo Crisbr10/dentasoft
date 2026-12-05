@@ -267,9 +267,12 @@ no_secret "the installer"
 same "the signals are kept" "$(server sha256sum /etc/dentasoft-copias/avisos.env)" "$FILLED"
 same "and closed again to other users" "$(mode_of /etc/dentasoft-copias/avisos.env)" "600 $DEPLOY_USER:$DEPLOY_USER"
 # An optional setting added by hand survives the installer, also when the public key is rotated.
-server bash -c 'echo DENTASOFT_BACKUP_KEEP_DAILY=14 >>/etc/dentasoft-copias/copias.env'
+server bash -c 'printf "%s\n" DENTASOFT_BACKUP_KEEP_DAILY=14 "DENTASOFT_BACKUP_KEEP_WEEKLY=8 # two months" >>/etc/dentasoft-copias/copias.env'
 run instalar --destino "$DESTINATION" --montaje /mnt/raid1 --destinatario "${RECIPIENT%q}p"
 expect_ok "the installer runs with a new public key"
+[[ "$OUTPUT" == *"warning  DENTASOFT_BACKUP_KEEP_WEEKLY in /etc/dentasoft-copias/copias.env is not NAME=number"* ]] ||
+    fail "a setting that is dropped is not reported"
+pass "a setting the installer cannot keep is reported, not dropped in silence"
 same "the new key is in the settings, and the optional setting is kept" \
     "$(server grep -c -x -e "DENTASOFT_BACKUP_RECIPIENT=${RECIPIENT%q}p" -e DENTASOFT_BACKUP_KEEP_DAILY=14 /etc/dentasoft-copias/copias.env)" 2
 run instalar "${ARGUMENTS[@]}"

@@ -47,6 +47,7 @@ Restaurar una copia exige la clave privada, y la clave no está en el servidor. 
 
 - Una copia robada o un disco retirado no revelan nada sin la clave. **Si la clave se pierde, las copias no se pueden leer**: por eso se guarda en dos sitios.
 - La prueba automática no descifra. Que la clave sigue abriendo las copias solo lo demuestra el simulacro: una comprobación de healthchecks.io recuerda hacerlo cada mes.
+- La verificación semanal empieza con una copia propia, para no fallar tras un apagón por encontrar la última demasiado antigua. A cambio, ya no detecta que el temporizador nocturno ha dejado de correr: eso lo avisa la comprobación «copia nocturna» de healthchecks.io.
 - **Compartir usuario con el despliegue no quita ninguna barrera, porque no la había**: otra cuenta en `docker` sería otro `root`. A cambio, las copias comparten su bloqueo (el entorno no cambia a mitad de copia), su clon y su registro. Quien entre como ese usuario puede borrar las copias del RAID1.
 - **Falta la copia fuera de casa.** El RAID1 cubre el fallo de un disco, no un robo, un incendio ni un borrado. La segunda copia, en la UE y con una credencial que no pueda borrar, es M03-T09 y debe estar antes de tener datos reales.
 - Uptime Kuma comprueba el camino completo (DNS, proxy, TLS), así que también avisa si falla el proxy. Los certificados de Caddy duran horas: su aviso de caducidad se desactiva.

@@ -151,11 +151,20 @@ start() {
     load_signals "$SIGNALS"
     SIGNAL_URL=${!2}
     load_settings
+    # Somebody else running this by hand (the administrator, root) is not a failed run of the copies: it leaves
+    # no line in the record, which only its owner writes, and tells healthchecks.io nothing.
+    if [[ ! -O "$STATE" ]]; then
+        trap - EXIT
+        die "run this as the user of the copies: sudo systemctl start dentasoft-backup.service (or dentasoft-restore-test.service)."
+    fi
 }
 
 # The lock and the start signal.
 begin() {
     require_operator
+    # Waited for before the lock is taken, so that a deployment by hand that would start the environment is
+    # not held back by this wait.
+    source_postgres >/dev/null || die "the PostgreSQL of $PROJECT is not running or does not answer"
     # The lock of the deployment (desplegar.sh, despliegue-automatico.sh): held until this script exits. The
     # poller does not wait for it: it looks again five minutes later.
     [[ -w "$LOCK_FILE" || (! -e "$LOCK_FILE" && -w "$(dirname "$LOCK_FILE")") ]] || die "the lock file $LOCK_FILE cannot be written"
