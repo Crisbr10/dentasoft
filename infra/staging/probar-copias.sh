@@ -362,6 +362,25 @@ expect_refused "removing the test environment" "refusing to restore"
 same "the environment is still running, with its rows" "$(source_psql -d dentasoft -c "SELECT count(*) FROM paciente_de_prueba")" "$FACTS_BEFORE"
 
 # ---------------------------------------------------------------------------------------------------------------
+step "restaurar: the key pair and one decrypted file, for a real recovery"
+run restaurar --generar-clave "$WORK/nueva-clave.txt"
+expect_ok "a key pair is made"
+same "the public key is shown, and it is the one of the file" "$(tail -n 1 <<<"$OUTPUT")" \
+    "$(sed -n 's/^# public key: //p' "$WORK/nueva-clave.txt")"
+[[ "$OUTPUT" != *AGE-SECRET-KEY-* ]] || { OUTPUT=""; fail "the private key is shown"; }
+pass "the private key is not shown"
+same "the key file is for its owner only" "$(stat -c '%a' "$WORK/nueva-clave.txt")" 600
+run restaurar --generar-clave "$WORK/nueva-clave.txt"
+expect_refused "a key over an existing file" "a key is never overwritten"
+same "one file of the copy, decrypted into a pipe" \
+    "$(restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --extraer manifiesto.txt.age 2>/dev/null | sed -n 's/^copia=//p')" "$SET"
+same "a decrypted dump is a PostgreSQL archive" \
+    "$(restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --extraer dentasoft.dump.age 2>/dev/null | head -c 5)" PGDMP
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --extraer ../clave.txt
+expect_refused "a path instead of a file of the copy" "takes the name of one file of the copy"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/otra-clave.txt" --extraer dentasoft.dump.age
+expect_refused "extracting with the wrong key" "this key does not open the copy"
+
 step "Retention: 7 daily and 4 weekly"
 rm -rf "${DESTINATION:?}"/*
 # One copy a day for the last 60 days, and a second one on some of them.

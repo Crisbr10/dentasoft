@@ -9,14 +9,21 @@
 # What it guarantees:
 #   - It never touches the test environment: it only starts, writes and removes the Compose project
 #     `dentasoft-restauracion`, which publishes no port, has no route out and keeps its data in memory.
-#   - The private key and the clear text only exist in the memory of containers without network. Nothing
-#     decrypted is written to a disk, and Caddy's private key is never shown: only its presence is checked.
+#   - The private key and the clear text only exist in the memory of containers without network. The drill
+#     writes nothing decrypted to a disk, and Caddy's private key is never shown: only its presence is checked.
 #   - It changes nothing in the copy.
+#
+# Two more uses, with the same tools image, so the administrator's computer needs nothing but Docker:
+#   - --generar-clave makes the key pair of the copies. The private key goes to a new file and is never shown.
+#   - --extraer writes one decrypted file of a copy to its standard output, for a real recovery: piped over SSH
+#     into the server, the clear text never rests on a disk. It refuses to write to a terminal.
 #
 # Usage:
 #   bash infra/staging/restaurar.sh --copia <directory of one copy> --clave <age identity file>
 #   bash infra/staging/restaurar.sh --copia <dir> --clave <file> --conservar   leaves the PostgreSQL running
 #   bash infra/staging/restaurar.sh --retirar                                  removes it
+#   bash infra/staging/restaurar.sh --generar-clave <new file>                 makes the key pair
+#   bash infra/staging/restaurar.sh --copia <dir> --clave <file> --extraer <file of the copy> | ...
 set -euo pipefail
 export LC_ALL=C LANG=C
 # Git Bash would rewrite the container paths in the arguments of docker.
@@ -30,25 +37,34 @@ readonly INFRA
 source "$HERE/copias-comun.sh"
 
 readonly IDENTITY=/run/clave/identidad
-COPY="" KEY="" KEEP=0 REMOVE=0 STARTED=0
+COPY="" KEY="" KEEP=0 REMOVE=0 STARTED=0 NEW_KEY="" EXTRACT=""
 
 usage() {
     cat <<'EOF'
 Usage: bash infra/staging/restaurar.sh --copia <directory> --clave <age identity file> [--conservar]
        bash infra/staging/restaurar.sh --retirar
+       bash infra/staging/restaurar.sh --generar-clave <new file>
+       bash infra/staging/restaurar.sh --copia <directory> --clave <age identity file> --extraer <file> | ...
 
   --copia      one copy, as it is in the destination (its *.age files and SHA256SUMS)
   --clave      the private key of the copies (the file age-keygen wrote); it never leaves this machine
   --conservar  leave the disposable PostgreSQL running, to look at the restored data
   --retirar    remove the disposable PostgreSQL left by --conservar
+  --generar-clave  make the key pair of the copies: the private key goes to that new file, the public one is shown
+  --extraer    write one decrypted file of the copy (dentasoft.dump.age...) to the standard output, into a pipe
 EOF
 }
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --copia | --clave)
+        --copia | --clave | --generar-clave | --extraer)
             [[ $# -ge 2 ]] || die "$1 needs a value."
-            if [[ "$1" == --copia ]]; then COPY=$2; else KEY=$2; fi
+            case "$1" in
+                --copia) COPY=$2 ;;
+                --clave) KEY=$2 ;;
+                --generar-clave) NEW_KEY=$2 ;;
+                --extraer) EXTRACT=$2 ;;
+            esac
             shift 2
             ;;
         --conservar)
@@ -79,6 +95,22 @@ if [[ "$REMOVE" -eq 1 ]]; then
     exit 0
 fi
 
+if [[ -n "$NEW_KEY" ]]; then
+    # Never over a file: it could be the only copy of the key that opens the copies already made.
+    [[ ! -e "$NEW_KEY" ]] || die "$NEW_KEY already exists: a key is never overwritten."
+    ensure_tools_image
+    # The key goes from the container to the file. What age-keygen says on stderr is not needed.
+    (umask 077 && docker run "${SANDBOX[@]}" --user 65534:65534 "$TOOLS_IMAGE" age-keygen >"$NEW_KEY" 2>/dev/null) ||
+        die "the key could not be made."
+    RECIPIENT=$(sed -n 's/^# public key: //p' "$NEW_KEY")
+    [[ "$RECIPIENT" =~ $RECIPIENT_PATTERN ]] || die "age-keygen did not write a key."
+    echo "The private key is in $NEW_KEY. Keep it in the password manager and in an offline copy outside the"
+    echo "house, and never on the server: without it no copy can be read."
+    echo "The public key, for instalar-copias.sh --destinatario:"
+    echo "$RECIPIENT"
+    exit 0
+fi
+
 [[ -n "$COPY" && -n "$KEY" ]] || { usage >&2; exit 2; }
 [[ -d "$COPY" && -s "$COPY/SHA256SUMS" ]] || die "$COPY is not a copy: it has no SHA256SUMS."
 [[ -r "$KEY" ]] || die "the key file cannot be read."
@@ -105,6 +137,19 @@ expect() {
     [[ "$2" == "$3" ]] || die "$1: the restored copy differs from its manifest."
     echo "  ok   $1"
 }
+
+if [[ -n "$EXTRACT" ]]; then
+    # Only a file of the copy, by its name: never a path.
+    [[ "$EXTRACT" =~ ^[a-z0-9-]+\.(dump|tar|txt)\.age$ && -f "$COPY/$EXTRACT" ]] ||
+        die "--extraer takes the name of one file of the copy (dentasoft.dump.age, keycloak.dump.age...)."
+    [[ ! -t 1 ]] || die "--extraer writes clear text: pipe it into the command that restores it, never to a terminal."
+    (cd "$COPY" && sha256sum --check --quiet --strict SHA256SUMS) >/dev/null 2>&1 ||
+        die "the files do not match SHA256SUMS: the copy is damaged or incomplete."
+    ensure_tools_image >&2
+    decrypt "$COPY/manifiesto.txt.age" >/dev/null || die "this key does not open the copy."
+    decrypt "$COPY/$EXTRACT" || die "$EXTRACT could not be decrypted."
+    exit 0
+fi
 
 echo "== Copy"
 (cd "$COPY" && sha256sum --check --quiet --strict SHA256SUMS) >/dev/null 2>&1 ||
