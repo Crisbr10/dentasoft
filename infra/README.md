@@ -7,6 +7,7 @@ Servicios de apoyo de Dentasoft para desarrollo, con Docker Compose.
 | `compose.yml` | Servicios comunes a todos los entornos. No se usa solo. |
 | `compose.local.yml` | Desarrollo local: puertos en `127.0.0.1`, Keycloak en `start-dev` y Mailpit. |
 | `compose.staging.yml` y `staging/` | Entorno de pruebas del servidor de casa: ver [entorno-de-pruebas.md](../docs/operaciones/entorno-de-pruebas.md). |
+| `compose.restauracion.yml` y `compose.monitor.yml` | PostgreSQL desechable de las pruebas de restauración y Uptime Kuma: ver [copias-y-monitorizacion.md](../docs/operaciones/copias-y-monitorizacion.md). |
 | `.env.example` | Versiones fijadas de las imágenes y contraseñas de ejemplo (falsas). |
 | `postgres/init/01-init.sh` | Crea bases, roles y la extensión `vector` (solo en el primer arranque). |
 | `postgres/init/02-platform-role.sh` | Crea el rol de plataforma `dentasoft_platform` (primer arranque; se puede repetir a mano). |
