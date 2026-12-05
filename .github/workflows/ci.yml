@@ -268,13 +268,17 @@ jobs:
           persist-credentials: false
       - name: ShellCheck
         run: shellcheck infra/e2e/*.sh e2e/*.sh
-      # Same rule as the `staging` job, for the images only this stack starts.
+      # Same rule as the `staging` job, for the images only this stack starts. Every one of them
+      # is also an image of local development, so a name missing there fails too.
       - name: Same image versions as local
         run: |
           status=0
           while IFS='=' read -r name pinned; do
             local=$(sed -n "s/^$name=//p" infra/.env.example)
-            if [ -n "$local" ] && [ "${pinned%@*}" != "${local%@*}" ]; then
+            if [ -z "$local" ]; then
+              echo "::error::$name is in infra/e2e/imagenes.env and not in infra/.env.example"
+              status=1
+            elif [ "${pinned%@*}" != "${local%@*}" ]; then
               echo "::error::$name is ${pinned%@*} in infra/e2e/imagenes.env and ${local%@*} in infra/.env.example"
               status=1
             fi

@@ -73,6 +73,26 @@ secret() {
 
 # Written once: the volumes keep these passwords, so a second `up` must find the same file.
 write_env() {
+    local generated="" entry name value
+    # Generated before the file is written, and not inside its heredoc: there a failed `secret`
+    # would only end its own subshell, and the file would carry an empty password.
+    for entry in \
+        POSTGRES_PASSWORD:32 \
+        DENTASOFT_DB_OWNER_PASSWORD:32 \
+        DENTASOFT_DB_APP_PASSWORD:32 \
+        DENTASOFT_DB_PLATFORM_PASSWORD:32 \
+        KEYCLOAK_DB_PASSWORD:32 \
+        KC_BOOTSTRAP_ADMIN_PASSWORD:32 \
+        DENTASOFT_KC_BACKEND_CLIENT_SECRET:32 \
+        DENTASOFT_KC_LOCAL_USERS_PASSWORD:16 \
+        DENTASOFT_REDIS_PASSWORD:32 \
+        DENTASOFT_RATE_LIMIT_KEY:32 \
+        DENTASOFT_S3_ACCESS_KEY:10 \
+        DENTASOFT_S3_SECRET_KEY:20; do
+        name=${entry%:*}
+        value=$(secret "${entry#*:}") || die "could not generate $name."
+        generated+="$name=$value"$'\n'
+    done
     mkdir -p "$STATE"
     cat >"$ENV_FILE" <<EOF
 DENTASOFT_BACKEND_IMAGE=$BACKEND_IMAGE
@@ -99,19 +119,8 @@ DENTASOFT_KC_SMTP_SSL=false
 DENTASOFT_S3_REGION=us-east-1
 DENTASOFT_S3_BUCKET=dentasoft-e2e-documents
 KC_BOOTSTRAP_ADMIN_USERNAME=bootstrap-admin
-POSTGRES_PASSWORD=$(secret 32)
-DENTASOFT_DB_OWNER_PASSWORD=$(secret 32)
-DENTASOFT_DB_APP_PASSWORD=$(secret 32)
-DENTASOFT_DB_PLATFORM_PASSWORD=$(secret 32)
-KEYCLOAK_DB_PASSWORD=$(secret 32)
-KC_BOOTSTRAP_ADMIN_PASSWORD=$(secret 32)
-DENTASOFT_KC_BACKEND_CLIENT_SECRET=$(secret 32)
-DENTASOFT_KC_LOCAL_USERS_PASSWORD=$(secret 16)
-DENTASOFT_REDIS_PASSWORD=$(secret 32)
-DENTASOFT_RATE_LIMIT_KEY=$(secret 32)
-DENTASOFT_S3_ACCESS_KEY=$(secret 10)
-DENTASOFT_S3_SECRET_KEY=$(secret 20)
 EOF
+    printf '%s' "$generated" >>"$ENV_FILE"
 }
 
 # Caddy creates its certificate authority when it starts, a moment after its health check passes.

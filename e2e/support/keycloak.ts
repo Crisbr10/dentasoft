@@ -9,6 +9,11 @@ export interface Account {
   readonly password: string;
   /** Set when the person configures the OTP, and from then on used for every code. */
   authenticator: Authenticator | null;
+  /**
+   * Called with every code, before it is sent. An account that outlives one attempt keeps its
+   * secret and the period it used here: once Keycloak has the code, a failure must not lose them.
+   */
+  readonly onCode?: (authenticator: Authenticator) => void;
 }
 
 /** A page of Keycloak that asked the person for something. */
@@ -74,7 +79,7 @@ async function answer(page: Page, step: KeycloakStep, account: Account): Promise
           'Keycloak asks for an OTP this run did not configure: start a new stack (stack.sh down, then up).',
         );
       }
-      await page.locator('#otp').fill(await account.authenticator.code());
+      await page.locator('#otp').fill(await nextCode(account, account.authenticator));
       await submit(page, '#kc-login');
       break;
     case 'otp-setup': {
@@ -82,7 +87,7 @@ async function answer(page: Page, step: KeycloakStep, account: Account): Promise
       await page.locator('#mode-manual').click();
       const secret = (await page.locator('#kc-totp-secret-key').innerText()).replace(/\s/g, '');
       account.authenticator = new Authenticator(secret);
-      await page.locator('#totp').fill(await account.authenticator.code());
+      await page.locator('#totp').fill(await nextCode(account, account.authenticator));
       await submit(page, '#saveTOTPBtn');
       break;
     }
@@ -122,4 +127,10 @@ export async function passKeycloak(page: Page, account: Account): Promise<Keyclo
     steps.push(step);
     await answer(page, step, account);
   }
+}
+
+async function nextCode(account: Account, authenticator: Authenticator): Promise<string> {
+  const code = await authenticator.code();
+  account.onCode?.(authenticator);
+  return code;
 }

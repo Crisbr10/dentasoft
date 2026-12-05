@@ -45,6 +45,8 @@ test('a clinic is created, and its administrator and a dentist join it by invita
     email: environment.platformUser,
     password: environment.platformPassword,
     authenticator: platformAuthenticator.load(),
+    // Kept before each code is sent: the retry of an attempt that fails later still signs in.
+    onCode: (authenticator) => platformAuthenticator.save(authenticator),
   };
   const administrator = inventedAccount('administradora', attempt);
   const dentist = inventedAccount('odontologa', attempt);
@@ -58,7 +60,6 @@ test('a clinic is created, and its administrator and a dentist join it by invita
   await test.step('the platform administrator signs in with password and OTP', async () => {
     await page.goto('/');
     const first = await passKeycloak(page, platform);
-    platformAuthenticator.save(platform.authenticator as NonNullable<typeof platform.authenticator>);
     // The very first sign-in of a stack configures the OTP; any later one must give its code.
     expect(first).toEqual(['password', first.includes('otp-setup') ? 'otp-setup' : 'otp']);
     await expect(page.getByRole('heading', { name: 'Clínicas', exact: true })).toBeVisible();
@@ -66,7 +67,6 @@ test('a clinic is created, and its administrator and a dentist join it by invita
     await page.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page.locator('#username')).toBeVisible();
     const again = await passKeycloak(page, platform);
-    platformAuthenticator.save(platform.authenticator as NonNullable<typeof platform.authenticator>);
     expect(again).toEqual(['password', 'otp']);
     await expect(page.getByRole('heading', { name: 'Clínicas', exact: true })).toBeVisible();
   });
