@@ -26,7 +26,8 @@ readonly SIGNALS=${DENTASOFT_BACKUP_SIGNALS:-/etc/dentasoft-copias/avisos.env}
 main() {
     local container state
     load_signals "$SIGNALS"
-    [[ -n "$HC_HEARTBEAT" ]] || { note "no heartbeat URL: nothing to do"; return 0; }
+    # Silent: this runs every minute, and a server without a heartbeat URL is a valid setup.
+    [[ -n "$HC_HEARTBEAT" ]] || return 0
     container=$(docker ps --all --quiet --filter "label=com.docker.compose.project=$MONITOR_PROJECT" \
         --filter "label=com.docker.compose.service=$MONITOR_SERVICE" 2>/dev/null | head -n 1) || container=""
     state=missing

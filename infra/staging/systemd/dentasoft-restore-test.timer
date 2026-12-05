@@ -1,0 +1,14 @@
+# Runs dentasoft-restore-test.service, the check of the backups of the Dentasoft test environment (M03-T06,
+# ADR 0025), every Sunday, after the copy of that night. Installed in /etc/systemd/system/ and enabled by
+# infra/staging/instalar-copias.sh.
+
+[Unit]
+Description=Dentasoft: check the backups of the test environment every week
+
+[Timer]
+OnCalendar=Sun *-*-* 04:30:00 Europe/Madrid
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

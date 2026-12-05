@@ -1,0 +1,15 @@
+# Runs dentasoft-backup.service, the encrypted backup of the Dentasoft test environment (M03-T06, ADR 0025), every
+# night. Installed in /etc/systemd/system/ and enabled by infra/staging/instalar-copias.sh.
+
+[Unit]
+Description=Dentasoft: back up the test environment every night
+
+[Timer]
+# Local time of the clinic's zone, whatever the zone of the server: nobody uses the environment at that hour.
+OnCalendar=*-*-* 03:15:00 Europe/Madrid
+# A copy missed because the server was off is made when it starts.
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

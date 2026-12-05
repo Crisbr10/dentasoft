@@ -68,6 +68,8 @@ jobs:
               - 'infra/postgres/**'
               - 'infra/compose.yml'
               - 'infra/compose.staging.yml'
+              - 'infra/compose.restauracion.yml'
+              - 'infra/compose.monitor.yml'
               - 'infra/.env.example'
               - '.github/workflows/ci.yml'
             e2e:
@@ -216,7 +218,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.staging == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -245,6 +247,13 @@ jobs:
       # of the `server` job): the user, the clone, the units and a deployment under the sandbox of the service.
       - name: Test the installer of the automatic deployment
         run: bash infra/staging/probar-instalacion.sh
+      # Backups and monitoring (ADR 0025), with real containers: an encrypted copy of a stand-in PostgreSQL,
+      # the weekly check, the restore drill into the disposable project, Uptime Kuma and the heartbeat.
+      - name: Test the backups and the monitoring
+        run: bash infra/staging/probar-copias.sh
+      # Their installer and their systemd units, under the sandbox of each service.
+      - name: Test the installer of the backups
+        run: bash infra/staging/probar-instalacion-copias.sh
 
   # End-to-end tests with Playwright (e2e/, ADR 0024): the two images of this commit, a real
   # Keycloak and Mailpit, started with Docker Compose as the test environment is, and a browser

@@ -1,0 +1,16 @@
+# Runs dentasoft-heartbeat.service, the heartbeat of the home server (M03-T06, ADR 0025), every minute.
+# Installed in /etc/systemd/system/ and enabled by infra/staging/instalar-copias.sh.
+#
+# healthchecks.io alerts when it misses the signal for longer than the grace time set there (5 minutes), and may
+# ignore more than 5 signals a minute: one a minute is well inside.
+
+[Unit]
+Description=Dentasoft: send the heartbeat of the server every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
