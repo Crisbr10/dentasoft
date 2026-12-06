@@ -11,7 +11,8 @@
 -- record's ciphertext.
 --
 -- No change goes without its copy: a deferred constraint trigger on each record checks, when the transaction commits,
--- that the version it leaves has its copy, with the same severity, withdrawal and confirmation. The same triggers keep
+-- that every update raised the record's version and that the version it leaves has its copy, with the same severity,
+-- withdrawal and confirmation. An update that kept the version would otherwise reuse the old copy. The same triggers keep
 -- the allergy status consistent: a patient confirmed with no known allergies has no allergy in use. Both checks read
 -- under the clinic's Row Level Security, at commit, in the same transaction.
 --
@@ -28,9 +29,10 @@
 --   ALTER TABLE allergy DROP CONSTRAINT allergy_severity_check; and add V016's again;
 --   ALTER TABLE allergy DROP CONSTRAINT allergy_tenant_id_id_key;
 --   ALTER TABLE medical_history DROP CONSTRAINT medical_history_tenant_id_id_key;
+--   REVOKE UPDATE (no_known_allergies_confirmed_at, no_known_allergies_confirmed_by) ON medical_history
+--   FROM dentasoft_app;
 --   ALTER TABLE medical_history DROP COLUMN no_known_allergies_confirmed_at, DROP COLUMN no_known_allergies_confirmed_by;
---   REVOKE UPDATE (no_known_allergies_confirmed_at, no_known_allergies_confirmed_by) ON medical_history FROM
---   dentasoft_app (column privileges are dropped with the columns, but say it).
+--   DELETE FROM flyway_schema_history WHERE version = '019';
 
 ALTER TABLE medical_history
     ADD COLUMN no_known_allergies_confirmed_at timestamptz,
@@ -118,9 +120,9 @@ REVOKE UPDATE ON allergy_version FROM dentasoft_app;
 
 SELECT enable_tenant_isolation('allergy_version');
 
--- Runs at commit for every insert or update of medical_history: the version left must have its copy, and a patient
--- confirmed with no known allergies must have no allergy in use. SECURITY INVOKER: it reads as the application,
--- under the clinic's Row Level Security. The messages carry no clinical data.
+-- Runs at commit for every insert or update of medical_history: an update must raise the version, the version left
+-- must have its copy, and a patient confirmed with no known allergies must have no allergy in use. SECURITY INVOKER:
+-- it reads as the application, under the clinic's Row Level Security. The messages carry no clinical data.
 CREATE FUNCTION require_medical_history_version()
     RETURNS trigger
     LANGUAGE plpgsql
@@ -128,6 +130,10 @@ CREATE FUNCTION require_medical_history_version()
 AS
 $$
 BEGIN
+    IF TG_OP = 'UPDATE' AND NOT coalesce(NEW.version > OLD.version, false) THEN
+        RAISE EXCEPTION 'medical history % was updated without a new version', NEW.id
+            USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
     IF NOT EXISTS (SELECT 1
                    FROM public.medical_history_version v
                    WHERE v.tenant_id = NEW.tenant_id
@@ -159,7 +165,7 @@ CREATE CONSTRAINT TRIGGER medical_history_version_required
     FOR EACH ROW
 EXECUTE FUNCTION require_medical_history_version();
 
--- The same for allergy: the copy must have the version's severity and withdrawal, and an allergy in use cannot sit
+-- The same for allergy: an update must raise the version, the copy must have the version's severity and withdrawal, and an allergy in use cannot sit
 -- next to a confirmation of no known allergies.
 CREATE FUNCTION require_allergy_version()
     RETURNS trigger
@@ -168,6 +174,10 @@ CREATE FUNCTION require_allergy_version()
 AS
 $$
 BEGIN
+    IF TG_OP = 'UPDATE' AND NOT coalesce(NEW.version > OLD.version, false) THEN
+        RAISE EXCEPTION 'allergy % was updated without a new version', NEW.id
+            USING ERRCODE = 'integrity_constraint_violation';
+    END IF;
     IF NOT EXISTS (SELECT 1
                    FROM public.allergy_version v
                    WHERE v.tenant_id = NEW.tenant_id

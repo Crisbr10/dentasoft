@@ -18,7 +18,7 @@ M04-T03 abre la API de antecedentes médicos y alergias (`medical_history` y `al
 - **`medical_history` y `allergy` guardan el estado actual**, como hasta ahora. Cada alta, cambio o baja añade una **copia completa** de la versión que deja en `medical_history_version` o `allergy_version` (V019), con el tipo de cambio (`CREATED`, `UPDATED`, `WITHDRAWN`), la versión del registro y quién y cuándo (`created_by`, `created_at`).
 - **Las copias son de solo inserción**: `dentasoft_app` solo tiene `INSERT` y `SELECT` sobre ellas, sin `UPDATE`; ninguna tabla tiene `DELETE` (V001).
 - **Cada columna de una copia se cifra con su propio contexto** (`allergy_version.substance`, no `allergy.substance`): la aplicación vuelve a cifrar el valor, no copia el texto cifrado del registro. Un valor de una copia puesto en el registro no se descifra.
-- **La base de datos exige la copia**: un trigger de restricción diferido en cada tabla comprueba, al confirmar la transacción, que la versión que deja cada `INSERT` o `UPDATE` tiene su copia con la misma gravedad, retirada y confirmación. Un camino de código nuevo que olvide la copia falla en lugar de perder el historial.
+- **La base de datos exige la copia**: un trigger de restricción diferido en cada tabla comprueba, al confirmar la transacción, que cada `UPDATE` sube la versión y que la versión que deja cada `INSERT` o `UPDATE` tiene su copia con la misma gravedad, retirada y confirmación. Un camino de código nuevo que olvide la copia, o que cambie el registro sin subir la versión, falla en lugar de perder el historial.
 - **`ClinicalHistoryRecorder`** guarda el registro y su copia; el servicio no repite ese paso.
 
 ### Estado de las alergias

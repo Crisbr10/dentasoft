@@ -14,6 +14,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -155,8 +156,9 @@ class PatientEncryptionTests {
                 .doesNotContain(raw(CLINIC_A, "SELECT substance FROM allergy WHERE id = ?", stored.allergy()));
 
         // A copy's ciphertext is not the record's: put back in the record, it is not decrypted.
-        update(
+        tamper(
                 CLINIC_A,
+                "allergy",
                 "UPDATE allergy SET substance = (SELECT substance FROM allergy_version WHERE allergy_id = ?) WHERE id = ?",
                 stored.allergy(),
                 stored.allergy());
@@ -212,7 +214,7 @@ class PatientEncryptionTests {
     @Test
     void aValueMovedToAnotherColumnIsNotDecrypted() throws SQLException {
         Stored stored = store(CLINIC_A, 0);
-        update(CLINIC_A, "UPDATE allergy SET notes = substance WHERE id = ?", stored.allergy());
+        tamper(CLINIC_A, "allergy", "UPDATE allergy SET notes = substance WHERE id = ?", stored.allergy());
 
         Throwable failure = catchThrowable(() -> asClinic(CLINIC_A, () -> allergies.findById(stored.allergy())));
 
@@ -226,7 +228,7 @@ class PatientEncryptionTests {
         Stored inB = store(CLINIC_B, 1);
         // The same column and the same text, but another clinic's row.
         String fromA = raw(CLINIC_A, "SELECT substance FROM allergy WHERE id = ?", inA.allergy());
-        update(CLINIC_B, "UPDATE allergy SET substance = ? WHERE id = ?", fromA, inB.allergy());
+        tamper(CLINIC_B, "allergy", "UPDATE allergy SET substance = ? WHERE id = ?", fromA, inB.allergy());
 
         Throwable failure = catchThrowable(() -> asClinic(CLINIC_B, () -> allergies.findById(inB.allergy())));
 
@@ -293,7 +295,11 @@ class PatientEncryptionTests {
                     String.valueOf(allergy),
                     String.valueOf(nationalIds.of(DOCUMENT)));
         });
-        update(CLINIC_A, "UPDATE medical_history SET notes = conditions WHERE id = ?", stored.history());
+        tamper(
+                CLINIC_A,
+                "medical_history",
+                "UPDATE medical_history SET notes = conditions WHERE id = ?",
+                stored.history());
         Throwable failure = catchThrowable(() -> asClinic(CLINIC_A, () -> histories.findById(stored.history())));
 
         assertThat(causes(failure)).hasAtLeastOneElementOfType(FieldDecryptionException.class);
@@ -348,6 +354,37 @@ class PatientEncryptionTests {
                 statement.setObject(i + 1, parameters[i]);
             }
             assertThat(statement.executeUpdate()).as("rows changed by %s", sql).isEqualTo(1);
+        }
+    }
+
+    /**
+     * Changes a clinical record behind the application's back, as its owner could: V019 refuses any change of
+     * {@code table} without a new version and its copy, so its trigger is switched off for that one transaction, which
+     * only the owner can do.
+     */
+    private static void tamper(UUID clinic, String table, String sql, Object... parameters) throws SQLException {
+        String trigger = switch (table) {
+            case "allergy" -> "ALTER TABLE allergy %s TRIGGER allergy_version_required";
+            case "medical_history" -> "ALTER TABLE medical_history %s TRIGGER medical_history_version_required";
+            default -> throw new IllegalArgumentException("no history trigger on " + table);
+        };
+        try (Connection connection = ownerConnection(clinic)) {
+            connection.setAutoCommit(false);
+            try (Statement statement = connection.createStatement()) {
+                statement.execute(trigger.formatted("DISABLE"));
+            }
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                for (int i = 0; i < parameters.length; i++) {
+                    statement.setObject(i + 1, parameters[i]);
+                }
+                assertThat(statement.executeUpdate())
+                        .as("rows changed by %s", sql)
+                        .isEqualTo(1);
+            }
+            try (Statement statement = connection.createStatement()) {
+                statement.execute(trigger.formatted("ENABLE"));
+            }
+            connection.commit();
         }
     }
 
