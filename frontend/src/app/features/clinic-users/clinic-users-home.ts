@@ -122,7 +122,7 @@ export class ClinicUsersHome implements OnInit {
   }
 
   private rolesText(roles: readonly ClinicRole[]): string {
-    return (roles ?? []).map((role) => this.transloco.translate(`roles.${role}`)).join(', ');
+    return roles.map((role) => this.transloco.translate(`roles.${role}`)).join(', ');
   }
 
   // The backend's default order is the creation order; no sort is sent (see issue #160).

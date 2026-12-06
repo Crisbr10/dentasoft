@@ -52,7 +52,10 @@ export class ActiveClinic {
     () => this.selectable().find((clinic) => clinic.clinicId === this.selectedId()) ?? null,
   );
   readonly id = computed(() => this.current()?.clinicId ?? null);
-  /** The user's roles in the active clinic, in CLINIC_ROLES order; empty without one. */
+  /**
+   * The user's roles in the active clinic, as the backend sends them: in ClinicRole order, the same as CLINIC_ROLES
+   * (an EnumSet). Empty without one.
+   */
   readonly roles = computed<readonly ClinicRole[]>(() => this.current()?.roles ?? []);
 
   /** Reads /me once; later calls wait for the same read. */
