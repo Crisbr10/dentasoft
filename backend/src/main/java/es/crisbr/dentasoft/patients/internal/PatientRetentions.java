@@ -60,7 +60,15 @@ public class PatientRetentions {
     @PreAuthorize("hasRole('ADMIN_CLINICA')")
     @Transactional(readOnly = true)
     public PatientRetentionDetails get(@AuditedEntityId UUID id) {
-        Patient patient = patients.findById(id).orElseThrow(PatientNotFoundException::new);
+        return of(patients.findById(id).orElseThrow(PatientNotFoundException::new));
+    }
+
+    /**
+     * The retention period of a patient already read in the caller's transaction. Neither authorized nor audited: only
+     * for a caller that already is, such as the patient's export ({@link PatientExports}), so both calculate it alike.
+     */
+    public PatientRetentionDetails of(Patient patient) {
+        UUID id = patient.getId();
         Optional<Instant> lastClinicalChange = Stream.of(
                         medicalHistoryVersions.findLastChangeOfPatient(id), allergyVersions.findLastChangeOfPatient(id))
                 .flatMap(Optional::stream)
@@ -90,5 +98,12 @@ public class PatientRetentions {
      *     {@code retentionYears}. Nothing is deleted automatically
      */
     public record PatientRetentionDetails(
-            LocalDate lastCareDate, LastCareSource lastCareSource, int retentionYears, LocalDate eligibleFrom) {}
+            LocalDate lastCareDate, LastCareSource lastCareSource, int retentionYears, LocalDate eligibleFrom) {
+
+        /** Never prints the dates: the last care is the patient's. */
+        @Override
+        public String toString() {
+            return "PatientRetentionDetails[lastCareSource=" + lastCareSource + "]";
+        }
+    }
 }

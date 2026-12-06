@@ -55,6 +55,7 @@ M04-T05 decide qué pasa cuando un paciente deja de serlo y cómo se le entregan
 - **Se audita con un tipo propio**: una sola entrada `PATIENT_EXPORT` con el id del paciente, y también los intentos denegados. Las lecturas internas de la exportación no dejan entradas sueltas.
 - **Incluye todos los módulos.** Un test busca en el esquema las tablas con `patient_id` y falla si alguna no aparece en la exportación. Cada módulo futuro con datos del paciente aporta su sección a través de una interfaz pública de `patients`.
 - **Nada de su contenido llega a los logs.** Los `toString()` de la exportación no muestran datos, y un test lo comprueba.
+- El formato, campo a campo, está en [Exportación de los datos de un paciente](../operaciones/exportacion-datos-paciente.md).
 
 ## Consecuencias
 
