@@ -232,7 +232,8 @@ ALTER TABLE audit_log
 
 -- A change of a membership's roles by the application, recorded by the database: the clinic and both sets of roles
 -- come from the row, the user from app.user_id (TenantAwareJpaDialect), so the application cannot describe a change it
--- did not make. The application writes no entry of its own for that update (AuditService#changeRecordedByDatabase).
+-- did not make. The application writes no entry of its own for that update (@RecordedByDatabase on
+-- ClinicMembership.roles, AuditChangeListener).
 -- Only the application's: the platform records its invitations itself (FIRST_ADMIN_INVITED), and the owner is not a
 -- user. A change by the application without a user is refused rather than left unrecorded. SECURITY DEFINER, as the
 -- owner, because the application may not write details; the owner is subject to Row Level Security too, so the entry

@@ -67,7 +67,7 @@ El dueño dentista de una clínica es `ADMIN_CLINICA` y `ODONTOLOGO`. Con un sol
 - **Auditoría del cambio**: la registra la base de datos, no la aplicación. El trigger `clinic_membership_roles_audit` (V018) escribe la entrada `UPDATE` de la membresía con el subtipo `CLINIC_MEMBERSHIP_ROLES_CHANGED` y los conjuntos `before` y `after` en `details`. Saca los dos conjuntos y la clínica de la fila, y el usuario de `app.user_id`; nunca de parámetros.
   - Su función es `SECURITY DEFINER`, propiedad de `dentasoft_owner`, con `search_path` fijo y sin `EXECUTE` para nadie. Así `dentasoft_app` sigue sin poder escribir `details` (ADR 0012), y un cambio de roles sin usuario se rechaza en lugar de quedar sin registrar.
   - Solo salta con los cambios de `dentasoft_app`. La plataforma registra sus invitaciones con su propia entrada (`FIRST_ADMIN_INVITED`).
-  - Una sola entrada por cambio: el campo `roles` lleva `@RecordedByDatabase`, y `AuditChangeListener` no escribe la suya en un `UPDATE` que lo cambia, venga de donde venga.
+  - Una sola entrada por cambio: el campo `roles` lleva `@RecordedByDatabase`, y `AuditChangeListener` no escribe la suya en un `UPDATE` que lo cambia, venga de donde venga. El trigger solo salta con `dentasoft_app`, pero no queda hueco: la única entidad con esa anotación es `ClinicMembership`, que solo usa la unidad de persistencia de la aplicación. La plataforma usa `PlatformAdminMembership`, sin `@AuditedEntity`, y registra lo suyo con `PlatformAuditRecord`. Si otra entidad o unidad de persistencia usara la anotación, su trigger debería cubrir también ese rol.
   - Esa entrada no lleva `request_id`: el trigger no ve el X-Request-Id de la petición.
 
 ## Consecuencias
