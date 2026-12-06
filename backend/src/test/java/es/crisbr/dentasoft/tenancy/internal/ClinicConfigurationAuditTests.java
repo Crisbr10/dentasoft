@@ -190,6 +190,20 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
         });
     }
 
+    /** Changing the period and other settings at once leaves one entry, the database's, with both periods. */
+    @Test
+    void changingThePeriodWithOtherSettingsIsRecordedOnce() throws SQLException {
+        UUID settings = settingsId();
+        long version = asClinicA(() -> configuration.settings().version());
+
+        asClinicA(() ->
+                configuration.updateSettings(new SettingsChanges(60, "recepcion@clinica-a.test", null, 12, version)));
+
+        assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
+                .extracting(StoredEntry::action, StoredEntry::details)
+                .containsExactly(tuple("CREATE", null), tuple("UPDATE", retentionChanged("null", "12")));
+    }
+
     /** Resetting a period the clinic never set changes nothing, so nothing is recorded. */
     @Test
     void resettingNoPeriodRecordsNothing() throws SQLException {
