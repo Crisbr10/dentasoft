@@ -17,9 +17,15 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 @Import({TestRedisConfiguration.class, TestPostgresConfiguration.class})
-// The local profile reads the Keycloak admin secret from the environment, like every secret; this test never calls
-// Keycloak.
-@TestPropertySource(properties = "dentasoft.keycloak-admin.client-secret=" + FakeKeycloak.CLIENT_SECRET)
+// The local profile reads the Keycloak admin secret and the field encryption keys from the environment, like every
+// secret; this test never calls Keycloak.
+@TestPropertySource(
+        properties = {
+            "dentasoft.keycloak-admin.client-secret=" + FakeKeycloak.CLIENT_SECRET,
+            "dentasoft.crypto.field-keys=" + WithTestEnvironment.CRYPTO_FIELD_KEYS,
+            "dentasoft.crypto.active-field-key=" + WithTestEnvironment.CRYPTO_ACTIVE_FIELD_KEY,
+            "dentasoft.crypto.blind-index-key=" + WithTestEnvironment.CRYPTO_BLIND_INDEX_KEY
+        })
 class ApiDocsLocalProfileTests {
 
     @Autowired

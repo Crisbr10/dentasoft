@@ -10,6 +10,8 @@
 #   - generar-env.sh writes the file with mode 600 and random secrets, never shows a value, changes nothing on a
 #     second run, only adds what is missing, and refuses root, a path Git does not ignore, plain http, a public
 #     address and a file other users can read;
+#   - generar-env.sh adds the keys of the encrypted fields of patients to a file that lacks them, and only them, never
+#     replaces one, takes the newest version as the active one, and refuses a file that lost one of the two keys;
 #   - the image of the proxy starts read-only, with no capabilities, and answers its health endpoint;
 #   - the Compose configuration publishes only the proxy (and Keycloak's console on 127.0.0.1), never port 9000,
 #     gives every service a memory limit and a restart policy, pins every image, keeps PostgreSQL, Redis and
@@ -223,7 +225,7 @@ desplegar() { run bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED_
 readonly SECRET_NAMES=(POSTGRES_PASSWORD DENTASOFT_DB_OWNER_PASSWORD DENTASOFT_DB_APP_PASSWORD
     DENTASOFT_DB_PLATFORM_PASSWORD KEYCLOAK_DB_PASSWORD KC_BOOTSTRAP_ADMIN_PASSWORD
     DENTASOFT_KC_BACKEND_CLIENT_SECRET DENTASOFT_REDIS_PASSWORD DENTASOFT_RATE_LIMIT_KEY DENTASOFT_S3_ACCESS_KEY
-    DENTASOFT_S3_SECRET_KEY DENTASOFT_KC_SMTP_PASSWORD)
+    DENTASOFT_S3_SECRET_KEY DENTASOFT_CRYPTO_BLIND_INDEX_KEY DENTASOFT_CRYPTO_FIELD_KEYS DENTASOFT_KC_SMTP_PASSWORD)
 # no_secret_in_output <what>: the last output shows no value of a secret of the file.
 no_secret_in_output() {
     local name secret
@@ -287,12 +289,20 @@ pass "SMTP: the password from standard input, ssl on 465 by default"
 SEEN=""
 for name in "${SECRET_NAMES[@]}"; do
     [[ "$name" != DENTASOFT_KC_SMTP_PASSWORD ]] || continue
+    # Checked below: it carries its key version.
+    [[ "$name" != DENTASOFT_CRYPTO_FIELD_KEYS ]] || continue
     secret=$(value "$name")
     [[ "$secret" =~ ^[0-9a-f]{20,64}$ ]] || fail "$name is not a random hexadecimal value"
     [[ "$SEEN" != *"$secret"* ]] || fail "$name repeats the value of another secret"
     SEEN+="$secret "
 done
 pass "the ${#SECRET_NAMES[@]} secrets are set, random and all different"
+[[ "$(value DENTASOFT_CRYPTO_FIELD_KEYS)" =~ ^1:[0-9a-f]{64}$ ]] || fail "DENTASOFT_CRYPTO_FIELD_KEYS is not 1:<64 hex>"
+[[ "$SEEN" != *"$(value DENTASOFT_CRYPTO_FIELD_KEYS | cut -d: -f2)"* ]] ||
+    fail "the key of the encrypted fields repeats another secret"
+[[ "$(value DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY)" == 1 ]] || fail "the active key version is not 1"
+pass "the key of the encrypted fields is version 1, random, and the active one"
+expect_output "it reminds that the keys are in no backup" "in no backup of the database"
 [[ "$(value STAGING_BIND_ADDRESS)" == "$BIND" ]] || fail "the address of the proxy was not stored"
 pass "the address of the proxy is the one given"
 git -C "$WORK" status --porcelain --untracked-files=all | grep -q -F '.env.staging' &&
@@ -328,6 +338,60 @@ chmod 644 "$ENV_FILE"
 run bash "$GENERAR"
 expect_refused "a file other users can read" "not 600"
 chmod 600 "$ENV_FILE"
+
+step "generar-env.sh adds the encryption keys to an existing file without touching anything else"
+# The file of a server set up before M04-T01: every variable but the three keys.
+cp -p "$ENV_FILE" "$ENV_FILE.completo"
+sed -i '/^DENTASOFT_CRYPTO_/d' "$ENV_FILE"
+BEFORE_LINES=$(cat "$ENV_FILE")
+run bash "$GENERAR" --dry-run
+expect_ok "--dry-run on a file without the keys"
+expect_output "--dry-run names the key of the fields" "would add  DENTASOFT_CRYPTO_FIELD_KEYS"
+expect_output "--dry-run names the active version" "would add  DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY"
+expect_output "--dry-run names the key of the blind index" "would add  DENTASOFT_CRYPTO_BLIND_INDEX_KEY"
+expect_output "--dry-run would add those three and nothing else" "3 variable(s) would be added"
+[[ "$(cat "$ENV_FILE")" == "$BEFORE_LINES" ]] || fail "--dry-run changed the file"
+pass "--dry-run left the file as it was"
+run bash "$GENERAR"
+expect_ok "the keys are added"
+expect_output "exactly three variables are added" "3 variable(s) added"
+no_secret_in_output "the output shows no key"
+[[ "$(sed '/^DENTASOFT_CRYPTO_/d' "$ENV_FILE")" == "$BEFORE_LINES" ]] || fail "adding the keys changed another line"
+pass "every other line is as it was, in the same order"
+[[ "$(value DENTASOFT_CRYPTO_FIELD_KEYS)" =~ ^1:[0-9a-f]{64}$ && "$(value DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY)" == 1 &&
+    "$(value DENTASOFT_CRYPTO_BLIND_INDEX_KEY)" =~ ^[0-9a-f]{64}$ ]] || fail "the keys added are not well formed"
+[[ "$(value DENTASOFT_CRYPTO_FIELD_KEYS)" != "$(sed -n 's/^DENTASOFT_CRYPTO_FIELD_KEYS=//p' "$ENV_FILE.completo")" ]] ||
+    fail "the new key of the fields repeats the one of another file"
+pass "the keys added are new, well formed, and version 1 is the active one"
+[[ "$(stat -c %a "$ENV_FILE")" == 600 ]] || fail "the file lost mode 600"
+pass "the file keeps mode 600"
+
+step "generar-env.sh never replaces an encryption key"
+BEFORE=$(sha256sum "$ENV_FILE")
+run bash "$GENERAR"
+expect_output "with the keys in the file, nothing is added" "Nothing to add"
+[[ "$(sha256sum "$ENV_FILE")" == "$BEFORE" ]] || fail "a run with the keys in the file changed it"
+pass "a run with the keys in the file does not change it"
+# After a rotation, the file has two versions; without the active one, it is the newest.
+KEY_1=$(value DENTASOFT_CRYPTO_FIELD_KEYS)
+sed -i -e "s/^DENTASOFT_CRYPTO_FIELD_KEYS=.*$/DENTASOFT_CRYPTO_FIELD_KEYS=$KEY_1,2:$(printf 'ab%.0s' {1..32})/" \
+    -e '/^DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=/d' "$ENV_FILE"
+run bash "$GENERAR"
+expect_output "only the active version is added" "1 variable(s) added"
+[[ "$(value DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY)" == 2 ]] || fail "the active version is not the newest one"
+[[ "$(value DENTASOFT_CRYPTO_FIELD_KEYS)" == "$KEY_1,2:$(printf 'ab%.0s' {1..32})" ]] || fail "the keys were changed"
+pass "with two versions, the newest is the active one and both keys stay"
+for lost in DENTASOFT_CRYPTO_BLIND_INDEX_KEY DENTASOFT_CRYPTO_FIELD_KEYS; do
+    cp -p "$ENV_FILE.completo" "$ENV_FILE"
+    sed -i "/^$lost=/d" "$ENV_FILE"
+    BEFORE=$(sha256sum "$ENV_FILE")
+    run bash "$GENERAR"
+    expect_refused "a file that lost $lost" "restore that line from the password manager"
+    [[ "$(sha256sum "$ENV_FILE")" == "$BEFORE" ]] || fail "the refused run changed the file"
+done
+pass "a file that lost one of the two keys is refused and left as it was"
+cp -p "$ENV_FILE.completo" "$ENV_FILE"
+rm -f "$ENV_FILE.completo"
 
 step "Compose configuration"
 compose_config() {
@@ -456,6 +520,21 @@ cp -p "$ENV_FILE.copia" "$ENV_FILE"
 sed -i '/^DENTASOFT_RATE_LIMIT_KEY=/d' "$ENV_FILE"
 desplegar --dry-run
 expect_refused "a missing variable" "not set in .env.staging: DENTASOFT_RATE_LIMIT_KEY"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+# A malformed key of the encrypted fields would only fail when the application starts.
+sed -i 's/^DENTASOFT_CRYPTO_FIELD_KEYS=.*/DENTASOFT_CRYPTO_FIELD_KEYS=1:clave-que-no-se-muestra/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "a malformed key of the fields" "DENTASOFT_CRYPTO_FIELD_KEYS is not a list"
+[[ "$OUTPUT" != *clave-que-no-se-muestra* ]] || fail "the output shows the malformed key"
+pass "the malformed key is not shown"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+sed -i 's/^DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=.*/DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=7/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "an active version without its key" "DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY is not one of the versions"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+sed -i 's/^DENTASOFT_CRYPTO_BLIND_INDEX_KEY=.*/DENTASOFT_CRYPTO_BLIND_INDEX_KEY=abc/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "a malformed key of the blind index" "DENTASOFT_CRYPTO_BLIND_INDEX_KEY is not 64 hexadecimal digits"
 cp -p "$ENV_FILE.copia" "$ENV_FILE"
 # Compose quotes the value of a line it cannot read: its message must never reach the output.
 REDIS_SECRET=$(value DENTASOFT_REDIS_PASSWORD)

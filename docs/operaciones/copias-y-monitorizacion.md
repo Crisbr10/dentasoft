@@ -6,7 +6,7 @@ El entorno de pruebas del servidor de casa se copia cada noche, cifrado, a otro 
 | --- | --- | --- |
 | [`copias.sh copiar`](../../infra/staging/copias.sh) | Copia cifrada de las dos bases de datos y del volumen de Caddy; poda las antiguas | Cada noche, 03:15 (hora de Madrid) |
 | `copias.sh verificar` | Sumas de todas las copias y restauración de un volcado en un PostgreSQL desechable | Domingos, 04:30, después de una copia propia |
-| [`restaurar.sh`](../../infra/staging/restaurar.sh) | Simulacro completo con la clave privada, **desde tu PC** | A mano: la primera vez y una vez al mes |
+| [`restaurar.sh`](../../infra/staging/restaurar.sh) | Simulacro completo con la clave privada y las claves de los campos cifrados, **desde tu PC** | A mano: la primera vez y una vez al mes |
 | [`latido.sh`](../../infra/staging/latido.sh) | Señal a healthchecks.io: el servidor y Uptime Kuma siguen en pie | Cada minuto |
 | [Uptime Kuma](../../infra/compose.monitor.yml) | Vigila el frontend, la API y Keycloak y avisa por Telegram | Siempre |
 
@@ -32,9 +32,9 @@ bash infra/staging/copias.sh estado
 # 4. EN EL SERVIDOR, sin sudo. Uptime Kuma, solo en 127.0.0.1.
 cd infra && bash staging/monitor.sh arrancar
 
-# 5. EN TU PC. El simulacro: trae una copia y restáurala con la clave.
+# 5. EN TU PC. El simulacro: trae una copia y restáurala con la clave y las claves de los campos.
 scp -r homeserver:/mnt/raid1/dentasoft-copias/<copia> ./copia
-bash infra/staging/restaurar.sh --copia ./copia --clave ~/dentasoft-copias.key
+bash infra/staging/restaurar.sh --copia ./copia --clave ~/dentasoft-copias.key   --claves-cifrado ~/dentasoft-claves-campos.env
 ```
 
 Después quedan dos cosas a mano: los monitores de [Uptime Kuma](#uptime-kuma) y las comprobaciones de [healthchecks.io](#healthchecksio).
@@ -48,6 +48,21 @@ Las copias se cifran con [age](https://age-encryption.org) para una clave públi
 - **Si se pierde, las copias no se pueden leer.** No hay puerta trasera. Si se filtra, quien tenga además una copia la puede leer: genera otro par, repite el paso 2 con la pública nueva y borra las copias antiguas cuando ya no hagan falta.
 - El instalador rechaza una clave privada como `--destinatario` y no la muestra.
 
+## Las claves de los campos cifrados
+
+Desde M04-T01, algunos campos van cifrados dentro de la base: el documento de identidad del paciente, sus antecedentes médicos y sus alergias ([ADR 0026](../adr/0026-cifrado-de-campos-sensibles.md)). Sus claves son `DENTASOFT_CRYPTO_FIELD_KEYS` y `DENTASOFT_CRYPTO_BLIND_INDEX_KEY`, del `.env.staging`, y **no van en ninguna copia**, a propósito: quien tenga una copia y su clave privada sigue sin poder leer esos campos.
+
+- **Restaurar exige esas claves**, sacadas del gestor de contraseñas. Una copia restaurada sin ellas tiene los pacientes, pero no sus documentos, antecedentes ni alergias: **perderlas es perder esos datos**, de todas las copias.
+- **El simulacro lo comprueba**: después de restaurar `dentasoft`, toma de cada columna cifrada un valor de cada versión de clave que use (tras una rotación, también las antiguas) y comprueba que se descifra con esas claves y que el índice ciego del documento coincide. Si una consulta falla, el simulacro falla: nunca deja una columna sin comprobar en silencio. Distingue «estas no son las claves de la copia» de «la comprobación no ha podido ejecutarse», que no dice nada de las claves. No muestra ninguna clave ni ningún valor, cifrado o descifrado: solo qué columnas pasan.
+- Para el simulacro, copia del gestor de contraseñas **solo esas dos líneas** a un fichero tuyo, por ejemplo `~/dentasoft-claves-campos.env`, con permisos solo para ti, y bórralo al terminar, como el fichero de la clave privada:
+
+  ```bash
+  (umask 077 && cat >~/dentasoft-claves-campos.env)   # pega las dos líneas y pulsa Ctrl+D
+  ```
+
+  `restaurar.sh` solo lee esas dos líneas del fichero, así que también vale el `.env.staging` entero si lo tienes a mano.
+- Mientras el entorno no tenga pacientes, el simulacro lo dice («the copy has no encrypted value yet») y solo puede comprobar que las claves están bien formadas.
+
 ## Qué se copia
 
 | Se copia | Por qué |
@@ -59,7 +74,7 @@ Las copias se cifran con [age](https://age-encryption.org) para una clave públi
 
 | No se copia | Por qué |
 | --- | --- |
-| `.env.staging` | Está en el gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#secretos)). Hace falta para recuperar el entorno |
+| `.env.staging` | Está en el gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#secretos)). Hace falta para recuperar el entorno, y sus claves `DENTASOFT_CRYPTO_*` para leer los [campos cifrados](#las-claves-de-los-campos-cifrados) de cualquier copia |
 | SeaweedFS | No guarda ficheros hasta M05; su copia entra con esa tarea |
 | Redis | Caché y límites de peticiones: se reconstruye solo |
 | Uptime Kuma | Media docena de monitores que se vuelven a crear con esta guía |
@@ -92,7 +107,7 @@ Nunca se restaura sobre el entorno de pruebas para probar. Hay tres niveles:
 | Nivel | Qué prueba | Qué no prueba |
 | --- | --- | --- |
 | `copias.sh verificar` (semanal, automática) | Que las copias guardadas no han cambiado y que un volcado de hoy se restaura igual que el original | El descifrado: el servidor no tiene la clave |
-| `restaurar.sh` (simulacro, desde tu PC) | Todo: la clave abre la copia, las dos bases se restauran y coinciden con el manifiesto, y el volumen de Caddy trae su autoridad | Nada del entorno real |
+| `restaurar.sh` (simulacro, desde tu PC) | Todo: la clave abre la copia, las dos bases se restauran y coinciden con el manifiesto, los campos cifrados se descifran con las claves del gestor de contraseñas, y el volumen de Caddy trae su autoridad | Nada del entorno real |
 | [Recuperar el entorno](#recuperar-el-entorno-de-verdad) | — | Es el procedimiento real: solo se usa si hace falta |
 
 Las dos primeras usan el proyecto `dentasoft-restauracion` ([`compose.restauracion.yml`](../../infra/compose.restauracion.yml)): un PostgreSQL sin puertos, sin salida de red y con los datos en memoria, que se elimina al terminar. Los scripts solo arrancan, escriben y borran proyectos con ese nombre.
@@ -101,10 +116,10 @@ Las dos primeras usan el proyecto `dentasoft-restauracion` ([`compose.restauraci
 
 ```bash
 scp -r homeserver:/mnt/raid1/dentasoft-copias/<copia> ./copia
-bash infra/staging/restaurar.sh --copia ./copia --clave ~/dentasoft-copias.key
+bash infra/staging/restaurar.sh --copia ./copia --clave ~/dentasoft-copias.key   --claves-cifrado ~/dentasoft-claves-campos.env
 ```
 
-Termina con `Restore verified: copy <copia>, on <fecha>`. Con `--conservar` deja el PostgreSQL en marcha para mirar los datos, y `--retirar` lo elimina. Anota cada simulacro en la tabla de abajo, y abre después en el navegador la URL de la comprobación «simulacro» de healthchecks.io.
+Sin `--claves-cifrado` no empieza: las claves de los campos no están en la copia ([Las claves de los campos cifrados](#las-claves-de-los-campos-cifrados)). La comprobación de los campos corre en la imagen del JDK con que se construye el backend (la de `backend/Dockerfile`), sin red, y la primera vez la descarga. Termina con `Restore verified: copy <copia>, on <fecha>`. Con `--conservar` deja el PostgreSQL en marcha para mirar los datos, y `--retirar` lo elimina. Anota cada simulacro en la tabla de abajo, y abre después en el navegador la URL de la comprobación «simulacro» de healthchecks.io.
 
 | Fecha | Copia | Dónde | Resultado |
 | --- | --- | --- | --- |
@@ -114,7 +129,9 @@ Termina con `Restore verified: copy <copia>, on <fecha>`. Con `--conservar` deja
 
 Solo si se han perdido los datos. **No está ensayado sobre el entorno**, por diseño: el simulacro ensaya la misma restauración sobre el desechable. La clave sigue sin ir al servidor: se descifra en tu PC y el contenido viaja por SSH.
 
-**Antes, haz el simulacro con esa misma copia y esa clave** (`restaurar.sh --copia ./copia --clave …`). Si no termina en `Restore verified`, no sigas: lo que quede en el servidor vale más que una copia que no se abre.
+**Antes, haz el simulacro con esa misma copia, esa clave y las claves de los campos** (`restaurar.sh --copia ./copia --clave … --claves-cifrado …`). Si no termina en `Restore verified`, no sigas: lo que quede en el servidor vale más que una copia que no se abre.
+
+**El entorno recuperado necesita las mismas claves `DENTASOFT_CRYPTO_*`** que tenía cuando se hizo la copia. En un servidor nuevo, pon primero el `.env.staging` del gestor de contraseñas y no ejecutes `generar-env.sh` sin él: sin esas líneas generaría claves nuevas, y con ellas los campos cifrados de la copia no se pueden leer (la aplicación responde con un error al abrir esos pacientes).
 
 1. En el servidor, pausa el despliegue automático (`bash infra/staging/despliegue-automatico.sh pausar`) y para lo que usa las bases y el proxy: `docker compose -p dentasoft-staging stop app keycloak proxy frontend`. PostgreSQL sigue en marcha. En un servidor nuevo, antes se instala el entorno con el `.env.staging` del gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#camino-rápido)).
 2. Desde tu PC, por cada base (`dentasoft` y `keycloak`):
@@ -213,6 +230,7 @@ El registro está en `/var/lib/dentasoft-deploy/estado/copias.log`: una línea p
 
 - **No se restaura sobre el entorno de pruebas para probar.** Para eso está el desechable.
 - **La clave privada no se copia al servidor**, ni un momento.
+- **Las claves `DENTASOFT_CRYPTO_*` no se guardan junto a las copias**, ni en el disco de copias ni con la clave privada: solo en el gestor de contraseñas y en el `.env.staging` del servidor.
 - No se añaden las URL de healthchecks.io a `.env.staging`, a Git ni a un comando: solo a `avisos.env`.
 - No se publica Uptime Kuma en el proxy ni en otra interfaz.
 
@@ -224,3 +242,5 @@ bash infra/staging/probar-instalacion-copias.sh   # instalador y unidades, en un
 ```
 
 Las dos necesitan solo Docker y corren en el job `staging` de la CI.
+
+La comprobación de los campos cifrados (`infra/staging/copias/CheckEncryptedFields.java`) repite el formato de `FieldCipher` y `BlindIndex` para no necesitar más que un JDK. `RestoreDrillCheckTests`, en el backend, la ejecuta contra ellos para que no se separen, y `EncryptedColumnsTests` comprueba que la lista de columnas de `restaurar.sh` es la de la aplicación.

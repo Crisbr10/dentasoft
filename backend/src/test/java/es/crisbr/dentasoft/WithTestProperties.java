@@ -24,6 +24,9 @@ import org.springframework.test.context.TestPropertySource;
             "dentasoft.urls.api=" + WithTestEnvironment.API,
             "dentasoft.urls.auth=" + WithTestEnvironment.AUTH,
             "dentasoft.rate-limit.key=" + WithTestEnvironment.RATE_LIMIT_KEY,
+            "dentasoft.crypto.field-keys=" + WithTestEnvironment.CRYPTO_FIELD_KEYS,
+            "dentasoft.crypto.active-field-key=" + WithTestEnvironment.CRYPTO_ACTIVE_FIELD_KEY,
+            "dentasoft.crypto.blind-index-key=" + WithTestEnvironment.CRYPTO_BLIND_INDEX_KEY,
             // Tokens are checked against the local JWK set of TestJwks, never a real Keycloak.
             "dentasoft.auth.jwk-set-uri=${" + TestJwksConfiguration.PROPERTY + "}",
             // The Admin API calls go to the in-process FakeKeycloak, with its test-only client secret.

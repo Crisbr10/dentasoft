@@ -109,8 +109,21 @@ El jar empaquetado no activa ningún perfil por sí mismo: se elige con `SPRING_
 | `DENTASOFT_TRUSTED_PROXIES` | *(vacía)* | IPs o rangos CIDR de los proxies de confianza, separados por comas (`dentasoft.http.trusted-proxies`) |
 | `DENTASOFT_HTTP_MAX_REQUEST_BODY_SIZE` | `1MB` | Tamaño máximo del cuerpo de las peticiones que no son multipart (`dentasoft.http.max-request-body-size`) |
 | `DENTASOFT_LOG_FORMAT` | `ecs`; en `local`, texto | Formato de los logs: `ecs`, `logstash`, `gelf` o vacío para texto |
+| `DENTASOFT_CRYPTO_FIELD_KEYS` | — | Claves AES-256 de los campos cifrados de pacientes, `versión:clave` con 64 dígitos hexadecimales, separadas por comas tras una rotación (`1:…,2:…`). **Obligatoria en todos los perfiles, también `local`** (ADR 0026) |
+| `DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY` | — | Versión de la clave con la que se cifran los valores nuevos; debe estar en `DENTASOFT_CRYPTO_FIELD_KEYS`. **Obligatoria** |
+| `DENTASOFT_CRYPTO_BLIND_INDEX_KEY` | — | Clave HMAC (64 dígitos hexadecimales) del índice ciego para buscar por DNI/NIE. **Obligatoria** |
 
 `application.yml` no contiene secretos: cada valor que cambie por entorno se lee de una variable de entorno.
+
+### Campos cifrados
+
+Los datos de salud y el documento de identidad de los pacientes se guardan cifrados con AES-256-GCM (ADR 0026): `patient.national_id`, `medical_history.conditions`, `medications` y `notes`, y `allergy.substance` y `notes`. Cada columna cifrada tiene su conversor, una subclase de `tenancy.EncryptedStringConverter` que nombra su `tabla.columna`. El valor guardado es `v<versión>:<base64>`, y los datos autenticados (versión de la clave, clínica y `tabla.columna`) hacen que un valor copiado a otra columna o a otra clínica no se descifre. La base de datos rechaza un valor en claro en esas columnas (`CHECK`).
+
+- Una columna cifrada no se puede buscar ni ordenar en una consulta. Para buscar por un valor exacto se guarda a su lado un índice ciego (`shared.BlindIndex`), como `patient.national_id_hash`, que `patients.persistence.NationalIds` calcula con el documento normalizado.
+- Ninguna entidad con campos cifrados tiene `toString()`, y ningún error repite el valor guardado ni el descifrado. `PatientEncryptionTests` lo comprueba, y `EncryptedColumnsTests` falla si un conversor nombra otra columna que la suya o si dos atributos lo comparten.
+- Las claves no están en la base de datos ni en sus copias: sin ellas no se puede leer lo cifrado. Se guardan en el gestor de contraseñas (ver `docs/operaciones/copias-y-monitorizacion.md`).
+- Rotar la clave de los campos: añadir la versión nueva a `DENTASOFT_CRYPTO_FIELD_KEYS` y cambiar `DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY`. Lo ya cifrado se sigue leyendo con su versión. Nunca quites una versión con la que haya valores cifrados.
+- Una clave que falta o está mal formada impide arrancar, con un mensaje que nombra la variable y nunca su valor.
 
 ### OTP en las invitaciones
 

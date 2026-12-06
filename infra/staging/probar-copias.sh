@@ -116,6 +116,13 @@ copias() { PATH="$WORK/bin:$PATH" bash "$INFRA/staging/copias.sh" "$@"; }
 monitor() { bash "$INFRA/staging/monitor.sh" "$@"; }
 latido() { PATH="$WORK/bin:$PATH" bash "$INFRA/staging/latido.sh" "$@"; }
 restaurar() { bash "$INFRA/staging/restaurar.sh" "$@"; }
+# An invented encrypted value, with the test-only keys that encrypted it (RestoreDrillCheckTests keeps it valid).
+vector() { sed -n "s/^$1=//p" "$INFRA/staging/copias/campo-cifrado-de-prueba.txt"; }
+# write_field_keys <file> <field keys> <blind index key>: like the lines of the password manager.
+write_field_keys() {
+    (umask 077 && printf '%s\n' "DENTASOFT_OTHER=1" "DENTASOFT_CRYPTO_FIELD_KEYS=$2" \
+        "DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=1" "DENTASOFT_CRYPTO_BLIND_INDEX_KEY=$3" >"$1")
+}
 source_compose() {
     (cd "$INFRA" && POSTGRES_IMAGE=$POSTGRES_IMAGE RESTORE_PASSWORD=$(random) \
         docker compose --project-name "$SOURCE" --file compose.restauracion.yml "$@")
@@ -207,9 +214,20 @@ ALTER TABLE paciente_de_prueba FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON paciente_de_prueba
     USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 GRANT SELECT ON paciente_de_prueba TO dentasoft_app;
+-- Like the patient table of V016: an encrypted column and its blind index.
+CREATE TABLE patient (id int PRIMARY KEY, tenant_id uuid NOT NULL, national_id text, national_id_hash char(64));
+CREATE INDEX patient_tenant ON patient (tenant_id, id);
+ALTER TABLE patient ENABLE ROW LEVEL SECURITY;
+ALTER TABLE patient FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON patient
+    USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 RESET ROLE;
 INSERT INTO paciente_de_prueba VALUES (1, gen_random_uuid(), '$ROW_MARKER');
+INSERT INTO patient VALUES (1, '$(vector clinica)', '$(vector cifrado)', '$(vector indice)'),
+    (2, '$(vector clinica)', '$(vector cifrado_v2)', '$(vector indice_v2)');
 SQL
+# After a rotation: version 2 is active, version 1 still reads the older row.
+write_field_keys "$WORK/claves-cifrado.env" "$(vector clave_campos_rotadas)" "$(vector clave_indice)"
 source_psql -d keycloak <<'SQL'
 SET ROLE keycloak;
 CREATE TABLE realm (id varchar(36) PRIMARY KEY, name varchar(255));
@@ -357,12 +375,21 @@ SET=$(sets | head -n 1)
 
 # ---------------------------------------------------------------------------------------------------------------
 step "restaurar: the drill, with the private key"
-run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --conservar
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/claves-cifrado.env" --conservar
 expect_ok "the copy is decrypted, restored and equal to its manifest"
 [[ "$OUTPUT" == *"Restore verified: copy $SET"* ]] || fail "the drill does not say which copy it verified"
-[[ "$OUTPUT" == *"dentasoft.rls_forzado=1"*"dentasoft.flyway=2 migraciones, la ultima 002"*"keycloak.realm_dentasoft=1"* ]] ||
+[[ "$OUTPUT" == *"dentasoft.rls_forzado=2"*"dentasoft.flyway=2 migraciones, la ultima 002"*"keycloak.realm_dentasoft=1"* ]] ||
     fail "the drill does not show the facts of the restored databases"
+[[ "$OUTPUT" == *"ok   patient.national_id decrypts with these keys"*"ok   patient.national_id_hash matches the blind index key"* ]] ||
+    fail "the drill does not say that an encrypted field decrypts with the keys of the password manager"
 no_secret "restaurar"
+same "a value of each key version is checked" \
+    "$(grep -c -F "ok   patient.national_id decrypts with these keys" <<<"$OUTPUT")" 2
+for secret in "$(vector claro)" "$(vector cifrado)" "$(vector indice)" "$(vector claro_v2)" "$(vector cifrado_v2)" \
+    "$(vector indice_v2)" "$(vector clave_campos_rotadas | cut -d, -f1)" "$(vector clave_campos)" "$(vector clave_indice)"; do
+    [[ "$OUTPUT" != *"$secret"* ]] || { OUTPUT=""; fail "the drill shows a key, an encrypted value or a decrypted one"; }
+done
+pass "the drill shows no key of the fields, no encrypted value and no decrypted one"
 RESTORED_PG=$(docker ps -q --filter "label=com.docker.compose.project=$RESTORE" --filter label=com.docker.compose.service=postgres)
 restored_psql() { docker exec -i "$RESTORED_PG" psql -U postgres -X -q -At -v ON_ERROR_STOP=1 -d dentasoft "$@"; }
 same "the rows are there" "$(restored_psql -c "SELECT count(*) FROM paciente_de_prueba WHERE nombre = '$ROW_MARKER'")" 1
@@ -377,17 +404,51 @@ expect_ok "the disposable PostgreSQL is removed on request"
 same "nothing of it is left" "$(containers_of "$RESTORE" | wc -l)" 0
 
 step "restaurar: what it refuses"
-run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/otra-clave.txt"
+FIELD_KEYS_FILE=$WORK/claves-cifrado.env
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/otra-clave.txt" --claves-cifrado "$FIELD_KEYS_FILE"
 expect_refused "another key" "does not open the copy"
 same "and it starts nothing" "$(containers_of "$RESTORE" | wc -l)" 0
-run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/copias.env"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/copias.env" --claves-cifrado "$FIELD_KEYS_FILE"
 expect_refused "a file that is not a key" "not an age identity"
 cp -rp "$DESTINATION/$SET" "$WORK/alterada"
 printf 'x' | dd of="$WORK/alterada/dentasoft.dump.age" bs=1 seek=300 conv=notrunc status=none
-run restaurar --copia "$WORK/alterada" --clave "$WORK/clave.txt"
+run restaurar --copia "$WORK/alterada" --clave "$WORK/clave.txt" --claves-cifrado "$FIELD_KEYS_FILE"
 expect_refused "a copy that changed" "do not match SHA256SUMS"
-run env DENTASOFT_RESTORE_PROJECT="$SOURCE" bash "$INFRA/staging/restaurar.sh" --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt"
+run env DENTASOFT_RESTORE_PROJECT="$SOURCE" bash "$INFRA/staging/restaurar.sh" --copia "$DESTINATION/$SET" \
+    --clave "$WORK/clave.txt" --claves-cifrado "$FIELD_KEYS_FILE"
 expect_refused "restoring into the project that was copied" "refusing to restore"
+
+step "restaurar: the keys of the encrypted fields"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt"
+same "a drill without the keys of the fields is bad usage" "$CODE" 2
+[[ "$OUTPUT" == *"needs --claves-cifrado"*"only in the password manager"* ]] || fail "the drill does not say where the keys are"
+pass "and it says they are only in the password manager"
+same "and it starts nothing" "$(containers_of "$RESTORE" | wc -l)" 0
+write_field_keys "$WORK/otras-claves.env" "1:$(printf '%.0s02' {1..32})" "$(vector clave_indice)"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/otras-claves.env"
+expect_refused "keys of the fields that are not the ones of the copy" "do not match these keys"
+same "and the disposable PostgreSQL is removed" "$(containers_of "$RESTORE" | wc -l)" 0
+write_field_keys "$WORK/sin-rotar.env" "$(vector clave_campos)" "$(vector clave_indice)"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/sin-rotar.env"
+expect_refused "keys without the version of the newer rows" "do not match these keys"
+write_field_keys "$WORK/otro-indice.env" "$(vector clave_campos_rotadas)" "$(printf '%.0s0b' {1..32})"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/otro-indice.env"
+expect_refused "a blind index key that is not the one of the copy" "do not match these keys"
+[[ "$OUTPUT" == *"FAIL patient.national_id_hash does not match the blind index key"* ]] || fail "it does not say which key is wrong"
+pass "and it says it is the blind index key"
+grep -v '^DENTASOFT_CRYPTO_BLIND_INDEX_KEY=' "$FIELD_KEYS_FILE" >"$WORK/sin-indice.env"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/sin-indice.env"
+expect_refused "a file without the blind index key" "needs the lines DENTASOFT_CRYPTO_FIELD_KEYS"
+write_field_keys "$WORK/mal-formadas.env" "1:clave-que-no-se-muestra" "$(vector clave_indice)"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/mal-formadas.env"
+expect_refused "keys that are not hexadecimal" "DENTASOFT_CRYPTO_FIELD_KEYS is not a list"
+[[ "$OUTPUT" != *clave-que-no-se-muestra* ]] || fail "a malformed key is shown"
+pass "a malformed key is not shown"
+same "a refused key starts nothing" "$(containers_of "$RESTORE" | wc -l)" 0
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --claves-cifrado "$WORK/no-existe.env"
+expect_refused "a key file that does not exist" "cannot be read"
+run restaurar --copia "$DESTINATION/$SET" --clave "$WORK/clave.txt" --extraer manifiesto.txt.age --claves-cifrado "$FIELD_KEYS_FILE"
+same "--claves-cifrado with --extraer is bad usage" "$CODE" 2
 run env DENTASOFT_RESTORE_PROJECT=dentasoft-staging bash "$INFRA/staging/restaurar.sh" --retirar
 expect_refused "removing the test environment" "refusing to restore"
 same "the environment is still running, with its rows" "$(source_psql -d dentasoft -c "SELECT count(*) FROM paciente_de_prueba")" "$FACTS_BEFORE"
