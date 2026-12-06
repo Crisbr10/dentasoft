@@ -5,6 +5,8 @@ import static es.crisbr.dentasoft.tenancy.web.ClinicConfigurationControllerTests
 import static org.assertj.core.api.Assertions.assertThat;
 
 import es.crisbr.dentasoft.tenancy.internal.ClinicConfigurationTestBase;
+import es.crisbr.dentasoft.tenancy.persistence.ClinicSettings;
+import es.crisbr.dentasoft.tenancy.persistence.ClinicSettingsRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -13,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * A platform that raises the minimum retention period above the legal 5 years (M04-T05, ADR 0029): the clinic cannot
@@ -26,6 +29,12 @@ class ClinicRetentionMinimumTests extends ClinicConfigurationTestBase {
 
     @Autowired
     private MockMvcTester mvc;
+
+    @Autowired
+    private ClinicSettingsRepository settingsRepository;
+
+    @Autowired
+    private TransactionTemplate transaction;
 
     @Test
     void readsTheRaisedMinimum() {
@@ -64,6 +73,27 @@ class ClinicRetentionMinimumTests extends ClinicConfigurationTestBase {
                 .hasStatusOk()
                 .bodyJson()
                 .extractingPath("$.retentionYears")
+                .isEqualTo(6);
+    }
+
+    /**
+     * A clinic that set 5 years before the platform raised its minimum to 6 still saves its other settings: sending its
+     * stored period back unchanged is accepted (the minimum applies anyway), and only a new value below it is refused.
+     */
+    @Test
+    void aStoredPeriodBelowARaisedMinimumDoesNotBlockTheOtherSettings() {
+        asClinicA(() -> transaction.execute(status -> {
+            ClinicSettings stored = settingsRepository.findAll().getFirst();
+            stored.setRetentionYears(5);
+            return settingsRepository.save(stored);
+        }));
+        long version = asClinicA(() -> transaction.execute(
+                status -> settingsRepository.findAll().getFirst().getVersion()));
+
+        assertThat(asClinicA(() -> send(mvc.put().uri(SETTINGS), settings(5, version))))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.effectiveRetentionYears")
                 .isEqualTo(6);
     }
 }

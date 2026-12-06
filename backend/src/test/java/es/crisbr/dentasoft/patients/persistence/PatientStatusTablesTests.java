@@ -135,6 +135,26 @@ class PatientStatusTablesTests {
         assertThat(storedStatus()).isEqualTo(new Status(false, 0));
     }
 
+    /** Lowering the version first would let a new change of status reuse the row of an older one (V022). */
+    @Test
+    void aChangeOfStatusNeverReusesTheRowOfAnOlderVersion() throws SQLException {
+        changeStatus(true, "DEACTIVATED", "TRANSFERRED", 1);
+        changeStatus(false, "REACTIVATED", "PATIENT_RETURNED", 1);
+
+        assertRefusedByTrigger(() -> executeAsApplication(
+                patient,
+                "UPDATE patient SET version = 0 WHERE id = ?",
+                "UPDATE patient SET deleted_at = now(), version = 1 WHERE id = ?"));
+
+        assertThat(storedStatus()).isEqualTo(new Status(false, 2));
+    }
+
+    @Test
+    void theVersionNeverGoesBack() {
+        assertRefusedByTrigger(
+                () -> executeAsApplication("UPDATE patient SET version = version - 1 WHERE id = ?", patient));
+    }
+
     @Test
     void anUpdateThatKeepsTheStatusNeedsNoRow() {
         assertThatNoException()
@@ -207,12 +227,19 @@ class PatientStatusTablesTests {
     }
 
     private static void executeAsApplication(String sql, UUID id) throws SQLException {
+        executeAsApplication(id, sql);
+    }
+
+    /** Runs each statement with {@code id} as its parameter, in one transaction, as the application. */
+    private static void executeAsApplication(UUID id, String... statements) throws SQLException {
         try (Connection connection = connectAsApplication()) {
             connection.setAutoCommit(false);
             setClinic(connection);
-            try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                statement.setObject(1, id);
-                statement.executeUpdate();
+            for (String sql : statements) {
+                try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                    statement.setObject(1, id);
+                    statement.executeUpdate();
+                }
             }
             connection.commit();
         }

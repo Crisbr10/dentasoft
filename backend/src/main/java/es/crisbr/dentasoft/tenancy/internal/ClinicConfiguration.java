@@ -61,16 +61,20 @@ public class ClinicConfiguration {
     }
 
     /**
-     * @throws RetentionBelowMinimumException if {@code changes.retentionYears()} is below the platform's minimum
+     * @throws RetentionBelowMinimumException if {@code changes.retentionYears()} is a new period below the platform's
+     *     minimum. The stored period sent back unchanged is accepted even if the platform raised its minimum above it
+     *     afterwards: the minimum applies anyway, and the clinic can still save its other settings.
      * @throws VersionConflictException if the settings changed since the client read {@code changes.version()}
      */
     @Transactional
     public SettingsDetails updateSettings(SettingsChanges changes) {
+        ClinicSettings current = activeSettings();
         Integer retentionYears = changes.retentionYears();
-        if (retentionYears != null && retentionYears < retention.minimumYears()) {
+        if (retentionYears != null
+                && retentionYears < retention.minimumYears()
+                && !retentionYears.equals(current.getRetentionYears())) {
             throw new RetentionBelowMinimumException(retention.minimumYears());
         }
-        ClinicSettings current = activeSettings();
         Versions.require(current, changes.version());
         current.setDefaultAppointmentMinutes(changes.defaultAppointmentMinutes());
         current.setContactEmail(changes.contactEmail());

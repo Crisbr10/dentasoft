@@ -22,6 +22,7 @@ M04-T05 decide qué pasa cuando un paciente deja de serlo y cómo se le entregan
   - Un cambio de `deleted_at` sin su fila para la versión que deja.
   - Un cambio de `deleted_at` que no sube la versión.
   - Un paciente que se crea ya dado de baja.
+  - Una actualización que baja la versión del paciente (V022), para que ningún cambio de estado reutilice la fila de una versión anterior.
 - **Los motivos son listas cerradas**, distintas para cada acción, porque un texto libre podría contener datos de salud:
   - `PatientDeactivationReason`: `DUPLICATE`, `ENTERED_IN_ERROR`, `TRANSFERRED`, `DECEASED`, `PATIENT_REQUEST`, `NO_LONGER_ATTENDING`.
   - `PatientReactivationReason`: `DEACTIVATED_IN_ERROR`, `PATIENT_RETURNED`.

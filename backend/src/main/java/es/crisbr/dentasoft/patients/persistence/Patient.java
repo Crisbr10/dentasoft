@@ -18,8 +18,8 @@ import org.jspecify.annotations.Nullable;
  * A patient of the active clinic ({@code patient}, V016), named after FHIR {@code Patient}.
  *
  * <p>The national identity document is encrypted (ADR 0026) and searched through its blind index, which
- * {@link #setNationalId} always stores with it. Never deleted: a patient who leaves is soft-deleted
- * ({@link #markDeleted}, M04-T05).
+ * {@link #setNationalId} always stores with it. Never deleted: a patient who leaves is deactivated
+ * ({@link #deactivate}, M04-T05).
  *
  * <p>No {@code toString()}: it would put personal data in logs and error messages.
  */
