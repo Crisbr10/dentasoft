@@ -46,7 +46,15 @@ class ClinicRetentionMinimumTests extends ClinicConfigurationTestBase {
     void rejectsAPeriodBelowTheRaisedMinimumAndAcceptsTheMinimum() {
         assertThat(asClinicA(() -> send(mvc.put().uri(SETTINGS), settings(5, 0))))
                 .hasStatus(HttpStatus.BAD_REQUEST)
-                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson()
+                .satisfies(body -> {
+                    assertThat(body).extractingPath("$.title").isEqualTo("Plazo de conservación no válido");
+                    assertThat(body)
+                            .extractingPath("$.detail")
+                            .isEqualTo("El plazo de conservación no puede ser inferior al mínimo de la plataforma:"
+                                    + " 6 años.");
+                });
         assertThat(asClinicA(() -> mvc.get().uri(SETTINGS).exchange()))
                 .bodyJson()
                 .extractingPath("$.version")

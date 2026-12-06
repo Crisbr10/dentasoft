@@ -34,6 +34,7 @@ M04-T05 decide qué pasa cuando un paciente deja de serlo y cómo se le entregan
 - **Solo `ADMIN_CLINICA`**, y solo si lo pide. La búsqueda tiene el filtro `status` (`ACTIVE` por defecto, `DEACTIVATED` o `ALL`). Cualquier valor distinto de `ACTIVE` exige `ADMIN_CLINICA`.
 - **Para los demás roles no existen.** Todos los endpoints de un paciente de baja (ficha, contactos, datos clínicos y consentimientos) responden 404.
 - **El administrador ve la ficha administrativa**, con la fecha y el motivo de la baja. Los datos clínicos siguen fuera de su alcance.
+- **Una excepción deliberada.** Un alta con el documento de un paciente de baja responde 409 («existe una ficha dada de baja»), sin ningún dato del paciente. Esto revela a quien puede crear pacientes que esa persona tuvo una ficha en la clínica. Se acepta porque ese usuario es personal de la misma clínica y ya tiene el documento delante, y porque así no se duplica la historia clínica: el administrador reactiva la ficha existente.
 
 ### Plazo de conservación
 
