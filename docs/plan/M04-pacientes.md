@@ -47,13 +47,13 @@
 
 ### M04-T03 · Antecedentes y alergias
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M04-T01
 - **Descripción**: API para antecedentes médicos y alergias con historial de cambios.
 - **Nota (M04-T03)**: cada cambio guarda una copia cifrada de la versión que deja, en tablas de solo inserción que la base de datos exige; «sin alergias conocidas» es una confirmación explícita, distinta de «no consta»; las alergias se retiran con un motivo de una lista cerrada y su sustancia no cambia. Solo `ODONTOLOGO` e `HIGIENISTA`. Otros módulos leen la alerta con `patients.AllergyAlerts`. Ver el [ADR 0027](../adr/0027-historial-clinico-con-copias-de-solo-insercion.md).
 - **Criterios de aceptación**:
-  - [ ] Las alergias graves se exponen como alerta para el resto de módulos (odontograma, planes)
-  - [ ] Cada lectura y cambio queda en `audit_log`
+  - [x] Las alergias graves se exponen como alerta para el resto de módulos (odontograma, planes)
+  - [x] Cada lectura y cambio queda en `audit_log`
 
 ### M04-T04 · Consentimientos RGPD
 
