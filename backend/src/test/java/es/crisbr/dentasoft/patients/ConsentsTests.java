@@ -6,6 +6,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
+import es.crisbr.dentasoft.TestPostgresConfiguration;
 import es.crisbr.dentasoft.WithJwtUser;
 import es.crisbr.dentasoft.audit.AuditLogDatabase;
 import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
@@ -24,12 +25,20 @@ import es.crisbr.dentasoft.patients.persistence.PatientContactRepository;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.tenancy.TenantContext;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -286,6 +295,16 @@ class ConsentsTests {
     }
 
     @Test
+    void aRevocationsRepresentativeIsAGuardianOfThePatientToo() {
+        UUID minor = patient(CLINIC_A, 0, LocalDate.now(MADRID).minusYears(5));
+        UUID relative = contact(minor, PatientContactKind.FAMILY);
+
+        assertRefused(
+                () -> revoke(minor, ContactPurpose.MARKETING, ContactChannel.EMAIL, relative), HttpStatus.BAD_REQUEST);
+        assertThat(inClinic(CLINIC_A, () -> consents.getHistory(minor))).isEmpty();
+    }
+
+    @Test
     void aMinorsRevocationNeedsNoRepresentative() {
         UUID minor = patient(CLINIC_A, 0, LocalDate.now(MADRID).minusYears(5));
 
@@ -407,6 +426,48 @@ class ConsentsTests {
         assertThat(inClinic(CLINIC_B, consents::listTexts)).isEmpty();
     }
 
+    /**
+     * Two administrators publish the same text at once: the second one computes the same number, waits for the first
+     * one's row and, when it commits, gets a 409 instead of a database error.
+     */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void aTextPublishedAtTheSameTimeIsAConflict() throws Exception {
+        try (Connection first = TestPostgresConfiguration.connectAsApplication();
+                ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            first.setAutoCommit(false);
+            try (PreparedStatement tenant = first.prepareStatement("SELECT set_config('app.tenant_id', ?, true)")) {
+                tenant.setString(1, CLINIC_A.toString());
+                tenant.execute();
+            }
+            try (PreparedStatement insert = first.prepareStatement("""
+                    INSERT INTO consent_text (id, tenant_id, purpose, language, text_version, body, created_at,
+                                              updated_at)
+                    VALUES (?, ?, 'APPOINTMENT_REMINDERS', 'es', 2, 'Texto inventado a la vez', now(), now())
+                    """)) {
+                insert.setObject(1, UUID.randomUUID());
+                insert.setObject(2, CLINIC_A);
+                insert.executeUpdate();
+            }
+            Future<?> commitWhenTheSecondWaits = executor.submit(() -> {
+                awaitWaitingForLocks();
+                first.commit();
+                return null;
+            });
+
+            assertRefused(
+                    () -> inClinic(
+                            CLINIC_A,
+                            () -> consents.publishText(ContactPurpose.APPOINTMENT_REMINDERS, "es", "Texto inventado")),
+                    HttpStatus.CONFLICT);
+            commitWhenTheSecondWaits.get(15, TimeUnit.SECONDS);
+        }
+        assertThat(inClinic(CLINIC_A, consents::listTexts))
+                .filteredOn(text -> text.purpose() == ContactPurpose.APPOINTMENT_REMINDERS)
+                .extracting(ConsentTextDetails::version)
+                .containsExactly(2, 1);
+    }
+
     private ContactPermission check(UUID patient, ContactPurpose purpose, ContactChannel channel) {
         return TenantContext.callAs(CLINIC_A, () -> contactConsents.check(patient, purpose, channel));
     }
@@ -465,6 +526,26 @@ class ConsentsTests {
     /** A call to the service, outside any transaction, as the controllers make it: audited reads need it. */
     private static <T> T inClinic(UUID clinic, Supplier<T> work) {
         return TenantContext.callAs(clinic, work::get);
+    }
+
+    /** Waits, polling {@code pg_locks}, until a transaction waits for a row another one holds. */
+    private static void awaitWaitingForLocks() throws Exception {
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(15));
+        while (true) {
+            try (Connection connection = TestPostgresConfiguration.connectAsOwner();
+                    PreparedStatement statement = connection.prepareStatement(
+                            "SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype = 'transactionid'");
+                    ResultSet waiting = statement.executeQuery()) {
+                waiting.next();
+                if (waiting.getLong(1) > 0) {
+                    return;
+                }
+            }
+            if (Instant.now().isAfter(deadline)) {
+                throw new AssertionError("The second publication never waited for the first one");
+            }
+            Thread.sleep(20);
+        }
     }
 
     private <T> T asClinic(UUID clinic, Supplier<T> work) {

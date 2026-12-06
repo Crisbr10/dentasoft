@@ -20,6 +20,7 @@ import es.crisbr.dentasoft.patients.persistence.PatientContactRepository;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;
 import es.crisbr.dentasoft.tenancy.ClinicDirectory;
 import es.crisbr.dentasoft.tenancy.TenantContext;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -218,9 +219,24 @@ public class Consents implements ContactConsents {
         int next = texts.findLastVersion(purpose, language) + 1;
         try {
             return ConsentTextDetails.of(texts.saveAndFlush(new ConsentText(purpose, language, next, body)));
-        } catch (DataIntegrityViolationException samePublishedAtOnce) {
-            throw new ConsentTextVersionConflictException();
+        } catch (DataIntegrityViolationException refused) {
+            // Only the unique version number clashes with a publication made at the same time; anything else the
+            // database refuses is not a race, and retrying would not help.
+            if (isUniqueViolation(refused)) {
+                throw new ConsentTextVersionConflictException();
+            }
+            throw refused;
         }
+    }
+
+    /** Whether PostgreSQL refused the statement for a duplicate key (SQLSTATE 23505). */
+    private static boolean isUniqueViolation(Throwable refused) {
+        for (Throwable cause = refused; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean isUnderAgeOfConsent(LocalDate birthDate) {
