@@ -14,7 +14,9 @@ import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -156,11 +158,33 @@ class ConsentTablesTests {
     }
 
     @Test
-    void theDatabaseNumbersEachRecordInOrder() throws SQLException {
-        insertGrant(ContactPurpose.APPOINTMENT_REMINDERS, remindersText, null);
-        insertGrant(ContactPurpose.APPOINTMENT_REMINDERS, remindersText, null);
+    void theDatabaseNumbersEachRecordInTheOrderItIsInserted() throws SQLException {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        insertGrant(first, ContactPurpose.APPOINTMENT_REMINDERS, remindersText, null);
+        insertGrant(second, ContactPurpose.APPOINTMENT_REMINDERS, remindersText, null);
 
-        assertThat(storedOrder()).hasSize(3).doesNotContainNull().isSorted().doesNotHaveDuplicates();
+        assertThat(sequenceNumberOf(first)).isGreaterThan(sequenceNumberOf(record));
+        assertThat(sequenceNumberOf(second)).isGreaterThan(sequenceNumberOf(first));
+    }
+
+    /** A column added later must be granted to the application too, or recording a consent fails at run time. */
+    @Test
+    void theApplicationInsertsEveryColumnButTheOrder() throws SQLException {
+        List<String> notInsertable = new ArrayList<>();
+        try (Connection connection = connectAsApplication();
+                PreparedStatement columns = connection.prepareStatement("""
+                        SELECT attname FROM pg_attribute
+                        WHERE attrelid = 'consent_record'::regclass AND attnum > 0 AND NOT attisdropped
+                          AND NOT has_column_privilege('dentasoft_app', attrelid, attnum, 'INSERT')
+                        """);
+                ResultSet rows = columns.executeQuery()) {
+            while (rows.next()) {
+                notInsertable.add(rows.getString(1));
+            }
+        }
+
+        assertThat(notInsertable).containsExactly("sequence_number");
     }
 
     @Test
@@ -202,6 +226,13 @@ class ConsentTablesTests {
                 "UPDATE patient_contact SET kind = 'FAMILY', version = version + 1 WHERE id = ?", guardian));
     }
 
+    private long sequenceNumberOf(UUID consentRecord) {
+        return TenantContext.<Long, RuntimeException>callAs(
+                CLINIC,
+                () -> transaction.execute(
+                        status -> records.findById(consentRecord).orElseThrow().getSequenceNumber()));
+    }
+
     /** The sequence numbers of the patient's records, as the repository orders them. */
     private List<@Nullable Long> storedOrder() {
         return TenantContext.<List<@Nullable Long>, RuntimeException>callAs(
@@ -221,6 +252,11 @@ class ConsentTablesTests {
 
     private int insertGrant(ContactPurpose purpose, @Nullable UUID text, @Nullable UUID representative)
             throws SQLException {
+        return insertGrant(UUID.randomUUID(), purpose, text, representative);
+    }
+
+    private int insertGrant(UUID id, ContactPurpose purpose, @Nullable UUID text, @Nullable UUID representative)
+            throws SQLException {
         try (Connection connection = connectAsApplication()) {
             connection.setAutoCommit(false);
             setClinic(connection);
@@ -230,7 +266,7 @@ class ConsentTablesTests {
                                                 created_at, updated_at)
                     VALUES (?, ?, ?, ?, 'EMAIL', 'GRANTED', 'IN_PERSON', ?, ?, ?, now(), now())
                     """)) {
-                insert.setObject(1, UUID.randomUUID());
+                insert.setObject(1, id);
                 insert.setObject(2, CLINIC);
                 insert.setObject(3, patient);
                 insert.setString(4, purpose.name());
