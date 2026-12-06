@@ -5,11 +5,6 @@ import es.crisbr.dentasoft.audit.AuditedEntityId;
 import es.crisbr.dentasoft.audit.AuditedListRead;
 import es.crisbr.dentasoft.audit.AuditedRead;
 import es.crisbr.dentasoft.patients.AdministrativeSex;
-import es.crisbr.dentasoft.patients.AllergySeverity;
-import es.crisbr.dentasoft.patients.persistence.Allergy;
-import es.crisbr.dentasoft.patients.persistence.AllergyRepository;
-import es.crisbr.dentasoft.patients.persistence.MedicalHistory;
-import es.crisbr.dentasoft.patients.persistence.MedicalHistoryRepository;
 import es.crisbr.dentasoft.patients.persistence.NationalIds;
 import es.crisbr.dentasoft.patients.persistence.Patient;
 import es.crisbr.dentasoft.patients.persistence.PatientRecordNumbers;
@@ -41,8 +36,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <ul>
  *   <li>{@link PatientDetails} and {@link PatientSummary}, the administrative data, for every member of the clinic;
- *   <li>{@link PatientClinicalDetails}, the medical history and the allergies, only for {@code ODONTOLOGO} and {@code
- *       HIGIENISTA}.
+ *   <li>the medical history and the allergies, only for {@code ODONTOLOGO} and {@code HIGIENISTA}, in {@link
+ *       ClinicalRecords}.
  * </ul>
  *
  * <p>A patient's record number comes from the clinic's counter ({@link PatientRecordNumbers}) in the admission's
@@ -61,27 +56,15 @@ public class Patients {
     /** Who admits patients and changes their administrative data. */
     private static final String EDITOR = "hasAnyRole('ADMIN_CLINICA', 'ODONTOLOGO', 'HIGIENISTA', 'RECEPCION')";
 
-    /** Who reads a patient's clinical data. */
-    private static final String CLINICAL = "hasAnyRole('ODONTOLOGO', 'HIGIENISTA')";
-
     /** The most words a search by name takes. */
     static final int MAX_NAME_WORDS = 6;
 
     private final PatientRepository patients;
-    private final MedicalHistoryRepository histories;
-    private final AllergyRepository allergies;
     private final PatientRecordNumbers recordNumbers;
     private final NationalIds nationalIds;
 
-    Patients(
-            PatientRepository patients,
-            MedicalHistoryRepository histories,
-            AllergyRepository allergies,
-            PatientRecordNumbers recordNumbers,
-            NationalIds nationalIds) {
+    Patients(PatientRepository patients, PatientRecordNumbers recordNumbers, NationalIds nationalIds) {
         this.patients = patients;
-        this.histories = histories;
-        this.allergies = allergies;
         this.recordNumbers = recordNumbers;
         this.nationalIds = nationalIds;
     }
@@ -128,23 +111,6 @@ public class Patients {
     @Transactional(readOnly = true)
     public PatientDetails get(@AuditedEntityId UUID id) {
         return PatientDetails.of(find(id));
-    }
-
-    /** @throws PatientNotFoundException if the active clinic has no patient with {@code id} */
-    @AuditedRead(AuditEntityType.PATIENT_CLINICAL)
-    @PreAuthorize(CLINICAL)
-    @Transactional(readOnly = true)
-    public PatientClinicalDetails getClinical(@AuditedEntityId UUID id) {
-        Patient patient = find(id);
-        MedicalHistoryDetails history = histories
-                .findByPatientIdAndDeletedAtIsNull(patient.getId())
-                .map(MedicalHistoryDetails::of)
-                .orElse(null);
-        List<AllergyDetails> allergyList =
-                allergies.findAllByPatientIdAndDeletedAtIsNullOrderById(patient.getId()).stream()
-                        .map(AllergyDetails::of)
-                        .toList();
-        return new PatientClinicalDetails(patient.getId(), history, allergyList);
     }
 
     /**
@@ -399,65 +365,6 @@ public class Patients {
         @Override
         public String toString() {
             return "PatientDuplicate[id=" + id + ", reasons=" + reasons + "]";
-        }
-    }
-
-    /** The clinical data of a patient: their medical history, if any, and their allergies. */
-    public record PatientClinicalDetails(
-            UUID patientId, @Nullable MedicalHistoryDetails medicalHistory, List<AllergyDetails> allergies) {
-
-        /** Never prints clinical data. */
-        @Override
-        public String toString() {
-            return "PatientClinicalDetails[patientId=" + patientId + "]";
-        }
-    }
-
-    /** A patient's medical history, decrypted. */
-    public record MedicalHistoryDetails(
-            UUID id,
-            @Nullable String conditions,
-            @Nullable String medications,
-            @Nullable String notes,
-            long version) {
-
-        static MedicalHistoryDetails of(MedicalHistory history) {
-            return new MedicalHistoryDetails(
-                    history.getId(),
-                    history.getConditions(),
-                    history.getMedications(),
-                    history.getNotes(),
-                    history.getVersion());
-        }
-
-        /** Never prints clinical data. */
-        @Override
-        public String toString() {
-            return "MedicalHistoryDetails[id=" + id + "]";
-        }
-    }
-
-    /** One allergy of a patient, decrypted. */
-    public record AllergyDetails(
-            UUID id,
-            String substance,
-            AllergySeverity severity,
-            @Nullable String notes,
-            long version) {
-
-        static AllergyDetails of(Allergy allergy) {
-            return new AllergyDetails(
-                    allergy.getId(),
-                    allergy.getSubstance(),
-                    allergy.getSeverity(),
-                    allergy.getNotes(),
-                    allergy.getVersion());
-        }
-
-        /** Never prints clinical data. */
-        @Override
-        public String toString() {
-            return "AllergyDetails[id=" + id + ", severity=" + severity + "]";
         }
     }
 
