@@ -46,4 +46,34 @@ final class EncryptedColumns {
             super(cipher, "allergy.notes");
         }
     }
+
+    static final class MedicalHistoryVersionConditions extends EncryptedStringConverter {
+        MedicalHistoryVersionConditions(FieldCipher cipher) {
+            super(cipher, "medical_history_version.conditions");
+        }
+    }
+
+    static final class MedicalHistoryVersionMedications extends EncryptedStringConverter {
+        MedicalHistoryVersionMedications(FieldCipher cipher) {
+            super(cipher, "medical_history_version.medications");
+        }
+    }
+
+    static final class MedicalHistoryVersionNotes extends EncryptedStringConverter {
+        MedicalHistoryVersionNotes(FieldCipher cipher) {
+            super(cipher, "medical_history_version.notes");
+        }
+    }
+
+    static final class AllergyVersionSubstance extends EncryptedStringConverter {
+        AllergyVersionSubstance(FieldCipher cipher) {
+            super(cipher, "allergy_version.substance");
+        }
+    }
+
+    static final class AllergyVersionNotes extends EncryptedStringConverter {
+        AllergyVersionNotes(FieldCipher cipher) {
+            super(cipher, "allergy_version.notes");
+        }
+    }
 }

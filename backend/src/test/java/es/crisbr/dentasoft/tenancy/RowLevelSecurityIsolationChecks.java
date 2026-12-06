@@ -5,6 +5,7 @@ import static es.crisbr.dentasoft.tenancy.IsolationFixture.CLINIC_B;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import java.sql.SQLException;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -94,9 +95,18 @@ final class RowLevelSecurityIsolationChecks {
                         .params(UUID.randomUUID(), CLINIC_B, fixture.ownRow())
                         .update()));
 
-        assertThat(rejectedByRowLevelSecurity(moved))
-                .as("Row Level Security must reject moving clinic A's row in %s to clinic B; got %s", table, moved)
-                .isTrue();
+        if (appMayUpdateTenantId()) {
+            assertThat(rejectedByRowLevelSecurity(moved))
+                    .as("Row Level Security must reject moving clinic A's row in %s to clinic B; got %s", table, moved)
+                    .isTrue();
+        } else {
+            // An insert-only table (V019): the missing grant stops any UPDATE before Row Level Security is reached.
+            assertThat(rejectedForLackOfPrivilege(moved))
+                    .as(
+                            "dentasoft_app has no UPDATE on %s.tenant_id, so moving a row must be refused; got %s",
+                            table, moved)
+                    .isTrue();
+        }
         assertThat(rejectedByRowLevelSecurity(inserted))
                 .as("Row Level Security must reject inserting a row for clinic B into %s; got %s", table, inserted)
                 .isTrue();
@@ -110,6 +120,19 @@ final class RowLevelSecurityIsolationChecks {
 
     private long count(String sql, UUID parameter) {
         return jdbc.sql(sql.formatted(table)).param(parameter).query(Long.class).single();
+    }
+
+    private boolean appMayUpdateTenantId() {
+        return jdbc.sql("SELECT has_column_privilege('dentasoft_app', ?, 'tenant_id', 'UPDATE')")
+                // Some checks run on a copy of a table in another schema, already qualified.
+                .param(table.contains(".") ? table : "public." + table)
+                .query(Boolean.class)
+                .single();
+    }
+
+    private static boolean rejectedForLackOfPrivilege(Throwable thrown) {
+        return Stream.iterate(thrown, Objects::nonNull, Throwable::getCause)
+                .anyMatch(cause -> cause instanceof SQLException sql && "42501".equals(sql.getSQLState()));
     }
 
     private static boolean rejectedByRowLevelSecurity(Throwable thrown) {

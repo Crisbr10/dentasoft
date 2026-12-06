@@ -17,6 +17,9 @@ class AllergyIsolationTests extends TenantIsolationTest<Allergy> {
     private PatientRepository patients;
 
     @Autowired
+    private ClinicalHistoryRecorder recorder;
+
+    @Autowired
     private NationalIds nationalIds;
 
     @Override
@@ -36,6 +39,12 @@ class AllergyIsolationTests extends TenantIsolationTest<Allergy> {
         return new Allergy(patient, "Sustancia inventada " + (n + 1), AllergySeverity.SEVERE);
     }
 
+    /** With its copy, which the database requires at commit (V019). */
+    @Override
+    protected Allergy save(Allergy allergy) {
+        return recorder.record(allergy, ClinicalChange.CREATED, null);
+    }
+
     @Override
     protected void modify(Allergy allergy) {
         allergy.setNotes("Nota inventada cambiada");
@@ -43,6 +52,6 @@ class AllergyIsolationTests extends TenantIsolationTest<Allergy> {
 
     @Override
     protected List<String> tablesToClean() {
-        return List.of(table(), "patient");
+        return List.of("allergy_version", table(), "patient");
     }
 }

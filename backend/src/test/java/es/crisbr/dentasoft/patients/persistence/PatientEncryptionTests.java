@@ -68,6 +68,9 @@ class PatientEncryptionTests {
     private NationalIds nationalIds;
 
     @Autowired
+    private ClinicalHistoryRecorder recorder;
+
+    @Autowired
     private TransactionTemplate transaction;
 
     @Autowired
@@ -82,7 +85,13 @@ class PatientEncryptionTests {
 
     @AfterEach
     void deleteClinics() throws SQLException {
-        TenancyTestDatabase.deleteClinicsAnd(List.of("allergy", "medical_history", "patient_contact", "patient"));
+        TenancyTestDatabase.deleteClinicsAnd(List.of(
+                "allergy_version",
+                "medical_history_version",
+                "allergy",
+                "medical_history",
+                "patient_contact",
+                "patient"));
     }
 
     @Test
@@ -118,6 +127,42 @@ class PatientEncryptionTests {
                             allergy.getNotes());
                 }))
                 .isEqualTo(VALUES);
+    }
+
+    /** The copies of the history of changes (V019) are encrypted too, each column with its own context. */
+    @Test
+    void copiesAreStoredEncryptedWithTheirOwnColumns() throws SQLException {
+        Stored stored = store(CLINIC_A, 0);
+        String copyOfHistory = "medical_history_id = ?";
+        String copyOfAllergy = "allergy_id = ?";
+
+        List<String> columns = List.of(
+                raw(
+                        CLINIC_A,
+                        "SELECT conditions FROM medical_history_version WHERE " + copyOfHistory,
+                        stored.history()),
+                raw(
+                        CLINIC_A,
+                        "SELECT medications FROM medical_history_version WHERE " + copyOfHistory,
+                        stored.history()),
+                raw(CLINIC_A, "SELECT notes FROM medical_history_version WHERE " + copyOfHistory, stored.history()),
+                raw(CLINIC_A, "SELECT substance FROM allergy_version WHERE " + copyOfAllergy, stored.allergy()),
+                raw(CLINIC_A, "SELECT notes FROM allergy_version WHERE " + copyOfAllergy, stored.allergy()));
+        assertThat(columns)
+                .allSatisfy(column -> assertThat(column).matches(STORED))
+                .doesNotHaveDuplicates();
+        assertThat(columns)
+                .doesNotContain(raw(CLINIC_A, "SELECT substance FROM allergy WHERE id = ?", stored.allergy()));
+
+        // A copy's ciphertext is not the record's: put back in the record, it is not decrypted.
+        update(
+                CLINIC_A,
+                "UPDATE allergy SET substance = (SELECT substance FROM allergy_version WHERE allergy_id = ?) WHERE id = ?",
+                stored.allergy(),
+                stored.allergy());
+        Throwable failure = catchThrowable(() -> asClinic(CLINIC_A, () -> allergies.findById(stored.allergy())));
+        assertThat(causes(failure)).hasAtLeastOneElementOfType(FieldDecryptionException.class);
+        assertMessagesLeaveOutEveryValue(failure);
     }
 
     @Test
@@ -269,8 +314,8 @@ class PatientEncryptionTests {
             allergy.setNotes(ALLERGY_NOTES);
             return new Stored(
                     patient.getId(),
-                    histories.save(history).getId(),
-                    allergies.save(allergy).getId());
+                    recorder.record(history, ClinicalChange.CREATED).getId(),
+                    recorder.record(allergy, ClinicalChange.CREATED, null).getId());
         });
     }
 

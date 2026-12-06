@@ -16,6 +16,9 @@ class MedicalHistoryIsolationTests extends TenantIsolationTest<MedicalHistory> {
     private PatientRepository patients;
 
     @Autowired
+    private ClinicalHistoryRecorder recorder;
+
+    @Autowired
     private NationalIds nationalIds;
 
     @Override
@@ -35,6 +38,12 @@ class MedicalHistoryIsolationTests extends TenantIsolationTest<MedicalHistory> {
         return history(patient, n);
     }
 
+    /** With its copy, which the database requires at commit (V019). */
+    @Override
+    protected MedicalHistory save(MedicalHistory history) {
+        return recorder.record(history, ClinicalChange.CREATED);
+    }
+
     @Override
     protected void modify(MedicalHistory history) {
         history.setNotes("Observación inventada cambiada");
@@ -42,7 +51,7 @@ class MedicalHistoryIsolationTests extends TenantIsolationTest<MedicalHistory> {
 
     @Override
     protected List<String> tablesToClean() {
-        return List.of(table(), "patient");
+        return List.of("medical_history_version", table(), "patient");
     }
 
     private static MedicalHistory history(UUID patient, int n) {
