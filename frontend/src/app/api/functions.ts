@@ -103,6 +103,18 @@ export type { Resend$Params as Resend$Params } from './fn/first-admin-invitation
 export { resend as resend } from './fn/first-admin-invitation-controller/resend';
 export type { Cancel$Params as Cancel$Params } from './fn/first-admin-invitation-controller/cancel';
 export { cancel as cancel } from './fn/first-admin-invitation-controller/cancel';
+export type { RevokeConsent$Params as RevokeConsent$Params } from './fn/patient-consents-controller/revoke-consent';
+export { revokeConsent as revokeConsent } from './fn/patient-consents-controller/revoke-consent';
+export type { GrantConsent$Params as GrantConsent$Params } from './fn/patient-consents-controller/grant-consent';
+export { grantConsent as grantConsent } from './fn/patient-consents-controller/grant-consent';
+export type { GetPatientConsents$Params as GetPatientConsents$Params } from './fn/patient-consents-controller/get-patient-consents';
+export { getPatientConsents as getPatientConsents } from './fn/patient-consents-controller/get-patient-consents';
+export type { GetPatientConsentHistory$Params as GetPatientConsentHistory$Params } from './fn/patient-consents-controller/get-patient-consent-history';
+export { getPatientConsentHistory as getPatientConsentHistory } from './fn/patient-consents-controller/get-patient-consent-history';
+export type { ListConsentTexts$Params as ListConsentTexts$Params } from './fn/consent-texts-controller/list-consent-texts';
+export { listConsentTexts as listConsentTexts } from './fn/consent-texts-controller/list-consent-texts';
+export type { PublishConsentText$Params as PublishConsentText$Params } from './fn/consent-texts-controller/publish-consent-text';
+export { publishConsentText as publishConsentText } from './fn/consent-texts-controller/publish-consent-text';
 export type { PlatformSections$Params as PlatformSections$Params } from './fn/configuration-sections-controller/platform-sections';
 export { platformSections as platformSections } from './fn/configuration-sections-controller/platform-sections';
 export type { ClinicSections$Params as ClinicSections$Params } from './fn/configuration-sections-controller/clinic-sections';

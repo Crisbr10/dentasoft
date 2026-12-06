@@ -546,6 +546,9 @@
       "PATIENT_CLINICAL": "Datos clínicos del paciente",
       "PATIENT_CLINICAL_HISTORY": "Historial clínico del paciente",
       "ALLERGY_ALERT": "Alerta de alergias",
+      "CONSENT_TEXT": "Texto legal de consentimiento",
+      "CONSENT_RECORD": "Consentimiento",
+      "PATIENT_CONSENTS": "Consentimientos del paciente",
       "AUDIT_LOG": "Registro de auditoría",
       "AUDIT_LOG_EXPORT": "Exportación del registro de auditoría"
     },
