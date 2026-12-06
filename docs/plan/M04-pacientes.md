@@ -50,6 +50,7 @@
 - **Estado**: pendiente
 - **Depende de**: M04-T01
 - **Descripción**: API para antecedentes médicos y alergias con historial de cambios.
+- **Nota (M04-T03)**: cada cambio guarda una copia cifrada de la versión que deja, en tablas de solo inserción que la base de datos exige; «sin alergias conocidas» es una confirmación explícita, distinta de «no consta»; las alergias se retiran con un motivo de una lista cerrada y su sustancia no cambia. Solo `ODONTOLOGO` e `HIGIENISTA`. Otros módulos leen la alerta con `patients.AllergyAlerts`. Ver el [ADR 0027](../adr/0027-historial-clinico-con-copias-de-solo-insercion.md).
 - **Criterios de aceptación**:
   - [ ] Las alergias graves se exponen como alerta para el resto de módulos (odontograma, planes)
   - [ ] Cada lectura y cambio queda en `audit_log`
@@ -68,6 +69,7 @@
 - **Estado**: pendiente
 - **Depende de**: M04-T02
 - **Descripción**: baja lógica del paciente (nunca borrado físico), regla de conservación documentada (mínimo 5 años desde la última asistencia según la Ley 41/2002, ajustable por comunidad) y exportación de los datos del paciente en JSON.
+- **Nota (de M04-T03)**: si la baja del paciente marca también sus antecedentes o alergias, cada cambio pasa por `ClinicalHistoryRecorder`: la base de datos rechaza un `UPDATE` de `medical_history` o `allergy` sin su copia (V019, ADR 0027). La exportación incluye el historial de cambios (`GET …/clinical/history`).
 - **Criterios de aceptación**:
   - [ ] Un paciente dado de baja no aparece en búsquedas normales pero sí para el administrador
   - [ ] La exportación incluye todos los módulos que ya existan
@@ -77,6 +79,7 @@
 - **Estado**: pendiente
 - **Depende de**: M04-T02, M02-T07
 - **Descripción**: listado con búsqueda y filtros, alta y edición, y ficha con pestañas (datos, antecedentes y alergias, consentimientos; y huecos preparados para documentos, citas, odontograma y planes).
+- **Nota (de M04-T03)**: la pestaña de alergias muestra el estado (`UNKNOWN` se ve como aviso «no consta», distinto de «sin alergias conocidas»), la acción de confirmar «sin alergias conocidas», la retirada con su motivo (corregir una sustancia es retirarla como registrada por error y crear otra) y el historial de cambios. Las alergias graves y las de gravedad desconocida se destacan.
 - **Criterios de aceptación**:
   - [ ] Alerta visible de alergias graves en la cabecera de la ficha
   - [ ] Formularios accesibles (teclado, etiquetas) y textos con Transloco

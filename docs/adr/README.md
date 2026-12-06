@@ -30,6 +30,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0024](0024-tests-de-extremo-a-extremo-con-playwright.md) | Tests de extremo a extremo con Playwright, en contenedor y sobre el compose de pruebas | Aceptada |
 | [0025](0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md) | Copias cifradas con `age` y monitorización en dos capas (Uptime Kuma y healthchecks.io) del entorno de pruebas | Aceptada |
 | [0026](0026-cifrado-de-campos-sensibles.md) | Cifrado de campos sensibles con AES-GCM, ligado a la clínica y a la columna, e índice ciego para buscar | Aceptada |
+| [0027](0027-historial-clinico-con-copias-de-solo-insercion.md) | Historial clínico con copias de solo inserción, exigidas por la base de datos | Aceptada |
 
 ## Plantilla
 

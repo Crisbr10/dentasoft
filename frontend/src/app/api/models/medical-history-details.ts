@@ -5,6 +5,8 @@ export interface MedicalHistoryDetails {
   conditions?: string;
   id?: string;
   medications?: string;
+  noKnownAllergiesConfirmedAt?: string;
+  noKnownAllergiesConfirmedBy?: string;
   notes?: string;
   version?: number;
 }

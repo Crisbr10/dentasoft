@@ -5,6 +5,7 @@ import { AllergyDetails } from '../models/allergy-details';
 import { MedicalHistoryDetails } from '../models/medical-history-details';
 export interface PatientClinicalDetails {
   allergies?: Array<AllergyDetails>;
+  allergyStatus?: 'UNKNOWN' | 'NO_KNOWN_ALLERGIES' | 'ALLERGIES';
   medicalHistory?: MedicalHistoryDetails;
   patientId?: string;
 }
