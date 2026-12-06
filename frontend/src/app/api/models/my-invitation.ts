@@ -5,5 +5,5 @@ export interface MyInvitation {
   clinicId?: string;
   id?: string;
   name?: string;
-  role?: 'ADMIN_CLINICA' | 'ODONTOLOGO' | 'HIGIENISTA' | 'RECEPCION' | 'FACTURACION';
+  roles?: Array<'ADMIN_CLINICA' | 'ODONTOLOGO' | 'HIGIENISTA' | 'RECEPCION' | 'FACTURACION'>;
 }

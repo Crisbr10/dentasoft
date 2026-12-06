@@ -30,6 +30,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -79,8 +80,11 @@ class PatientsApiTests {
     private static final UUID BILLING = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000f4a5");
     private static final UUID RECEPTIONIST_B = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000f4b1");
     private static final UUID DENTIST_B = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000f4b2");
+    /** The dentist who owns clinic A: ADMIN_CLINICA and ODONTOLOGO (M02-T13). */
+    private static final UUID OWNER_DENTIST = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000f4a6");
+
     private static final List<UUID> USERS =
-            List.of(ADMIN, RECEPTIONIST, DENTIST, HYGIENIST, BILLING, RECEPTIONIST_B, DENTIST_B);
+            List.of(ADMIN, RECEPTIONIST, DENTIST, HYGIENIST, BILLING, RECEPTIONIST_B, DENTIST_B, OWNER_DENTIST);
 
     private static final String PATH = "/api/v1/clinic/patients";
 
@@ -120,6 +124,8 @@ class PatientsApiTests {
         IdentityTestDatabase.insertMembership(CLINIC_A, DENTIST, ClinicRole.ODONTOLOGO, true);
         IdentityTestDatabase.insertMembership(CLINIC_A, HYGIENIST, ClinicRole.HIGIENISTA, true);
         IdentityTestDatabase.insertMembership(CLINIC_A, BILLING, ClinicRole.FACTURACION, true);
+        IdentityTestDatabase.insertMembership(
+                CLINIC_A, OWNER_DENTIST, Set.of(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO), true);
         IdentityTestDatabase.insertMembership(CLINIC_B, RECEPTIONIST_B, ClinicRole.RECEPCION, true);
         IdentityTestDatabase.insertMembership(CLINIC_B, DENTIST_B, ClinicRole.ODONTOLOGO, true);
     }
@@ -589,7 +595,29 @@ class PatientsApiTests {
         assertThat(body(clinical)).doesNotContain(CONDITIONS, SUBSTANCE);
     }
 
-    /** Only the clinical roles read clinical data: not even the clinic's administrator (until M02-T13). */
+    /**
+     * The clinic's administrator who is also its dentist reads clinical data through {@code ODONTOLOGO} (M02-T13),
+     * only in their own clinic.
+     */
+    @Test
+    void anAdministratorWhoIsAlsoADentistReadsTheClinicalData() {
+        String id = idOf(create(RECEPTIONIST, CLINIC_A, patient("Ana", "Prueba", null)));
+        storeClinicalData(CLINIC_A, id);
+        String idInB = idOf(create(RECEPTIONIST_B, CLINIC_B, patient("Luis", "Prueba", null)));
+
+        MvcTestResult clinical = get(OWNER_DENTIST, CLINIC_A, PATH + "/" + id + "/clinical");
+
+        assertThat(clinical).hasStatus(HttpStatus.OK);
+        assertThat(clinical)
+                .bodyJson()
+                .extractingPath("$.allergies[0].substance")
+                .isEqualTo(SUBSTANCE);
+        assertForbidden(get(OWNER_DENTIST, CLINIC_B, PATH + "/" + idInB + "/clinical"));
+        assertThat(get(OWNER_DENTIST, CLINIC_A, PATH + "/" + idInB + "/clinical"))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    /** Only the clinical roles read clinical data: an administrator who is only an administrator does not. */
     @Test
     void administratorsAndBillingDoNotReadClinicalData() {
         String id = idOf(create(RECEPTIONIST, CLINIC_A, patient("Ana", "Prueba", null)));

@@ -38,7 +38,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  * Sets the active clinic of every request to the clinic API ({@link ApiSecurity#CLINIC_API}) from its {@link
  * ApiSecurity#CLINIC_HEADER} header, after checking in the database that the user may act as it ({@link
  * ActiveClinicAccess}). The rest of the request runs inside {@link TenantContext#callAs} with that clinic, and with the
- * role of the membership added to the token's authorities as {@code ROLE_<role>}; both end with the request.
+ * roles of the membership added to the token's authorities, one {@code ROLE_<role>} per role; both end with the request.
  *
  * <ul>
  *   <li>No header, more than one, or a value that is not a UUID: 400.
@@ -104,15 +104,15 @@ final class ActiveClinicFilter extends OncePerRequestFilter {
             refuse(request, response, new InvalidClinicHeaderException(), HttpServletResponse.SC_BAD_REQUEST);
             return;
         }
-        Optional<ClinicRole> role = access.getObject().roleIn(clinic.get());
-        if (role.isEmpty()) {
+        Optional<Set<ClinicRole>> roles = access.getObject().rolesIn(clinic.get());
+        if (roles.isEmpty()) {
             UUID user = CurrentUser.id().orElseThrow();
             log.warn("Active clinic refused: user {} asked for clinic {}", user, clinic.get());
             refuse(request, response, new AccessDeniedException("Clinic refused"), HttpServletResponse.SC_FORBIDDEN);
             return;
         }
         SecurityContext context = securityContexts.createEmptyContext();
-        context.setAuthentication(withClinicRole(token, role.get()));
+        context.setAuthentication(withClinicRoles(token, roles.get()));
         securityContexts.setContext(context);
         try {
             inClinic(clinic.get(), request, response, chain);
@@ -131,15 +131,21 @@ final class ActiveClinicFilter extends OncePerRequestFilter {
         return Optional.of(UUID.fromString(values.getFirst()));
     }
 
-    /** The same token and user, with the clinic role added to the token's own authorities. */
-    static JwtAuthenticationToken withClinicRole(JwtAuthenticationToken token, ClinicRole role) {
+    /**
+     * The same token and user, with one authority per clinic role added to the token's own authorities: an {@code
+     * ADMIN_CLINICA} who is also {@code ODONTOLOGO} passes both {@code hasRole('ADMIN_CLINICA')} and {@code
+     * hasRole('ODONTOLOGO')}.
+     */
+    static JwtAuthenticationToken withClinicRoles(JwtAuthenticationToken token, Set<ClinicRole> roles) {
         List<GrantedAuthority> authorities = new ArrayList<>();
         for (GrantedAuthority authority : token.getAuthorities()) {
             if (!CLINIC_AUTHORITIES.contains(authority.getAuthority())) {
                 authorities.add(authority);
             }
         }
-        authorities.add(new SimpleGrantedAuthority(authority(role)));
+        for (ClinicRole role : roles) {
+            authorities.add(new SimpleGrantedAuthority(authority(role)));
+        }
         JwtAuthenticationToken withRole = new JwtAuthenticationToken(token.getToken(), authorities, token.getName());
         withRole.setDetails(token.getDetails());
         return withRole;

@@ -62,6 +62,7 @@ const CLINICAL_ROLES: readonly ClinicRole[] = ['ODONTOLOGO', 'HIGIENISTA'];
 interface UserOption {
   readonly userId: string;
   readonly name: string | null;
+  /** The member's clinical role shown next to the name: the first one they have. */
   readonly role: ClinicRole | null;
 }
 
@@ -71,9 +72,17 @@ export interface SavedPractitioner {
   readonly created: boolean;
 }
 
-/** Active, as ODONTOLOGO or HIGIENISTA; a pending invitation counts, as in the backend. */
+/** The first of the member's roles that is clinical, or null. */
+function clinicalRole(user: ClinicUserDetails | undefined): ClinicRole | null {
+  return (user?.roles ?? []).find((role) => CLINICAL_ROLES.includes(role)) ?? null;
+}
+
+/**
+ * Active, with ODONTOLOGO or HIGIENISTA among their roles; a pending invitation counts, as in the
+ * backend.
+ */
 function eligible(user: ClinicUserDetails): boolean {
-  return user.active === true && user.role !== undefined && CLINICAL_ROLES.includes(user.role);
+  return user.active === true && clinicalRole(user) !== null;
 }
 
 /**
@@ -82,7 +91,7 @@ function eligible(user: ClinicUserDetails): boolean {
  * defines them. The fields are checked as the backend checks them; the backend checks them again,
  * and its conflicts (repeated licence, user already linked, area that does not suit the user's
  * role, version) come as its ProblemDetail. The linked user, optional, is a clinic member with the
- * role ODONTOLOGO or HIGIENISTA, pending invitations included, and cannot change once set. Only for
+ * role ODONTOLOGO or HIGIENISTA among theirs, pending invitations included, and cannot change once set. Only for
  * ADMIN_CLINICA: the list of users it reads is theirs alone.
  */
 @Component({
@@ -369,8 +378,8 @@ export class PractitionerForm implements OnInit {
   protected readonly userOptions = computed<readonly UserOption[]>(() => {
     const users = this.users();
     const options: UserOption[] = users.flatMap((user) =>
-      eligible(user) && user.userId && user.role
-        ? [{ userId: user.userId, name: displayName(user), role: user.role }]
+      eligible(user) && user.userId
+        ? [{ userId: user.userId, name: displayName(user), role: clinicalRole(user) }]
         : [],
     );
     const linked = this.practitioner()?.userId;
@@ -379,7 +388,7 @@ export class PractitionerForm implements OnInit {
       options.push({
         userId: linked,
         name: user ? displayName(user) : null,
-        role: user?.role ?? null,
+        role: clinicalRole(user),
       });
     }
     return options;

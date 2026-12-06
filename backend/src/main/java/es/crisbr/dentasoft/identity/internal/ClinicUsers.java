@@ -12,6 +12,7 @@ import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -26,7 +27,7 @@ import org.springframework.stereotype.Service;
  * The users of the active clinic, which {@code ADMIN_CLINICA} manages (M02-T05, ADR 0016): inviting people, sending
  * an invitation again, changing roles and deactivating memberships.
  *
- * <p>The database decides who belongs to the clinic and with which role (ADR 0015); Keycloak holds each person's name,
+ * <p>The database decides who belongs to the clinic and with which roles (ADR 0015); Keycloak holds each person's name,
  * email and credentials, and a mirror of the memberships in its organizations. No call to Keycloak runs inside a
  * transaction: each operation calls it before or after the transactions of {@link ClinicMemberships}, in an order
  * where a failure at any step leaves nothing that a repeated request does not complete or reuse.
@@ -55,13 +56,18 @@ public class ClinicUsers {
         this.quotas = quotas;
     }
 
-    /** What an administrator types to invite someone. */
-    public record Invitation(String email, String firstName, String lastName, ClinicRole role) {
+    /** What an administrator types to invite someone: one or more roles, all of which they have once they accept. */
+    public record Invitation(String email, String firstName, String lastName, Set<ClinicRole> roles) {
+
+        /** @throws IllegalArgumentException if {@code roles} is empty */
+        public Invitation {
+            roles = ClinicRole.setOf(roles);
+        }
 
         /** Never prints the email or the name, should an invitation end up in a log. */
         @Override
         public String toString() {
-            return "Invitation[role=" + role + "]";
+            return "Invitation[roles=" + roles + "]";
         }
     }
 
@@ -92,7 +98,7 @@ public class ClinicUsers {
     }
 
     /**
-     * Invites someone to the active clinic with a role. The answer is the same whether Keycloak already knew the
+     * Invites someone to the active clinic with one or more roles. The answer is the same whether Keycloak already knew the
      * person (they work in another clinic) or not, so it reveals nothing about other clinics.
      *
      * <ol>
@@ -125,7 +131,7 @@ public class ClinicUsers {
             log.info("Invitation to clinic {} not sent: the email belongs to a user outside the clinic users", clinic);
             return;
         }
-        ClinicMembership membership = memberships.addOrReactivate(invitee.get().id(), invitation.role());
+        ClinicMembership membership = memberships.addOrReactivate(invitee.get().id(), invitation.roles());
         if (invitee.get().pendingSetup()) {
             sendActionsEmail(membership);
         }
@@ -164,9 +170,9 @@ public class ClinicUsers {
         }
     }
 
-    /** @see ClinicMemberships#changeRole */
-    public ClinicUserDetails changeRole(UUID membershipId, ClinicRole role, long version) {
-        ClinicMembership membership = memberships.changeRole(membershipId, role, version);
+    /** @see ClinicMemberships#changeRoles */
+    public ClinicUserDetails changeRoles(UUID membershipId, Set<ClinicRole> roles, long version) {
+        ClinicMembership membership = memberships.changeRoles(membershipId, roles, version);
         return ClinicUserDetails.of(membership, profileOrNull(membership));
     }
 

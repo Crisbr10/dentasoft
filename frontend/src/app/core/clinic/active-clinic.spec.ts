@@ -4,6 +4,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { ApiConfiguration } from '../../api/api-configuration';
 import { MeResponse } from '../../api/models/me-response';
+import { MyClinic } from '../../api/models/my-clinic';
+import { MyInvitation } from '../../api/models/my-invitation';
 import { ACTIVE_CLINIC_KEY, ActiveClinic } from './active-clinic';
 
 const API = 'https://api.dentasoft.test';
@@ -12,21 +14,21 @@ const ME = `${API}/api/v1/me`;
 const CLINIC_A = {
   clinicId: 'a',
   name: 'Clínica Norte',
-  role: 'ODONTOLOGO',
+  roles: ['ODONTOLOGO'],
   suspended: false,
-} as const;
+} satisfies MyClinic;
 const CLINIC_B = {
   clinicId: 'b',
   name: 'Clínica Sur',
-  role: 'RECEPCION',
+  roles: ['RECEPCION'],
   suspended: false,
-} as const;
+} satisfies MyClinic;
 const SUSPENDED = {
   clinicId: 's',
   name: 'Clínica Cerrada',
-  role: 'ADMIN_CLINICA',
+  roles: ['ADMIN_CLINICA'],
   suspended: true,
-} as const;
+} satisfies MyClinic;
 
 describe('ActiveClinic', () => {
   let http: HttpTestingController;
@@ -60,7 +62,7 @@ describe('ActiveClinic', () => {
     await load(clinic, { clinics: [CLINIC_A, SUSPENDED], invitations: [] });
 
     expect(clinic.id()).toBe('a');
-    expect(clinic.role()).toBe('ODONTOLOGO');
+    expect(clinic.roles()).toEqual(['ODONTOLOGO']);
     expect(sessionStorage.getItem(ACTIVE_CLINIC_KEY)).toBe('a');
   });
 
@@ -69,7 +71,7 @@ describe('ActiveClinic', () => {
     await load(clinic, { clinics: [CLINIC_A, CLINIC_B], invitations: [] });
 
     expect(clinic.id()).toBeNull();
-    expect(clinic.role()).toBeNull();
+    expect(clinic.roles()).toEqual([]);
   });
 
   it('changes to another of the user’s clinics', async () => {
@@ -78,7 +80,7 @@ describe('ActiveClinic', () => {
 
     expect(clinic.select('b')).toBe(true);
     expect(clinic.id()).toBe('b');
-    expect(clinic.role()).toBe('RECEPCION');
+    expect(clinic.roles()).toEqual(['RECEPCION']);
     expect(sessionStorage.getItem(ACTIVE_CLINIC_KEY)).toBe('b');
   });
 
@@ -147,8 +149,8 @@ describe('ActiveClinic', () => {
       id: 'inv-1',
       clinicId: 'b',
       name: 'Clínica Sur',
-      role: 'RECEPCION',
-    } as const;
+      roles: ['RECEPCION'],
+    } satisfies MyInvitation;
     await load(clinic, { clinics: [CLINIC_A], invitations: [invitation] });
 
     const accepting = clinic.accept('inv-1');

@@ -3,8 +3,13 @@ package es.crisbr.dentasoft.identity.internal;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.InterfaceLanguage;
 import es.crisbr.dentasoft.shared.CurrentUser;
+import java.sql.Array;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,10 +33,10 @@ public class UserAccounts {
     }
 
     /** One of the user's active memberships. */
-    public record ActiveMembership(UUID clinicId, ClinicRole role) {}
+    public record ActiveMembership(UUID clinicId, Set<ClinicRole> roles) {}
 
     /** One of the user's invitations they have not accepted yet. */
-    public record PendingInvitation(UUID membershipId, UUID clinicId, ClinicRole role) {}
+    public record PendingInvitation(UUID membershipId, UUID clinicId, Set<ClinicRole> roles) {}
 
     /**
      * Creates the account of the signed-in user on their first access, with nothing but the Keycloak user ID. Two first
@@ -56,12 +61,11 @@ public class UserAccounts {
     @Transactional(readOnly = true)
     public List<ActiveMembership> activeMembershipsOfCurrentUser() {
         UUID user = CurrentUser.id().orElseThrow(() -> new IllegalStateException("No signed-in user"));
-        return jdbc.sql("SELECT m.tenant_id, m.role FROM clinic_membership m"
+        return jdbc.sql("SELECT m.tenant_id, m.roles FROM clinic_membership m"
                         + " JOIN user_account u ON u.id = m.user_id"
                         + " WHERE m.user_id = :user AND m.active AND m.accepted_at IS NOT NULL AND u.status = 'ACTIVE'")
                 .param("user", user)
-                .query((row, rowNumber) -> new ActiveMembership(
-                        row.getObject("tenant_id", UUID.class), ClinicRole.valueOf(row.getString("role"))))
+                .query((row, rowNumber) -> new ActiveMembership(row.getObject("tenant_id", UUID.class), roles(row)))
                 .list();
     }
 
@@ -72,31 +76,30 @@ public class UserAccounts {
     @Transactional(readOnly = true)
     public List<PendingInvitation> pendingInvitationsOfCurrentUser() {
         UUID user = CurrentUser.id().orElseThrow(() -> new IllegalStateException("No signed-in user"));
-        return jdbc.sql("SELECT m.id, m.tenant_id, m.role FROM clinic_membership m"
+        return jdbc.sql("SELECT m.id, m.tenant_id, m.roles FROM clinic_membership m"
                         + " JOIN user_account u ON u.id = m.user_id"
                         + " WHERE m.user_id = :user AND m.active AND m.accepted_at IS NULL AND u.status = 'ACTIVE'")
                 .param("user", user)
                 .query((row, rowNumber) -> new PendingInvitation(
-                        row.getObject("id", UUID.class),
-                        row.getObject("tenant_id", UUID.class),
-                        ClinicRole.valueOf(row.getString("role"))))
+                        row.getObject("id", UUID.class), row.getObject("tenant_id", UUID.class), roles(row)))
                 .list();
     }
 
     /**
-     * The signed-in user's role in {@code clinicId}, if they have an active membership there that they have accepted
-     * and their account is active. Row Level Security only shows the user's own memberships, so another user's never counts.
+     * The signed-in user's roles in {@code clinicId}, if they have an active membership there that they have accepted
+     * and their account is active. Row Level Security only shows the user's own memberships, so another user's never
+     * counts. Read on every request, so a change of roles counts from the user's next request.
      */
     @Transactional(readOnly = true)
-    public Optional<ClinicRole> activeRoleIn(UUID clinicId) {
+    public Optional<Set<ClinicRole>> activeRolesIn(UUID clinicId) {
         UUID user = CurrentUser.id().orElseThrow(() -> new IllegalStateException("No signed-in user"));
-        return jdbc.sql("SELECT m.role FROM clinic_membership m"
+        return jdbc.sql("SELECT m.roles FROM clinic_membership m"
                         + " JOIN user_account u ON u.id = m.user_id"
                         + " WHERE m.user_id = :user AND m.tenant_id = :clinic AND m.active AND m.accepted_at IS NOT NULL"
                         + " AND u.status = 'ACTIVE'")
                 .param("user", user)
                 .param("clinic", clinicId)
-                .query((row, rowNumber) -> ClinicRole.valueOf(row.getString("role")))
+                .query((row, rowNumber) -> roles(row))
                 .optional();
     }
 
@@ -122,5 +125,17 @@ public class UserAccounts {
                 .param("language", language == null ? null : language.name())
                 .param("user", user)
                 .update();
+    }
+
+    /** {@code roles} of the row: never empty (V018). */
+    private static Set<ClinicRole> roles(ResultSet row) throws SQLException {
+        Array array = row.getArray("roles");
+        try {
+            String[] names = (String[]) array.getArray();
+            return ClinicRole.setOf(
+                    Arrays.stream(names).map(ClinicRole::valueOf).toList());
+        } finally {
+            array.free();
+        }
     }
 }

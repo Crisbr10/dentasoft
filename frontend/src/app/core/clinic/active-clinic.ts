@@ -7,8 +7,11 @@ import { MeResponse } from '../../api/models/me-response';
 import { MyClinic } from '../../api/models/my-clinic';
 import { MyInvitation } from '../../api/models/my-invitation';
 
-/** A role inside a clinic. PLATFORM_ADMIN is not one: it is a realm role of the token. */
-export type ClinicRole = NonNullable<MyClinic['role']>;
+/**
+ * A role inside a clinic. A member has one or more in each clinic (M02-T13). PLATFORM_ADMIN is
+ * not one: it is a realm role of the token.
+ */
+export type ClinicRole = NonNullable<MyClinic['roles']>[number];
 
 export const CLINIC_ROLES: readonly ClinicRole[] = [
   'ADMIN_CLINICA',
@@ -17,6 +20,11 @@ export const CLINIC_ROLES: readonly ClinicRole[] = [
   'RECEPCION',
   'FACTURACION',
 ];
+
+/** Whether `held` and `wanted` share at least one role. */
+export function hasAnyRole(held: readonly ClinicRole[], wanted: readonly ClinicRole[]): boolean {
+  return held.some((role) => wanted.includes(role));
+}
 
 /** Survives a page reload in the same tab; logging out clears it with the rest of sessionStorage. */
 export const ACTIVE_CLINIC_KEY = 'dentasoft.activeClinicId';
@@ -44,7 +52,11 @@ export class ActiveClinic {
     () => this.selectable().find((clinic) => clinic.clinicId === this.selectedId()) ?? null,
   );
   readonly id = computed(() => this.current()?.clinicId ?? null);
-  readonly role = computed<ClinicRole | null>(() => this.current()?.role ?? null);
+  /**
+   * The user's roles in the active clinic, as the backend sends them: in ClinicRole order, the same as CLINIC_ROLES
+   * (an EnumSet). Empty without one.
+   */
+  readonly roles = computed<readonly ClinicRole[]>(() => this.current()?.roles ?? []);
 
   /** Reads /me once; later calls wait for the same read. */
   ensureLoaded(): Promise<void> {

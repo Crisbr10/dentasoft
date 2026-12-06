@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -20,6 +21,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -39,7 +41,7 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
     // --- Who may manage users ---
 
     static Stream<String> operations() {
-        return Stream.of("list", "invite", "resend", "changeRole", "deactivate");
+        return Stream.of("list", "invite", "resend", "changeRoles", "deactivate");
     }
 
     private Runnable operation(String name, UUID membership) {
@@ -47,7 +49,7 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
             case "list" -> () -> users.list(PageRequest.of(0, 20));
             case "invite" -> () -> users.invite(invitation("alguien@clinica-a.test", ClinicRole.RECEPCION));
             case "resend" -> () -> users.resendInvitation(membership);
-            case "changeRole" -> () -> users.changeRole(membership, ClinicRole.ODONTOLOGO, 0);
+            case "changeRoles" -> () -> users.changeRoles(membership, roles(ClinicRole.ODONTOLOGO), 0);
             case "deactivate" -> () -> users.deactivate(membership, 0);
             default -> throw new IllegalArgumentException(name);
         };
@@ -86,24 +88,56 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
     // --- Roles ---
 
     @Test
-    void anAdministratorChangesTheRoleOfAnotherUserAndItIsAudited() throws SQLException {
+    void anAdministratorChangesTheRolesOfAnotherUserAndTheAuditKeepsBothSets() throws SQLException {
         UUID member = member(CLINIC_A, ClinicRole.RECEPCION);
         ClinicUserDetails before = detailsOf(member);
 
-        ClinicUserDetails after = asAdmin(() -> users.changeRole(before.id(), ClinicRole.ODONTOLOGO, before.version()));
+        ClinicUserDetails after = asAdmin(() -> users.changeRoles(
+                before.id(), roles(ClinicRole.ODONTOLOGO, ClinicRole.ADMIN_CLINICA), before.version()));
 
-        assertThat(after.role()).isEqualTo(ClinicRole.ODONTOLOGO);
+        assertThat(after.roles()).containsExactly(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO);
         assertThat(after.version()).isEqualTo(before.version() + 1);
-        assertThat(IdentityTestDatabase.membership(CLINIC_A, member)).contains("ODONTOLOGO/true");
-        assertThat(AuditLogDatabase.actions(CLINIC_A, before.id())).containsExactly("UPDATE");
+        assertThat(IdentityTestDatabase.membership(CLINIC_A, member)).contains("ADMIN_CLINICA,ODONTOLOGO/true");
+        assertThat(AuditLogDatabase.entries(CLINIC_A, before.id()))
+                .singleElement()
+                .satisfies(entry -> {
+                    assertThat(entry.action()).isEqualTo("UPDATE");
+                    assertThat(entry.actorId()).isEqualTo(ADMIN);
+                    assertThat(entry.details())
+                            .isEqualTo("{\"after\": [\"ADMIN_CLINICA\", \"ODONTOLOGO\"], \"before\": [\"RECEPCION\"],"
+                                    + " \"subtype\": \"CLINIC_MEMBERSHIP_ROLES_CHANGED\"}");
+                });
+    }
+
+    /** The same roles again change nothing, so nothing is recorded and the version stays. */
+    @Test
+    void theSameRolesAgainChangeNothing() throws SQLException {
+        UUID member = member(CLINIC_A, ClinicRole.RECEPCION);
+        ClinicUserDetails before = detailsOf(member);
+
+        ClinicUserDetails after =
+                asAdmin(() -> users.changeRoles(before.id(), roles(ClinicRole.RECEPCION), before.version()));
+
+        assertThat(after.version()).isEqualTo(before.version());
+        assertThat(AuditLogDatabase.entries(CLINIC_A, before.id())).isEmpty();
     }
 
     @Test
-    void noOneChangesTheirOwnRoleOrDeactivatesThemselves() throws SQLException {
+    void aMembershipNeverEndsUpWithoutRoles() throws SQLException {
+        UUID member = member(CLINIC_A, ClinicRole.RECEPCION);
+        ClinicUserDetails before = detailsOf(member);
+
+        assertThatThrownBy(() -> asAdmin(() -> users.changeRoles(before.id(), Set.of(), before.version())))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(IdentityTestDatabase.membership(CLINIC_A, member)).contains("RECEPCION/true");
+    }
+
+    @Test
+    void noOneChangesTheirOwnRolesOrDeactivatesThemselves() throws SQLException {
         member(CLINIC_A, ClinicRole.ADMIN_CLINICA);
         ClinicUserDetails own = detailsOf(ADMIN);
 
-        assertThatThrownBy(() -> asAdmin(() -> users.changeRole(own.id(), ClinicRole.RECEPCION, own.version())))
+        assertThatThrownBy(() -> asAdmin(() -> users.changeRoles(own.id(), roles(ClinicRole.RECEPCION), own.version())))
                 .isInstanceOf(OwnMembershipException.class);
         assertThatThrownBy(() -> asAdmin(() -> users.deactivate(own.id(), own.version())))
                 .isInstanceOf(OwnMembershipException.class);
@@ -114,10 +148,10 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
     void aChangeMadeOnAnOldVersionIsAConflict() throws SQLException {
         UUID member = member(CLINIC_A, ClinicRole.RECEPCION);
         ClinicUserDetails details = detailsOf(member);
-        asAdmin(() -> users.changeRole(details.id(), ClinicRole.HIGIENISTA, details.version()));
+        asAdmin(() -> users.changeRoles(details.id(), roles(ClinicRole.HIGIENISTA), details.version()));
 
-        assertThatThrownBy(
-                        () -> asAdmin(() -> users.changeRole(details.id(), ClinicRole.ODONTOLOGO, details.version())))
+        assertThatThrownBy(() ->
+                        asAdmin(() -> users.changeRoles(details.id(), roles(ClinicRole.ODONTOLOGO), details.version())))
                 .isInstanceOf(MembershipVersionConflictException.class);
         assertThatThrownBy(() -> asAdmin(() -> users.deactivate(details.id(), details.version())))
                 .isInstanceOf(MembershipVersionConflictException.class);
@@ -132,7 +166,7 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
         createdUsers.add(userInB);
         UUID membershipInB = IdentityTestDatabase.insertMembership(CLINIC_B, userInB, ClinicRole.RECEPCION, true);
 
-        assertThatThrownBy(() -> asAdmin(() -> users.changeRole(membershipInB, ClinicRole.ODONTOLOGO, 0)))
+        assertThatThrownBy(() -> asAdmin(() -> users.changeRoles(membershipInB, roles(ClinicRole.ODONTOLOGO), 0)))
                 .isInstanceOf(MembershipNotFoundException.class);
         assertThatThrownBy(() -> asAdmin(() -> users.deactivate(membershipInB, 0)))
                 .isInstanceOf(MembershipNotFoundException.class);
@@ -142,13 +176,15 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
     }
 
     /**
-     * Two administrators demote each other at the same time. Their changes lock the clinic's administrators and run
-     * one after the other; the second finds its author no longer an administrator, so the clinic keeps one, whichever
-     * runs first.
+     * Two administrators, both also dentists, remove {@code ADMIN_CLINICA} from each other at the same time, each
+     * keeping the other's {@code ODONTOLOGO}. Their changes lock the clinic's administrators and run one after the
+     * other; the second finds its author no longer an administrator, so the clinic keeps one, whichever runs first.
      */
-    @Test
+    @RepeatedTest(3)
     void twoAdministratorsDemotingEachOtherAtOnceLeaveTheClinicWithOne() throws Exception {
+        IdentityTestDatabase.setRoles(CLINIC_A, ADMIN, roles(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO));
         UUID second = member(CLINIC_A, ClinicRole.ADMIN_CLINICA);
+        IdentityTestDatabase.setRoles(CLINIC_A, second, roles(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO));
         ClinicUserDetails adminMembership = detailsOf(ADMIN);
         ClinicUserDetails secondMembership = detailsOf(second);
         CountDownLatch start = new CountDownLatch(1);
@@ -172,13 +208,70 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
                     try {
                         return IdentityTestDatabase.membership(CLINIC_A, user)
                                 .orElseThrow()
-                                .equals("ADMIN_CLINICA/true");
+                                .equals("ADMIN_CLINICA,ODONTOLOGO/true");
                     } catch (SQLException e) {
                         throw new IllegalStateException(e);
                     }
                 })
                 .count();
         assertThat(admins).isEqualTo(1);
+        assertThat(Stream.of(ADMIN, second).map(user -> {
+                    try {
+                        return IdentityTestDatabase.membership(CLINIC_A, user).orElseThrow();
+                    } catch (SQLException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }))
+                .containsExactlyInAnyOrder("ADMIN_CLINICA,ODONTOLOGO/true", "ODONTOLOGO/true");
+    }
+
+    /**
+     * One administrator removes {@code ADMIN_CLINICA} from the other while the other deactivates them, at the same
+     * time: whichever runs first, the clinic keeps one active administrator.
+     */
+    @RepeatedTest(3)
+    void aDemotionAndADeactivationAtOnceLeaveTheClinicWithOneAdministrator() throws Exception {
+        UUID second = member(CLINIC_A, ClinicRole.ADMIN_CLINICA);
+        ClinicUserDetails adminMembership = detailsOf(ADMIN);
+        ClinicUserDetails secondMembership = detailsOf(second);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Object> outcomes = Collections.synchronizedList(new ArrayList<>());
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            List<Future<?>> futures = List.of(
+                    executor.submit(() -> demote(ADMIN, secondMembership, start, outcomes)), executor.submit(() -> {
+                        try {
+                            start.await();
+                            outcomes.add(as(
+                                    second,
+                                    List.of("ADMIN_CLINICA"),
+                                    () -> users.deactivate(adminMembership.id(), adminMembership.version())));
+                        } catch (AccessDeniedException refused) {
+                            outcomes.add(refused);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }));
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get(30, TimeUnit.SECONDS);
+            }
+        }
+
+        assertThat(outcomes).filteredOn(ClinicUserDetails.class::isInstance).hasSize(1);
+        assertThat(outcomes).filteredOn(AccessDeniedException.class::isInstance).hasSize(1);
+        long activeAdmins = Stream.of(ADMIN, second)
+                .filter(user -> {
+                    try {
+                        return IdentityTestDatabase.membership(CLINIC_A, user)
+                                .orElseThrow()
+                                .equals("ADMIN_CLINICA/true");
+                    } catch (SQLException e) {
+                        throw new IllegalStateException(e);
+                    }
+                })
+                .count();
+        assertThat(activeAdmins).isEqualTo(1);
     }
 
     private void demote(UUID actor, ClinicUserDetails target, CountDownLatch start, List<Object> outcomes) {
@@ -187,7 +280,7 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
             outcomes.add(as(
                     actor,
                     List.of("ADMIN_CLINICA"),
-                    () -> users.changeRole(target.id(), ClinicRole.ODONTOLOGO, target.version())));
+                    () -> users.changeRoles(target.id(), roles(ClinicRole.ODONTOLOGO), target.version())));
         } catch (AccessDeniedException refused) {
             outcomes.add(refused);
         } catch (InterruptedException e) {
@@ -257,13 +350,13 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
     }
 
     @Test
-    void theRoleOfAnInactiveMembershipCannotChange() throws SQLException {
+    void theRolesOfAnInactiveMembershipCannotChange() throws SQLException {
         UUID member = member(CLINIC_A, ClinicRole.RECEPCION);
         ClinicUserDetails details = detailsOf(member);
         ClinicUserDetails deactivated = asAdmin(() -> users.deactivate(details.id(), details.version()));
 
-        assertThatThrownBy(() ->
-                        asAdmin(() -> users.changeRole(details.id(), ClinicRole.ODONTOLOGO, deactivated.version())))
+        assertThatThrownBy(() -> asAdmin(
+                        () -> users.changeRoles(details.id(), roles(ClinicRole.ODONTOLOGO), deactivated.version())))
                 .isInstanceOf(MembershipInactiveException.class);
         assertThatThrownBy(() -> asAdmin(() -> users.resendInvitation(details.id())))
                 .isInstanceOf(MembershipInactiveException.class);
@@ -285,7 +378,7 @@ class ClinicUsersMembershipTests extends ClinicUsersTestBase {
                 .filter(details -> details.userId().equals(pending))
                 .findFirst()
                 .orElseThrow();
-        assertThat(listed.role()).isEqualTo(ClinicRole.ODONTOLOGO);
+        assertThat(listed.roles()).containsExactly(ClinicRole.ODONTOLOGO);
         assertThat(listed.invitationPending()).isFalse();
         assertThat(listed.profile())
                 .isEqualTo(new ClinicUserDetails.Profile("pendiente@clinica-a.test", "Luis", "Pruebas"));

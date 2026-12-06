@@ -35,6 +35,8 @@ class UserRowLevelSecurityTests {
     private static final UUID USER_C = UUID.fromString("5f0c2b1e-0000-4000-8000-0000000000c3");
 
     private static final String INSUFFICIENT_PRIVILEGE = "42501";
+    private static final String CHECK_VIOLATION = "23514";
+    private static final String NOT_NULL_VIOLATION = "23502";
 
     @BeforeEach
     void seed() throws SQLException {
@@ -92,20 +94,20 @@ class UserRowLevelSecurityTests {
 
     @Test
     void noOneCanAddThemselvesToAClinic() throws SQLException {
-        String insert = "INSERT INTO clinic_membership (id, tenant_id, user_id, role, created_at, updated_at)"
-                + " VALUES (gen_random_uuid(), '" + CLINIC_A + "', '" + USER_C + "', 'ADMIN_CLINICA', now(), now())";
+        String insert = "INSERT INTO clinic_membership (id, tenant_id, user_id, roles, created_at, updated_at)"
+                + " VALUES (gen_random_uuid(), '" + CLINIC_A + "', '" + USER_C + "', '{ADMIN_CLINICA}', now(), now())";
 
         assertRejected(USER_C, null, insert);
         assertRejected(USER_C, CLINIC_B, insert);
         assertThat(memberships(USER_C, null)).isEmpty();
     }
 
-    /** Their own membership in another clinic is visible, but neither its role nor whether it is active can change. */
+    /** Their own membership in another clinic is visible, but neither its roles nor whether it is active can change. */
     @Test
     void noOneCanChangeTheirMembershipInAnotherClinic() throws SQLException {
         IdentityTestDatabase.setMembershipActive(CLINIC_A, USER_A, false);
-        String update = "UPDATE clinic_membership SET role = 'ADMIN_CLINICA', active = true" + " WHERE tenant_id = '"
-                + CLINIC_A + "' AND user_id = '" + USER_A + "'";
+        String update = "UPDATE clinic_membership SET roles = '{ADMIN_CLINICA,ODONTOLOGO}', active = true"
+                + " WHERE tenant_id = '" + CLINIC_A + "' AND user_id = '" + USER_A + "'";
 
         int withoutClinic = inTransaction(USER_A, null, connection -> update(connection, update));
         int fromClinicB = inTransaction(USER_A, CLINIC_B, connection -> update(connection, update));
@@ -114,12 +116,13 @@ class UserRowLevelSecurityTests {
         assertThat(fromClinicB).isZero();
         assertThat(ownerRead(
                         CLINIC_A,
-                        "SELECT role || '/' || active FROM clinic_membership WHERE user_id = '" + USER_A + "'"))
+                        "SELECT array_to_string(roles, ',') || '/' || active FROM clinic_membership WHERE user_id = '"
+                                + USER_A + "'"))
                 .containsExactly("ODONTOLOGO/false");
     }
 
     /**
-     * In the active clinic a membership's role and status may change, but never whose or which clinic's it is: no
+     * In the active clinic a membership's roles and status may change, but never whose or which clinic's it is: no
      * privilege on {@code user_id}, and Row Level Security on {@code tenant_id}.
      */
     @Test
@@ -131,9 +134,33 @@ class UserRowLevelSecurityTests {
         int roleChanged = inTransaction(
                 USER_A,
                 CLINIC_B,
-                connection -> update(connection, "UPDATE clinic_membership SET role = 'RECEPCION'" + where));
+                connection ->
+                        update(connection, "UPDATE clinic_membership SET roles = '{ODONTOLOGO,RECEPCION}'" + where));
 
         assertThat(roleChanged).isEqualTo(1);
+    }
+
+    /**
+     * Whoever writes it, a membership's roles are one or more known roles, each once, in {@code ClinicRole}'s order
+     * (V018): never none, never a role that does not exist, never the same role twice.
+     */
+    @Test
+    void aMembershipAlwaysHasValidRoles() throws SQLException {
+        String where = " WHERE tenant_id = '" + CLINIC_B + "' AND user_id = '" + USER_B + "'";
+
+        for (String roles : List.of(
+                "'{}'",
+                "'{PLATFORM_ADMIN}'",
+                "'{ADMIN_CLINICA,ADMIN_CLINICA}'",
+                "'{ODONTOLOGO,ADMIN_CLINICA}'",
+                "ARRAY['ADMIN_CLINICA', NULL]::varchar[]")) {
+            assertRejected(USER_A, CLINIC_B, "UPDATE clinic_membership SET roles = " + roles + where, CHECK_VIOLATION);
+        }
+        assertRejected(USER_A, CLINIC_B, "UPDATE clinic_membership SET roles = NULL" + where, NOT_NULL_VIOLATION);
+        assertThat(ownerRead(
+                        CLINIC_B,
+                        "SELECT array_to_string(roles, ',') FROM clinic_membership WHERE user_id = '" + USER_B + "'"))
+                .containsExactly("ADMIN_CLINICA");
     }
 
     @Test
@@ -243,12 +270,17 @@ class UserRowLevelSecurityTests {
         String accept = "UPDATE clinic_membership SET accepted_at = now() WHERE user_id = '" + USER_C + "'";
 
         assertRejected(USER_B, CLINIC_B, accept);
-        // Accepting changes nothing else: not the role, not whether it is active (V011).
+        // Accepting changes nothing else: not the roles, not whether it is active (V011, V018).
         assertRejected(
                 USER_C,
                 CLINIC_B,
-                "UPDATE clinic_membership SET accepted_at = now(), role = 'ADMIN_CLINICA' WHERE user_id = '" + USER_C
+                "UPDATE clinic_membership SET accepted_at = now(), roles = '{ADMIN_CLINICA}' WHERE user_id = '" + USER_C
                         + "'");
+        assertRejected(
+                USER_C,
+                CLINIC_B,
+                "UPDATE clinic_membership SET accepted_at = now(), roles = '{ODONTOLOGO,RECEPCION}' WHERE user_id = '"
+                        + USER_C + "'");
         int accepted = inTransactionCommitted(USER_C, CLINIC_B, connection -> update(connection, accept));
         assertThat(accepted).isEqualTo(1);
         assertRejected(
@@ -258,8 +290,9 @@ class UserRowLevelSecurityTests {
         assertRejected(
                 USER_B,
                 CLINIC_B,
-                "INSERT INTO clinic_membership (id, tenant_id, user_id, role, created_at, updated_at, accepted_at)"
-                        + " VALUES (gen_random_uuid(), '" + CLINIC_B + "', '" + USER_A + "', 'RECEPCION', now(), now(),"
+                "INSERT INTO clinic_membership (id, tenant_id, user_id, roles, created_at, updated_at, accepted_at)"
+                        + " VALUES (gen_random_uuid(), '" + CLINIC_B + "', '" + USER_A
+                        + "', '{RECEPCION}', now(), now(),"
                         + " now())");
     }
 
@@ -316,10 +349,14 @@ class UserRowLevelSecurityTests {
     }
 
     private void assertRejected(UUID user, @Nullable UUID clinic, String sql) {
+        assertRejected(user, clinic, sql, INSUFFICIENT_PRIVILEGE);
+    }
+
+    private void assertRejected(UUID user, @Nullable UUID clinic, String sql, String sqlState) {
         assertThatExceptionOfType(SQLException.class)
                 .isThrownBy(() -> inTransaction(user, clinic, connection -> update(connection, sql)))
                 .extracting(SQLException::getSQLState)
-                .isEqualTo(INSUFFICIENT_PRIVILEGE);
+                .isEqualTo(sqlState);
     }
 
     /** The insert of an invited user's account, as the application makes it, by {@code creator}. */

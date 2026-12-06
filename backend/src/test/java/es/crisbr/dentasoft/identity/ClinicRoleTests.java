@@ -2,6 +2,7 @@ package es.crisbr.dentasoft.identity;
 
 import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import es.crisbr.dentasoft.IntegrationTest;
 import java.io.IOException;
@@ -21,7 +22,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The clinic roles are one closed list, the same in the code, in the database and in the permission matrix of
- * {@code docs/plan/configuracion.md}: a role added to one of them and not to the others fails here.
+ * {@code docs/plan/configuracion.md}: a role added to one of them and not to the others fails here. {@link
+ * ClinicRole#setOf} keeps a member's roles in that order, each once, and never none.
  */
 @IntegrationTest
 class ClinicRoleTests {
@@ -42,22 +44,39 @@ class ClinicRoleTests {
         assertThat(columns.subList(1, columns.size())).containsExactlyElementsOf(ROLES);
     }
 
+    /**
+     * The database accepts the same roles, in the same order: {@code clinic_roles_valid} (V018) lists them in {@code
+     * ClinicRole}'s order, the only order in which a membership's roles are stored.
+     */
     @Test
-    void theDatabaseAcceptsExactlyTheSameRoles() throws SQLException {
-        try (Connection connection = connectAsOwner();
-                PreparedStatement statement = connection.prepareStatement(
-                        "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = ?")) {
-            statement.setString(1, "clinic_membership_role_check");
-            try (ResultSet result = statement.executeQuery()) {
-                assertThat(result.next())
-                        .as("clinic_membership_role_check exists")
-                        .isTrue();
+    void theDatabaseAcceptsExactlyTheSameRolesInTheSameOrder() throws SQLException {
+        try (Connection connection = connectAsOwner()) {
+            try (PreparedStatement statement = connection.prepareStatement(
+                            "SELECT pg_get_functiondef('clinic_roles_valid(varchar[])'::regprocedure)");
+                    ResultSet result = statement.executeQuery()) {
+                assertThat(result.next()).isTrue();
                 List<String> accepted = new ArrayList<>();
                 Matcher literal = Pattern.compile("'([A-Z_]+)'").matcher(result.getString(1));
                 while (literal.find()) {
                     accepted.add(literal.group(1));
                 }
                 assertThat(accepted).containsExactlyElementsOf(ROLES);
+            }
+            assertThat(valid(connection, ROLES)).isTrue();
+            for (String role : ROLES) {
+                assertThat(valid(connection, List.of(role))).as(role).isTrue();
+            }
+            assertThat(valid(connection, ROLES.reversed())).isFalse();
+            assertThat(valid(connection, List.of(PLATFORM_ROLE))).isFalse();
+        }
+    }
+
+    private static boolean valid(Connection connection, List<String> roles) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement("SELECT clinic_roles_valid(?)")) {
+            statement.setArray(1, connection.createArrayOf("varchar", roles.toArray()));
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getBoolean(1);
             }
         }
     }
@@ -82,5 +101,12 @@ class ClinicRoleTests {
             }
         }
         throw new IllegalStateException(file + " not found from " + Path.of("").toAbsolutePath() + " or its parents");
+    }
+
+    @Test
+    void aSetOfRolesFollowsTheEnumsOrderAndIsNeverEmpty() {
+        assertThat(ClinicRole.setOf(List.of(ClinicRole.ODONTOLOGO, ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO)))
+                .containsExactly(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO);
+        assertThatIllegalArgumentException().isThrownBy(() -> ClinicRole.setOf(List.of()));
     }
 }

@@ -43,7 +43,7 @@ export class Shell {
   protected readonly selectorRoute = CLINIC_SELECTOR_ROUTE;
 
   protected readonly navigation = computed(() =>
-    visibleNavigation(NAVIGATION, this.clinic.role(), this.session.isPlatformAdmin()),
+    visibleNavigation(NAVIGATION, this.clinic.roles(), this.session.isPlatformAdmin()),
   );
 
   /** One key per clinic: @for creates the outlet again when it changes. */

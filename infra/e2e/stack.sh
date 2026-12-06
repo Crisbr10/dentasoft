@@ -184,12 +184,25 @@ run_tests() {
     return "$status"
 }
 
+# Prints the ids of this project's objects of one kind (container, volume or network).
+project_objects() {
+    local list=(ps --all)
+    [[ $1 == container ]] || list=("$1" ls)
+    docker "${list[@]}" --quiet --filter "label=com.docker.compose.project=$PROJECT"
+}
+
 down() {
-    if [[ -e "$ENV_FILE" ]]; then
-        docker rm --force "$TESTS_CONTAINER" >/dev/null 2>&1 || true
-        # Only this project's volumes: the Compose project name is fixed above.
-        compose --profile tests down --volumes --remove-orphans
-    fi
+    local containers volumes networks
+    docker rm --force "$TESTS_CONTAINER" >/dev/null 2>&1 || true
+    # By the Compose project's label, not with "compose down": Compose needs every variable of
+    # e2e.env, and a stack started by an older version of this script may lack one. Only this
+    # project's objects: the Compose project name is fixed above.
+    mapfile -t containers < <(project_objects container)
+    [[ ${#containers[@]} -eq 0 ]] || docker rm --force "${containers[@]}" >/dev/null
+    mapfile -t volumes < <(project_objects volume)
+    [[ ${#volumes[@]} -eq 0 ]] || docker volume rm "${volumes[@]}" >/dev/null
+    mapfile -t networks < <(project_objects network)
+    [[ ${#networks[@]} -eq 0 ]] || docker network rm "${networks[@]}" >/dev/null
     rm -rf "$STATE"
 }
 

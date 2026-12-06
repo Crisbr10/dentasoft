@@ -80,8 +80,13 @@ abstract class ClinicUsersTestBase {
         return user;
     }
 
-    static ClinicUsers.Invitation invitation(String email, ClinicRole role) {
-        return new ClinicUsers.Invitation(email, "Ana", "Pruebas Inventada", role);
+    static ClinicUsers.Invitation invitation(String email, ClinicRole... roles) {
+        return new ClinicUsers.Invitation(email, "Ana", "Pruebas Inventada", Set.of(roles));
+    }
+
+    /** {@code roles} as a membership keeps them. */
+    static Set<ClinicRole> roles(ClinicRole... roles) {
+        return ClinicRole.setOf(List.of(roles));
     }
 
     /** Runs {@code operation} as {@link #ADMIN} in clinic A, as {@code ActiveClinicFilter} leaves a request. */

@@ -5,6 +5,7 @@ import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.tenancy.TenantIsolationTest;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -49,11 +50,11 @@ class ClinicMembershipIsolationTests extends TenantIsolationTest<ClinicMembershi
 
     @Override
     protected ClinicMembership newEntity(int n) {
-        return new ClinicMembership(USERS.get(n), ClinicRole.ODONTOLOGO);
+        return new ClinicMembership(USERS.get(n), Set.of(ClinicRole.ODONTOLOGO));
     }
 
     @Override
     protected void modify(ClinicMembership membership) {
-        membership.setRole(ClinicRole.ADMIN_CLINICA);
+        membership.setRoles(Set.of(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO));
     }
 }

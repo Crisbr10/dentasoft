@@ -1,4 +1,4 @@
-import { CLINIC_ROLES, ClinicRole } from '../clinic/active-clinic';
+import { CLINIC_ROLES, ClinicRole, hasAnyRole } from '../clinic/active-clinic';
 
 /**
  * An entry of the side menu and who sees it: the roles in the active clinic, or the platform
@@ -25,15 +25,14 @@ export const NAVIGATION: readonly NavItem[] = [
   },
 ];
 
-/** The entries the user may use with their role in the active clinic and their realm roles. */
+/** The entries the user may use with any of their roles in the active clinic or their realm roles. */
 export function visibleNavigation(
   items: readonly NavItem[],
-  role: ClinicRole | null,
+  roles: readonly ClinicRole[],
   platformAdmin: boolean,
 ): NavItem[] {
   return items.filter(
     (item) =>
-      (item.platform === true && platformAdmin) ||
-      (role !== null && (item.clinicRoles ?? []).includes(role)),
+      (item.platform === true && platformAdmin) || hasAnyRole(roles, item.clinicRoles ?? []),
   );
 }

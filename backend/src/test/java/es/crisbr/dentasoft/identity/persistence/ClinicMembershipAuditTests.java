@@ -13,6 +13,7 @@ import es.crisbr.dentasoft.tenancy.ClinicTransactions;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -22,7 +23,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Every membership change is in {@code audit_log} from the start (M02-T03), although the endpoints that make them come
- * with M02-T05: creating it, changing its role and deactivating it, each recorded as the user who did it.
+ * with M02-T05: creating it, changing its roles and deactivating it, each recorded once as the user who did it. The
+ * change of roles is recorded by the database ({@code clinic_membership_roles_audit}, V018), with the roles before and
+ * after, and the application writes no entry of its own for it ({@code RecordedByDatabase}).
  */
 @IntegrationTest
 class ClinicMembershipAuditTests {
@@ -50,16 +53,16 @@ class ClinicMembershipAuditTests {
     }
 
     @Test
-    void creatingChangingTheRoleAndDeactivatingAreAudited() throws SQLException {
+    void creatingChangingTheRolesAndDeactivatingAreAudited() throws SQLException {
         AtomicReference<UUID> id = new AtomicReference<>();
         TestSecurityContext.runAs(ADMIN, List.of(), () -> {
             transactions.run(
                     CLINIC,
                     () -> id.set(memberships
-                            .save(new ClinicMembership(MEMBER, ClinicRole.RECEPCION))
+                            .save(new ClinicMembership(MEMBER, Set.of(ClinicRole.RECEPCION)))
                             .getId()));
             transactions.run(
-                    CLINIC, () -> memberships.findById(id.get()).orElseThrow().setRole(ClinicRole.ODONTOLOGO));
+                    CLINIC, () -> memberships.findById(id.get()).orElseThrow().setRoles(Set.of(ClinicRole.ODONTOLOGO)));
             transactions.run(
                     CLINIC, () -> memberships.findById(id.get()).orElseThrow().deactivate());
         });
@@ -72,5 +75,12 @@ class ClinicMembershipAuditTests {
             assertThat(entry.actorId()).isEqualTo(ADMIN);
             assertThat(entry.outcome()).isEqualTo("SUCCESS");
         });
+        assertThat(entries)
+                .extracting(StoredEntry::details)
+                .containsExactly(
+                        null,
+                        "{\"after\": [\"ODONTOLOGO\"], \"before\": [\"RECEPCION\"],"
+                                + " \"subtype\": \"CLINIC_MEMBERSHIP_ROLES_CHANGED\"}",
+                        null);
     }
 }

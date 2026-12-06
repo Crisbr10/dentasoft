@@ -16,6 +16,7 @@ import es.crisbr.dentasoft.tenancy.TenantContext;
 import jakarta.servlet.FilterChain;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -68,7 +69,7 @@ class ActiveClinicFilterTests {
     /** The clinic and its role last as long as the request, and the user is the same token's. */
     @Test
     void theClinicAndItsRoleEndWithTheRequest() throws Exception {
-        when(access.roleIn(CLINIC)).thenReturn(Optional.of(ClinicRole.ADMIN_CLINICA));
+        when(access.rolesIn(CLINIC)).thenReturn(Optional.of(Set.of(ClinicRole.ADMIN_CLINICA)));
         AtomicReference<Authentication> inside = new AtomicReference<>();
         AtomicReference<UUID> clinicInside = new AtomicReference<>();
 
@@ -92,7 +93,7 @@ class ActiveClinicFilterTests {
 
     @Test
     void theUserIsRestoredAlsoWhenTheRequestFails() {
-        when(access.roleIn(CLINIC)).thenReturn(Optional.of(ClinicRole.RECEPCION));
+        when(access.rolesIn(CLINIC)).thenReturn(Optional.of(Set.of(ClinicRole.RECEPCION)));
         FilterChain failing = (request, response) -> {
             throw new IllegalStateException("boom");
         };
@@ -184,10 +185,28 @@ class ActiveClinicFilterTests {
                 USER,
                 List.of(new SimpleGrantedAuthority("ROLE_ADMIN_CLINICA"), new SimpleGrantedAuthority("FACTOR_BEARER")));
 
-        assertThat(ActiveClinicFilter.withClinicRole(forged, ClinicRole.RECEPCION)
+        assertThat(ActiveClinicFilter.withClinicRoles(forged, Set.of(ClinicRole.RECEPCION))
                         .getAuthorities())
                 .extracting(GrantedAuthority::getAuthority)
                 .containsExactlyInAnyOrder("FACTOR_BEARER", "ROLE_RECEPCION");
+    }
+
+    /** A member with several roles gets one authority per role (M02-T13), and no other clinic role. */
+    @Test
+    void eachRoleOfTheMembershipBecomesAnAuthority() throws Exception {
+        when(access.rolesIn(CLINIC))
+                .thenReturn(Optional.of(ClinicRole.setOf(List.of(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO))));
+        AtomicReference<Authentication> inside = new AtomicReference<>();
+
+        filter.doFilter(
+                clinicRequest(CLINIC.toString()),
+                new MockHttpServletResponse(),
+                (request, response) ->
+                        inside.set(SecurityContextHolder.getContext().getAuthentication()));
+
+        assertThat(inside.get().getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
+                .containsExactlyInAnyOrder("ROLE_PLATFORM_ADMIN", "ROLE_ADMIN_CLINICA", "ROLE_ODONTOLOGO");
     }
 
     private static MockHttpServletRequest clinicRequest(String clinic) {

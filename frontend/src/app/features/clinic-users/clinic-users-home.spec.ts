@@ -21,7 +21,7 @@ const USERS = `${API}/api/v1/clinic/users`;
 const ME: ClinicUserDetails = {
   id: 'm-1',
   userId: 'kc-admin',
-  role: 'ADMIN_CLINICA',
+  roles: ['ADMIN_CLINICA'],
   active: true,
   invitationPending: false,
   version: 0,
@@ -30,7 +30,7 @@ const ME: ClinicUserDetails = {
 const LUIS: ClinicUserDetails = {
   id: 'm-2',
   userId: 'kc-luis',
-  role: 'RECEPCION',
+  roles: ['RECEPCION'],
   active: true,
   invitationPending: false,
   version: 4,
@@ -40,7 +40,7 @@ const LUIS: ClinicUserDetails = {
 const PENDING: ClinicUserDetails = {
   id: 'm-3',
   userId: 'kc-pending',
-  role: 'HIGIENISTA',
+  roles: ['HIGIENISTA'],
   active: true,
   invitationPending: true,
   version: 0,
@@ -49,7 +49,7 @@ const PENDING: ClinicUserDetails = {
 const FORMER: ClinicUserDetails = {
   id: 'm-4',
   userId: 'kc-former',
-  role: 'FACTURACION',
+  roles: ['FACTURACION'],
   active: false,
   invitationPending: false,
   version: 2,
@@ -174,6 +174,11 @@ describe('ClinicUsersHome', () => {
     });
     option?.click();
     await settle();
+    // A multiple select stays open after a choice: Escape closes it, as a user would.
+    row(id)
+      .querySelector('mat-select')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+    await settle();
   }
 
   describe('list', () => {
@@ -203,6 +208,22 @@ describe('ClinicUsersHome', () => {
       expect(row('m-3').querySelector('th')?.textContent?.trim()).toBe('nueva@clinica-norte.test');
       expect(row('m-3').textContent).toContain(es.clinicUsers.status.PENDING);
       expect(row('m-4').textContent).toContain(es.clinicUsers.status.INACTIVE);
+    });
+
+    it('shows every role of a person, separated by commas', async () => {
+      fixture.detectChanges();
+      const owner: ClinicUserDetails = { ...LUIS, roles: ['ADMIN_CLINICA', 'ODONTOLOGO'] };
+      (await expectRequest('GET', USERS)).flush(page([ME, owner]));
+      await vi.waitFor(async () => {
+        await settle();
+        expect(row('m-2')).not.toBeNull();
+      });
+
+      // As the page reads: the browser, like Playwright, collapses the whitespace between nodes.
+      const roles = row('m-2').querySelector(`td[data-label="${es.clinicUsers.list.roles}"]`);
+      expect(roles?.textContent?.replace(/\s+/g, ' ')).toContain(
+        `${es.roles.ADMIN_CLINICA}, ${es.roles.ODONTOLOGO}`,
+      );
     });
 
     it('goes to the next page', async () => {
@@ -261,15 +282,18 @@ describe('ClinicUsersHome', () => {
       await settle();
     }
 
-    function radio(label: string): HTMLInputElement {
-      const option = [...form().querySelectorAll('mat-radio-button')].find((candidate) =>
+    function roleOption(label: string): HTMLElement {
+      return [...form().querySelectorAll<HTMLElement>('mat-list-option')].find((candidate) =>
         candidate.textContent?.includes(label),
-      );
-      return option?.querySelector('input') as HTMLInputElement;
+      ) as HTMLElement;
+    }
+
+    function selected(label: string): boolean {
+      return roleOption(label).getAttribute('aria-selected') === 'true';
     }
 
     async function chooseInvitedRole(label: string): Promise<void> {
-      radio(label).click();
+      roleOption(label).click();
       await settle();
     }
 
@@ -285,11 +309,14 @@ describe('ClinicUsersHome', () => {
       await chooseInvitedRole(es.roles.ODONTOLOGO);
     }
 
-    it('offers the five roles as radio buttons and labels its button', async () => {
+    it('offers the five roles, any number of them, and labels its button', async () => {
       await show([ME]);
 
-      expect(form().querySelectorAll('mat-radio-button')).toHaveLength(5);
-      expect(form().querySelector('legend')?.textContent?.trim()).toBe(es.clinicUsers.invite.role);
+      expect(form().querySelectorAll('mat-list-option')).toHaveLength(5);
+      expect(form().querySelector('mat-selection-list')?.getAttribute('aria-multiselectable')).toBe(
+        'true',
+      );
+      expect(form().querySelector('legend')?.textContent?.trim()).toBe(es.clinicUsers.invite.roles);
       expect(form().querySelector('.form-actions__save')?.textContent?.trim()).toBe(
         es.clinicUsers.invite.send,
       );
@@ -308,13 +335,13 @@ describe('ClinicUsersHome', () => {
         email: 'odontologa@clinica-norte.test',
         firstName: 'Marta',
         lastName: 'López Sanz',
-        role: 'ODONTOLOGO',
+        roles: ['ODONTOLOGO'],
       });
       request.flush('', { status: 202, statusText: 'Accepted' });
       const marta: ClinicUserDetails = {
         ...PENDING,
         id: 'm-5',
-        role: 'ODONTOLOGO',
+        roles: ['ODONTOLOGO'],
         profile: { email: 'odontologa@clinica-norte.test' },
       };
       (await expectRequest('GET', USERS)).flush(page([ME, marta]));
@@ -329,7 +356,7 @@ describe('ClinicUsersHome', () => {
         'Invitación enviada a odontologa@clinica-norte.test.',
       );
       expect(input('email').value).toBe('');
-      expect(radio(es.roles.ODONTOLOGO).checked).toBe(false);
+      expect(selected(es.roles.ODONTOLOGO)).toBe(false);
     });
 
     it('refuses an invalid email without asking the server', async () => {
@@ -355,10 +382,32 @@ describe('ClinicUsersHome', () => {
       expect(form().querySelector('.invite-user__error')?.textContent).toContain(
         es.forms.errors.required,
       );
-      expect(document.activeElement).toBe(radio(es.roles.ADMIN_CLINICA));
+      expect(document.activeElement).toBe(roleOption(es.roles.ADMIN_CLINICA));
 
       await chooseInvitedRole(es.roles.HIGIENISTA);
       expect(form().querySelector('.invite-user__error')?.textContent?.trim()).toBe('');
+    });
+
+    it('invites with several roles, sent in the order of the roles (M02-T13)', async () => {
+      await show([ME]);
+      await type('email', 'duena@clinica-norte.test');
+      await type('firstName', 'Marta');
+      await type('lastName', 'López Sanz');
+      await chooseInvitedRole(es.roles.ODONTOLOGO);
+      await chooseInvitedRole(es.roles.ADMIN_CLINICA);
+
+      await send();
+      const request = await expectRequest('POST', `${USERS}/invitations`);
+
+      expect(request.request.body).toEqual({
+        email: 'duena@clinica-norte.test',
+        firstName: 'Marta',
+        lastName: 'López Sanz',
+        roles: ['ADMIN_CLINICA', 'ODONTOLOGO'],
+      });
+      request.flush('', { status: 202, statusText: 'Accepted' });
+      (await expectRequest('GET', USERS)).flush(page([ME]));
+      await settle();
     });
 
     it('puts the field errors of the server on their fields', async () => {
@@ -443,44 +492,56 @@ describe('ClinicUsersHome', () => {
   });
 
   describe('role change', () => {
-    it('changes nothing until the user applies it, then sends the role with the version', async () => {
+    it('changes nothing until the user applies it, then sends the roles with the version', async () => {
       await show([ME, LUIS]);
-      const apply = () => button(row('m-2'), es.clinicUsers.actions.applyRole) as HTMLButtonElement;
+      const apply = () =>
+        button(row('m-2'), es.clinicUsers.actions.applyRoles) as HTMLButtonElement;
       expect(apply().disabled).toBe(true);
 
       await chooseRole('m-2', es.roles.ODONTOLOGO);
-      expect(http.match((req) => req.url.endsWith('/role'))).toEqual([]);
+      expect(http.match((req) => req.url.endsWith('/roles'))).toEqual([]);
       expect(apply().disabled).toBe(false);
 
       apply().click();
-      const request = await expectRequest('PUT', `${USERS}/m-2/role`);
+      const request = await expectRequest('PUT', `${USERS}/m-2/roles`);
 
-      expect(request.request.body).toEqual({ role: 'ODONTOLOGO', version: 4 });
-      request.flush({ ...LUIS, role: 'ODONTOLOGO', version: 5 });
+      // In the order of the roles, not of the clicks.
+      expect(request.request.body).toEqual({ roles: ['ODONTOLOGO', 'RECEPCION'], version: 4 });
+      request.flush({ ...LUIS, roles: ['ODONTOLOGO', 'RECEPCION'], version: 5 });
       await vi.waitFor(async () => {
         await settle();
         expect(outcome().querySelector('[role="status"]')?.textContent).toContain(
-          'Rol de Luis Martín cambiado a «Odontología».',
+          `Roles de Luis Martín: ${es.roles.ODONTOLOGO}, ${es.roles.RECEPCION}.`,
         );
       });
-      expect(row('m-2').textContent).toContain(es.roles.ODONTOLOGO);
+      expect(row('m-2').textContent).toContain(`${es.roles.ODONTOLOGO}, ${es.roles.RECEPCION}`);
       expect(apply().disabled).toBe(true);
 
       // The next change goes with the new version.
-      await chooseRole('m-2', es.roles.HIGIENISTA);
+      await chooseRole('m-2', es.roles.RECEPCION);
       apply().click();
-      const next = await expectRequest('PUT', `${USERS}/m-2/role`);
-      expect(next.request.body).toEqual({ role: 'HIGIENISTA', version: 5 });
-      next.flush({ ...LUIS, role: 'HIGIENISTA', version: 6 });
+      const next = await expectRequest('PUT', `${USERS}/m-2/roles`);
+      expect(next.request.body).toEqual({ roles: ['ODONTOLOGO'], version: 5 });
+      next.flush({ ...LUIS, roles: ['ODONTOLOGO'], version: 6 });
       await settle();
+    });
+
+    it('cannot apply a member without roles', async () => {
+      await show([ME, LUIS]);
+
+      await chooseRole('m-2', es.roles.RECEPCION);
+
+      expect(
+        (button(row('m-2'), es.clinicUsers.actions.applyRoles) as HTMLButtonElement).disabled,
+      ).toBe(true);
     });
 
     it('shows why the change was refused', async () => {
       await show([ME, LUIS]);
 
       await chooseRole('m-2', es.roles.ADMIN_CLINICA);
-      click(row('m-2'), es.clinicUsers.actions.applyRole);
-      (await expectRequest('PUT', `${USERS}/m-2/role`)).flush(
+      click(row('m-2'), es.clinicUsers.actions.applyRoles);
+      (await expectRequest('PUT', `${USERS}/m-2/roles`)).flush(
         ...problem(409, 'Otra persona ha cambiado este usuario. Vuelve a cargar la lista.'),
       );
 
@@ -554,7 +615,7 @@ describe('ClinicUsersHome', () => {
 
     expect(row('m-1').querySelector('th')?.textContent?.trim()).toBe('Ana Pérez (tú)');
     expect(row('m-1').querySelector('mat-select')).toBeNull();
-    expect(button(row('m-1'), es.clinicUsers.actions.applyRole)).toBeUndefined();
+    expect(button(row('m-1'), es.clinicUsers.actions.applyRoles)).toBeUndefined();
     expect(button(row('m-1'), es.clinicUsers.actions.deactivate)).toBeUndefined();
     expect(row('m-1').textContent).toContain(es.clinicUsers.actions.self);
     expect(row('m-2').querySelector('mat-select')).not.toBeNull();

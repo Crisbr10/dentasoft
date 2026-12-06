@@ -51,7 +51,7 @@ export type { PractitionerRoleStatusChangeRequest } from './models/practitioner-
 export type { PreferencesDetails } from './models/preferences-details';
 export type { Profile } from './models/profile';
 export type { ReplaceOpeningHoursRequest } from './models/replace-opening-hours-request';
-export type { RoleChangeRequest } from './models/role-change-request';
+export type { RolesChangeRequest } from './models/roles-change-request';
 export type { SettingsDetails } from './models/settings-details';
 export type { Slot } from './models/slot';
 export type { SlotRequest } from './models/slot-request';
@@ -87,8 +87,8 @@ export type { Settings$Params as Settings$Params } from './fn/clinic-configurati
 export { settings as settings } from './fn/clinic-configuration-controller/settings';
 export type { UpdateSettings$Params as UpdateSettings$Params } from './fn/clinic-configuration-controller/update-settings';
 export { updateSettings as updateSettings } from './fn/clinic-configuration-controller/update-settings';
-export type { ChangeRole$Params as ChangeRole$Params } from './fn/clinic-users-controller/change-role';
-export { changeRole as changeRole } from './fn/clinic-users-controller/change-role';
+export type { ChangeRoles$Params as ChangeRoles$Params } from './fn/clinic-users-controller/change-roles';
+export { changeRoles as changeRoles } from './fn/clinic-users-controller/change-roles';
 export type { ResendInvitation$Params as ResendInvitation$Params } from './fn/clinic-users-controller/resend-invitation';
 export { resendInvitation as resendInvitation } from './fn/clinic-users-controller/resend-invitation';
 export type { Deactivate$Params as Deactivate$Params } from './fn/clinic-users-controller/deactivate';

@@ -4,6 +4,6 @@
 export interface MyClinic {
   clinicId?: string;
   name?: string;
-  role?: 'ADMIN_CLINICA' | 'ODONTOLOGO' | 'HIGIENISTA' | 'RECEPCION' | 'FACTURACION';
+  roles?: Array<'ADMIN_CLINICA' | 'ODONTOLOGO' | 'HIGIENISTA' | 'RECEPCION' | 'FACTURACION'>;
   suspended?: boolean;
 }

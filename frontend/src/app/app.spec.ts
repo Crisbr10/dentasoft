@@ -32,7 +32,7 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
       {
         clinicId: '0198a000-0000-7000-8000-000000000001',
         name: CLINIC_NAME,
-        role: 'ADMIN_CLINICA',
+        roles: ['ADMIN_CLINICA'],
         suspended: false,
       },
     ],

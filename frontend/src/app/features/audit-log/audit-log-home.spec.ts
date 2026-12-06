@@ -54,7 +54,7 @@ function member(id: string, firstName: string, extra: Partial<ClinicUserDetails>
   return {
     id: `m-${id}`,
     userId: `kc-${id}`,
-    role: 'ODONTOLOGO',
+    roles: ['ODONTOLOGO'],
     active: true,
     invitationPending: false,
     version: 0,

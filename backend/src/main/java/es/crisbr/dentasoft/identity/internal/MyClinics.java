@@ -14,6 +14,7 @@ import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -51,10 +52,14 @@ public class MyClinics {
         this.keycloak = keycloak;
     }
 
-    public record MyClinic(UUID clinicId, String name, ClinicRole role, boolean suspended) {}
+    /** A clinic of the user, with their roles there, in {@link ClinicRole}'s order. */
+    public record MyClinic(UUID clinicId, String name, Set<ClinicRole> roles, boolean suspended) {}
 
-    /** An invitation to a clinic that the user has not accepted yet: {@code id} is what {@link #accept} takes. */
-    public record MyInvitation(UUID id, UUID clinicId, String name, ClinicRole role) {}
+    /**
+     * An invitation to a clinic that the user has not accepted yet: {@code id} is what {@link #accept} takes, and
+     * accepting it gives them all of {@code roles}.
+     */
+    public record MyInvitation(UUID id, UUID clinicId, String name, Set<ClinicRole> roles) {}
 
     /** The user's pending invitations, sorted by clinic name. */
     @Transactional(readOnly = true)
@@ -73,7 +78,7 @@ public class MyClinics {
                         invitation.membershipId(),
                         invitation.clinicId(),
                         clinics.get(invitation.clinicId()).name(),
-                        invitation.role()))
+                        invitation.roles()))
                 .sorted(Comparator.comparing(MyInvitation::name).thenComparing(MyInvitation::clinicId))
                 .toList();
     }
@@ -119,7 +124,7 @@ public class MyClinics {
                 .filter(membership -> clinics.containsKey(membership.clinicId()))
                 .map(membership -> {
                     ClinicSummary clinic = clinics.get(membership.clinicId());
-                    return new MyClinic(clinic.id(), clinic.name(), membership.role(), clinic.suspended());
+                    return new MyClinic(clinic.id(), clinic.name(), membership.roles(), clinic.suspended());
                 })
                 .sorted(BY_NAME)
                 .toList();

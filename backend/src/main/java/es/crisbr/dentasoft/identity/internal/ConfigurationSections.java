@@ -25,10 +25,10 @@ public class ConfigurationSections {
     private static final String MEMBER =
             "hasAnyRole('ADMIN_CLINICA', 'ODONTOLOGO', 'HIGIENISTA', 'RECEPCION', 'FACTURACION')";
 
-    /** The sections of the user's role in the active clinic, set by {@link ActiveClinicFilter} for this request. */
+    /** The sections of the user's roles in the active clinic, set by {@link ActiveClinicFilter} for this request. */
     @PreAuthorize(MEMBER)
     public List<VisibleSection> ofActiveClinic() {
-        return ConfigurationSection.visibleTo(activeClinicRole());
+        return ConfigurationSection.visibleTo(activeClinicRoles());
     }
 
     @PreAuthorize("hasRole('PLATFORM_ADMIN')")
@@ -36,7 +36,7 @@ public class ConfigurationSections {
         return ConfigurationSection.visibleToPlatformAdmin();
     }
 
-    private static ClinicRole activeClinicRole() {
+    private static Set<ClinicRole> activeClinicRoles() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null) {
             throw new AccessDeniedException("No signed-in user");
@@ -44,10 +44,13 @@ public class ConfigurationSections {
         Set<String> authorities = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toSet());
-        // ActiveClinicFilter adds exactly one clinic role per request.
-        return Arrays.stream(ClinicRole.values())
+        // ActiveClinicFilter adds one authority per clinic role of the user, at least one.
+        List<ClinicRole> roles = Arrays.stream(ClinicRole.values())
                 .filter(role -> authorities.contains(ActiveClinicFilter.authority(role)))
-                .findFirst()
-                .orElseThrow(() -> new AccessDeniedException("No role in the active clinic"));
+                .toList();
+        if (roles.isEmpty()) {
+            throw new AccessDeniedException("No role in the active clinic");
+        }
+        return ClinicRole.setOf(roles);
     }
 }

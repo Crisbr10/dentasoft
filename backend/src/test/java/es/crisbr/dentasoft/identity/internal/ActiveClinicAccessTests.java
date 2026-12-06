@@ -13,6 +13,7 @@ import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,8 +69,8 @@ class ActiveClinicAccessTests {
     @Test
     void findsTheRoleOfTheUsersOwnMembershipOnly() {
         TestSecurityContext.runAs(USER_A, List.of(), () -> {
-            assertThat(access.roleIn(CLINIC_A)).contains(ClinicRole.ODONTOLOGO);
-            assertThat(access.roleIn(CLINIC_B)).isEmpty();
+            assertThat(access.rolesIn(CLINIC_A)).contains(Set.of(ClinicRole.ODONTOLOGO));
+            assertThat(access.rolesIn(CLINIC_B)).isEmpty();
         });
     }
 

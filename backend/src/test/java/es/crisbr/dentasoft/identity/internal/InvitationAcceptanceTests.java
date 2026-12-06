@@ -14,6 +14,7 @@ import es.crisbr.dentasoft.identity.internal.MyClinics.MyClinic;
 import es.crisbr.dentasoft.identity.internal.MyClinics.MyInvitation;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -36,8 +37,8 @@ class InvitationAcceptanceTests extends ClinicUsersTestBase {
 
         assertThat(asUser(invited, myClinics::ofCurrentUser)).isEmpty();
         assertThat(asUser(invited, myClinics::invitationsOfCurrentUser))
-                .extracting(MyInvitation::id, MyInvitation::clinicId, MyInvitation::role)
-                .containsExactly(tuple(membership, CLINIC_A, ClinicRole.ODONTOLOGO));
+                .extracting(MyInvitation::id, MyInvitation::clinicId, MyInvitation::roles)
+                .containsExactly(tuple(membership, CLINIC_A, Set.of(ClinicRole.ODONTOLOGO)));
 
         assertThat(keycloak.organizations()).isEmpty();
 
@@ -48,8 +49,8 @@ class InvitationAcceptanceTests extends ClinicUsersTestBase {
                         .members())
                 .containsExactly(invited);
         assertThat(asUser(invited, myClinics::ofCurrentUser))
-                .extracting(MyClinic::clinicId, MyClinic::role)
-                .containsExactly(tuple(CLINIC_A, ClinicRole.ODONTOLOGO));
+                .extracting(MyClinic::clinicId, MyClinic::roles)
+                .containsExactly(tuple(CLINIC_A, Set.of(ClinicRole.ODONTOLOGO)));
         assertThat(asUser(invited, myClinics::invitationsOfCurrentUser)).isEmpty();
         assertThat(detailsOf(invited).invitationPending()).isFalse();
         List<StoredEntry> audit = AuditLogDatabase.entries(CLINIC_A, membership);

@@ -1,9 +1,11 @@
 package es.crisbr.dentasoft.platform.internal;
 
+import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.FirstAdminInvitees;
 import es.crisbr.dentasoft.identity.FirstAdminInvitees.Invitee;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -49,8 +51,16 @@ public class FirstAdminInvitations {
             @Nullable Instant invitedAt,
             @Nullable Instant acceptedAt) {}
 
-    /** What the platform administrator types; already validated by the web layer. */
-    public record NewAdministrator(String email, String firstName, String lastName) {
+    /**
+     * What the platform administrator types; already validated by the web layer.
+     *
+     * @param additionalRoles roles besides {@code ADMIN_CLINICA}: only {@code ODONTOLOGO} or {@code HIGIENISTA}
+     */
+    public record NewAdministrator(String email, String firstName, String lastName, Set<ClinicRole> additionalRoles) {
+
+        public NewAdministrator {
+            additionalRoles = Set.copyOf(additionalRoles);
+        }
 
         /** Never prints the email or the name, should it end up in a log. */
         @Override
@@ -69,7 +79,8 @@ public class FirstAdminInvitations {
     }
 
     /**
-     * Invites the person as the clinic's first administrator. The answer is the same whether Keycloak already knew
+     * Invites the person as the clinic's first administrator, with {@code ADMIN_CLINICA} and the additional roles
+     * typed, which they have once they accept. The answer is the same whether Keycloak already knew
      * them or not, and when the email belongs to someone Dentasoft cannot see (another platform administrator), in
      * which case nothing is done.
      *
@@ -95,7 +106,7 @@ public class FirstAdminInvitations {
         if (invitee.isEmpty()) {
             return;
         }
-        memberships.invite(clinicId, invitee.get().userId());
+        memberships.invite(clinicId, invitee.get().userId(), administrator.additionalRoles());
         invitees.sendInvitationEmail(invitee.get());
     }
 

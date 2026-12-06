@@ -4,6 +4,7 @@ import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.tenancy.ClinicDirectory;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -31,15 +32,15 @@ class ActiveClinicAccess {
         this.clinics = clinics;
     }
 
-    /** The user's role in {@code clinicId}; empty when they may not act as it, whatever the reason. */
+    /** The user's roles in {@code clinicId}; empty when they may not act as it, whatever the reason. */
     @Transactional(readOnly = true)
-    public Optional<ClinicRole> roleIn(UUID clinicId) {
-        Optional<ClinicRole> role = accounts.activeRoleIn(clinicId);
-        if (role.isEmpty()) {
-            return role;
+    public Optional<Set<ClinicRole>> rolesIn(UUID clinicId) {
+        Optional<Set<ClinicRole>> roles = accounts.activeRolesIn(clinicId);
+        if (roles.isEmpty()) {
+            return roles;
         }
         boolean usable = clinics.visibleClinics(List.of(clinicId)).stream()
                 .anyMatch(clinic -> clinic.id().equals(clinicId) && !clinic.suspended());
-        return usable ? role : Optional.empty();
+        return usable ? roles : Optional.empty();
     }
 }

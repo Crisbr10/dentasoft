@@ -17,8 +17,11 @@ import org.springframework.data.jpa.repository.Query;
  */
 public interface ClinicMembershipRepository extends JpaRepository<ClinicMembership, UUID> {
 
-    /** The properties the list of the clinic's users may be sorted by. Names live in Keycloak, so they are not here. */
-    Set<String> SORTABLE = Set.of("role", "active", "createdAt");
+    /**
+     * The properties the list of the clinic's users may be sorted by. Names live in Keycloak, so they are not here.
+     * {@code roles} sorts arrays element by element, by role name, as {@code role} did with one role (V018).
+     */
+    Set<String> SORTABLE = Set.of("roles", "active", "createdAt");
 
     /** The user's membership of the active clinic, active or not: there is at most one (V007). */
     Optional<ClinicMembership> findByUserId(UUID userId);
@@ -35,11 +38,18 @@ public interface ClinicMembershipRepository extends JpaRepository<ClinicMembersh
     Optional<ClinicMembership> lockSharedByUserId(UUID userId);
 
     /**
-     * The active clinic's active and accepted memberships with {@code role}, locked ({@code SELECT … FOR UPDATE}) until the
-     * transaction ends: two changes that each check how many administrators remain run one after the other.
+     * The active clinic's active and accepted memberships that include {@code role}, locked ({@code SELECT … FOR
+     * UPDATE}) until the transaction ends: two changes that each check how many administrators remain run one after
+     * the other. In READ COMMITTED a row that another transaction changed while this one waited is read again and
+     * checked again, so a membership that has just lost {@code role} is no longer returned.
      */
+    default List<ClinicMembership> lockActiveWithRole(ClinicRole role) {
+        return lockActiveWithRoleNamed(role.name());
+    }
+
+    /** {@link #lockActiveWithRole(ClinicRole)}, by the role's name as stored in {@code roles}. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT m FROM ClinicMembership m WHERE m.role = :role AND m.active = true AND m.acceptedAt IS NOT NULL"
-            + " ORDER BY m.id")
-    List<ClinicMembership> lockActiveWithRole(ClinicRole role);
+    @Query("SELECT m FROM ClinicMembership m WHERE array_contains(m.roles, :role) AND m.active = true"
+            + " AND m.acceptedAt IS NOT NULL ORDER BY m.id")
+    List<ClinicMembership> lockActiveWithRoleNamed(String role);
 }

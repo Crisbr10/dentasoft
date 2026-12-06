@@ -106,7 +106,11 @@ class FirstAdminInvitationApiTests {
                 .containsExactly(admin);
 
         MvcTestResult me = user(mvc.get().uri("/api/v1/me"), admin);
-        assertThat(me).bodyJson().extractingPath("$.invitations[0].role").isEqualTo("ADMIN_CLINICA");
+        assertThat(me)
+                .bodyJson()
+                .extractingPath("$.invitations[0].roles")
+                .asArray()
+                .containsExactly("ADMIN_CLINICA");
         String invitation = JsonPath.read(body(me), "$.invitations[0].id");
         assertThat(user(mvc.post().uri("/api/v1/me/invitations/" + invitation + "/acceptance"), admin))
                 .hasStatus(HttpStatus.NO_CONTENT);
@@ -117,7 +121,7 @@ class FirstAdminInvitationApiTests {
                         .header(ApiSecurity.CLINIC_HEADER, clinic.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"dentista@clinica-nueva.test\",\"firstName\":\"Dentista\","
-                                + "\"lastName\":\"Pruebas\",\"role\":\"ODONTOLOGO\"}"),
+                                + "\"lastName\":\"Pruebas\",\"roles\":[\"ODONTOLOGO\"]}"),
                 admin);
         assertThat(dentist).hasStatus(HttpStatus.ACCEPTED);
         UUID dentistId = keycloak.userByEmail("dentista@clinica-nueva.test")
@@ -136,6 +140,68 @@ class FirstAdminInvitationApiTests {
         assertThat(platform(post(CLINICS + "/" + clinic + "/admin-invitation/cancellation")))
                 .hasStatus(HttpStatus.NOT_FOUND);
         assertThat(membership(clinic, admin)).contains("ADMIN_CLINICA/true");
+    }
+
+    /**
+     * The dentist who owns the clinic is invited as administrator and dentist (M02-T13): they cannot add a role to
+     * themselves later. Once accepted they have both; the audit entry records the roles.
+     */
+    @Test
+    void theOwnerIsInvitedAsAdministratorAndDentist() throws SQLException {
+        assertThat(platform(post(CLINICS + "/" + CLINIC_A + "/admin-invitation")
+                        .content("{\"email\":\"duena@clinica-a.test\",\"firstName\":\"Duena\","
+                                + "\"lastName\":\"Pruebas\",\"additionalRoles\":[\"ODONTOLOGO\"]}")))
+                .hasStatus(HttpStatus.ACCEPTED);
+        UUID owner = keycloak.userByEmail("duena@clinica-a.test").orElseThrow().id();
+        assertThat(IdentityTestDatabase.membership(CLINIC_A, owner)).contains("ADMIN_CLINICA,ODONTOLOGO/true");
+        assertThat(AuditLogDatabase.entries(CLINIC_A, membershipId(CLINIC_A, owner)))
+                .singleElement()
+                .extracting(AuditLogDatabase.StoredEntry::details)
+                .isEqualTo("{\"after\": [\"ADMIN_CLINICA\", \"ODONTOLOGO\"], \"subtype\": \"FIRST_ADMIN_INVITED\"}");
+
+        MvcTestResult me = user(mvc.get().uri("/api/v1/me"), owner);
+        String invitation = JsonPath.read(body(me), "$.invitations[0].id");
+        assertThat(user(mvc.post().uri("/api/v1/me/invitations/" + invitation + "/acceptance"), owner))
+                .hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(user(mvc.get().uri("/api/v1/me"), owner))
+                .bodyJson()
+                .extractingPath("$.clinics[0].roles")
+                .asArray()
+                .containsExactly("ADMIN_CLINICA", "ODONTOLOGO");
+    }
+
+    /** Besides ADMIN_CLINICA, only a clinical role: the platform never gives reception or billing. */
+    @Test
+    void anyOtherAdditionalRoleIsRefusedBeforeAnythingIsCreated() {
+        for (String roles : List.of("[\"RECEPCION\"]", "[\"FACTURACION\"]", "[\"ADMIN_CLINICA\"]", "[null]")) {
+            assertThat(platform(post(CLINICS + "/" + CLINIC_A + "/admin-invitation")
+                            .content("{\"email\":\"duena@clinica-a.test\",\"firstName\":\"Duena\","
+                                    + "\"lastName\":\"Pruebas\",\"additionalRoles\":" + roles + "}")))
+                    .as(roles)
+                    .hasStatus(HttpStatus.BAD_REQUEST);
+        }
+        assertThat(keycloak.userByEmail("duena@clinica-a.test")).isEmpty();
+    }
+
+    /**
+     * The platform administrator never reads patient data, not even of a clinic whose first administrator they
+     * invited with a clinical role: the clinical role is the invited person's, never theirs.
+     */
+    @Test
+    void thePlatformAdministratorGetsNoPatientDataAfterInvitingADentist() {
+        assertThat(platform(post(CLINICS + "/" + CLINIC_A + "/admin-invitation")
+                        .content("{\"email\":\"duena@clinica-a.test\",\"firstName\":\"Duena\","
+                                + "\"lastName\":\"Pruebas\",\"additionalRoles\":[\"ODONTOLOGO\"]}")))
+                .hasStatus(HttpStatus.ACCEPTED);
+
+        List<MockMvcTester.MockMvcRequestBuilder> patientRequests = List.of(
+                mvc.get().uri("/api/v1/clinic/patients/" + UUID.randomUUID() + "/clinical"),
+                mvc.get().uri("/api/v1/clinic/patients/" + UUID.randomUUID()),
+                post("/api/v1/clinic/patients/search").content("{}"));
+        for (MockMvcTester.MockMvcRequestBuilder request : patientRequests) {
+            assertThat(platform(request.header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())))
+                    .hasStatus(HttpStatus.FORBIDDEN);
+        }
     }
 
     /** The account is created in the platform administrator's name: the platform unit sets {@code app.user_id}. */
@@ -379,10 +445,13 @@ class FirstAdminInvitationApiTests {
         assertThat(entries)
                 .extracting(StoredEntry::action, StoredEntry::details)
                 .containsExactly(
-                        tuple("CREATE", "{\"subtype\": \"FIRST_ADMIN_INVITED\"}"),
+                        tuple("CREATE", "{\"after\": [\"ADMIN_CLINICA\"], \"subtype\": \"FIRST_ADMIN_INVITED\"}"),
                         tuple("UPDATE", "{\"subtype\": \"FIRST_ADMIN_INVITATION_RESENT\"}"),
                         tuple("UPDATE", "{\"subtype\": \"FIRST_ADMIN_INVITATION_CANCELLED\"}"),
-                        tuple("UPDATE", "{\"subtype\": \"FIRST_ADMIN_INVITED\"}"));
+                        tuple(
+                                "UPDATE",
+                                "{\"after\": [\"ADMIN_CLINICA\"], \"before\": [\"ADMIN_CLINICA\"],"
+                                        + " \"subtype\": \"FIRST_ADMIN_INVITED\"}"));
         assertThat(entries).allSatisfy(entry -> {
             assertThat(entry.actorType()).isEqualTo("PLATFORM");
             assertThat(entry.actorId()).isEqualTo(PLATFORM_ADMIN);

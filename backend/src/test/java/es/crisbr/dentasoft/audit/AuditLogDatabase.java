@@ -24,7 +24,10 @@ import org.jspecify.annotations.Nullable;
  */
 public final class AuditLogDatabase {
 
-    /** The columns the application may insert (V004): the database fills in the clinic, the time and the details. */
+    /**
+     * The columns the application may insert (V004): the database fills in the clinic and the time, and the details
+     * are the platform's or a trigger's (V018).
+     */
     public static final List<String> APPLICATION_INSERT_COLUMNS =
             List.of("id", "actor_type", "actor_id", "action", "entity_type", "entity_id", "outcome", "request_id");
 

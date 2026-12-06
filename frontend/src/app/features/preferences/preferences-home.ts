@@ -21,7 +21,7 @@ import { Api } from '../../api/api';
 import { list2 } from '../../api/fn/locations-controller/list-2';
 import { list1 } from '../../api/fn/practitioner-roles-controller/list-1';
 import { PreferencesDetails } from '../../api/models/preferences-details';
-import { ActiveClinic } from '../../core/clinic/active-clinic';
+import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import {
   INTERFACE_LANGUAGES,
   InterfaceLanguage,
@@ -220,8 +220,7 @@ export class PreferencesHome implements OnInit {
 
   /** Only a dentist or a hygienist has a record of their own whose colour they change. */
   protected readonly practitionerRole = computed(() => {
-    const role = this.clinic.role();
-    return role === 'ODONTOLOGO' || role === 'HIGIENISTA';
+    return hasAnyRole(this.clinic.roles(), ['ODONTOLOGO', 'HIGIENISTA']);
   });
 
   /** The chosen practitioner is no longer an active one: it is ignored. */

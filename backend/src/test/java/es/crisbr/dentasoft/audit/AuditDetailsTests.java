@@ -3,10 +3,14 @@ package es.crisbr.dentasoft.audit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -14,8 +18,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@link AuditDetails} cannot hold personal or clinical data because of its types, not because of discipline: every
- * component, nested records included, is a UUID, an enum, a number or a boolean. Adding a {@code String} (a name, a
- * note), a date (a birth date) or a collection makes this test fail.
+ * component, nested records included, is a UUID, an enum, a set of enums, a number or a boolean. Adding a {@code
+ * String} (a name, a note), a date (a birth date) or any other collection makes this test fail.
  */
 class AuditDetailsTests {
 
@@ -41,7 +45,11 @@ class AuditDetailsTests {
     void theCheckFindsTextDatesAndCollectionsAtAnyDepth() {
         assertThat(openComponents(Open.class))
                 .containsExactly(
-                        "Open.name: String", "Open.birthDate: LocalDate", "Open.tags: List", "Nested.note: String");
+                        "Open.name: String",
+                        "Open.birthDate: LocalDate",
+                        "Open.tags: List",
+                        "Open.labels: Set",
+                        "Nested.note: String");
         assertThat(openComponents(Closed.class)).isEmpty();
     }
 
@@ -49,7 +57,7 @@ class AuditDetailsTests {
     void writesOnlyTheComponentsThatAreSet() {
         assertThat(AuditDetails.of(AuditSubtype.CLINIC_SUSPENDED).toJson())
                 .isEqualTo("{\"subtype\":\"CLINIC_SUSPENDED\"}");
-        assertThat(new AuditDetails(null).toJson()).isNull();
+        assertThat(new AuditDetails(null, null, null).toJson()).isNull();
     }
 
     @Test
@@ -63,10 +71,25 @@ class AuditDetailsTests {
                                 + "\"total\":4,\"amount\":12.50,\"flag\":true,\"inner\":{\"value\":5}}");
     }
 
+    /** A set of enums becomes an array of their names in the enum's order, whatever order the set has. */
+    @Test
+    void writesSetsOfCodesInTheEnumsOrder() {
+        assertThat(new AuditDetails(
+                                AuditSubtype.FIRST_ADMIN_INVITED,
+                                Set.of(AuditSubtype.CLINIC_SUSPENDED),
+                                new LinkedHashSet<>(
+                                        List.of(AuditSubtype.CLINIC_REACTIVATED, AuditSubtype.CLINIC_SUSPENDED)))
+                        .toJson())
+                .isEqualTo("{\"subtype\":\"FIRST_ADMIN_INVITED\",\"before\":[\"CLINIC_SUSPENDED\"],"
+                        + "\"after\":[\"CLINIC_SUSPENDED\",\"CLINIC_REACTIVATED\"]}");
+        assertThat(new AuditDetails(AuditSubtype.FIRST_ADMIN_INVITED, Set.of(), Set.of()).toJson())
+                .isEqualTo("{\"subtype\":\"FIRST_ADMIN_INVITED\",\"before\":[],\"after\":[]}");
+    }
+
     @Test
     void refusesToWriteAnythingElse() {
         assertThatIllegalStateException()
-                .isThrownBy(() -> AuditDetails.json(new Open("Juan Pérez", null, null, null)))
+                .isThrownBy(() -> AuditDetails.json(new Open("Juan Pérez", null, null, null, null)))
                 .withMessageContaining("java.lang.String");
     }
 
@@ -81,13 +104,28 @@ class AuditDetailsTests {
             Class<?> componentType = component.getType();
             if (componentType.isRecord()) {
                 collectOpen(componentType.asSubclass(Record.class), open);
-            } else if (!componentType.isEnum() && !ALLOWED.contains(componentType)) {
+            } else if (!componentType.isEnum() && !ALLOWED.contains(componentType) && !isSetOfEnums(component)) {
                 open.add(type.getSimpleName() + "." + component.getName() + ": " + componentType.getSimpleName());
             }
         }
     }
 
-    record Open(String name, LocalDate birthDate, List<UUID> tags, Nested nested) {}
+    /** {@code Set<E>} or {@code Set<? extends E>} where {@code E} is an enum. */
+    private static boolean isSetOfEnums(RecordComponent component) {
+        if (component.getType() != Set.class || !(component.getGenericType() instanceof ParameterizedType set)) {
+            return false;
+        }
+        Type element = set.getActualTypeArguments()[0];
+        if (element instanceof WildcardType wildcard && wildcard.getLowerBounds().length == 0) {
+            element = wildcard.getUpperBounds()[0];
+        }
+        if (element instanceof ParameterizedType parameterized) {
+            element = parameterized.getRawType();
+        }
+        return element instanceof Class<?> type && Enum.class.isAssignableFrom(type);
+    }
+
+    record Open(String name, LocalDate birthDate, List<UUID> tags, Set<String> labels, Nested nested) {}
 
     record Nested(String note) {}
 

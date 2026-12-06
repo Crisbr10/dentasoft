@@ -9,7 +9,7 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatRadioModule } from '@angular/material/radio';
+import { MatListModule } from '@angular/material/list';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
@@ -36,7 +36,7 @@ const PERSON_NAME_MAX = 100;
     FormActions,
     MatFormFieldModule,
     MatInputModule,
-    MatRadioModule,
+    MatListModule,
     ReactiveFormsModule,
     TranslocoPipe,
   ],
@@ -68,19 +68,22 @@ const PERSON_NAME_MAX = 100;
         <mat-error><app-control-error [control]="form.controls.lastName" /></mat-error>
       </mat-form-field>
       <fieldset class="invite-user__roles">
-        <legend>{{ 'clinicUsers.invite.role' | transloco }}</legend>
-        <mat-radio-group
-          formControlName="role"
+        <legend id="invite-user-roles-legend">{{ 'clinicUsers.invite.roles' | transloco }}</legend>
+        <mat-selection-list
+          formControlName="roles"
           class="invite-user__role-options"
-          [attr.aria-describedby]="roleInvalid() ? 'invite-user-role-error' : null"
+          [attr.aria-labelledby]="'invite-user-roles-legend'"
+          [attr.aria-describedby]="rolesInvalid() ? 'invite-user-roles-error' : null"
         >
           @for (role of roles; track role) {
-            <mat-radio-button [value]="role">{{ 'roles.' + role | transloco }}</mat-radio-button>
+            <mat-list-option [value]="role" [togglePosition]="'before'">{{
+              'roles.' + role | transloco
+            }}</mat-list-option>
           }
-        </mat-radio-group>
-        <p id="invite-user-role-error" class="invite-user__error">
-          @if (roleInvalid()) {
-            <app-control-error [control]="form.controls.role" />
+        </mat-selection-list>
+        <p id="invite-user-roles-error" class="invite-user__error">
+          @if (rolesInvalid()) {
+            <app-control-error [control]="form.controls.roles" />
           }
         </p>
       </fieldset>
@@ -155,27 +158,31 @@ export class InviteUserForm {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(PERSON_NAME_MAX)],
     }),
-    role: new FormControl<ClinicRole | null>(null, { validators: [Validators.required] }),
+    // One or more: Validators.required refuses an empty list.
+    roles: new FormControl<ClinicRole[]>([], {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
   });
   protected readonly saving = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
   /** The email of the last invitation sent, for the notice. */
   protected readonly invited = signal<string | null>(null);
-  /** The radio group has no `<mat-error>` of its own: its message shows after a submit. */
-  protected readonly roleInvalid = signal(false);
+  /** The list of roles has no `<mat-error>` of its own: its message shows after a submit. */
+  protected readonly rolesInvalid = signal(false);
 
   constructor() {
-    this.form.controls.role.valueChanges.subscribe(() =>
-      this.roleInvalid.set(this.form.controls.role.invalid),
+    this.form.controls.roles.valueChanges.subscribe(() =>
+      this.rolesInvalid.set(this.form.controls.roles.invalid),
     );
   }
 
   protected async send(): Promise<void> {
     this.invited.set(null);
     this.form.markAllAsTouched();
-    this.roleInvalid.set(this.form.controls.role.invalid);
-    const { email, firstName, lastName, role } = this.form.getRawValue();
-    if (this.form.invalid || role === null) {
+    this.rolesInvalid.set(this.form.controls.roles.invalid);
+    const { email, firstName, lastName, roles } = this.form.getRawValue();
+    if (this.form.invalid || roles.length === 0) {
       this.failure.set({ kind: 'validation' });
       focusFirstInvalid(this.form, this.host.nativeElement);
       return;
@@ -183,14 +190,14 @@ export class InviteUserForm {
     this.saving.set(true);
     this.failure.set(null);
     try {
-      await this.api.invoke(invite1, { body: { email, firstName, lastName, role } });
+      await this.api.invoke(invite1, { body: { email, firstName, lastName, roles } });
       this.form.reset();
-      this.roleInvalid.set(false);
+      this.rolesInvalid.set(false);
       this.invited.set(email);
       this.sent.emit();
     } catch (error) {
       this.failure.set(toSaveFailure(this.form, error));
-      this.roleInvalid.set(this.form.controls.role.invalid);
+      this.rolesInvalid.set(this.form.controls.roles.invalid);
       focusFirstInvalid(this.form, this.host.nativeElement);
     } finally {
       this.saving.set(false);
@@ -200,6 +207,6 @@ export class InviteUserForm {
   protected discard(): void {
     this.form.reset();
     this.failure.set(null);
-    this.roleInvalid.set(false);
+    this.rolesInvalid.set(false);
   }
 }

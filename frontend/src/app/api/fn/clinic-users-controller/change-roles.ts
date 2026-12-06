@@ -8,15 +8,15 @@ import { StrictHttpResponse } from '../../strict-http-response';
 import { RequestBuilder } from '../../request-builder';
 
 import { ClinicUserDetails } from '../../models/clinic-user-details';
-import { RoleChangeRequest } from '../../models/role-change-request';
+import { RolesChangeRequest } from '../../models/roles-change-request';
 
-export interface ChangeRole$Params {
+export interface ChangeRoles$Params {
   id: string;
-      body: RoleChangeRequest
+      body: RolesChangeRequest
 }
 
-export function changeRole(http: HttpClient, rootUrl: string, params: ChangeRole$Params, context?: HttpContext): Observable<StrictHttpResponse<ClinicUserDetails>> {
-  const rb = new RequestBuilder(rootUrl, changeRole.PATH, 'put');
+export function changeRoles(http: HttpClient, rootUrl: string, params: ChangeRoles$Params, context?: HttpContext): Observable<StrictHttpResponse<ClinicUserDetails>> {
+  const rb = new RequestBuilder(rootUrl, changeRoles.PATH, 'put');
   if (params) {
     rb.path('id', params.id, {});
     rb.body(params.body, 'application/json');
@@ -32,4 +32,4 @@ export function changeRole(http: HttpClient, rootUrl: string, params: ChangeRole
   );
 }
 
-changeRole.PATH = '/api/v1/clinic/users/{id}/role';
+changeRoles.PATH = '/api/v1/clinic/users/{id}/roles';
