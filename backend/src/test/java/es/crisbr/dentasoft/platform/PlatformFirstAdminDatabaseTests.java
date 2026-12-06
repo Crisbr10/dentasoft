@@ -202,36 +202,70 @@ class PlatformFirstAdminDatabaseTests {
     }
 
     /**
-     * Inviting the same person again may change the roles of the pending invitation, under the same rule; an accepted
-     * membership is out of the platform's reach.
+     * The platform changes the roles of an invitation only when it invites again, which reactivates a cancelled one
+     * under the rule of the first administrator, and only within the roles it may give. Never in place: not on its own
+     * pending invitation, and not on an administrator invitation the clinic made once it had its own administrator.
      */
     @Test
-    void changesTheRolesOfAPendingInvitationOnlyWithinTheRule() throws SQLException {
+    void changesTheRolesOfAnInvitationOnlyWhenItInvitesAgain() throws SQLException {
         UUID invitation = invite(CLINIC_A, ANA);
-
-        try (Connection connection = platformTransaction()) {
-            update(
-                    connection,
-                    "UPDATE clinic_membership SET roles = '{ADMIN_CLINICA,HIGIENISTA}' WHERE id = ?",
-                    invitation);
-            connection.commit();
-        }
-        assertThat(IdentityTestDatabase.membership(CLINIC_A, ANA)).contains("ADMIN_CLINICA,HIGIENISTA/true");
         assertRejected(INSUFFICIENT_PRIVILEGE, () -> {
             try (Connection connection = platformTransaction()) {
                 update(
                         connection,
-                        "UPDATE clinic_membership SET roles = '{ADMIN_CLINICA,RECEPCION}' WHERE id = ?",
+                        "UPDATE clinic_membership SET roles = '{ADMIN_CLINICA,HIGIENISTA}' WHERE id = ?",
                         invitation);
             }
         });
 
-        IdentityTestDatabase.acceptAsOwner(CLINIC_A, ANA);
+        assertThat(setActive(invitation, false)).isEqualTo(1);
+        assertRejected(INSUFFICIENT_PRIVILEGE, () -> {
+            try (Connection connection = platformTransaction()) {
+                update(
+                        connection,
+                        "UPDATE clinic_membership SET roles = '{ADMIN_CLINICA,HIGIENISTA}' WHERE id = ?",
+                        invitation);
+            }
+        });
+        assertRejected(INSUFFICIENT_PRIVILEGE, () -> {
+            try (Connection connection = platformTransaction()) {
+                update(
+                        connection,
+                        "UPDATE clinic_membership SET active = true, roles = '{ADMIN_CLINICA,RECEPCION}' WHERE id = ?",
+                        invitation);
+            }
+        });
         try (Connection connection = platformTransaction()) {
-            update(connection, "UPDATE clinic_membership SET roles = '{ADMIN_CLINICA}' WHERE id = ?", invitation);
+            update(
+                    connection,
+                    "UPDATE clinic_membership SET active = true, roles = '{ADMIN_CLINICA,HIGIENISTA}' WHERE id = ?",
+                    invitation);
             connection.commit();
         }
         assertThat(IdentityTestDatabase.membership(CLINIC_A, ANA)).contains("ADMIN_CLINICA,HIGIENISTA/true");
+    }
+
+    /** Once the clinic has its administrator, the administrator invitations it makes are out of the platform's reach. */
+    @Test
+    void neverChangesTheRolesOfAnInvitationOfAClinicWithItsAdministrator() throws SQLException {
+        IdentityTestDatabase.insertUser(ANA);
+        IdentityTestDatabase.insertUser(BRUNO);
+        IdentityTestDatabase.insertMembership(CLINIC_A, ANA, ClinicRole.ADMIN_CLINICA, true);
+        IdentityTestDatabase.insertInvitation(CLINIC_A, BRUNO, Set.of(ClinicRole.ADMIN_CLINICA));
+        UUID invitation = IdentityTestDatabase.membershipId(CLINIC_A, BRUNO).orElseThrow();
+        // In the platform's name, so its policy lets the row through: only the guard stands in the way.
+        String byPlatform = "updated_by = '" + PLATFORM_ADMIN + "', ";
+
+        for (String change : List.of(
+                byPlatform + "roles = '{ADMIN_CLINICA,ODONTOLOGO}'",
+                byPlatform + "active = false, roles = '{ADMIN_CLINICA,ODONTOLOGO}'")) {
+            assertRejected(INSUFFICIENT_PRIVILEGE, () -> {
+                try (Connection connection = platformTransaction()) {
+                    update(connection, "UPDATE clinic_membership SET " + change + " WHERE id = ?", invitation);
+                }
+            });
+        }
+        assertThat(IdentityTestDatabase.membership(CLINIC_A, BRUNO)).contains("ADMIN_CLINICA/true");
     }
 
     /** Without {@code app.user_id} nobody is named in {@code created_by}, and nothing is created. */

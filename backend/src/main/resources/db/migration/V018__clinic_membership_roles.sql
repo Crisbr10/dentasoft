@@ -30,7 +30,8 @@
 --    ALTER TABLE clinic_membership ALTER COLUMN roles TYPE varchar(20) USING roles[1];
 --    ALTER TABLE clinic_membership RENAME COLUMN roles TO role; and add V007's clinic_membership_role_check again.
 -- 4. Run V010's ALTER POLICY invited_insert, V013's expressions of the three platform policies (ALTER POLICY … USING /
---    WITH CHECK), V011's CREATE OR REPLACE FUNCTION guard_membership_acceptance() and V013's guard_platform_first_admin().
+--    WITH CHECK), V011's CREATE OR REPLACE FUNCTION guard_membership_acceptance() and V013's guard_platform_first_admin()
+--    and its trigger platform_first_admin (BEFORE INSERT OR UPDATE OF active).
 -- 5. DROP FUNCTION clinic_roles_valid(varchar[]) (its EXECUTE grants go with it); GRANT SELECT (role) and INSERT (role) to dentasoft_platform again, as
 --    in V013 (column grants follow a renamed column, so step 3 keeps the others).
 -- 6. REVOKE INSERT (details) ON audit_log FROM dentasoft_app; ALTER TABLE audit_log DROP CONSTRAINT
@@ -164,8 +165,17 @@ CREATE OR REPLACE FUNCTION guard_platform_first_admin()
 AS
 $$
 BEGIN
-    IF current_user <> 'dentasoft_platform' OR (TG_OP = 'UPDATE' AND NEW.active = OLD.active)
-        OR (TG_OP = 'INSERT' AND NOT NEW.active) THEN
+    IF current_user <> 'dentasoft_platform' THEN
+        RETURN NEW;
+    END IF;
+    -- The platform changes the roles of an invitation only when it invites again (a cancelled one becomes active), so
+    -- the rule below is checked every time. Never in place: that would reach the administrator invitations of a clinic
+    -- that already has its own administrator.
+    IF TG_OP = 'UPDATE' AND NEW.roles IS DISTINCT FROM OLD.roles AND (OLD.active OR NOT NEW.active) THEN
+        RAISE EXCEPTION 'the platform changes the roles of an invitation only when it invites again'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF (TG_OP = 'UPDATE' AND NEW.active = OLD.active) OR (TG_OP = 'INSERT' AND NOT NEW.active) THEN
         RETURN NEW;
     END IF;
     IF current_setting('transaction_isolation') = 'repeatable read' THEN
@@ -195,6 +205,14 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+
+-- V013's trigger fires on UPDATE OF active: the platform's new UPDATE (roles) has to go through the guard too.
+DROP TRIGGER platform_first_admin ON clinic_membership;
+CREATE TRIGGER platform_first_admin
+    BEFORE INSERT OR UPDATE OF active, roles
+    ON clinic_membership
+    FOR EACH ROW
+EXECUTE FUNCTION guard_platform_first_admin();
 
 -- 5. The audit log.
 
