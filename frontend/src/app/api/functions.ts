@@ -25,6 +25,8 @@ export type { Settings$Params as Settings$Params } from './fn/clinic-configurati
 export { settings as settings } from './fn/clinic-configuration-controller/settings';
 export type { UpdateSettings$Params as UpdateSettings$Params } from './fn/clinic-configuration-controller/update-settings';
 export { updateSettings as updateSettings } from './fn/clinic-configuration-controller/update-settings';
+export type { ResetRetention$Params as ResetRetention$Params } from './fn/clinic-configuration-controller/reset-retention';
+export { resetRetention as resetRetention } from './fn/clinic-configuration-controller/reset-retention';
 export type { ChangeRoles$Params as ChangeRoles$Params } from './fn/clinic-users-controller/change-roles';
 export { changeRoles as changeRoles } from './fn/clinic-users-controller/change-roles';
 export type { ResendInvitation$Params as ResendInvitation$Params } from './fn/clinic-users-controller/resend-invitation';

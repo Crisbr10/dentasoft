@@ -354,11 +354,11 @@ describe('ClinicHome', () => {
       await save(settingsBlock());
       const request = await expectRequest('PUT', SETTINGS);
 
+      // Without the retention period: the backend keeps the stored one (ADR 0029).
       expect(request.request.body).toEqual({
         defaultAppointmentMinutes: 45,
         contactEmail: 'recepcion@clinica-norte.test',
         contactPhone: '',
-        retentionYears: 15,
         version: 1,
       });
       request.flush({ ...OPTIONS, defaultAppointmentMinutes: 45, contactPhone: undefined });

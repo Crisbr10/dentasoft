@@ -7,7 +7,7 @@ export interface UpdateClinicSettingsRequest {
   defaultAppointmentMinutes: number;
 
   /**
-   * Years the clinic keeps a patient's records after their last care, from the platform's minimum (never below 5) to 100; null for the minimum. Nothing is deleted automatically. Before setting it, the clinic must check the rules of its autonomous community: Ley 41/2002 sets at least 5 years from the discharge of each care process, and some communities require more (Catalonia, for example, 15).
+   * Years the clinic keeps a patient's records after their last care, from the platform's minimum (never below 5) to 100; null when the clinic has none and the minimum applies. Saving the settings without it, or with null, keeps the stored period: going back to the minimum is POST /api/v1/clinic/settings/retention-reset. Every change is audited with the period before and after. Nothing is deleted automatically. Before setting it, the clinic must check the rules of its autonomous community: Ley 41/2002 sets at least 5 years from the discharge of each care process, and some communities require more (Catalonia, for example, 15).
    */
   retentionYears?: number;
   version: number;

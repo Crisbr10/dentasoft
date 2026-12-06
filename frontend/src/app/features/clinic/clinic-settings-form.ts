@@ -236,9 +236,6 @@ export class ClinicSettingsForm implements OnInit {
           defaultAppointmentMinutes: value.defaultAppointmentMinutes!,
           contactEmail: value.contactEmail.trim(),
           contactPhone: value.contactPhone.trim(),
-          // Not edited here yet (M04-T07): the update replaces every setting, so the stored period is sent back
-          // (absent when the clinic has none: the platform minimum applies).
-          retentionYears: this.details()?.retentionYears ?? undefined,
           version: this.details()?.version ?? 0,
         },
       });
