@@ -541,6 +541,7 @@
       "PATIENT_CONTACT": "Contacto del paciente",
       "MEDICAL_HISTORY": "Antecedentes médicos",
       "ALLERGY": "Alergia",
+      "PATIENT_CLINICAL": "Datos clínicos del paciente",
       "AUDIT_LOG": "Registro de auditoría",
       "AUDIT_LOG_EXPORT": "Exportación del registro de auditoría"
     },
