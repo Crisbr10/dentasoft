@@ -41,7 +41,7 @@
 
 ### M03-T03 · Cloudflare Tunnel y Access
 
-- **Estado**: pendiente
+- **Estado**: aplazado
 - **Depende de**: M03-T02
 - **Descripción**: túnel `cloudflared` como contenedor, hostnames públicos de la tabla y Cloudflare Access para `/admin` de Keycloak.
 - **Nota (aplazada, 2026-12-04)**: para probar desde fuera de casa se usa Tailscale (M03-T08), no Cloudflare. Cloudflare Tunnel queda para cuando una clínica externa tenga que entrar con un navegador. Mientras tanto no hay URL pública del entorno de pruebas: M07 la necesita para los webhooks de WhatsApp y Resend. El issue #27 sigue abierto.
@@ -65,7 +65,7 @@
 
 ### M03-T05 · Frontend en Vercel
 
-- **Estado**: pendiente
+- **Estado**: aplazado
 - **Depende de**: M00-T05
 - **Descripción**: proyecto Vercel con *Root Directory* `frontend`, *Ignored Build Step* para cambios fuera de `frontend/`, configuración `staging` y dominio `dentasoft-staging.crisbr.es`; redirect URIs y orígenes en Keycloak y CORS del backend.
 - **Nota (aplazada, 2026-12-05)**: en pruebas el frontend ya se sirve desde su propia imagen en el servidor de casa ([ADR 0021](../adr/0021-entorno-de-pruebas-en-el-servidor-de-casa.md)), y la API y Keycloak no tienen URL pública: solo se llega a ellos desde la red de casa o por Tailscale (M03-T08). Si el frontend se publica en Vercel o sigue en su imagen se decide al planificar producción (M13). El issue #29 sigue abierto.
@@ -109,7 +109,7 @@
 
 ### M03-T09 · Segunda copia cifrada fuera de casa (UE)
 
-- **Estado**: pendiente
+- **Estado**: aplazado
 - **Depende de**: M03-T06
 - **Descripción**: las copias cifradas del RAID1 (M03-T06, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)) se replican cada noche a un almacenamiento de objetos en la UE (Hetzner, OVHcloud o Scaleway). El servidor usa una credencial que solo puede añadir: no puede borrar ni sobrescribir copias (versionado u *object lock*), para que quien entre en el servidor no las destruya. La retención la aplica el proveedor. Se elige la herramienta (`rclone` o `restic`) y se justifica en un ADR.
 - **Nota**: **tiene que estar hecha antes de que el entorno tenga datos reales**. El RAID1 cubre el fallo de un disco, no un robo, un incendio ni un borrado. Las copias ya salen cifradas con `age`, así que el proveedor nunca ve datos en claro. Sirve de ensayo para M13-T04.

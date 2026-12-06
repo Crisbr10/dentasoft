@@ -17,7 +17,10 @@ Sigue estos pasos en orden. No te saltes ninguno y no escribas código hasta el 
 ## 2. Localizar el issue
 
 - Si el argumento es un ID (`M04-T02`): `gh issue list --search "<ID> in:title" --state all`.
-- Si el argumento es `siguiente` o está vacío: abre `docs/plan/README.md`, toma el primer módulo no terminado y, dentro de él, la primera tarea con estado `pendiente` cuyas dependencias estén en `hecho`. Confírmala con el usuario antes de seguir.
+- Si el argumento es `siguiente` o está vacío: abre `docs/plan/README.md` y recorre los módulos no terminados en orden. En cada uno, busca la primera tarea con estado `pendiente` cuyas dependencias estén en `hecho`; si el módulo no tiene ninguna, pasa al siguiente. Confírmala con el usuario antes de seguir.
+  - Las tareas con estado `aplazado` no se proponen nunca, aunque su issue siga abierto. Una tarea que depende de una aplazada tampoco: su dependencia no está en `hecho`.
+  - Un módulo cuyas únicas tareas abiertas están aplazadas no se da por terminado: se salta y se sigue con el siguiente.
+- Si el argumento es el ID de una tarea `aplazado`, avisa y cita su «Nota (aplazada, …)». Sigue solo si el usuario confirma que la retoma, y entonces cambia su estado a `en curso` en la misma rama.
 - Si no existe issue para la tarea, avisa: se crea con `.\scripts\sync-issues.ps1 -Modulo Mxx` o, si la tarea no está en el plan, primero se añade al fichero del módulo.
 - Si el issue está cerrado, avisa y no sigas.
 
