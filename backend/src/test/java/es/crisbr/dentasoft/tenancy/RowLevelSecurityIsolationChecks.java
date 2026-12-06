@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import java.sql.SQLException;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -85,13 +86,17 @@ final class RowLevelSecurityIsolationChecks {
                 () -> jdbc.sql("UPDATE %s SET tenant_id = ? WHERE id = ?".formatted(table))
                         .params(CLINIC_B, fixture.ownRow())
                         .update()));
-        // A copy of clinic A's row with a new id and clinic B, whatever columns the table has.
+        // A copy of clinic A's row with a new id and clinic B, whatever columns the table has: those the application
+        // may insert, so a column it may not write (V020's sequence_number) leaves only Row Level Security to refuse
+        // it.
+        String columns = insertableColumns();
         Throwable inserted = catchThrowable(() -> fixture.asClinic(
                 CLINIC_A,
-                () -> jdbc.sql(("INSERT INTO %1$s SELECT (jsonb_populate_record(NULL::%1$s, to_jsonb(r)"
-                                        + " || jsonb_build_object('id', ?::uuid, 'tenant_id', ?::uuid))).*"
-                                        + " FROM %1$s r WHERE id = ?")
-                                .formatted(table))
+                () -> jdbc.sql(("INSERT INTO %1$s (%2$s) SELECT %3$s FROM %1$s r,"
+                                        + " jsonb_populate_record(NULL::%1$s, to_jsonb(r)"
+                                        + " || jsonb_build_object('id', ?::uuid, 'tenant_id', ?::uuid)) p"
+                                        + " WHERE r.id = ?")
+                                .formatted(table, columns, prefixed(columns, "p.")))
                         .params(UUID.randomUUID(), CLINIC_B, fixture.ownRow())
                         .update()));
 
@@ -120,6 +125,19 @@ final class RowLevelSecurityIsolationChecks {
 
     private long count(String sql, UUID parameter) {
         return jdbc.sql(sql.formatted(table)).param(parameter).query(Long.class).single();
+    }
+
+    /** The columns of the table that dentasoft_app may insert, quoted and in table order. */
+    private String insertableColumns() {
+        return jdbc.sql("""
+                        SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) FROM pg_attribute
+                        WHERE attrelid = ?::regclass AND attnum > 0 AND NOT attisdropped
+                          AND has_column_privilege('dentasoft_app', attrelid, attnum, 'INSERT')
+                        """).param(table).query(String.class).single();
+    }
+
+    private static String prefixed(String columns, String prefix) {
+        return Stream.of(columns.split(", ")).map(column -> prefix + column).collect(Collectors.joining(", "));
     }
 
     private boolean appMayUpdateTenantId() {

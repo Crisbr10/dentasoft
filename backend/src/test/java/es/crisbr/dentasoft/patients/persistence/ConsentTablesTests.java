@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -122,6 +123,46 @@ class ConsentTablesTests {
         assertThat(refused.getSQLState()).as("insufficient privilege").isEqualTo("42501");
     }
 
+    /**
+     * The order decides whether a grant or a revocation is the current state, so only the database assigns it: the
+     * application cannot choose it, not even with {@code OVERRIDING SYSTEM VALUE} (only a missing privilege stops
+     * that), nor change it afterwards. 428C9: PostgreSQL refuses a value for a {@code GENERATED ALWAYS} column.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+                    INSERT INTO consent_record (%s, sequence_number) SELECT %s, 999 FROM consent_record WHERE id = ? | 428C9
+                    INSERT INTO consent_record (%s, sequence_number) OVERRIDING SYSTEM VALUE SELECT %s, 999 FROM consent_record WHERE id = ? | 42501
+                    INSERT INTO consent_record (%s, sequence_number) OVERRIDING USER VALUE SELECT %s, 999 FROM consent_record WHERE id = ? | 42501
+                    UPDATE consent_record SET sequence_number = 999 WHERE id = ? | 428C9
+                    """)
+    void theApplicationNeverWritesTheOrderOfARecord(String statement, String refusal) throws SQLException {
+        // The inserts copy the stored record, with a new id and a chosen order.
+        String sql = statement.formatted(
+                "id, tenant_id, patient_id, purpose, channel, action, obtained_via, consent_text_id,"
+                        + " representative_contact_id, representative_kind, created_at, updated_at",
+                "gen_random_uuid(), tenant_id, patient_id, purpose, channel, action, obtained_via, consent_text_id,"
+                        + " representative_contact_id, representative_kind, now(), now()");
+
+        SQLException refused = catchThrowableOfType(SQLException.class, () -> executeAsApplication(sql, record));
+
+        assertThat((Throwable) refused)
+                .as("writing sequence_number as the application")
+                .isNotNull();
+        assertThat(refused.getSQLState()).isEqualTo(refusal);
+        assertThat(storedOrder())
+                .as("order of the patient's records")
+                .hasSize(1)
+                .doesNotContain(999L);
+    }
+
+    @Test
+    void theDatabaseNumbersEachRecordInOrder() throws SQLException {
+        insertGrant(ContactPurpose.APPOINTMENT_REMINDERS, remindersText, null);
+        insertGrant(ContactPurpose.APPOINTMENT_REMINDERS, remindersText, null);
+
+        assertThat(storedOrder()).hasSize(3).doesNotContainNull().isSorted().doesNotHaveDuplicates();
+    }
+
     @Test
     void aGrantAcceptsATextOfTheSameClinicAndPurpose() throws SQLException {
         assertThat(insertGrant(ContactPurpose.APPOINTMENT_REMINDERS, remindersText, null))
@@ -159,6 +200,15 @@ class ConsentTablesTests {
     void aGuardianWithConsentsKeepsItsKind() {
         assertForeignKeyViolation(() -> executeAsApplication(
                 "UPDATE patient_contact SET kind = 'FAMILY', version = version + 1 WHERE id = ?", guardian));
+    }
+
+    /** The sequence numbers of the patient's records, as the repository orders them. */
+    private List<@Nullable Long> storedOrder() {
+        return TenantContext.<List<@Nullable Long>, RuntimeException>callAs(
+                CLINIC,
+                () -> transaction.execute(status -> records.findByPatientIdOrderBySequenceNumber(patient).stream()
+                        .map(ConsentRecord::getSequenceNumber)
+                        .toList()));
     }
 
     private static ConsentText text(ContactPurpose purpose) {

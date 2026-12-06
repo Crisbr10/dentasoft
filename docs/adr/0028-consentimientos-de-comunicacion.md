@@ -38,7 +38,7 @@ M04-T04 registra los consentimientos del paciente. M07 los consultará antes de 
 ### Historial de solo inserción
 
 - **`consent_record` (V020) solo admite inserciones.** Cada fila es una concesión (`GRANTED`) o una revocación (`REVOKED`). `dentasoft_app` no tiene `UPDATE` ni `DELETE`.
-- **El estado actual es la última fila de cada paciente, finalidad y canal**, ordenada por una columna de identidad (`sequence_number`, única por paciente, finalidad y canal). No hay una tabla de estado que se pueda desincronizar del historial.
+- **El estado actual es la última fila de cada paciente, finalidad y canal**, ordenada por una columna de identidad (`sequence_number`, única por paciente, finalidad y canal). No hay una tabla de estado que se pueda desincronizar del historial. Como ese número decide si gana la concesión o la revocación, solo lo asigna la base de datos: es `GENERATED ALWAYS` y la aplicación no tiene permiso de `INSERT` sobre esa columna, porque `GENERATED ALWAYS` por sí solo se salta con `OVERRIDING SYSTEM VALUE`, que solo exige permiso de inserción.
 - **Cada registro bloquea antes la fila del paciente.** Los registros de un mismo paciente se confirman uno tras otro, en el orden de su secuencia.
 - **Se puede revocar sin una concesión previa**: así queda constancia de que el paciente se negó.
 
