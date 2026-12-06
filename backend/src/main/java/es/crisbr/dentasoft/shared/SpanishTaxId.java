@@ -53,15 +53,20 @@ public @interface SpanishTaxId {
             if (value == null) {
                 return true;
             }
+            if (CIF.matcher(value).matches()) {
+                return validCif(value);
+            }
+            return validPersonalId(value);
+        }
+
+        /** Whether {@code value} is a DNI or a NIE with its check letter; what {@link SpanishPersonalId} accepts. */
+        static boolean validPersonalId(String value) {
             if (DNI.matcher(value).matches()) {
                 return dniLetter(Integer.parseInt(value.substring(0, 8))) == value.charAt(8);
             }
             if (NIE.matcher(value).matches()) {
                 int prefix = "XYZ".indexOf(value.charAt(0));
                 return dniLetter(Integer.parseInt(prefix + value.substring(1, 8))) == value.charAt(8);
-            }
-            if (CIF.matcher(value).matches()) {
-                return validCif(value);
             }
             return false;
         }
