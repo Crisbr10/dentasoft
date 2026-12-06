@@ -27,6 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
  * The active clinic's patients (M04-T02). Searches and duplicate checks are {@code POST}s, so their terms never travel
  * in a URL; only the page, its size and the order do. Who may do what, and which data each role gets back, is decided
  * in {@link Patients}.
+ *
+ * <p>The method names are the operation ids of the OpenAPI document: unique names keep the generated client's
+ * functions of other controllers from being renumbered.
  */
 @RestController
 @RequestMapping(PatientsController.PATH)
@@ -41,7 +44,7 @@ class PatientsController {
     }
 
     @PostMapping
-    ResponseEntity<PatientDetails> create(@Valid @RequestBody PatientRequest body, HttpServletRequest request) {
+    ResponseEntity<PatientDetails> createPatient(@Valid @RequestBody PatientRequest body, HttpServletRequest request) {
         PatientDetails patient = patients.create(body.toData());
         // Relative, with the context path: never built from the request's Host header.
         URI uri = URI.create(request.getContextPath() + PATH + "/" + patient.id());
@@ -49,25 +52,25 @@ class PatientsController {
     }
 
     @PutMapping("/{id}")
-    PatientDetails update(@PathVariable UUID id, @Valid @RequestBody UpdatePatientRequest body) {
+    PatientDetails updatePatient(@PathVariable UUID id, @Valid @RequestBody UpdatePatientRequest body) {
         return patients.update(id, body.toData(), body.version());
     }
 
     /** The administrative data, for every member of the clinic. */
     @GetMapping("/{id}")
-    PatientDetails get(@PathVariable UUID id) {
+    PatientDetails getPatient(@PathVariable UUID id) {
         return patients.get(id);
     }
 
     /** The medical history and the allergies, only for {@code ODONTOLOGO} and {@code HIGIENISTA}. */
     @GetMapping("/{id}/clinical")
-    PatientClinicalDetails getClinical(@PathVariable UUID id) {
+    PatientClinicalDetails getPatientClinicalData(@PathVariable UUID id) {
         return patients.getClinical(id);
     }
 
     /** At most 100 patients a page. */
     @PostMapping("/search")
-    PagedModel<PatientSummary> search(
+    PagedModel<PatientSummary> searchPatients(
             @Valid @RequestBody PatientSearchRequest body,
             @PageableDefault(
                             sort = {"familyName", "givenName"},
@@ -78,7 +81,7 @@ class PatientsController {
 
     /** Possible duplicates of a patient about to be admitted: a warning, never a reason to refuse the admission. */
     @PostMapping("/duplicates")
-    List<PatientDuplicate> duplicates(@Valid @RequestBody DuplicateCheckRequest body) {
+    List<PatientDuplicate> findPatientDuplicates(@Valid @RequestBody DuplicateCheckRequest body) {
         return patients.duplicates(body.toQuery());
     }
 }
