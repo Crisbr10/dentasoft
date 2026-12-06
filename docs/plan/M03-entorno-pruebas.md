@@ -113,6 +113,7 @@
 - **Depende de**: M03-T06
 - **Descripción**: las copias cifradas del RAID1 (M03-T06, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)) se replican cada noche a un almacenamiento de objetos en la UE (Hetzner, OVHcloud o Scaleway). El servidor usa una credencial que solo puede añadir: no puede borrar ni sobrescribir copias (versionado u *object lock*), para que quien entre en el servidor no las destruya. La retención la aplica el proveedor. Se elige la herramienta (`rclone` o `restic`) y se justifica en un ADR.
 - **Nota**: **tiene que estar hecha antes de que el entorno tenga datos reales**. El RAID1 cubre el fallo de un disco, no un robo, un incendio ni un borrado. Las copias ya salen cifradas con `age`, así que el proveedor nunca ve datos en claro. Sirve de ensayo para M13-T04.
+- **Nota (aplazada, 2026-12-05)**: se hará junto a M13 (con M13-T04), antes de cargar datos reales y nunca después. Hasta entonces el entorno de pruebas sigue solo con datos inventados y con las copias del RAID1. Para que no se quede atrás, M13-T07 «Puesta en marcha de la primera clínica» depende de esta tarea. El issue #195 sigue abierto.
 - **Criterios de aceptación**:
   - [ ] Cada copia nocturna está también en el almacenamiento remoto, y un fallo de la réplica avisa
   - [ ] Con la credencial del servidor no se puede borrar ni sobrescribir una copia remota
