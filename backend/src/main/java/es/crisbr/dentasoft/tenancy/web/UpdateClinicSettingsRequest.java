@@ -18,7 +18,9 @@ import org.jspecify.annotations.Nullable;
  * @param defaultAppointmentMinutes default length of a new appointment, from 5 to 480 minutes, as the column allows
  * @param contactPhone digits and spaces, with an optional leading {@code +}
  * @param retentionYears years the clinic keeps a patient's records after their last care, from the platform's minimum
- *     to 100; empty or missing for the minimum. One below a minimum the platform raised above 5 is refused with 400
+ *     to 100; empty or missing keeps the stored period (back to the minimum: {@code POST
+ *     /api/v1/clinic/settings/retention-reset}). A new one below a minimum the platform raised above 5 is refused with
+ *     400
  * @param version the version of the settings the client read; the change is refused with 409 if it is no longer
  *     current
  */

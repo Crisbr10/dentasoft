@@ -61,6 +61,9 @@ public class ClinicConfiguration {
     }
 
     /**
+     * Saves the clinic's settings. A {@code null} {@code changes.retentionYears()} keeps the stored period: saving the
+     * other settings never clears it, and going back to the platform's minimum is {@link #resetRetention}.
+     *
      * @throws RetentionBelowMinimumException if {@code changes.retentionYears()} is a new period below the platform's
      *     minimum. The stored period sent back unchanged is accepted even if the platform raised its minimum above it
      *     afterwards: the minimum applies anyway, and the clinic can still save its other settings.
@@ -79,7 +82,24 @@ public class ClinicConfiguration {
         current.setDefaultAppointmentMinutes(changes.defaultAppointmentMinutes());
         current.setContactEmail(changes.contactEmail());
         current.setContactPhone(changes.contactPhone());
-        current.setRetentionYears(retentionYears);
+        if (retentionYears != null) {
+            current.setRetentionYears(retentionYears);
+        }
+        Versions.flush(settings);
+        return SettingsDetails.of(current, retention);
+    }
+
+    /**
+     * The clinic stops having a retention period of its own, and the platform's minimum applies: the only way back to
+     * it, as saving the settings never clears the period. Nothing changes, and nothing is recorded, if it had none.
+     *
+     * @throws VersionConflictException if the settings changed since the client read {@code version}
+     */
+    @Transactional
+    public SettingsDetails resetRetention(long version) {
+        ClinicSettings current = activeSettings();
+        Versions.require(current, version);
+        current.setRetentionYears(null);
         Versions.flush(settings);
         return SettingsDetails.of(current, retention);
     }
@@ -157,12 +177,19 @@ public class ClinicConfiguration {
      * as Dentasoft neither knows nor applies them (ADR 0029).
      */
     public static final String RETENTION_YEARS_DESCRIPTION = "Years the clinic keeps a patient's records after their"
-            + " last care, from the platform's minimum (never below 5) to 100; null for the minimum. Nothing is deleted"
+            + " last care, from the platform's minimum (never below 5) to 100; null when the clinic has none and the"
+            + " minimum applies. Saving the settings without it, or with null, keeps the stored period: going back to"
+            + " the minimum is POST /api/v1/clinic/settings/retention-reset. Every change is audited with the period"
+            + " before and after. Nothing is deleted"
             + " automatically. Before setting it, the clinic must check the rules of its autonomous community: Ley"
             + " 41/2002 sets at least 5 years from the discharge of each care process, and some communities require"
             + " more (Catalonia, for example, 15).";
 
-    /** The settings the clinic changes; already validated by the web layer. */
+    /**
+     * The settings the clinic changes; already validated by the web layer.
+     *
+     * @param retentionYears the new retention period; {@code null} keeps the stored one
+     */
     public record SettingsChanges(
             int defaultAppointmentMinutes,
             @Nullable String contactEmail,

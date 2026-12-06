@@ -2,6 +2,7 @@ package es.crisbr.dentasoft.tenancy.persistence;
 
 import es.crisbr.dentasoft.audit.AuditEntityType;
 import es.crisbr.dentasoft.audit.AuditedEntity;
+import es.crisbr.dentasoft.audit.RecordedByDatabase;
 import es.crisbr.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -33,8 +34,9 @@ public class ClinicSettings extends TenantScopedEntity {
 
     /**
      * Years the clinic keeps a patient's records after their last care, from 5 to 100 (V021); {@code null} for the
-     * platform's minimum (ADR 0029).
+     * platform's minimum (ADR 0029). The database records every change, with the period before and after (V023).
      */
+    @RecordedByDatabase
     @Column(name = "retention_years")
     private @Nullable Integer retentionYears;
 

@@ -2,8 +2,10 @@ package es.crisbr.dentasoft.tenancy.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.groups.Tuple.tuple;
 
+import es.crisbr.dentasoft.TestPostgresConfiguration;
 import es.crisbr.dentasoft.TestSecurityContext;
 import es.crisbr.dentasoft.WithJwtUser;
 import es.crisbr.dentasoft.audit.AuditLogDatabase;
@@ -20,6 +22,8 @@ import es.crisbr.dentasoft.tenancy.persistence.HoursOfOperation;
 import es.crisbr.dentasoft.tenancy.persistence.HoursOfOperationRepository;
 import es.crisbr.dentasoft.tenancy.persistence.Location;
 import es.crisbr.dentasoft.tenancy.persistence.LocationRepository;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
@@ -145,6 +149,89 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
         assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
                 .extracting(StoredEntry::action, StoredEntry::entityType)
                 .containsExactly(tuple("CREATE", "CLINIC_SETTINGS"), tuple("UPDATE", "CLINIC_SETTINGS"));
+    }
+
+    /**
+     * Every change of the retention period is recorded by the database with the period before and after, null being
+     * the platform's minimum (V023): once, with no entry of the application's besides. Saving the other settings
+     * records an ordinary update, without them.
+     */
+    @Test
+    void everyChangeOfTheRetentionPeriodIsRecordedWithThePeriodBeforeAndAfter() throws SQLException {
+        UUID settings = settingsId();
+        long initial = asClinicA(() -> configuration.settings().version());
+
+        long raised = asClinicA(() -> configuration
+                .updateSettings(
+                        new SettingsChanges(ClinicSettings.DEFAULT_APPOINTMENT_MINUTES, null, null, 15, initial))
+                .version());
+        long otherSettings = asClinicA(() -> configuration
+                .updateSettings(new SettingsChanges(45, null, null, null, raised))
+                .version());
+        long raisedAgain = asClinicA(() -> configuration
+                .updateSettings(new SettingsChanges(45, null, null, 20, otherSettings))
+                .version());
+        asClinicA(() -> configuration.resetRetention(raisedAgain));
+
+        List<StoredEntry> entries = AuditLogDatabase.entries(CLINIC_A, settings);
+        assertThat(entries)
+                .extracting(StoredEntry::action, StoredEntry::details)
+                .containsExactly(
+                        tuple("CREATE", null),
+                        tuple("UPDATE", retentionChanged("null", "15")),
+                        tuple("UPDATE", null),
+                        tuple("UPDATE", retentionChanged("15", "20")),
+                        tuple("UPDATE", retentionChanged("20", "null")));
+        assertThat(entries.subList(1, entries.size())).allSatisfy(entry -> {
+            assertThat(entry.entityType()).isEqualTo("CLINIC_SETTINGS");
+            assertThat(entry.actorType()).isEqualTo("USER");
+            assertThat(entry.actorId()).isEqualTo(USER);
+            assertThat(entry.outcome()).isEqualTo("SUCCESS");
+        });
+    }
+
+    /** Resetting a period the clinic never set changes nothing, so nothing is recorded. */
+    @Test
+    void resettingNoPeriodRecordsNothing() throws SQLException {
+        UUID settings = settingsId();
+        long version = asClinicA(() -> configuration.settings().version());
+
+        asClinicA(() -> configuration.resetRetention(version));
+
+        assertThat(AuditLogDatabase.actions(CLINIC_A, settings)).containsExactly("CREATE");
+    }
+
+    /** A change of the period nobody can be named for is refused rather than left unrecorded. */
+    @Test
+    void aChangeOfThePeriodWithoutAUserIsRefused() throws SQLException {
+        try (Connection connection = TestPostgresConfiguration.connectAsApplication()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement tenant =
+                    connection.prepareStatement("SELECT set_config('app.tenant_id', ?, true)")) {
+                tenant.setString(1, CLINIC_A.toString());
+                tenant.execute();
+            }
+            try (PreparedStatement update = connection.prepareStatement(
+                    "UPDATE clinic_settings SET retention_years = 10, version = version + 1")) {
+                SQLException refused = catchThrowableOfType(SQLException.class, update::executeUpdate);
+
+                assertThat(refused.getSQLState()).as("insufficient privilege").isEqualTo("42501");
+            } finally {
+                connection.rollback();
+            }
+        }
+        assertThat(asClinicA(() -> configuration.settings().retentionYears())).isNull();
+    }
+
+    private UUID settingsId() {
+        return asClinicA(() -> transaction.execute(status -> settingsRepository.findAll().stream()
+                .map(ClinicSettings::getId)
+                .findFirst()
+                .orElseThrow()));
+    }
+
+    private static String retentionChanged(String before, String after) {
+        return "{\"after\": " + after + ", \"before\": " + before + ", \"subtype\": \"CLINIC_RETENTION_CHANGED\"}";
     }
 
     /** Replacing the week deletes the old slots one by one, so each deletion is recorded too. */
