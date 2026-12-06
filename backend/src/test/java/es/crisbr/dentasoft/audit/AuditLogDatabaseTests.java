@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@code audit_log} at the database (V004, V014): the application may insert and read only under its active clinic,
- * and neither the clinic, the time nor the details are its to choose; nobody, not even the owner, may change or delete an entry;
+ * and neither the clinic, the time nor the details are its to choose (V018: details hold only codes, whoever writes them); nobody, not even the owner, may change or delete an entry;
  * and the platform may only record what it does to a clinic.
  *
  * <p>Not a {@code TenantIsolationTest}: that template stores and changes rows through JPA and checks that another
@@ -57,16 +57,32 @@ class AuditLogDatabaseTests {
     }
 
     /**
-     * Whoever inserts chooses neither the clinic nor the time. The application writes details since V018 (a change of
-     * a membership's roles), but only codes and UUIDs under identifier keys: never text, whoever writes it.
+     * Whoever inserts chooses neither the clinic nor the time, and the application writes no details, not even codes:
+     * a change of a membership's roles is recorded by the database (V018, {@code ClinicMembershipRolesAuditTests}).
      */
     @Test
-    void theApplicationCannotChooseTheClinicTheTimeOrWriteTextInTheDetails() throws SQLException {
+    void theApplicationCannotChooseTheClinicTheTimeOrTheDetails() throws SQLException {
         try (Connection connection = connectAsApplication()) {
             setSessionClinic(connection, clinicA);
             assertRejected(connection, INSUFFICIENT_PRIVILEGE, entryWith("tenant_id", "'" + clinicB + "'"));
             assertRejected(connection, INSUFFICIENT_PRIVILEGE, entryWith("tenant_id", "'" + clinicA + "'"));
             assertRejected(connection, INSUFFICIENT_PRIVILEGE, entryWith("occurred_at", "'2020-01-01T00:00:00Z'"));
+            assertRejected(connection, INSUFFICIENT_PRIVILEGE, entryWith("details", "'{\"nota\": \"Juan Pérez\"}'"));
+            assertRejected(
+                    connection,
+                    INSUFFICIENT_PRIVILEGE,
+                    entryWith(
+                            "details",
+                            "'{\"subtype\": \"CLINIC_MEMBERSHIP_ROLES_CHANGED\", \"before\": [\"RECEPCION\"],"
+                                    + " \"after\": [\"ODONTOLOGO\"]}'"));
+        }
+    }
+
+    /** Details hold codes and UUIDs under identifier keys, never text, whoever writes them: here the owner. */
+    @Test
+    void theDetailsHoldNoTextWhoeverWritesThem() throws SQLException {
+        try (Connection connection = connectAsOwner()) {
+            setSessionClinic(connection, clinicA);
             for (String details : List.of(
                     "'{\"nota\": \"Juan Pérez\"}'",
                     "'{\"after\": [\"ADMIN_CLINICA\", \"Juan\"]}'",
@@ -79,11 +95,11 @@ class AuditLogDatabaseTests {
         }
     }
 
-    /** What AuditDetails writes is stored: codes, sets of codes and UUIDs. */
+    /** What AuditDetails and the trigger of V018 write is stored: codes, sets of codes and UUIDs. */
     @Test
-    void theApplicationStoresDetailsMadeOfCodes() throws SQLException {
+    void detailsMadeOfCodesAreStored() throws SQLException {
         UUID entity = UUID.randomUUID();
-        try (Connection connection = connectAsApplication()) {
+        try (Connection connection = connectAsOwner()) {
             setSessionClinic(connection, clinicA);
             update(
                     connection,

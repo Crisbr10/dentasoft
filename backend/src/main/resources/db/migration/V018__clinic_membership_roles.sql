@@ -15,10 +15,9 @@
 -- not change. The functions guard_membership_acceptance (V011) and guard_platform_first_admin (V013) are replaced: PL/pgSQL
 -- bodies are not checked until they run.
 --
--- Changing a membership's roles is recorded with the set before and the set after (audit_log.details). The application
--- could not write details until now (V004), so that not even hand-written SQL could put text there. It may now, and the
--- guarantee moves to the table: audit_log_details_codes_check refuses any string in details that is not a code or a
--- UUID, and any key that is not an identifier, whoever writes it.
+-- Changing a membership's roles is recorded with the set before and the set after (audit_log.details) by the database
+-- itself: the trigger clinic_membership_roles_audit takes both sets from the row, never from a parameter. The
+-- application still cannot write details (V004), so not even hand-written SQL can put text there.
 --
 -- To undo it by hand, as the owner, in one transaction:
 --
@@ -32,10 +31,12 @@
 -- 4. Run V010's ALTER POLICY invited_insert, V013's expressions of the three platform policies (ALTER POLICY … USING /
 --    WITH CHECK), V011's CREATE OR REPLACE FUNCTION guard_membership_acceptance() and V013's guard_platform_first_admin()
 --    and its trigger platform_first_admin (BEFORE INSERT OR UPDATE OF active).
--- 5. DROP FUNCTION clinic_roles_valid(varchar[]) (its EXECUTE grants go with it); GRANT SELECT (role) and INSERT (role) to dentasoft_platform again, as
---    in V013 (column grants follow a renamed column, so step 3 keeps the others).
--- 6. REVOKE INSERT (details) ON audit_log FROM dentasoft_app; ALTER TABLE audit_log DROP CONSTRAINT
---    audit_log_details_codes_check; the entries with details stay, and the constraint can be dropped or kept.
+-- 5. DROP FUNCTION clinic_roles_valid(varchar[]) (its EXECUTE grants go with it); REVOKE UPDATE (role) ON
+--    clinic_membership FROM dentasoft_platform, which V013 never gave it. Column grants follow a renamed column, so
+--    step 3 keeps the others.
+-- 6. DROP TRIGGER clinic_membership_roles_audit ON clinic_membership; DROP FUNCTION audit_clinic_membership_roles();
+--    the application records the changes of roles again only after it writes their details itself, as before M02-T13.
+--    ALTER TABLE audit_log DROP CONSTRAINT audit_log_details_codes_check, or keep it; the entries with details stay.
 -- 7. DELETE FROM flyway_schema_history WHERE version = '18';
 
 -- Whether roles is a valid set of clinic roles: at least one, only the roles of docs/plan/configuracion.md, each once,
@@ -217,9 +218,9 @@ EXECUTE FUNCTION guard_platform_first_admin();
 -- 5. The audit log.
 
 -- No string in details but a code (an AuditSubtype, a ClinicRole…) or a UUID, and no key but a Java identifier (the
--- names of AuditDetails' components): names, notes or any other text cannot be stored there, by the application or by
--- anyone else. AuditDetails only ever writes those (AuditDetailsTests); this makes the database say so too. Every entry
--- written so far satisfies it: the platform's only hold a subtype.
+-- names of AuditDetails' components). The application cannot write details at all; this holds the platform
+-- (AuditDetails only ever writes those, AuditDetailsTests) and the trigger below to it. It does not stop every text:
+-- a word in capitals passes for a code. Every entry written so far satisfies it: the platform's only hold a subtype.
 ALTER TABLE audit_log
     ADD CONSTRAINT audit_log_details_codes_check CHECK (
         details IS NULL
@@ -229,4 +230,44 @@ ALTER TABLE audit_log
                                       'strict $.** ? (@.type() == "object").keyvalue() ? (!(@.key like_regex "^[a-z][A-Za-z0-9]{0,39}$"))'))
         );
 
-GRANT INSERT (details) ON audit_log TO dentasoft_app;
+-- A change of a membership's roles by the application, recorded by the database: the clinic and both sets of roles
+-- come from the row, the user from app.user_id (TenantAwareJpaDialect), so the application cannot describe a change it
+-- did not make. The application writes no entry of its own for that update (AuditService#changeRecordedByDatabase).
+-- Only the application's: the platform records its invitations itself (FIRST_ADMIN_INVITED), and the owner is not a
+-- user. A change by the application without a user is refused rather than left unrecorded. SECURITY DEFINER, as the
+-- owner, because the application may not write details; the owner is subject to Row Level Security too, so the entry
+-- is only written under the transaction's clinic, which is the row's. The id is a UUID v7 like the application's.
+CREATE FUNCTION audit_clinic_membership_roles()
+    RETURNS trigger
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, pg_temp
+AS
+$$
+DECLARE
+    v_actor uuid := NULLIF(current_setting('app.user_id', true), '')::uuid;
+BEGIN
+    IF v_actor IS NULL THEN
+        RAISE EXCEPTION 'the roles of a membership are changed by a user (app.user_id)'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    INSERT INTO public.audit_log (id, tenant_id, actor_type, actor_id, action, entity_type, entity_id, outcome,
+                                  details)
+    VALUES (uuidv7(), NEW.tenant_id, 'USER', v_actor, 'UPDATE', 'CLINIC_MEMBERSHIP', NEW.id, 'SUCCESS',
+            jsonb_build_object('subtype', 'CLINIC_MEMBERSHIP_ROLES_CHANGED',
+                               'before', to_jsonb(OLD.roles),
+                               'after', to_jsonb(NEW.roles)));
+    RETURN NULL;
+END;
+$$;
+ALTER FUNCTION audit_clinic_membership_roles() OWNER TO dentasoft_owner;
+-- V001 already keeps new functions from PUBLIC; said again because this one runs as the owner. A trigger needs no
+-- EXECUTE from whoever fires it.
+REVOKE EXECUTE ON FUNCTION audit_clinic_membership_roles() FROM PUBLIC;
+
+CREATE TRIGGER clinic_membership_roles_audit
+    AFTER UPDATE OF roles
+    ON clinic_membership
+    FOR EACH ROW
+    WHEN (OLD.roles IS DISTINCT FROM NEW.roles AND current_user = 'dentasoft_app')
+EXECUTE FUNCTION audit_clinic_membership_roles();

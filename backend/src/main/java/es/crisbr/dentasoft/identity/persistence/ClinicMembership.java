@@ -2,6 +2,7 @@ package es.crisbr.dentasoft.identity.persistence;
 
 import es.crisbr.dentasoft.audit.AuditEntityType;
 import es.crisbr.dentasoft.audit.AuditedEntity;
+import es.crisbr.dentasoft.audit.RecordedByDatabase;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
@@ -32,8 +33,10 @@ public class ClinicMembership extends TenantScopedEntity {
     /**
      * The roles' names in {@link ClinicRole}'s order, each once: the only order {@code clinic_roles_valid} (V018)
      * accepts. An array, not a set, so Hibernate compares it by content when checking whether it changed; it is
-     * replaced, never changed in place.
+     * replaced, never changed in place. Its changes are recorded by the database, with the roles before and after
+     * ({@code clinic_membership_roles_audit}, V018).
      */
+    @RecordedByDatabase
     @Column(name = "roles", nullable = false)
     private String[] roles;
 

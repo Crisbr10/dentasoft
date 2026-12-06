@@ -14,7 +14,8 @@ public enum AuditSubtype {
     FIRST_ADMIN_INVITATION_CANCELLED,
     /**
      * A clinic administrator changed the roles of a membership, or invited the same person again with other roles
-     * (M02-T13): {@code before} and {@code after} hold the two sets of roles.
+     * (M02-T13): {@code before} and {@code after} hold the two sets of roles. Written by the database
+     * ({@code clinic_membership_roles_audit}, V018), never by the application.
      */
     CLINIC_MEMBERSHIP_ROLES_CHANGED
 }

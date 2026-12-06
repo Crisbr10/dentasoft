@@ -1,9 +1,5 @@
 package es.crisbr.dentasoft.identity.internal;
 
-import es.crisbr.dentasoft.audit.AuditDetails;
-import es.crisbr.dentasoft.audit.AuditEntityType;
-import es.crisbr.dentasoft.audit.AuditService;
-import es.crisbr.dentasoft.audit.AuditSubtype;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.persistence.ClinicMembership;
 import es.crisbr.dentasoft.identity.persistence.ClinicMembershipRepository;
@@ -56,17 +52,12 @@ class ClinicMemberships {
     private final ClinicMembershipRepository memberships;
     private final PractitionerRoleRepository practitioners;
     private final JdbcClient jdbc;
-    private final AuditService audit;
 
     ClinicMemberships(
-            ClinicMembershipRepository memberships,
-            PractitionerRoleRepository practitioners,
-            JdbcClient jdbc,
-            AuditService audit) {
+            ClinicMembershipRepository memberships, PractitionerRoleRepository practitioners, JdbcClient jdbc) {
         this.memberships = memberships;
         this.practitioners = practitioners;
         this.jdbc = jdbc;
-        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -106,7 +97,6 @@ class ClinicMemberships {
             if (membership.isActive()) {
                 throw new AlreadyMemberException();
             }
-            describeRolesChange(membership, roles);
             membership.reactivate(roles);
             flush();
             return membership;
@@ -154,7 +144,6 @@ class ClinicMemberships {
         if (!requested.contains(ClinicRole.ADMIN_CLINICA)) {
             requireAnotherAdmin(admins, membership);
         }
-        describeRolesChange(membership, requested);
         membership.setRoles(requested);
         // The membership first: its row lock waits for a creation or activation of the record that holds it (FOR
         // SHARE), and only then is the record looked up, so a record committed meanwhile is seen and deactivated.
@@ -193,18 +182,6 @@ class ClinicMemberships {
         PractitionerRoles.followMembership(practitioners, membership);
         flush();
         return membership;
-    }
-
-    /** Records the change of roles with the membership's update, if the roles change at all. */
-    private void describeRolesChange(ClinicMembership membership, Set<ClinicRole> roles) {
-        Set<ClinicRole> before = membership.getRoles();
-        Set<ClinicRole> after = ClinicRole.setOf(roles);
-        if (!before.equals(after)) {
-            audit.describeChange(
-                    AuditEntityType.CLINIC_MEMBERSHIP,
-                    membership.getId(),
-                    AuditDetails.change(AuditSubtype.CLINIC_MEMBERSHIP_ROLES_CHANGED, before, after));
-        }
     }
 
     /**

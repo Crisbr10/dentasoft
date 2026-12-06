@@ -13,22 +13,16 @@ import org.hibernate.id.uuid.UuidVersion7Strategy;
  * from its own clock (V004): without an active clinic the insert fails.
  *
  * <p>Plain JDBC, so it writes from inside a Hibernate flush ({@code AuditChangeListener}) as well as from a
- * transaction of its own ({@code AuditService}). Details, when an entry has them, are only ever the JSON of an
- * {@link es.crisbr.dentasoft.audit.AuditDetails}; the database refuses any string in them that is not a code or a UUID
- * (V018).
+ * transaction of its own ({@code AuditService}). Entries of the main unit carry no details: the application may not
+ * even write that column.
  */
 public final class AuditLogWriter {
 
     static final String INSERT = "INSERT INTO audit_log (id, actor_type, actor_id, action, entity_type, entity_id,"
             + " outcome, request_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
-    static final String INSERT_WITH_DETAILS = "INSERT INTO audit_log (id, actor_type, actor_id, action, entity_type,"
-            + " entity_id, outcome, request_id, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)";
-
     public void write(Connection connection, AuditEntry entry) throws SQLException {
-        String details = entry.details() == null ? null : entry.details().toJson();
-        try (PreparedStatement statement =
-                connection.prepareStatement(details == null ? INSERT : INSERT_WITH_DETAILS)) {
+        try (PreparedStatement statement = connection.prepareStatement(INSERT)) {
             statement.setObject(1, newId());
             statement.setString(2, entry.actorType().name());
             statement.setObject(3, entry.actorId());
@@ -37,9 +31,6 @@ public final class AuditLogWriter {
             statement.setObject(6, entry.entityId());
             statement.setString(7, entry.outcome().name());
             statement.setObject(8, RequestId.serverGenerated().orElse(null));
-            if (details != null) {
-                statement.setString(9, details);
-            }
             statement.executeUpdate();
         }
     }

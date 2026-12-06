@@ -74,17 +74,16 @@ class AuditDetailsTests {
     /** A set of enums becomes an array of their names in the enum's order, whatever order the set has. */
     @Test
     void writesSetsOfCodesInTheEnumsOrder() {
-        assertThat(AuditDetails.change(
-                                AuditSubtype.CLINIC_MEMBERSHIP_ROLES_CHANGED,
+        assertThat(new AuditDetails(
+                                AuditSubtype.FIRST_ADMIN_INVITED,
                                 Set.of(AuditSubtype.CLINIC_SUSPENDED),
                                 new LinkedHashSet<>(
                                         List.of(AuditSubtype.CLINIC_REACTIVATED, AuditSubtype.CLINIC_SUSPENDED)))
                         .toJson())
-                .isEqualTo("{\"subtype\":\"CLINIC_MEMBERSHIP_ROLES_CHANGED\",\"before\":[\"CLINIC_SUSPENDED\"],"
+                .isEqualTo("{\"subtype\":\"FIRST_ADMIN_INVITED\",\"before\":[\"CLINIC_SUSPENDED\"],"
                         + "\"after\":[\"CLINIC_SUSPENDED\",\"CLINIC_REACTIVATED\"]}");
-        assertThat(AuditDetails.change(AuditSubtype.CLINIC_MEMBERSHIP_ROLES_CHANGED, Set.of(), Set.of())
-                        .toJson())
-                .isEqualTo("{\"subtype\":\"CLINIC_MEMBERSHIP_ROLES_CHANGED\",\"before\":[],\"after\":[]}");
+        assertThat(new AuditDetails(AuditSubtype.FIRST_ADMIN_INVITED, Set.of(), Set.of()).toJson())
+                .isEqualTo("{\"subtype\":\"FIRST_ADMIN_INVITED\",\"before\":[],\"after\":[]}");
     }
 
     @Test

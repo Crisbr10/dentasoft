@@ -18,7 +18,8 @@ import org.jspecify.annotations.Nullable;
  * checks it again: a string in {@code details} can only be a code or a UUID (V018).
  *
  * @param subtype what the action meant, when the action alone does not say it
- * @param before the codes the entity had before the change, such as a membership's roles (M02-T13)
+ * @param before the codes the entity had before the change, such as the roles of a first administrator invited
+ *     again (M02-T13)
  * @param after the codes it has after the change
  */
 public record AuditDetails(
@@ -33,12 +34,6 @@ public record AuditDetails(
 
     public static AuditDetails of(AuditSubtype subtype) {
         return new AuditDetails(subtype, null, null);
-    }
-
-    /** A change from the codes {@code before} to the codes {@code after}, such as a membership's roles. */
-    public static AuditDetails change(
-            AuditSubtype subtype, Set<? extends Enum<?>> before, Set<? extends Enum<?>> after) {
-        return new AuditDetails(subtype, before, after);
     }
 
     /**

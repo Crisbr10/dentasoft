@@ -23,7 +23,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Every membership change is in {@code audit_log} from the start (M02-T03), although the endpoints that make them come
- * with M02-T05: creating it, changing its role and deactivating it, each recorded as the user who did it.
+ * with M02-T05: creating it, changing its roles and deactivating it, each recorded once as the user who did it. The
+ * change of roles is recorded by the database ({@code clinic_membership_roles_audit}, V018), with the roles before and
+ * after, and the application writes no entry of its own for it ({@code RecordedByDatabase}).
  */
 @IntegrationTest
 class ClinicMembershipAuditTests {
@@ -73,5 +75,12 @@ class ClinicMembershipAuditTests {
             assertThat(entry.actorId()).isEqualTo(ADMIN);
             assertThat(entry.outcome()).isEqualTo("SUCCESS");
         });
+        assertThat(entries)
+                .extracting(StoredEntry::details)
+                .containsExactly(
+                        null,
+                        "{\"after\": [\"ODONTOLOGO\"], \"before\": [\"RECEPCION\"],"
+                                + " \"subtype\": \"CLINIC_MEMBERSHIP_ROLES_CHANGED\"}",
+                        null);
     }
 }

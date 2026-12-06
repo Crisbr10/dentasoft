@@ -64,7 +64,11 @@ El dueño dentista de una clínica es `ADMIN_CLINICA` y `ODONTOLOGO`. Con un sol
   - No se puede quitar `ADMIN_CLINICA` al último administrador activo. Las filas de los administradores se bloquean con `FOR UPDATE`, así que dos peticiones a la vez no lo dejan sin ninguno.
   - La plataforma invita al primer administrador con `ADMIN_CLINICA` y, si se pide, `ODONTOLOGO` o `HIGIENISTA` (`additionalRoles`). Sus políticas (V018) no admiten otros roles. El `PLATFORM_ADMIN` sigue sin membresía, así que no ve datos de pacientes.
 - **Configuración**: las secciones visibles son la unión de las de cada rol, con el acceso mayor (`EDIT` antes que `VIEW`).
-- **Auditoría del cambio**: la entrada `UPDATE` de la membresía lleva en `details` el subtipo `CLINIC_MEMBERSHIP_ROLES_CHANGED` y los conjuntos `before` y `after`. Para eso `dentasoft_app` puede escribir `details` (ADR 0012), pero un `CHECK` de la base de datos solo admite códigos en mayúsculas y UUID como valores, y claves de identificador.
+- **Auditoría del cambio**: la registra la base de datos, no la aplicación. El trigger `clinic_membership_roles_audit` (V018) escribe la entrada `UPDATE` de la membresía con el subtipo `CLINIC_MEMBERSHIP_ROLES_CHANGED` y los conjuntos `before` y `after` en `details`. Saca los dos conjuntos y la clínica de la fila, y el usuario de `app.user_id`; nunca de parámetros.
+  - Su función es `SECURITY DEFINER`, propiedad de `dentasoft_owner`, con `search_path` fijo y sin `EXECUTE` para nadie. Así `dentasoft_app` sigue sin poder escribir `details` (ADR 0012), y un cambio de roles sin usuario se rechaza en lugar de quedar sin registrar.
+  - Solo salta con los cambios de `dentasoft_app`. La plataforma registra sus invitaciones con su propia entrada (`FIRST_ADMIN_INVITED`).
+  - Una sola entrada por cambio: el campo `roles` lleva `@RecordedByDatabase`, y `AuditChangeListener` no escribe la suya en un `UPDATE` que lo cambia, venga de donde venga.
+  - Esa entrada no lleva `request_id`: el trigger no ve el X-Request-Id de la petición.
 
 ## Consecuencias
 
