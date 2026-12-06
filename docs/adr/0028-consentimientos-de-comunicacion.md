@@ -38,7 +38,7 @@ M04-T04 registra los consentimientos del paciente. M07 los consultará antes de 
 ### Historial de solo inserción
 
 - **`consent_record` (V020) solo admite inserciones.** Cada fila es una concesión (`GRANTED`) o una revocación (`REVOKED`). `dentasoft_app` no tiene `UPDATE` ni `DELETE`.
-- **El estado actual es la última fila de cada paciente, finalidad y canal**, ordenada por una columna de identidad (`sequence`). No hay una tabla de estado que se pueda desincronizar del historial.
+- **El estado actual es la última fila de cada paciente, finalidad y canal**, ordenada por una columna de identidad (`sequence_number`, única por paciente, finalidad y canal). No hay una tabla de estado que se pueda desincronizar del historial.
 - **Cada registro bloquea antes la fila del paciente.** Los registros de un mismo paciente se confirman uno tras otro, en el orden de su secuencia.
 - **Se puede revocar sin una concesión previa**: así queda constancia de que el paciente se negó.
 
@@ -55,8 +55,8 @@ M04-T04 registra los consentimientos del paciente. M07 los consultará antes de 
 
 ### Textos legales
 
-- **`consent_text` (V020) solo admite inserciones.** Cada fila es una versión del texto de una finalidad en un idioma: `purpose`, `language`, `version` y `body`. Su fecha es `created_at`.
-- **El número de versión es correlativo** por clínica, finalidad e idioma, y lo asigna el servidor. `UNIQUE (tenant_id, purpose, language, version)` evita que dos publicaciones a la vez reciban el mismo.
+- **`consent_text` (V020) solo admite inserciones.** Cada fila es una versión del texto de una finalidad en un idioma: `purpose`, `language`, `text_version` y `body`. Su fecha es `created_at`.
+- **El número de versión es correlativo** por clínica, finalidad e idioma, y lo asigna el servidor. `UNIQUE (tenant_id, purpose, language, text_version)` evita que dos publicaciones a la vez reciban el mismo.
 - **Corregir un texto es publicar otra versión.** Un consentimiento siempre apunta a la versión que se aceptó.
 - **Un endpoint mínimo para `ADMIN_CLINICA`** publica y lista versiones. La pantalla de Configuración llega con M04-T07.
 
@@ -79,7 +79,7 @@ M04-T04 registra los consentimientos del paciente. M07 los consultará antes de 
 
 - **M07 solo ve una interfaz**, con la respuesta y el motivo, sin las clases internas de `patients`.
 - **El historial no depende de la disciplina del código**: la base de datos rechaza cualquier cambio o borrado de un consentimiento.
-- **Calcular el estado actual es una consulta** sobre un índice `(tenant_id, patient_id, purpose, channel, sequence)`, no una fila. El volumen por paciente es pequeño.
+- **Calcular el estado actual es una consulta** sobre un índice `(tenant_id, patient_id, purpose, channel, sequence_number)`, no una fila. El volumen por paciente es pequeño.
 - **Mientras no haya gestión de tutores, un menor no puede conceder** si su tutor no está en `patient_contact`.
 - **Añadir una finalidad o un canal es un cambio de código y de migración** (la restricción `CHECK`), no de configuración.
 

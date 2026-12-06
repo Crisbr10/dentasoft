@@ -29,6 +29,12 @@ public enum AuditEntityType {
      * is the patient's.
      */
     ALLERGY_ALERT,
+    /** A version of a clinic's legal text for a consent purpose (M04-T04). */
+    CONSENT_TEXT,
+    /** A grant or revocation of a patient's consent to be contacted (M04-T04). */
+    CONSENT_RECORD,
+    /** The consents of a patient, their current state or their history (M04-T04): the entry's id is the patient's. */
+    PATIENT_CONSENTS,
     /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
     AUDIT_LOG,
     /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */
