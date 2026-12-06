@@ -37,6 +37,13 @@ public enum AuditEntityType {
     CONSENT_RECORD,
     /** The consents of a patient, their current state or their history (M04-T04): the entry's id is the patient's. */
     PATIENT_CONSENTS,
+    /**
+     * The retention period of a patient: their last care and the date from which their records could be deleted
+     * (M04-T05). The entry's id is the patient's.
+     */
+    PATIENT_RETENTION,
+    /** A patient's data exported for their right of access (M04-T05): the entry's id is the patient's. */
+    PATIENT_EXPORT,
     /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
     AUDIT_LOG,
     /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */
