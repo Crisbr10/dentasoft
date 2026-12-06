@@ -1,5 +1,6 @@
 package es.crisbr.dentasoft.tenancy;
 
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +39,19 @@ public class ClinicDirectory {
                 .param("id", clinicId)
                 .query(String.class)
                 .optional();
+    }
+
+    /**
+     * The time zone of {@code clinicId} ({@code Europe/Madrid}), in which its dates are its own; empty if the current
+     * user cannot see the clinic.
+     */
+    @Transactional(readOnly = true)
+    public Optional<ZoneId> timeZone(UUID clinicId) {
+        return jdbc.sql("SELECT timezone FROM clinic WHERE id = :id")
+                .param("id", clinicId)
+                .query(String.class)
+                .optional()
+                .map(ZoneId::of);
     }
 
     /** The clinics among {@code ids} that the current user can see, in no particular order. */

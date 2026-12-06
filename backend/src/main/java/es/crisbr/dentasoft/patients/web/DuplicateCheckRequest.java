@@ -5,7 +5,6 @@ import es.crisbr.dentasoft.patients.persistence.NationalIds;
 import es.crisbr.dentasoft.shared.NoControlCharacters;
 import es.crisbr.dentasoft.shared.PersonNames;
 import es.crisbr.dentasoft.shared.SpanishPersonalId;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -29,18 +28,13 @@ public record DuplicateCheckRequest(
         @Size(max = 150)
         String familyName,
 
-        @Nullable LocalDate birthDate,
+        @Nullable @BirthDate LocalDate birthDate,
         @Nullable @SpanishPersonalId String nationalId) {
 
     public DuplicateCheckRequest {
         givenName = givenName == null ? null : givenName.strip();
         familyName = familyName == null ? null : familyName.strip();
         nationalId = NationalIds.normalizeOrNull(nationalId);
-    }
-
-    @AssertTrue(message = "{es.crisbr.dentasoft.patients.BirthDate.message}")
-    boolean isBirthDatePlausible() {
-        return PatientRequest.plausibleBirthDate(birthDate);
     }
 
     DuplicateQuery toQuery() {

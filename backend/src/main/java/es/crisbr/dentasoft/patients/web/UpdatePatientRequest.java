@@ -7,7 +7,6 @@ import es.crisbr.dentasoft.shared.PersonNames;
 import es.crisbr.dentasoft.shared.PhoneNumber;
 import es.crisbr.dentasoft.shared.SpanishPersonalId;
 import es.crisbr.dentasoft.shared.StrictEmail;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -35,7 +34,7 @@ public record UpdatePatientRequest(
         @Size(max = 150)
         String familyName,
 
-        @Nullable LocalDate birthDate,
+        @Nullable @BirthDate LocalDate birthDate,
         @Nullable AdministrativeSex sex,
         @Nullable @SpanishPersonalId String nationalId,
         @Nullable @PhoneNumber String phone,
@@ -80,11 +79,6 @@ public record UpdatePatientRequest(
         province = normalized.province();
         countryCode = normalized.countryCode();
         preferredLanguage = normalized.preferredLanguage();
-    }
-
-    @AssertTrue(message = "{es.crisbr.dentasoft.patients.BirthDate.message}")
-    boolean isBirthDatePlausible() {
-        return PatientRequest.plausibleBirthDate(birthDate);
     }
 
     PatientData toData() {

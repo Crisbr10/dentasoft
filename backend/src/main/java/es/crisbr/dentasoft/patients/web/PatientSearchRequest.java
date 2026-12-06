@@ -15,7 +15,9 @@ import org.jspecify.annotations.Nullable;
  * given must match; with none, the search lists every patient in use.
  *
  * @param name words that must all appear in the patient's names, in any case and with or without accents
- * @param phone the telephone, with or without the Spanish prefix and with any spaces or separators
+ * @param phone the telephone, with any spaces or separators: «612 345 678», «+34 612 345 678» and «0034 612 345 678»
+ *     find the same patient. The prefix is recognised only with {@code +} or {@code 00} in front: «34612345678» is
+ *     another number
  * @param recordNumber the record number («número de historia»)
  * @param nationalId the DNI or NIE, found by exact equality
  */

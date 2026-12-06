@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.jayway.jsonpath.JsonPath;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
+import es.crisbr.dentasoft.TestPostgresConfiguration;
 import es.crisbr.dentasoft.TestTokens;
 import es.crisbr.dentasoft.audit.AuditLogDatabase;
 import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
@@ -21,9 +22,12 @@ import es.crisbr.dentasoft.shared.ApiSecurity;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -248,22 +252,24 @@ class PatientsApiTests {
                 .isEqualTo(0);
     }
 
-    /** A future date is any date after today in every time zone; tomorrow's is still refused the day after. */
-    @Test
-    void aBirthDateInTheFutureIsRefused() {
-        String future = LocalDate.now().plusDays(2).toString();
+    /**
+     * "Today" is the clinic's: in a clinic 14 hours ahead of UTC and in one 11 hours behind, today's date is accepted
+     * and tomorrow's refused, whatever the time in UTC.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"Pacific/Kiritimati", "Pacific/Pago_Pago", "Europe/Madrid"})
+    void aBirthDateAfterTheClinicsTodayIsRefused(String timeZone) throws SQLException {
+        setTimeZone(CLINIC_A, timeZone);
+        LocalDate today = LocalDate.now(ZoneId.of(timeZone));
 
-        assertThat(create(
+        assertThat(create(RECEPTIONIST, CLINIC_A, birthDate(today.plusDays(1)))).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(create(RECEPTIONIST, CLINIC_A, birthDate(today))).hasStatus(HttpStatus.CREATED);
+        assertThat(duplicates(
                         RECEPTIONIST,
                         CLINIC_A,
-                        "{\"givenName\":\"Ana\",\"familyName\":\"Prueba\",\"birthDate\":\"" + future + "\"}"))
+                        "{\"givenName\":\"Ana\",\"familyName\":\"Prueba\"," + "\"birthDate\":\"" + today.plusDays(1)
+                                + "\"}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
-        assertThat(create(
-                        RECEPTIONIST,
-                        CLINIC_A,
-                        "{\"givenName\":\"Ana\",\"familyName\":\"Prueba\",\"birthDate\":\""
-                                + LocalDate.now().minusDays(1) + "\"}"))
-                .hasStatus(HttpStatus.CREATED);
     }
 
     /** The errors name the field, never the value sent. */
@@ -331,6 +337,24 @@ class PatientsApiTests {
         create(RECEPTIONIST, CLINIC_A, patient("Luis", "Prueba", null));
 
         assertThat(searchIds(RECEPTIONIST, CLINIC_A, name(term))).isEmpty();
+    }
+
+    /** The escaped characters are still found as themselves: a literal {@code _} matches only an {@code _}. */
+    @Test
+    void wildcardCharactersInNamesAreFoundLiterally() throws SQLException {
+        String underscore = idOf(create(RECEPTIONIST, CLINIC_A, patient("Ana", "Prueba", null)));
+        String percent = idOf(create(RECEPTIONIST, CLINIC_A, patient("Luis", "Prueba", null)));
+        String backslash = idOf(create(RECEPTIONIST, CLINIC_A, patient("Eva", "Prueba", null)));
+        String plain = idOf(create(RECEPTIONIST, CLINIC_A, patient("Axm", "Prueba", null)));
+        // Names cannot hold these characters through the API: they are written as the owner, as an import could.
+        setNameSearch(underscore, "a_m prueba");
+        setNameSearch(percent, "a%m prueba");
+        setNameSearch(backslash, "a\\m prueba");
+        setNameSearch(plain, "axm prueba");
+
+        assertThat(searchIds(RECEPTIONIST, CLINIC_A, name("a_m"))).containsExactly(underscore);
+        assertThat(searchIds(RECEPTIONIST, CLINIC_A, name("a%m"))).containsExactly(percent);
+        assertThat(searchIds(RECEPTIONIST, CLINIC_A, name("a\\\\m"))).containsExactly(backslash);
     }
 
     @Test
@@ -658,7 +682,7 @@ class PatientsApiTests {
         duplicates(RECEPTIONIST, CLINIC_A, duplicateQuery("Zenobia", "Quintanilla", null, document));
 
         assertThat(output.getAll())
-                .doesNotContain("Zenobia", "Quintanilla", "zenobia", "699 123 457", "699123457", document);
+                .doesNotContain("Zenobia", "Quintanilla", "zenobia", "699 123 457", "699123457", document, "X0000009A");
     }
 
     // Helpers
@@ -671,6 +695,43 @@ class PatientsApiTests {
     /** {@code document} the way people type it: with a space and a hyphen. */
     private static String spaced(String document) {
         return document.charAt(0) + " " + document.substring(1, 8) + "-" + document.charAt(8);
+    }
+
+    private static String birthDate(LocalDate date) {
+        return "{\"givenName\":\"Ana\",\"familyName\":\"Prueba\",\"birthDate\":\"" + date + "\"}";
+    }
+
+    /** Changes the time zone of {@code clinic} as the owner. */
+    private static void setTimeZone(UUID clinic, String timeZone) throws SQLException {
+        try (Connection connection = TestPostgresConfiguration.connectAsOwner()) {
+            try (PreparedStatement statement =
+                    connection.prepareStatement("SELECT set_config('app.tenant_id', ?, false)")) {
+                statement.setString(1, clinic.toString());
+                statement.execute();
+            }
+            try (PreparedStatement statement =
+                    connection.prepareStatement("UPDATE clinic SET timezone = ? WHERE id = ?")) {
+                statement.setString(1, timeZone);
+                statement.setObject(2, clinic);
+                assertThat(statement.executeUpdate()).isEqualTo(1);
+            }
+        }
+    }
+
+    private static void setNameSearch(String patient, String nameSearch) throws SQLException {
+        try (Connection connection = TestPostgresConfiguration.connectAsOwner()) {
+            try (PreparedStatement statement =
+                    connection.prepareStatement("SELECT set_config('app.tenant_id', ?, false)")) {
+                statement.setString(1, CLINIC_A.toString());
+                statement.execute();
+            }
+            try (PreparedStatement statement =
+                    connection.prepareStatement("UPDATE patient SET name_search = ? WHERE id = ?")) {
+                statement.setString(1, nameSearch);
+                statement.setObject(2, UUID.fromString(patient));
+                assertThat(statement.executeUpdate()).isEqualTo(1);
+            }
+        }
     }
 
     private static String patient(String givenName, String familyName, String nationalId) {
