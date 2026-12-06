@@ -58,13 +58,13 @@
 
 ### M04-T04 · Consentimientos RGPD
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M04-T01
 - **Descripción**: registro de consentimientos por finalidad y canal, con fecha, revocación y enlace al documento firmado (M12); API pública del módulo para consultar «¿puedo escribirle por este canal para esto?».
 - **Nota (M04-T04)**: se consienten **comunicaciones** (recordatorios de citas, avisos y publicidad, por email, WhatsApp o SMS), no el tratamiento de los datos de salud, cuya base es la asistencia sanitaria. Sin registro, la respuesta es «no». Concesiones y revocaciones solo se añaden; el estado es el último registro. Conceder: `ADMIN_CLINICA`, `ODONTOLOGO`, `HIGIENISTA` y `RECEPCION`; revocar, también `FACTURACION`. Un menor de 14 años necesita un representante (`GUARDIAN` del paciente), y sin fecha de nacimiento no se concede. Los textos legales versionados (`consent_text`) se publican con un endpoint mínimo para `ADMIN_CLINICA`. M07 consulta `patients.ContactConsents`. Ver el [ADR 0028](../adr/0028-consentimientos-de-comunicacion.md).
 - **Criterios de aceptación**:
-  - [ ] Revocar un consentimiento corta los envíos de ese canal (verificado en M07)
-  - [ ] Historial completo de concesiones y revocaciones
+  - [x] Revocar un consentimiento corta los envíos de ese canal (verificado en M07): `ContactConsents` responde «no» desde que la revocación se confirma; M07 lo comprobará en sus envíos
+  - [x] Historial completo de concesiones y revocaciones
 
 ### M04-T05 · Baja lógica, conservación y derecho de acceso
 

@@ -24,6 +24,7 @@ Regla: los mensajes llevan los datos justos (fecha y hora de la cita, nombre de 
 - **Estado**: pendiente
 - **Depende de**: M04-T04, M06-T02
 - **Descripción**: interfaz `NotificationChannel`, plantillas con i18n, registro de envíos y envío asíncrono desde eventos de Spring Modulith con reintentos; antes de enviar se consulta el consentimiento (M04-T04).
+- **Nota (de M04-T04)**: el consentimiento se consulta con `patients.ContactConsents.check(patientId, purpose, channel)`, después de fijar la clínica. Responde con el motivo (`GRANTED`, `NO_CONSENT`, `REVOKED`, `PATIENT_INACTIVE`, `PATIENT_NOT_FOUND`) y solo `GRANTED` permite enviar. Cada mensaje pertenece a una finalidad de `ContactPurpose` (recordatorios, avisos o publicidad). Ver el [ADR 0028](../adr/0028-consentimientos-de-comunicacion.md).
 - **Criterios de aceptación**:
   - [ ] Sin consentimiento para el canal, no se envía y queda registrado el motivo
   - [ ] Un fallo del proveedor no bloquea la operación que lo originó
