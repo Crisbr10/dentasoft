@@ -13,7 +13,8 @@
 | `patient_contact` | `tenant_id`, `patient_id`, tipo (tutor, familiar, emergencia), nombre, teléfono |
 | `medical_history` | `tenant_id`, `patient_id`, antecedentes, medicación, observaciones (cifrados), `updated_by` |
 | `allergy` | `tenant_id`, `patient_id`, sustancia, gravedad, notas (cifradas) |
-| `consent_record` | `tenant_id`, `patient_id`, `purpose` (tratamiento de datos, recordatorios, comunicaciones), `channel` (email, WhatsApp, SMS), `granted`, `granted_at`, `revoked_at`, `evidence_document_id` |
+| `consent_text` | `tenant_id`, `purpose`, `language`, `version`, `body`, `created_at` (solo inserción; ADR 0028) |
+| `consent_record` | `tenant_id`, `patient_id`, `purpose` (recordatorios de citas, avisos, publicidad), `channel` (email, WhatsApp, SMS), `action` (concesión o revocación), `obtained_via`, `consent_text_id`, `representative_contact_id`, `evidence_document_id`, `sequence` (solo inserción; ADR 0028) |
 
 ## Tareas
 
@@ -60,6 +61,7 @@
 - **Estado**: pendiente
 - **Depende de**: M04-T01
 - **Descripción**: registro de consentimientos por finalidad y canal, con fecha, revocación y enlace al documento firmado (M12); API pública del módulo para consultar «¿puedo escribirle por este canal para esto?».
+- **Nota (M04-T04)**: se consienten **comunicaciones** (recordatorios de citas, avisos y publicidad, por email, WhatsApp o SMS), no el tratamiento de los datos de salud, cuya base es la asistencia sanitaria. Sin registro, la respuesta es «no». Concesiones y revocaciones solo se añaden; el estado es el último registro. Conceder: `ADMIN_CLINICA`, `ODONTOLOGO`, `HIGIENISTA` y `RECEPCION`; revocar, también `FACTURACION`. Un menor de 14 años necesita un representante (`GUARDIAN` del paciente), y sin fecha de nacimiento no se concede. Los textos legales versionados (`consent_text`) se publican con un endpoint mínimo para `ADMIN_CLINICA`. M07 consulta `patients.ContactConsents`. Ver el [ADR 0028](../adr/0028-consentimientos-de-comunicacion.md).
 - **Criterios de aceptación**:
   - [ ] Revocar un consentimiento corta los envíos de ese canal (verificado en M07)
   - [ ] Historial completo de concesiones y revocaciones
@@ -89,6 +91,7 @@
 - **Estado**: pendiente
 - **Depende de**: M04-T04, M02-T09
 - **Descripción**: sección «Privacidad y RGPD» del apartado de Configuración: textos legales de la clínica (información de privacidad para pacientes), finalidades de consentimiento disponibles, plazo de conservación aplicable y acceso a la exportación de datos de un paciente.
+- **Nota (de M04-T04)**: la tabla `consent_text` (versión, fecha e idioma por finalidad) y su endpoint mínimo (`/api/v1/clinic/consent-texts`) ya existen, y cada consentimiento guarda la versión aceptada. Esta tarea añade la pantalla y la elección de finalidades de la lista cerrada `ContactPurpose` (ADR 0028).
 - **Criterios de aceptación**:
   - [ ] Los textos legales tienen versión y fecha, y el consentimiento guarda qué versión aceptó el paciente
   - [ ] El plazo de conservación no puede ser inferior al mínimo legal configurado por la plataforma

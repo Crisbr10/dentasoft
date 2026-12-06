@@ -31,6 +31,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0025](0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md) | Copias cifradas con `age` y monitorización en dos capas (Uptime Kuma y healthchecks.io) del entorno de pruebas | Aceptada |
 | [0026](0026-cifrado-de-campos-sensibles.md) | Cifrado de campos sensibles con AES-GCM, ligado a la clínica y a la columna, e índice ciego para buscar | Aceptada |
 | [0027](0027-historial-clinico-con-copias-de-solo-insercion.md) | Historial clínico con copias de solo inserción, exigidas por la base de datos | Aceptada |
+| [0028](0028-consentimientos-de-comunicacion.md) | Consentimientos de comunicación: por finalidad y canal, de solo inserción y «no» por defecto | Aceptada |
 
 ## Plantilla
 
