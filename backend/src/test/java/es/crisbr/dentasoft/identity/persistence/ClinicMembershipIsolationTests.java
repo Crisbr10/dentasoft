@@ -8,14 +8,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
  * A clinic never reads nor changes another clinic's memberships (V007, M02-T03). Each clinic's membership belongs to
- * its own invented user, whose account exists for the whole class: memberships point at it, and the template deletes
- * the memberships after each test.
+ * its own invented user, whose account is created with the membership and kept until the class ends: the template
+ * deletes the memberships after each test.
  */
 class ClinicMembershipIsolationTests extends TenantIsolationTest<ClinicMembership> {
 
@@ -25,13 +24,6 @@ class ClinicMembershipIsolationTests extends TenantIsolationTest<ClinicMembershi
 
     @Autowired
     private ClinicMembershipRepository memberships;
-
-    @BeforeAll
-    static void createUsers() throws SQLException {
-        for (UUID user : USERS) {
-            IdentityTestDatabase.insertUser(user);
-        }
-    }
 
     @AfterAll
     static void deleteUsers() throws SQLException {
@@ -48,8 +40,17 @@ class ClinicMembershipIsolationTests extends TenantIsolationTest<ClinicMembershi
         return "clinic_membership";
     }
 
+    /**
+     * Its user's account first. Not in a {@code @BeforeAll}, which may run before the first test's context has migrated
+     * the database (#209).
+     */
     @Override
     protected ClinicMembership newEntity(int n) {
+        try {
+            IdentityTestDatabase.insertUser(USERS.get(n));
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
         return new ClinicMembership(USERS.get(n), Set.of(ClinicRole.ODONTOLOGO));
     }
 
