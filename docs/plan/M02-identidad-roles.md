@@ -224,13 +224,13 @@ La matriz detallada de permisos por endpoint se mantiene en este fichero a medid
 
 ### M02-T13 · Varios roles por clínica
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M02-T05, M02-T08, M04-T02
 - **Descripción**: un miembro de una clínica puede tener a la vez varios roles de clínica, como el dueño dentista, que es `ADMIN_CLINICA` y `ODONTOLOGO`. Hoy `clinic_membership` guarda un solo rol (`UNIQUE (tenant_id, user_id)`, ADR 0015), y M04-T02 da acceso a los datos clínicos solo a `ODONTOLOGO` e `HIGIENISTA`, así que un `ADMIN_CLINICA` dentista no puede ver antecedentes ni alergias. Cambia ADR 0015, el modelo de membresía con una migración nueva y `ActiveClinicFilter`, que añadirá una autoridad por rol.
 - **Criterios de aceptación**:
-  - [ ] Las invitaciones y la gestión de miembros asignan uno o varios roles
-  - [ ] Se revisan las reglas que hoy dependen de un solo rol, por ejemplo que no se pueda quitar el último `ADMIN_CLINICA` de una clínica
-  - [ ] Las auditorías de cambio de rol registran el conjunto de roles anterior y el nuevo
-  - [ ] Tests de que un usuario con `ADMIN_CLINICA` y `ODONTOLOGO` ve los datos clínicos de un paciente y uno con solo `ADMIN_CLINICA` no
+  - [x] Las invitaciones y la gestión de miembros asignan uno o varios roles
+  - [x] Se revisan las reglas que hoy dependen de un solo rol, por ejemplo que no se pueda quitar el último `ADMIN_CLINICA` de una clínica
+  - [x] Las auditorías de cambio de rol registran el conjunto de roles anterior y el nuevo
+  - [x] Tests de que un usuario con `ADMIN_CLINICA` y `ODONTOLOGO` ve los datos clínicos de un paciente y uno con solo `ADMIN_CLINICA` no
 - **Notas**:
   - **Plazo**: tiene que estar hecha antes de M13, porque sin ella el dueño dentista de una clínica real no podría trabajar.
