@@ -68,14 +68,14 @@
 
 ### M04-T05 · Baja lógica, conservación y derecho de acceso
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M04-T02
 - **Descripción**: baja lógica del paciente (nunca borrado físico), regla de conservación documentada (mínimo 5 años desde la última asistencia según la Ley 41/2002, ajustable por comunidad) y exportación de los datos del paciente en JSON.
 - **Nota (de M04-T03)**: si la baja del paciente marca también sus antecedentes o alergias, cada cambio pasa por `ClinicalHistoryRecorder`: la base de datos rechaza un `UPDATE` de `medical_history` o `allergy` sin su copia (V019, ADR 0027). La exportación incluye el historial de cambios (`GET …/clinical/history`).
 - **Nota (M04-T05)**: la baja es reversible y no toca nada más: contactos, antecedentes, alergias y consentimientos quedan tal cual. Cada baja o reactivación deja una fila con su motivo, de una lista cerrada, en `patient_status_change` (solo inserción; un trigger la exige, V021). Dan de baja `ADMIN_CLINICA` y `RECEPCION`; reactiva solo `ADMIN_CLINICA`, que es el único que ve a los pacientes de baja (filtro `status` de la búsqueda). Para los demás roles, todos sus endpoints responden 404. El plazo de conservación es de la clínica (`retention_years`, nunca menos de 5) y `GET …/retention` calcula desde qué fecha se podría borrar; esta tarea no borra nada (M04-T08). La exportación (`GET …/export`) exige `ADMIN_CLINICA` y además `ODONTOLOGO` o `HIGIENISTA`, se descarga sin guardarse y se audita como `PATIENT_EXPORT`. Ver el [ADR 0029](../adr/0029-baja-conservacion-y-exportacion-de-pacientes.md).
 - **Criterios de aceptación**:
-  - [ ] Un paciente dado de baja no aparece en búsquedas normales pero sí para el administrador
-  - [ ] La exportación incluye todos los módulos que ya existan
+  - [x] Un paciente dado de baja no aparece en búsquedas normales pero sí para el administrador
+  - [x] La exportación incluye todos los módulos que ya existan
 
 ### M04-T06 · Pantallas de pacientes
 
