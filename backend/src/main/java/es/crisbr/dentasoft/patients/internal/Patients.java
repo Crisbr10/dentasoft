@@ -5,12 +5,19 @@ import es.crisbr.dentasoft.audit.AuditedEntityId;
 import es.crisbr.dentasoft.audit.AuditedListRead;
 import es.crisbr.dentasoft.audit.AuditedRead;
 import es.crisbr.dentasoft.patients.AdministrativeSex;
+import es.crisbr.dentasoft.patients.PatientDeactivationReason;
+import es.crisbr.dentasoft.patients.PatientReactivationReason;
+import es.crisbr.dentasoft.patients.PatientStatusAction;
+import es.crisbr.dentasoft.patients.PatientStatusFilter;
 import es.crisbr.dentasoft.patients.persistence.NationalIds;
 import es.crisbr.dentasoft.patients.persistence.Patient;
 import es.crisbr.dentasoft.patients.persistence.PatientRecordNumbers;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;
 import es.crisbr.dentasoft.patients.persistence.PatientSearchTerms;
+import es.crisbr.dentasoft.patients.persistence.PatientStatusChange;
+import es.crisbr.dentasoft.patients.persistence.PatientStatusChangeRepository;
 import es.crisbr.dentasoft.shared.PageLimits;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -26,6 +33,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,7 +54,13 @@ import org.springframework.transaction.annotation.Transactional;
  * transaction: concurrent admissions get different numbers, and a failed one leaves no gap.
  *
  * <p>Possible duplicates ({@link #duplicates}) are a warning the client shows before saving: an admission is never
- * refused because of one. They are searched in the active clinic only, like everything else here.
+ * refused because of one. They are searched in the active clinic only, like everything else here. The only exception
+ * is the document of a deactivated patient: that patient is reactivated instead of admitted again.
+ *
+ * <p>A patient is never deleted, only deactivated (M04-T05, ADR 0029), with a reason from a closed list stored in
+ * {@link PatientStatusChange}. Only {@code ADMIN_CLINICA} sees deactivated patients: searches leave them out unless the
+ * administrator asks for them, and for every other role they do not exist, a 404 like another clinic's patient. A
+ * deactivated patient is read-only: nobody changes them until an administrator reactivates them.
  */
 @Service
 public class Patients {
@@ -56,40 +72,69 @@ public class Patients {
     /** Who admits patients and changes their administrative data. */
     private static final String EDITOR = "hasAnyRole('ADMIN_CLINICA', 'ODONTOLOGO', 'HIGIENISTA', 'RECEPCION')";
 
+    /** Who deactivates a patient. */
+    private static final String DEACTIVATORS = "hasAnyRole('ADMIN_CLINICA', 'RECEPCION')";
+
+    /** Who reactivates a patient: the only role that sees deactivated patients. */
+    private static final String ADMIN = "hasRole('ADMIN_CLINICA')";
+
+    /** Any member searches the patients in use; only {@code ADMIN_CLINICA} asks for deactivated ones. */
+    private static final String SEARCHERS = MEMBER
+            + " and (#search.status() == T(es.crisbr.dentasoft.patients.PatientStatusFilter).ACTIVE"
+            + " or hasRole('ADMIN_CLINICA'))";
+
+    /** The authority of {@code ADMIN_CLINICA} in the active clinic (ADR 0015). */
+    private static final String ADMIN_AUTHORITY = "ROLE_ADMIN_CLINICA";
+
     /** The most words a search by name takes. */
     static final int MAX_NAME_WORDS = 6;
 
     private final PatientRepository patients;
+    private final PatientStatusChangeRepository statusChanges;
     private final PatientRecordNumbers recordNumbers;
     private final NationalIds nationalIds;
 
-    Patients(PatientRepository patients, PatientRecordNumbers recordNumbers, NationalIds nationalIds) {
+    Patients(
+            PatientRepository patients,
+            PatientStatusChangeRepository statusChanges,
+            PatientRecordNumbers recordNumbers,
+            NationalIds nationalIds) {
         this.patients = patients;
+        this.statusChanges = statusChanges;
         this.recordNumbers = recordNumbers;
         this.nationalIds = nationalIds;
     }
 
-    /** Admits a patient with the clinic's next record number. */
+    /**
+     * Admits a patient with the clinic's next record number.
+     *
+     * @throws DeactivatedPatientExistsException if a deactivated patient of the clinic has the same document
+     */
     @PreAuthorize(EDITOR)
     @Transactional
     public PatientDetails create(PatientData data) {
+        String nationalId = data.nationalId();
+        if (nationalId != null
+                && patients.existsByNationalIdHashAndDeletedAtIsNotNull(nationalIds.hashOf(nationalId))) {
+            throw new DeactivatedPatientExistsException();
+        }
         Patient patient = new Patient(recordNumbers.next(), data.givenName(), data.familyName());
         apply(patient, data);
         patients.saveAndFlush(patient);
-        return PatientDetails.of(patient);
+        return PatientDetails.of(patient, null);
     }
 
     /**
      * Replaces the patient's administrative data. A new document gets its new blind index: the patient is then found
      * by it, and no longer by the old one.
      *
-     * @throws PatientNotFoundException if the active clinic has no patient with {@code id}
+     * @throws PatientNotFoundException if the active clinic has no patient in use with {@code id}
      * @throws PatientVersionConflictException if the patient changed since the client read {@code version}
      */
     @PreAuthorize(EDITOR)
     @Transactional
     public PatientDetails update(UUID id, PatientData data, long version) {
-        Patient patient = find(id);
+        Patient patient = findInUse(id);
         Long current = patient.getVersion();
         if (current == null || current != version) {
             throw new PatientVersionConflictException();
@@ -97,28 +142,79 @@ public class Patients {
         patient.setGivenName(data.givenName());
         patient.setFamilyName(data.familyName());
         apply(patient, data);
-        try {
-            patients.flush();
-        } catch (OptimisticLockingFailureException concurrentChange) {
-            throw new PatientVersionConflictException();
-        }
-        return PatientDetails.of(patient);
+        flush();
+        return PatientDetails.of(patient, null);
     }
 
-    /** @throws PatientNotFoundException if the active clinic has no patient with {@code id} */
+    /**
+     * Deactivates the patient: nothing is deleted or changed but their status, and the change is stored with its
+     * reason. Their contacts, clinical data and consents stay exactly as they were (ADR 0029).
+     *
+     * @throws PatientNotFoundException if the active clinic has no patient in use with {@code id}, or the user, not
+     *     being {@code ADMIN_CLINICA}, asks for a deactivated one
+     * @throws PatientStatusConflictException if an administrator deactivates a deactivated patient
+     */
+    @PreAuthorize(DEACTIVATORS)
+    @Transactional
+    public void deactivate(UUID id, PatientDeactivationReason reason) {
+        Patient patient = lock(id);
+        if (patient.isDeleted()) {
+            if (!isClinicAdmin()) {
+                // For anyone else, a deactivated patient does not exist: a 409 would tell them otherwise.
+                throw new PatientNotFoundException();
+            }
+            throw new PatientStatusConflictException(true);
+        }
+        patient.deactivate(Instant.now());
+        statusChanges.save(PatientStatusChange.deactivation(patient.getId(), reason, nextVersion(patient)));
+        flush();
+    }
+
+    /**
+     * Puts a deactivated patient back in use, exactly as they were, and stores the change with its reason.
+     *
+     * @throws PatientNotFoundException if the active clinic has no patient with {@code id}
+     * @throws PatientStatusConflictException if the patient is in use
+     */
+    @PreAuthorize(ADMIN)
+    @Transactional
+    public PatientDetails reactivate(UUID id, PatientReactivationReason reason) {
+        Patient patient = lock(id);
+        if (!patient.isDeleted()) {
+            throw new PatientStatusConflictException(false);
+        }
+        patient.reactivate();
+        statusChanges.save(PatientStatusChange.reactivation(patient.getId(), reason, nextVersion(patient)));
+        flush();
+        return PatientDetails.of(patient, null);
+    }
+
+    /**
+     * The administrative data of the patient. A deactivated patient is found by {@code ADMIN_CLINICA} only, with when
+     * and why they were deactivated.
+     *
+     * @throws PatientNotFoundException if the active clinic has no patient with {@code id} that the user may see
+     */
     @AuditedRead(AuditEntityType.PATIENT)
     @PreAuthorize(MEMBER)
     @Transactional(readOnly = true)
     public PatientDetails get(@AuditedEntityId UUID id) {
-        return PatientDetails.of(find(id));
+        Patient patient = find(id);
+        if (!patient.isDeleted()) {
+            return PatientDetails.of(patient, null);
+        }
+        if (!isClinicAdmin()) {
+            throw new PatientNotFoundException();
+        }
+        return PatientDetails.of(patient, deactivationReason(patient));
     }
 
     /**
-     * One page of the clinic's patients in use that match every criterion given; all of them if none is. Soft-deleted
-     * patients are left out (M04-T05).
+     * One page of the clinic's patients that match every criterion given; all of them if none is. Only the patients in
+     * use, unless an {@code ADMIN_CLINICA} asks for the deactivated ones ({@link PatientSearch#status()}).
      */
     @AuditedListRead(AuditEntityType.PATIENT)
-    @PreAuthorize(MEMBER)
+    @PreAuthorize(SEARCHERS)
     @Transactional(readOnly = true)
     public Page<PatientSummary> search(PatientSearch search, Pageable pageable) {
         Pageable requested = PageLimits.bounded(pageable, PatientRepository.SORTABLE);
@@ -162,7 +258,11 @@ public class Patients {
     }
 
     private Specification<Patient> specification(PatientSearch search) {
-        Specification<Patient> specification = (root, query, builder) -> builder.isNull(root.get("deletedAt"));
+        Specification<Patient> specification = switch (search.status()) {
+            case ACTIVE -> (root, query, builder) -> builder.isNull(root.get("deletedAt"));
+            case DEACTIVATED -> (root, query, builder) -> builder.isNotNull(root.get("deletedAt"));
+            case ALL -> (root, query, builder) -> builder.conjunction();
+        };
         String name = search.name();
         if (name != null) {
             for (String word : PatientSearchTerms.wordsOf(name).stream()
@@ -212,6 +312,58 @@ public class Patients {
         return patients.findById(id).orElseThrow(PatientNotFoundException::new);
     }
 
+    /** The patient, if in use: a deactivated patient is read-only until reactivated. */
+    private Patient findInUse(UUID id) {
+        Patient patient = find(id);
+        if (patient.isDeleted()) {
+            throw new PatientNotFoundException();
+        }
+        return patient;
+    }
+
+    /**
+     * The patient, locked until the transaction ends, as every change of their status or clinical data locks them
+     * first ({@link PatientRepository#findByIdForUpdate}).
+     */
+    private Patient lock(UUID id) {
+        return patients.findByIdForUpdate(id).orElseThrow(PatientNotFoundException::new);
+    }
+
+    /** The version the change being made leaves: Hibernate adds one to the patient's version when it flushes. */
+    private static long nextVersion(Patient patient) {
+        Long version = patient.getVersion();
+        if (version == null) {
+            throw new IllegalStateException("A stored patient always has a version");
+        }
+        return version + 1;
+    }
+
+    private void flush() {
+        try {
+            patients.flush();
+        } catch (OptimisticLockingFailureException concurrentChange) {
+            throw new PatientVersionConflictException();
+        }
+    }
+
+    /** Why the deactivated patient was deactivated: their last change of status, which the database requires. */
+    private PatientDeactivationReason deactivationReason(Patient patient) {
+        return statusChanges
+                .findFirstByPatientIdOrderByPatientVersionDesc(patient.getId())
+                .filter(change -> change.getAction() == PatientStatusAction.DEACTIVATED)
+                .map(change -> PatientDeactivationReason.valueOf(change.getReason()))
+                .orElseThrow(() -> new IllegalStateException("A deactivated patient without their deactivation"));
+    }
+
+    /** Whether the user is {@code ADMIN_CLINICA} in the active clinic, whatever other roles they have. */
+    private static boolean isClinicAdmin() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null
+                && authentication.getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .anyMatch(ADMIN_AUTHORITY::equals);
+    }
+
     /** The administrative data of a patient, already validated and normalized by the API. */
     public record PatientData(
             String givenName,
@@ -242,18 +394,26 @@ public class Patients {
      * @param phone the telephone, in any of the forms {@link PatientSearchTerms#phone} normalizes
      * @param recordNumber the record number
      * @param nationalId the DNI or NIE, already normalized: an equality on its blind index
+     * @param status which patients by their status; {@code null} is {@link PatientStatusFilter#ACTIVE}
      */
     public record PatientSearch(
             @Nullable String name,
             @Nullable String phone,
             @Nullable Long recordNumber,
-            @Nullable String nationalId) {
+            @Nullable String nationalId,
+            PatientStatusFilter status) {
+
+        public PatientSearch {
+            if (status == null) {
+                status = PatientStatusFilter.ACTIVE;
+            }
+        }
 
         /** Never prints the terms, which are personal data. */
         @Override
         public String toString() {
             return "PatientSearch[name=" + (name != null) + ", phone=" + (phone != null) + ", recordNumber="
-                    + (recordNumber != null) + ", nationalId=" + (nationalId != null) + "]";
+                    + (recordNumber != null) + ", nationalId=" + (nationalId != null) + ", status=" + status + "]";
         }
     }
 
@@ -280,7 +440,11 @@ public class Patients {
         NAME_AND_BIRTH_DATE
     }
 
-    /** The administrative data of a patient: no medical history, no allergies. */
+    /**
+     * The administrative data of a patient: no medical history, no allergies. {@code deactivatedAt} and {@code
+     * deactivationReason} are {@code null} while the patient is in use; only {@code ADMIN_CLINICA} gets a deactivated
+     * patient.
+     */
     public record PatientDetails(
             UUID id,
             long recordNumber,
@@ -297,9 +461,11 @@ public class Patients {
             @Nullable String province,
             @Nullable String countryCode,
             @Nullable String preferredLanguage,
-            long version) {
+            long version,
+            @Nullable Instant deactivatedAt,
+            @Nullable PatientDeactivationReason deactivationReason) {
 
-        static PatientDetails of(Patient patient) {
+        static PatientDetails of(Patient patient, @Nullable PatientDeactivationReason deactivationReason) {
             return new PatientDetails(
                     patient.getId(),
                     patient.getRecordNumber(),
@@ -316,7 +482,9 @@ public class Patients {
                     patient.getProvince(),
                     patient.getCountryCode(),
                     patient.getPreferredLanguage(),
-                    patient.getVersion());
+                    patient.getVersion(),
+                    patient.getDeletedAt(),
+                    deactivationReason);
         }
 
         /** Never prints personal data, should the details end up in a log. */
@@ -326,14 +494,18 @@ public class Patients {
         }
     }
 
-    /** A patient in a list of results: enough to recognise them, nothing clinical. */
+    /**
+     * A patient in a list of results: enough to recognise them, nothing clinical. {@code deactivatedAt} is {@code null}
+     * for a patient in use; only {@code ADMIN_CLINICA} gets deactivated ones.
+     */
     public record PatientSummary(
             UUID id,
             long recordNumber,
             String givenName,
             String familyName,
             @Nullable LocalDate birthDate,
-            @Nullable String phone) {
+            @Nullable String phone,
+            @Nullable Instant deactivatedAt) {
 
         static PatientSummary of(Patient patient) {
             return new PatientSummary(
@@ -342,7 +514,8 @@ public class Patients {
                     patient.getGivenName(),
                     patient.getFamilyName(),
                     patient.getBirthDate(),
-                    patient.getPhone());
+                    patient.getPhone(),
+                    patient.getDeletedAt());
         }
 
         /** Never prints personal data. */

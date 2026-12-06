@@ -81,7 +81,7 @@ public class ClinicalRecords implements AllergyAlerts {
     /**
      * The patient's medical history, if any, their allergies in use and their allergy status.
      *
-     * @throws PatientNotFoundException if the active clinic has no patient with {@code patientId}
+     * @throws PatientNotFoundException if the active clinic has no patient in use with {@code patientId}
      */
     @AuditedRead(AuditEntityType.PATIENT_CLINICAL)
     @PreAuthorize(CLINICAL)
@@ -102,7 +102,7 @@ public class ClinicalRecords implements AllergyAlerts {
      * Every version of the patient's medical history and of each of their allergies, withdrawn ones included, oldest
      * first, with who made each change and when.
      *
-     * @throws PatientNotFoundException if the active clinic has no patient with {@code patientId}
+     * @throws PatientNotFoundException if the active clinic has no patient in use with {@code patientId}
      */
     @AuditedRead(AuditEntityType.PATIENT_CLINICAL_HISTORY)
     @PreAuthorize(CLINICAL)
@@ -298,9 +298,15 @@ public class ClinicalRecords implements AllergyAlerts {
         }
     }
 
-    /** Hibernate only finds the active clinic's patients: another clinic's id is not found either. */
+    /**
+     * The patient, if in use. Hibernate only finds the active clinic's patients: another clinic's id is not found
+     * either. A deactivated patient is not found by anyone here, not even {@code ADMIN_CLINICA}: their clinical data are
+     * reached only through the export (ADR 0029).
+     */
     private Patient find(UUID patientId) {
-        return patients.findById(patientId).orElseThrow(PatientNotFoundException::new);
+        return patients.findById(patientId)
+                .filter(patient -> !patient.isDeleted())
+                .orElseThrow(PatientNotFoundException::new);
     }
 
     /**

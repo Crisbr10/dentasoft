@@ -5,6 +5,7 @@ import es.crisbr.dentasoft.tenancy.internal.ClinicConfiguration.ClinicDetails;
 import es.crisbr.dentasoft.tenancy.internal.ClinicConfiguration.SettingsDetails;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,5 +46,11 @@ class ClinicConfigurationController {
     @PutMapping("/settings")
     SettingsDetails updateSettings(@Valid @RequestBody UpdateClinicSettingsRequest body) {
         return configuration.updateSettings(body.toChanges());
+    }
+
+    /** Back to the platform's minimum retention period: saving the settings never clears the clinic's own. */
+    @PostMapping("/settings/retention-reset")
+    SettingsDetails resetRetention(@Valid @RequestBody ResetRetentionRequest body) {
+        return configuration.resetRetention(body.version());
     }
 }

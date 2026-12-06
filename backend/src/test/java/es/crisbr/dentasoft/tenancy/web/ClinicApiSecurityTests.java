@@ -84,6 +84,7 @@ class ClinicApiSecurityTests {
     private static final Map<String, String> WRITES = Map.of(
             "PUT /api/v1/clinic", CLINIC_BODY,
             "PUT /api/v1/clinic/settings", SETTINGS_BODY,
+            "POST /api/v1/clinic/settings/retention-reset", VERSION_BODY,
             "PUT /api/v1/clinic/hours-of-operation", HOURS_BODY,
             "POST /api/v1/clinic/locations", LOCATION_BODY,
             "PUT /api/v1/clinic/locations/{id}", LOCATION_BODY,
@@ -163,6 +164,7 @@ class ClinicApiSecurityTests {
                 "PUT /api/v1/clinic",
                 "GET /api/v1/clinic/settings",
                 "PUT /api/v1/clinic/settings",
+                "POST /api/v1/clinic/settings/retention-reset",
                 "GET /api/v1/clinic/hours-of-operation",
                 "PUT /api/v1/clinic/hours-of-operation",
                 "GET /api/v1/clinic/locations",
@@ -212,7 +214,10 @@ class ClinicApiSecurityTests {
         assertThat(as(admin, "GET /api/v1/clinic")).hasStatusOk();
         assertThat(as(admin, "PUT /api/v1/clinic " + CLINIC_BODY)).hasStatusOk();
         assertThat(as(admin, "GET /api/v1/clinic/settings")).hasStatusOk();
-        assertThat(as(admin, "PUT /api/v1/clinic/settings " + SETTINGS_BODY)).hasStatusOk();
+        MvcTestResult settings = as(admin, "PUT /api/v1/clinic/settings " + SETTINGS_BODY);
+        assertThat(settings).hasStatusOk();
+        assertThat(as(admin, "POST /api/v1/clinic/settings/retention-reset " + versionOf(settings)))
+                .hasStatusOk();
         assertThat(as(admin, "GET /api/v1/clinic/hours-of-operation")).hasStatusOk();
         assertThat(as(admin, "PUT /api/v1/clinic/hours-of-operation " + HOURS_BODY))
                 .hasStatusOk();

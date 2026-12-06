@@ -68,13 +68,14 @@
 
 ### M04-T05 · Baja lógica, conservación y derecho de acceso
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M04-T02
 - **Descripción**: baja lógica del paciente (nunca borrado físico), regla de conservación documentada (mínimo 5 años desde la última asistencia según la Ley 41/2002, ajustable por comunidad) y exportación de los datos del paciente en JSON.
 - **Nota (de M04-T03)**: si la baja del paciente marca también sus antecedentes o alergias, cada cambio pasa por `ClinicalHistoryRecorder`: la base de datos rechaza un `UPDATE` de `medical_history` o `allergy` sin su copia (V019, ADR 0027). La exportación incluye el historial de cambios (`GET …/clinical/history`).
+- **Nota (M04-T05)**: la baja es reversible y no toca nada más: contactos, antecedentes, alergias y consentimientos quedan tal cual. Cada baja o reactivación deja una fila con su motivo, de una lista cerrada, en `patient_status_change` (solo inserción; un trigger la exige, V021). Dan de baja `ADMIN_CLINICA` y `RECEPCION`; reactiva solo `ADMIN_CLINICA`, que es el único que ve a los pacientes de baja (filtro `status` de la búsqueda). Para los demás roles, todos sus endpoints responden 404. El plazo de conservación es de la clínica (`retention_years`, nunca menos de 5) y `GET …/retention` calcula desde qué fecha se podría borrar; esta tarea no borra nada (M04-T08). La exportación (`GET …/export`) exige `ADMIN_CLINICA` y además `ODONTOLOGO` o `HIGIENISTA`, se descarga sin guardarse y se audita como `PATIENT_EXPORT`. Ver el [ADR 0029](../adr/0029-baja-conservacion-y-exportacion-de-pacientes.md).
 - **Criterios de aceptación**:
-  - [ ] Un paciente dado de baja no aparece en búsquedas normales pero sí para el administrador
-  - [ ] La exportación incluye todos los módulos que ya existan
+  - [x] Un paciente dado de baja no aparece en búsquedas normales pero sí para el administrador
+  - [x] La exportación incluye todos los módulos que ya existan
 
 ### M04-T06 · Pantallas de pacientes
 
@@ -82,6 +83,7 @@
 - **Depende de**: M04-T02, M02-T07
 - **Descripción**: listado con búsqueda y filtros, alta y edición, y ficha con pestañas (datos, antecedentes y alergias, consentimientos; y huecos preparados para documentos, citas, odontograma y planes).
 - **Nota (de M04-T03)**: la pestaña de alergias muestra el estado (`UNKNOWN` se ve como aviso «no consta», distinto de «sin alergias conocidas»), la acción de confirmar «sin alergias conocidas», la retirada con su motivo (corregir una sustancia es retirarla como registrada por error y crear otra) y el historial de cambios. Las alergias graves y las de gravedad desconocida se destacan.
+- **Nota (de M04-T05)**: la ficha ofrece «Dar de baja» con un motivo de la lista cerrada (`ADMIN_CLINICA` y `RECEPCION`). El listado del administrador tiene el filtro de estado (activos, de baja, todos), y desde la ficha de un paciente de baja puede reactivarlo con su motivo. Un alta con el documento de un paciente de baja responde 409: el aviso pide al administrador que lo reactive.
 - **Criterios de aceptación**:
   - [ ] Alerta visible de alergias graves en la cabecera de la ficha
   - [ ] Formularios accesibles (teclado, etiquetas) y textos con Transloco
@@ -92,6 +94,17 @@
 - **Depende de**: M04-T04, M02-T09
 - **Descripción**: sección «Privacidad y RGPD» del apartado de Configuración: textos legales de la clínica (información de privacidad para pacientes), finalidades de consentimiento disponibles, plazo de conservación aplicable y acceso a la exportación de datos de un paciente.
 - **Nota (de M04-T04)**: la tabla `consent_text` (versión, fecha e idioma por finalidad) y su endpoint mínimo (`/api/v1/clinic/consent-texts`) ya existen, y cada consentimiento guarda la versión aceptada. Esta tarea añade la pantalla y la elección de finalidades de la lista cerrada `ContactPurpose` (ADR 0028).
+- **Nota (de M04-T05)**: el plazo ya se guarda en `clinic_settings.retention_years` y se edita con `PUT /api/v1/clinic/settings`, que también devuelve el mínimo de la plataforma. La pantalla muestra junto al plazo un aviso visible: hay que comprobar la normativa de la comunidad autónoma (la ley estatal fija un mínimo de 5 años y algunas comunidades exigen más, como Cataluña con 15). El acceso a la exportación lo tiene solo quien sea `ADMIN_CLINICA` y además `ODONTOLOGO` o `HIGIENISTA` (ADR 0029).
 - **Criterios de aceptación**:
   - [ ] Los textos legales tienen versión y fecha, y el consentimiento guarda qué versión aceptó el paciente
   - [ ] El plazo de conservación no puede ser inferior al mínimo legal configurado por la plataforma
+
+### M04-T08 · Borrado o anonimización al vencer la conservación
+
+- **Estado**: pendiente
+- **Depende de**: M04-T05, M06-T02
+- **Descripción**: decidir y aplicar qué se hace con los datos de un paciente cuando vence su plazo de conservación (`eligibleFrom`, M04-T05): borrado o anonimización, sus excepciones (por ejemplo, una reclamación abierta) y quién lo confirma. Nada se borra sin una confirmación explícita ni sin una copia del derecho de acceso.
+- **Nota (de M04-T05)**: la fecha se calcula desde la última asistencia. Hasta que haya agenda, la última asistencia es el último cambio clínico o el alta del paciente; con M06 cuentan también las citas atendidas (`APPOINTMENT_ATTENDED`). Ver el [ADR 0029](../adr/0029-baja-conservacion-y-exportacion-de-pacientes.md).
+- **Criterios de aceptación**:
+  - [ ] Ningún dato se borra ni se anonimiza antes de `eligibleFrom`
+  - [ ] Cada borrado o anonimización queda auditado y es comprobable

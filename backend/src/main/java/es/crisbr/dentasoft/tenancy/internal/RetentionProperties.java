@@ -1,0 +1,33 @@
+package es.crisbr.dentasoft.tenancy.internal;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.jspecify.annotations.Nullable;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.validation.annotation.Validated;
+
+/**
+ * The platform's minimum retention period of patient records (M04-T05, ADR 0029).
+ *
+ * @param minimumYears years a clinic keeps a patient's records after their last care, at least ({@code
+ *     DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS}). Ley 41/2002 asks for 5, so the application does not start below
+ *     that; nor above 100, the most a clinic may set
+ */
+@Validated
+@ConfigurationProperties("dentasoft.patients.retention")
+record RetentionProperties(
+        @DefaultValue("5") @Min(RetentionProperties.LEGAL_MINIMUM_YEARS) @Max(RetentionProperties.MAXIMUM_YEARS)
+        int minimumYears) {
+
+    /** The state law's minimum (Ley 41/2002, art. 17): at least 5 years from the discharge of each care process. */
+    static final int LEGAL_MINIMUM_YEARS = 5;
+
+    /** The most a clinic may set, as the column allows (V021). */
+    static final int MAXIMUM_YEARS = 100;
+
+    /** The period of a clinic that set {@code clinicYears}, or none: never below the minimum. */
+    int effectiveYears(@Nullable Integer clinicYears) {
+        return clinicYears == null ? minimumYears : Math.max(clinicYears, minimumYears);
+    }
+}

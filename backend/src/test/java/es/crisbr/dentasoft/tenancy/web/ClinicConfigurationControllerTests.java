@@ -28,6 +28,7 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
     private static final String CLINIC = "/api/v1/clinic";
     private static final String HOURS = CLINIC + "/hours-of-operation";
     private static final String LOCATIONS = CLINIC + "/locations";
+    private static final String RETENTION_RESET = CLINIC + "/settings/retention-reset";
 
     @Autowired
     private MockMvcTester mvc;
@@ -105,6 +106,141 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
                 .extractingPath("$.errors[*].field")
                 .asArray()
                 .containsExactlyInAnyOrder("defaultAppointmentMinutes", "contactEmail", "contactPhone");
+    }
+
+    /** Without a retention period of its own, the clinic keeps patient records for the platform's minimum, 5 years. */
+    @Test
+    void readsTheRetentionPeriodWithThePlatformsMinimumByDefault() {
+        MvcTestResult result =
+                asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange());
+
+        assertThat(result)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isNull();
+        assertThat(result).bodyJson().extractingPath("$.minimumRetentionYears").isEqualTo(5);
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.effectiveRetentionYears")
+                .isEqualTo(5);
+    }
+
+    @Test
+    void storesTheClinicsRetentionPeriod() {
+        MvcTestResult raised = asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(15, 0)));
+
+        assertThat(raised)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isEqualTo(15);
+        assertThat(raised)
+                .bodyJson()
+                .extractingPath("$.effectiveRetentionYears")
+                .isEqualTo(15);
+        assertThat(raised)
+                .bodyJson()
+                .extractingPath("$.defaultAppointmentMinutes")
+                .isEqualTo(45);
+        MvcTestResult read = asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange());
+        assertThat(read).bodyJson().extractingPath("$.retentionYears").isEqualTo(15);
+        assertThat(asClinicB(() -> mvc.get().uri(CLINIC + "/settings").exchange()))
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isNull();
+    }
+
+    /**
+     * Saving the other settings never changes the retention period: a request without it, or with it null, keeps the
+     * stored one. Going back to the platform's minimum is an action of its own ({@link #resetsTheRetentionPeriodToThePlatformsMinimum}).
+     */
+    @Test
+    void keepsTheRetentionPeriodWhenTheOtherSettingsAreSavedWithoutIt() {
+        asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(15, 0)));
+
+        MvcTestResult withoutIt = asClinicA(() -> send(
+                mvc.put().uri(CLINIC + "/settings"),
+                "{\"defaultAppointmentMinutes\":60,\"contactEmail\":\"recepcion@clinica-a.test\",\"version\":1}"));
+        assertThat(withoutIt)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.defaultAppointmentMinutes")
+                .isEqualTo(60);
+        assertThat(withoutIt).bodyJson().extractingPath("$.contactEmail").isEqualTo("recepcion@clinica-a.test");
+        assertThat(withoutIt).bodyJson().extractingPath("$.retentionYears").isEqualTo(15);
+
+        MvcTestResult withNull = asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(null, 2)));
+        assertThat(withNull)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.defaultAppointmentMinutes")
+                .isEqualTo(45);
+        assertThat(withNull).bodyJson().extractingPath("$.retentionYears").isEqualTo(15);
+        MvcTestResult read = asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange());
+        assertThat(read).bodyJson().extractingPath("$.retentionYears").isEqualTo(15);
+        assertThat(read).bodyJson().extractingPath("$.effectiveRetentionYears").isEqualTo(15);
+    }
+
+    @Test
+    void resetsTheRetentionPeriodToThePlatformsMinimum() {
+        asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(15, 0)));
+
+        MvcTestResult reset = asClinicA(() -> send(mvc.post().uri(RETENTION_RESET), "{\"version\":1}"));
+
+        assertThat(reset)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isNull();
+        assertThat(reset).bodyJson().extractingPath("$.effectiveRetentionYears").isEqualTo(5);
+        assertThat(reset)
+                .bodyJson()
+                .extractingPath("$.defaultAppointmentMinutes")
+                .isEqualTo(45);
+        assertThat(reset).bodyJson().extractingPath("$.version").isEqualTo(2);
+        assertThat(asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange()))
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isNull();
+    }
+
+    /** Like any change of the settings, the reset is refused if the client read an older version, and needs one. */
+    @Test
+    void refusesAResetOfAnOldVersionOrWithoutOne() {
+        asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(15, 0)));
+
+        assertThat(asClinicA(() -> send(mvc.post().uri(RETENTION_RESET), "{\"version\":0}")))
+                .hasStatus(HttpStatus.CONFLICT)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        assertThat(asClinicA(() -> send(mvc.post().uri(RETENTION_RESET), "{}")))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("version");
+        assertThat(asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange()))
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isEqualTo(15);
+    }
+
+    /** Below the legal minimum of 5 years, or above 100, the period is refused and nothing changes. */
+    @Test
+    void rejectsARetentionPeriodBelowFiveOrAboveAHundredYears() {
+        for (int years : new int[] {4, 101}) {
+            assertThat(asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(years, 0))))
+                    .as("%d years", years)
+                    .hasStatus(HttpStatus.BAD_REQUEST)
+                    .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .containsExactly("retentionYears");
+        }
+        MvcTestResult read = asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange());
+        assertThat(read).bodyJson().extractingPath("$.retentionYears").isNull();
+        assertThat(read).bodyJson().extractingPath("$.version").isEqualTo(0);
     }
 
     @Test
@@ -281,7 +417,13 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
                 .isEqualTo("Orden no válido");
     }
 
-    private static MvcTestResult send(MockMvcRequestBuilder request, String json) {
+    /** Settings with 45-minute appointments, no contact details and {@code retentionYears}, or none. */
+    static String settings(Integer retentionYears, long version) {
+        return "{\"defaultAppointmentMinutes\":45,\"contactEmail\":\"\",\"contactPhone\":\"\",\"retentionYears\":"
+                + retentionYears + ",\"version\":" + version + "}";
+    }
+
+    static MvcTestResult send(MockMvcRequestBuilder request, String json) {
         return request.contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 }

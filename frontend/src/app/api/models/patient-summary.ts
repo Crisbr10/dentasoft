@@ -3,6 +3,7 @@
 
 export interface PatientSummary {
   birthDate?: string;
+  deactivatedAt?: string;
   familyName?: string;
   givenName?: string;
   id?: string;

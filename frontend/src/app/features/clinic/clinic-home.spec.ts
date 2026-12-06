@@ -36,6 +36,9 @@ const OPTIONS: SettingsDetails = {
   defaultAppointmentMinutes: 30,
   contactEmail: 'recepcion@clinica-norte.test',
   contactPhone: '+34 910 000 000',
+  retentionYears: 15,
+  minimumRetentionYears: 5,
+  effectiveRetentionYears: 15,
   version: 1,
 };
 /** Monday morning and afternoon, sent by the backend out of order, and Tuesday morning. */
@@ -343,7 +346,7 @@ describe('ClinicHome', () => {
   });
 
   describe('settings', () => {
-    it('saves the duration and the contact data with the version', async () => {
+    it('saves the duration and the contact data with the version, keeping the retention period', async () => {
       await show();
 
       await type(field(settingsBlock(), 'defaultAppointmentMinutes'), '45');
@@ -351,6 +354,7 @@ describe('ClinicHome', () => {
       await save(settingsBlock());
       const request = await expectRequest('PUT', SETTINGS);
 
+      // Without the retention period: the backend keeps the stored one (ADR 0029).
       expect(request.request.body).toEqual({
         defaultAppointmentMinutes: 45,
         contactEmail: 'recepcion@clinica-norte.test',

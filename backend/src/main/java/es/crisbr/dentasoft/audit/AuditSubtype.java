@@ -17,5 +17,11 @@ public enum AuditSubtype {
      * (M02-T13): {@code before} and {@code after} hold the two sets of roles. Written by the database
      * ({@code clinic_membership_roles_audit}, V018), never by the application.
      */
-    CLINIC_MEMBERSHIP_ROLES_CHANGED
+    CLINIC_MEMBERSHIP_ROLES_CHANGED,
+    /**
+     * The clinic changed its retention period (M04-T05, ADR 0029): {@code before} and {@code after} hold the years,
+     * or null when the clinic had or has none and the platform's minimum applies. Written by the database ({@code
+     * clinic_settings_retention_audit}, V023), never by the application.
+     */
+    CLINIC_RETENTION_CHANGED
 }

@@ -16,8 +16,6 @@ import es.crisbr.dentasoft.patients.persistence.Allergy;
 import es.crisbr.dentasoft.patients.persistence.ClinicalChange;
 import es.crisbr.dentasoft.patients.persistence.ClinicalHistoryRecorder;
 import es.crisbr.dentasoft.patients.persistence.MedicalHistory;
-import es.crisbr.dentasoft.patients.persistence.Patient;
-import es.crisbr.dentasoft.patients.persistence.PatientRepository;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.tenancy.TenantContext;
@@ -25,7 +23,6 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -101,9 +98,6 @@ class PatientsApiTests {
     private MockMvcTester mvc;
 
     @Autowired
-    private PatientRepository patients;
-
-    @Autowired
     private ClinicalHistoryRecorder recorder;
 
     @Autowired
@@ -135,6 +129,7 @@ class PatientsApiTests {
                 "allergy",
                 "medical_history",
                 "patient_contact",
+                "patient_status_change",
                 "patient",
                 "patient_record_counter",
                 "clinic_membership"));
@@ -406,11 +401,12 @@ class PatientsApiTests {
     void softDeletedPatientsAreLeftOut() {
         String ana = idOf(create(RECEPTIONIST, CLINIC_A, patient("Ana", "Prueba", nie(1))));
         String luis = idOf(create(RECEPTIONIST, CLINIC_A, patient("Luis", "Prueba", null)));
-        asClinic(CLINIC_A, () -> {
-            Patient patient = patients.findById(UUID.fromString(ana)).orElseThrow();
-            patient.markDeleted(Instant.now());
-            return patients.save(patient);
-        });
+        assertThat(send(
+                        mvc.post().uri(PATH + "/" + ana + "/deactivation"),
+                        RECEPTIONIST,
+                        CLINIC_A,
+                        "{\"reason\":\"DUPLICATE\"}"))
+                .hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(searchIds(RECEPTIONIST, CLINIC_A, name("prueba"))).containsExactly(luis);
         assertThat(duplicates(RECEPTIONIST, CLINIC_A, duplicateQuery("Otra", "Persona", null, nie(1))))

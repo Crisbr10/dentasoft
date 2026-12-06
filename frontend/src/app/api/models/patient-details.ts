@@ -6,6 +6,8 @@ export interface PatientDetails {
   birthDate?: string;
   city?: string;
   countryCode?: string;
+  deactivatedAt?: string;
+  deactivationReason?: 'DUPLICATE' | 'ENTERED_IN_ERROR' | 'TRANSFERRED' | 'DECEASED' | 'PATIENT_REQUEST' | 'NO_LONGER_ATTENDING';
   email?: string;
   familyName?: string;
   givenName?: string;

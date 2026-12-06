@@ -9,4 +9,7 @@ public interface MedicalHistoryRepository extends JpaRepository<MedicalHistory, 
 
     /** The patient's history in use, if they have one. */
     Optional<MedicalHistory> findByPatientIdAndDeletedAtIsNull(UUID patientId);
+
+    /** The patient's history, withdrawn or not: a patient has one at most (V016). */
+    Optional<MedicalHistory> findByPatientId(UUID patientId);
 }

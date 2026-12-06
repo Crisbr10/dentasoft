@@ -27,6 +27,9 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
     /** Up to ten patients in use with this blind index of their document: possible duplicates. */
     List<Patient> findTop10ByNationalIdHashAndDeletedAtIsNullOrderByRecordNumber(String nationalIdHash);
 
+    /** Whether a deactivated patient has this blind index of their document (M04-T05). */
+    boolean existsByNationalIdHashAndDeletedAtIsNotNull(String nationalIdHash);
+
     /** Up to ten patients in use with these names ({@link PatientSearchTerms#name}) and date of birth. */
     List<Patient> findTop10ByNameSearchAndBirthDateAndDeletedAtIsNullOrderByRecordNumber(
             String nameSearch, LocalDate birthDate);
