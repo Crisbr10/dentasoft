@@ -15,6 +15,11 @@ public enum AuditEntityType {
     PATIENT_CONTACT,
     MEDICAL_HISTORY,
     ALLERGY,
+    /**
+     * The clinical data of a patient (their medical history and allergies), read together (M04-T02): the entry's id is
+     * the patient's.
+     */
+    PATIENT_CLINICAL,
     /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
     AUDIT_LOG,
     /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */
