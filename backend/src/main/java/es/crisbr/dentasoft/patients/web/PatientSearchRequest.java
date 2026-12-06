@@ -1,5 +1,6 @@
 package es.crisbr.dentasoft.patients.web;
 
+import es.crisbr.dentasoft.patients.PatientStatusFilter;
 import es.crisbr.dentasoft.patients.internal.Patients.PatientSearch;
 import es.crisbr.dentasoft.patients.persistence.NationalIds;
 import es.crisbr.dentasoft.shared.NoControlCharacters;
@@ -20,12 +21,15 @@ import org.jspecify.annotations.Nullable;
  *     another number
  * @param recordNumber the record number («número de historia»)
  * @param nationalId the DNI or NIE, found by exact equality
+ * @param status which patients by their status: {@code ACTIVE} if missing. Only {@code ADMIN_CLINICA} asks for {@code
+ *     DEACTIVATED} or {@code ALL}; anyone else gets a 403
  */
 public record PatientSearchRequest(
         @Nullable @NoControlCharacters @Size(max = 100) String name,
         @Nullable @PhoneNumber String phone,
         @Nullable @Positive Long recordNumber,
-        @Nullable @SpanishPersonalId String nationalId) {
+        @Nullable @SpanishPersonalId String nationalId,
+        @Nullable PatientStatusFilter status) {
 
     public PatientSearchRequest {
         name = PatientRequest.clean(name);
@@ -34,7 +38,7 @@ public record PatientSearchRequest(
     }
 
     PatientSearch toSearch() {
-        return new PatientSearch(name, phone, recordNumber, nationalId);
+        return new PatientSearch(name, phone, recordNumber, nationalId, status);
     }
 
     /** Never prints the terms, which are personal data. */

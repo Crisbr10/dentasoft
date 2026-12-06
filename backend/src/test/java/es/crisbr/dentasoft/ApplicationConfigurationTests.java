@@ -50,6 +50,13 @@ class ApplicationConfigurationTests {
         assertThat(environment.getProperty("server.shutdown")).isEqualTo("graceful");
     }
 
+    /** Ley 41/2002's 5 years, unless DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS raises it (ADR 0029). */
+    @Test
+    void theMinimumRetentionPeriodIsFiveYears() {
+        assertThat(environment.getProperty("dentasoft.patients.retention.minimum-years", Integer.class))
+                .isEqualTo(5);
+    }
+
     @Test
     void apiDocsAreDisabledWithoutProfile() {
         for (String path : List.of("/v3/api-docs", "/swagger-ui/index.html")) {

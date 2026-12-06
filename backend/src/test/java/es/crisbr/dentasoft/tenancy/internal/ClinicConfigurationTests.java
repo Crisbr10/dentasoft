@@ -69,7 +69,7 @@ class ClinicConfigurationTests extends ClinicConfigurationTestBase {
         SettingsDetails clinicB = asClinicB(configuration::settings);
 
         SettingsDetails after = asClinicA(() -> configuration.updateSettings(
-                new SettingsChanges(45, "recepcion@clinica-norte.test", "+34 600 000 000", before.version())));
+                new SettingsChanges(45, "recepcion@clinica-norte.test", "+34 600 000 000", null, before.version())));
 
         assertThat(after.defaultAppointmentMinutes()).isEqualTo(45);
         assertThat(after.contactEmail()).isEqualTo("recepcion@clinica-norte.test");
@@ -82,10 +82,10 @@ class ClinicConfigurationTests extends ClinicConfigurationTestBase {
     @Test
     void refusesASettingsChangeMadeOnAnOldVersion() {
         SettingsDetails before = asClinicA(configuration::settings);
-        asClinicA(() -> configuration.updateSettings(new SettingsChanges(40, null, null, before.version())));
+        asClinicA(() -> configuration.updateSettings(new SettingsChanges(40, null, null, null, before.version())));
 
-        assertThatThrownBy(() -> asClinicA(
-                        () -> configuration.updateSettings(new SettingsChanges(60, null, null, before.version()))))
+        assertThatThrownBy(() -> asClinicA(() ->
+                        configuration.updateSettings(new SettingsChanges(60, null, null, null, before.version()))))
                 .isInstanceOf(VersionConflictException.class);
         assertThat(asClinicA(configuration::settings).defaultAppointmentMinutes())
                 .isEqualTo(40);

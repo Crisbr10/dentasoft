@@ -19,6 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>The clinic edits its name and time zone; its legal name and tax id are shown but only the platform corrects them
  * (M01-T11).
+ *
+ * <p>Its settings carry its retention period of patient records (M04-T05, ADR 0029), never below the platform's
+ * minimum.
  */
 @Service
 @PreAuthorize(ConfigurationRoles.ADMIN)
@@ -26,10 +29,12 @@ public class ClinicConfiguration {
 
     private final ClinicRepository clinics;
     private final ClinicSettingsRepository settings;
+    private final RetentionProperties retention;
 
-    ClinicConfiguration(ClinicRepository clinics, ClinicSettingsRepository settings) {
+    ClinicConfiguration(ClinicRepository clinics, ClinicSettingsRepository settings, RetentionProperties retention) {
         this.clinics = clinics;
         this.settings = settings;
+        this.retention = retention;
     }
 
     @PreAuthorize(ConfigurationRoles.MEMBER)
@@ -52,19 +57,31 @@ public class ClinicConfiguration {
     @PreAuthorize(ConfigurationRoles.MEMBER)
     @Transactional(readOnly = true)
     public SettingsDetails settings() {
-        return SettingsDetails.of(activeSettings());
+        return SettingsDetails.of(activeSettings(), retention);
     }
 
-    /** @throws VersionConflictException if the settings changed since the client read {@code changes.version()} */
+    /**
+     * @throws RetentionBelowMinimumException if {@code changes.retentionYears()} is a new period below the platform's
+     *     minimum. The stored period sent back unchanged is accepted even if the platform raised its minimum above it
+     *     afterwards: the minimum applies anyway, and the clinic can still save its other settings.
+     * @throws VersionConflictException if the settings changed since the client read {@code changes.version()}
+     */
     @Transactional
     public SettingsDetails updateSettings(SettingsChanges changes) {
         ClinicSettings current = activeSettings();
+        Integer retentionYears = changes.retentionYears();
+        if (retentionYears != null
+                && retentionYears < retention.minimumYears()
+                && !retentionYears.equals(current.getRetentionYears())) {
+            throw new RetentionBelowMinimumException(retention.minimumYears());
+        }
         Versions.require(current, changes.version());
         current.setDefaultAppointmentMinutes(changes.defaultAppointmentMinutes());
         current.setContactEmail(changes.contactEmail());
         current.setContactPhone(changes.contactPhone());
+        current.setRetentionYears(retentionYears);
         Versions.flush(settings);
-        return SettingsDetails.of(current);
+        return SettingsDetails.of(current, retention);
     }
 
     /** Row Level Security shows only the active clinic's row, so a missing one is a bug, never another clinic's. */
@@ -100,25 +117,56 @@ public class ClinicConfiguration {
     /** What the clinic changes of itself; already validated by the web layer. */
     public record ClinicChanges(String name, String timezone, long version) {}
 
+    /**
+     * The clinic's settings.
+     *
+     * @param retentionYears the retention period the clinic set; {@code null} for the platform's minimum
+     * @param minimumRetentionYears the platform's minimum, below which the clinic cannot set it
+     * @param effectiveRetentionYears the period that applies: {@code retentionYears}, or the minimum
+     */
     public record SettingsDetails(
             int defaultAppointmentMinutes,
             @Nullable String contactEmail,
             @Nullable String contactPhone,
+
+            @Schema(description = RETENTION_YEARS_DESCRIPTION) @Nullable
+            Integer retentionYears,
+
+            @Schema(description = "The platform's minimum retention period, in years: never below 5.")
+            int minimumRetentionYears,
+
+            @Schema(description = "The retention period that applies, in years: retentionYears, or the minimum.")
+            int effectiveRetentionYears,
+
             long version) {
 
-        static SettingsDetails of(ClinicSettings settings) {
+        static SettingsDetails of(ClinicSettings settings, RetentionProperties retention) {
             return new SettingsDetails(
                     settings.getDefaultAppointmentMinutes(),
                     settings.getContactEmail(),
                     settings.getContactPhone(),
+                    settings.getRetentionYears(),
+                    retention.minimumYears(),
+                    retention.effectiveYears(settings.getRetentionYears()),
                     settings.getVersion());
         }
     }
+
+    /**
+     * What the API says of the clinic's retention period: the clinic must check the rules of its autonomous community,
+     * as Dentasoft neither knows nor applies them (ADR 0029).
+     */
+    public static final String RETENTION_YEARS_DESCRIPTION = "Years the clinic keeps a patient's records after their"
+            + " last care, from the platform's minimum (never below 5) to 100; null for the minimum. Nothing is deleted"
+            + " automatically. Before setting it, the clinic must check the rules of its autonomous community: Ley"
+            + " 41/2002 sets at least 5 years from the discharge of each care process, and some communities require"
+            + " more (Catalonia, for example, 15).";
 
     /** The settings the clinic changes; already validated by the web layer. */
     public record SettingsChanges(
             int defaultAppointmentMinutes,
             @Nullable String contactEmail,
             @Nullable String contactPhone,
+            @Nullable Integer retentionYears,
             long version) {}
 }

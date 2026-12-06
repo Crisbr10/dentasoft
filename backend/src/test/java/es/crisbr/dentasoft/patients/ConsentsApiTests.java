@@ -95,6 +95,7 @@ class ConsentsApiTests {
                 "consent_record",
                 "consent_text",
                 "patient_contact",
+                "patient_status_change",
                 "patient",
                 "patient_record_counter",
                 "clinic_membership"));

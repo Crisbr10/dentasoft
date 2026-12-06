@@ -46,9 +46,13 @@ export type { PagedModelPractitionerDetails } from './models/paged-model-practit
 export type { PageMetadata } from './models/page-metadata';
 export type { PatientClinicalDetails } from './models/patient-clinical-details';
 export type { PatientConsents } from './models/patient-consents';
+export type { PatientDeactivationRequest } from './models/patient-deactivation-request';
 export type { PatientDetails } from './models/patient-details';
 export type { PatientDuplicate } from './models/patient-duplicate';
+export type { PatientExportDocument } from './models/patient-export-document';
+export type { PatientReactivationRequest } from './models/patient-reactivation-request';
 export type { PatientRequest } from './models/patient-request';
+export type { PatientRetentionDetails } from './models/patient-retention-details';
 export type { PatientSearchRequest } from './models/patient-search-request';
 export type { PatientSummary } from './models/patient-summary';
 export type { PlatformClinicDetails } from './models/platform-clinic-details';
