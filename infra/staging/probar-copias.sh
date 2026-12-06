@@ -266,6 +266,27 @@ no_secret "copiar"
 check "the signals say start and success" bash -c \
     "grep -q -x -F 'url = \"https://hc.test/ping/$HC_BACKUP/start\"' $WORK/curl.entrada && grep -q -x -F 'url = \"https://hc.test/ping/$HC_BACKUP\"' $WORK/curl.entrada"
 check "no signal URL is an argument of curl" bash -c "! grep -q -F -e hc.test -e '$HC_BACKUP' $WORK/curl.argumentos"
+# Two copies in the same second: the restore test asks for a copy of its own, which can start in the second the
+# previous one ended (#201). The name of a copy is its second, so date first gives the name of the previous copy.
+cat >"$WORK/bin/date" <<EOF
+#!/usr/bin/env bash
+if [[ "\$*" == "-u +%Y-%m-%dT%H%M%SZ" && -f $WORK/segundo-ocupado ]]; then
+    cat $WORK/segundo-ocupado
+    rm -f $WORK/segundo-ocupado
+    exit 0
+fi
+exec $(command -v date) "\$@"
+EOF
+chmod 755 "$WORK/bin/date"
+printf '%s\n' "$SET" >"$WORK/segundo-ocupado"
+run copias copiar
+rm -f "$WORK/bin/date"
+expect_ok "a copy that starts in the second of the previous one"
+check "it was offered the name of the previous copy" test ! -e "$WORK/segundo-ocupado"
+NEXT=$(newest_set)
+[[ "$NEXT" > "$SET" ]] || fail "the copy did not take a later second than the previous one"
+pass "it takes a later second"
+check "the record says ok" grep -q " operacion=copia copia=$NEXT resultado=ok " "$WORK/estado/copias.log"
 
 step "copiar: what it refuses"
 write_config "DENTASOFT_BACKUP_RECIPIENT=AGE-SECRET-KEY-1NOTAPUBLICKEY"
@@ -285,14 +306,12 @@ check "and it is signalled as a failure" grep -q -x -F "url = \"https://hc.test/
 write_config DENTASOFT_BACKUP_WAIT_SECONDS=20
 docker pause "$SOURCE_PG" >/dev/null
 (sleep 6 && docker unpause "$SOURCE_PG" >/dev/null) &
-sleep 1 # the next copy needs another second in its name
 run copias copiar
 wait
 expect_ok "a copy waits for a PostgreSQL that is starting"
 write_config DENTASOFT_BACKUP_WAIT_SECONDS=1
 docker pause "$SOURCE_PG" >/dev/null
 : >"$WORK/curl.entrada"
-sleep 1
 run copias copiar
 docker unpause "$SOURCE_PG" >/dev/null
 expect_refused "a PostgreSQL that does not answer" "is not running or does not answer"
@@ -300,7 +319,6 @@ expect_refused "a PostgreSQL that does not answer" "is not running or does not a
 write_config
 docker exec "$SOURCE_PG" psql -U postgres -q -c 'ALTER DATABASE keycloak RENAME TO keycloak_aparte' >/dev/null
 : >"$WORK/curl.entrada"
-sleep 1
 run copias copiar
 docker exec "$SOURCE_PG" psql -U postgres -q -c 'ALTER DATABASE keycloak_aparte RENAME TO keycloak' >/dev/null
 expect_refused "a copy that fails halfway" "the facts of keycloak could not be read"
@@ -319,7 +337,6 @@ expect_refused "a run by somebody who is not the user of the copies" "run this a
 same "it leaves no line in the record and sends no signal" "$(sha256sum <"$WORK/estado/copias.log") $(wc -c <"$WORK/curl.entrada")" "$BEFORE_LOG 0"
 chmod 644 "$WORK/avisos.env"
 : >"$WORK/curl.entrada"
-sleep 1 # the next copy needs another second in its name
 run copias copiar
 expect_ok "a copy is made without signals"
 [[ "$OUTPUT" == *"must have mode 600"* ]] || fail "a signals file others can read is not reported"

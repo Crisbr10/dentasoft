@@ -251,7 +251,13 @@ copiar() {
     start copia HC_BACKUP
     begin
 
+    # A copy is named after its second. The restore test asks for a copy of its own, which can start in the second
+    # the previous copy ended: that one waits for the next second. Nothing else writes here while the lock is held.
     SET_ID=$(date -u +%Y-%m-%dT%H%M%SZ)
+    if [[ -e "$DESTINATION/$SET_ID" ]]; then
+        sleep 1
+        SET_ID=$(date -u +%Y-%m-%dT%H%M%SZ)
+    fi
     [[ ! -e "$DESTINATION/$SET_ID" ]] || die "the copy $SET_ID already exists"
     free=$(df --output=avail -m "$DESTINATION" | tail -n 1 | tr -d ' ')
     [[ "$free" -ge "$MIN_FREE_MB" ]] || die "only $free MB free in the destination (minimum $MIN_FREE_MB)"
