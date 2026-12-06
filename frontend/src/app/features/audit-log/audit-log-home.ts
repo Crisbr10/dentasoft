@@ -45,6 +45,7 @@ const ENTITY_TYPES: readonly EntityType[] = [
   'PATIENT_CONTACT',
   'MEDICAL_HISTORY',
   'ALLERGY',
+  'PATIENT_CLINICAL',
   'AUDIT_LOG',
   'AUDIT_LOG_EXPORT',
 ];

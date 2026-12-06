@@ -5,6 +5,7 @@ import es.crisbr.dentasoft.shared.EncryptionContext;
 import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -41,6 +42,18 @@ public class NationalIds {
     /** What {@code patient.national_id_hash} holds for {@code document} in the active clinic, to search by it. */
     public String hashOf(String document) {
         return hash(normalize(document));
+    }
+
+    /**
+     * {@code document} without what people type differently, as it is stored and validated; {@code null} if nothing is
+     * left of it. A request normalizes its document with this before validating it.
+     */
+    public static @Nullable String normalizeOrNull(@Nullable String document) {
+        if (document == null) {
+            return null;
+        }
+        String normalized = IGNORED.matcher(document).replaceAll("").toUpperCase(Locale.ROOT);
+        return normalized.isEmpty() ? null : normalized;
     }
 
     static String normalize(String document) {

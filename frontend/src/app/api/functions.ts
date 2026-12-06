@@ -55,6 +55,18 @@ export type { Deactivate1$Params as Deactivate1$Params } from './fn/practitioner
 export { deactivate1 as deactivate1 } from './fn/practitioner-roles-controller/deactivate-1';
 export type { Activate$Params as Activate$Params } from './fn/practitioner-roles-controller/activate';
 export { activate as activate } from './fn/practitioner-roles-controller/activate';
+export type { GetPatient$Params as GetPatient$Params } from './fn/patients-controller/get-patient';
+export { getPatient as getPatient } from './fn/patients-controller/get-patient';
+export type { UpdatePatient$Params as UpdatePatient$Params } from './fn/patients-controller/update-patient';
+export { updatePatient as updatePatient } from './fn/patients-controller/update-patient';
+export type { CreatePatient$Params as CreatePatient$Params } from './fn/patients-controller/create-patient';
+export { createPatient as createPatient } from './fn/patients-controller/create-patient';
+export type { SearchPatients$Params as SearchPatients$Params } from './fn/patients-controller/search-patients';
+export { searchPatients as searchPatients } from './fn/patients-controller/search-patients';
+export type { FindPatientDuplicates$Params as FindPatientDuplicates$Params } from './fn/patients-controller/find-patient-duplicates';
+export { findPatientDuplicates as findPatientDuplicates } from './fn/patients-controller/find-patient-duplicates';
+export type { GetPatientClinicalData$Params as GetPatientClinicalData$Params } from './fn/patients-controller/get-patient-clinical-data';
+export { getPatientClinicalData as getPatientClinicalData } from './fn/patients-controller/get-patient-clinical-data';
 export type { Get1$Params as Get1$Params } from './fn/locations-controller/get-1';
 export { get1 as get1 } from './fn/locations-controller/get-1';
 export type { Update1$Params as Update1$Params } from './fn/locations-controller/update-1';

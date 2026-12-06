@@ -60,6 +60,8 @@ class EnumValuesApiTests {
                     "specialty",
                     "ORTHODONTICS",
                     false),
+            new EnumInput(HttpMethod.POST, "/api/v1/clinic/patients", "sex", "FEMALE", false),
+            new EnumInput(HttpMethod.PUT, "/api/v1/clinic/patients/" + UUID.randomUUID(), "sex", "FEMALE", false),
             new EnumInput(HttpMethod.PUT, "/api/v1/me/language", "language", "ES", false),
             new EnumInput(HttpMethod.PUT, "/api/v1/clinic/preferences", "agendaView", "WEEK", false),
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/practitioner-roles", "status", "ACTIVE", true),

@@ -38,6 +38,10 @@ public class Patient extends TenantScopedEntity {
     @Column(name = "family_name", nullable = false, length = 150)
     private String familyName;
 
+    /** Both names as searches compare them ({@link PatientSearchTerms#name}); kept in step by the setters. */
+    @Column(name = "name_search", nullable = false)
+    private String nameSearch;
+
     @Column(name = "birth_date")
     private @Nullable LocalDate birthDate;
 
@@ -54,6 +58,10 @@ public class Patient extends TenantScopedEntity {
 
     @Column(name = "phone", length = 20)
     private @Nullable String phone;
+
+    /** The telephone as searches compare it ({@link PatientSearchTerms#phone}); kept in step by {@link #setPhone}. */
+    @Column(name = "phone_search", length = 20)
+    private @Nullable String phoneSearch;
 
     @Column(name = "email", length = 254)
     private @Nullable String email;
@@ -87,6 +95,7 @@ public class Patient extends TenantScopedEntity {
         this.recordNumber = recordNumber;
         this.givenName = givenName;
         this.familyName = familyName;
+        this.nameSearch = PatientSearchTerms.name(givenName, familyName);
     }
 
     public long getRecordNumber() {
@@ -99,6 +108,7 @@ public class Patient extends TenantScopedEntity {
 
     public void setGivenName(String givenName) {
         this.givenName = givenName;
+        this.nameSearch = PatientSearchTerms.name(givenName, familyName);
     }
 
     public String getFamilyName() {
@@ -107,6 +117,12 @@ public class Patient extends TenantScopedEntity {
 
     public void setFamilyName(String familyName) {
         this.familyName = familyName;
+        this.nameSearch = PatientSearchTerms.name(givenName, familyName);
+    }
+
+    /** Both names in lower case and without diacritics, as {@code patient.name_search} holds them. */
+    public String getNameSearch() {
+        return nameSearch;
     }
 
     public @Nullable LocalDate getBirthDate() {
@@ -150,6 +166,12 @@ public class Patient extends TenantScopedEntity {
 
     public void setPhone(@Nullable String phone) {
         this.phone = phone;
+        this.phoneSearch = PatientSearchTerms.phone(phone);
+    }
+
+    /** The telephone with digits only and without the Spanish prefix, as {@code patient.phone_search} holds it. */
+    public @Nullable String getPhoneSearch() {
+        return phoneSearch;
     }
 
     public @Nullable String getEmail() {

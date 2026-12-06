@@ -29,13 +29,21 @@
 
 ### M04-T02 · API de pacientes y búsqueda
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M04-T01
 - **Descripción**: alta, edición y consulta de pacientes con número de historia correlativo por clínica, y búsqueda paginada por nombre, teléfono, número de historia y DNI.
 - **Criterios de aceptación**:
-  - [ ] Detección de posibles duplicados al dar de alta (mismo DNI o nombre + fecha de nacimiento)
-  - [ ] `RECEPCION` no ve antecedentes ni alergias detallados; `ODONTOLOGO` sí
-  - [ ] Validaciones (fechas, teléfono, email, DNI/NIE)
+  - [x] Detección de posibles duplicados al dar de alta (mismo DNI o nombre + fecha de nacimiento)
+  - [x] `RECEPCION` no ve antecedentes ni alergias detallados; `ODONTOLOGO` sí
+  - [x] Validaciones (fechas, teléfono, email, DNI/NIE)
+- **Notas**:
+  - **Endpoints** (`/api/v1/clinic/patients`): `POST` (alta), `PUT /{id}` (edición, con `version`; 409 si cambió), `GET /{id}` (datos administrativos), `GET /{id}/clinical` (antecedentes y alergias, solo lectura), `POST /search` y `POST /duplicates`. La búsqueda y los duplicados van por `POST` para que nombres, teléfonos y documentos no viajen en la URL; en la URL solo van `page`, `size` (máximo 100) y `sort`.
+  - **Permisos** (`Patients`, con `@PreAuthorize` y un DTO por vista): alta y edición, `ADMIN_CLINICA`, `RECEPCION`, `ODONTOLOGO` e `HIGIENISTA`; ficha administrativa y búsqueda, todos los roles; datos clínicos, solo `ODONTOLOGO` e `HIGIENISTA`. Un `ADMIN_CLINICA` dentista no los ve hasta M02-T13 (#204), porque hoy cada usuario tiene un solo rol por clínica.
+  - **Número de historia**: contador por clínica (`patient_record_counter`, V017) incrementado en la misma transacción que el alta con `INSERT … ON CONFLICT DO UPDATE … RETURNING`. La fila queda bloqueada hasta el commit: dos altas a la vez nunca reciben el mismo número, y un alta que falla deshace el incremento, sin dejar huecos. `UNIQUE (tenant_id, record_number)` sigue como última defensa.
+  - **Búsqueda**: el nombre, sin mayúsculas ni tildes (`name_search`), con cada palabra en cualquier posición y `%`, `_` y `\` escapados; el teléfono, solo dígitos y sin el prefijo español (`phone_search`); el número de historia y el DNI/NIE (por su índice ciego), por igualdad. Normalizado en Java, sin `unaccent` ni `pg_trgm`. Los pacientes dados de baja no aparecen.
+  - **Duplicados**: mismo documento, o mismos nombres y fecha de nacimiento, solo en la clínica activa. Es un aviso: el alta nunca se rechaza por un duplicado.
+  - **Validación**: DNI/NIE con su letra de control (`@SpanishPersonalId`; un CIF no vale), teléfono de 9 a 17 dígitos (`@PhoneNumber`), correo (`@StrictEmail`) y fecha de nacimiento no posterior a hoy en la zona horaria de la clínica ni anterior a 1900 (`@BirthDate`). Los mensajes están en `messages.properties` y los errores nombran el campo, nunca el valor enviado.
+  - **Auditoría**: cada lectura de ficha (`PATIENT`) y de datos clínicos (`PATIENT_CLINICAL`), y cada búsqueda o comprobación de duplicados como lectura de lista, sin los términos buscados.
 
 ### M04-T03 · Antecedentes y alergias
 
