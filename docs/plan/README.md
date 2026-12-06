@@ -55,7 +55,7 @@ Cada tarea es un bloque con este formato (el script de sincronización depende d
 ```markdown
 ### M04-T02 · Búsqueda de pacientes
 
-- **Estado**: pendiente | en curso | hecho
+- **Estado**: pendiente | en curso | aplazado | hecho
 - **Depende de**: M04-T01
 - **Descripción**: qué hay que construir, en dos o tres frases.
 - **Criterios de aceptación**:
@@ -66,6 +66,7 @@ Cada tarea es un bloque con este formato (el script de sincronización depende d
 - El ID es `Mxx-Tyy` y no cambia nunca, aunque se reordenen las tareas. Las tareas nuevas toman el siguiente número libre del módulo.
 - Las tareas van en la sección `## Tareas` del módulo; cualquier otra sección `##` termina la lista.
 - Una tarea debería caber en uno o dos días de trabajo. Si es más grande, se divide.
+- `aplazado` es una tarea que se ha decidido no hacer todavía. Lleva una línea `- **Nota (aplazada, AAAA-MM-DD)**:` con el motivo y cuándo se retoma, y su issue sigue abierto. `/tarea siguiente` no la propone, ni a las tareas que dependen de ella. Al retomarla pasa a `en curso`.
 
 ## Markdown y GitHub Issues
 
