@@ -26,11 +26,9 @@
             >
               <span matListItemTitle>{{ item.name }}</span>
               <span matListItemLine>
+                <!-- The comma goes in the same text as the role: a separate text node would put a space before it. -->
                 @for (role of item.roles; track role) {
-                  {{ 'roles.' + role | transloco }}
-                  @if (!$last) {
-                    ,
-                  }
+                  {{ ('roles.' + role | transloco) + ($last ? '' : ',') }}
                 }
               </span>
               <span matListItemMeta class="selector__actions">
@@ -66,11 +64,9 @@
             >
               <span matListItemTitle>{{ invitation.name }}</span>
               <span matListItemLine>
+                <!-- The comma goes in the same text as the role: a separate text node would put a space before it. -->
                 @for (role of invitation.roles; track role) {
-                  {{ 'roles.' + role | transloco }}
-                  @if (!$last) {
-                    ,
-                  }
+                  {{ ('roles.' + role | transloco) + ($last ? '' : ',') }}
                 }
               </span>
               <span matListItemMeta class="selector__actions">

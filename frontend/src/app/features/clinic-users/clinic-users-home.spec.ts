@@ -210,6 +210,22 @@ describe('ClinicUsersHome', () => {
       expect(row('m-4').textContent).toContain(es.clinicUsers.status.INACTIVE);
     });
 
+    it('shows every role of a person, separated by commas', async () => {
+      fixture.detectChanges();
+      const owner: ClinicUserDetails = { ...LUIS, roles: ['ADMIN_CLINICA', 'ODONTOLOGO'] };
+      (await expectRequest('GET', USERS)).flush(page([ME, owner]));
+      await vi.waitFor(async () => {
+        await settle();
+        expect(row('m-2')).not.toBeNull();
+      });
+
+      // As the page reads: the browser, like Playwright, collapses the whitespace between nodes.
+      const roles = row('m-2').querySelector(`td[data-label="${es.clinicUsers.list.roles}"]`);
+      expect(roles?.textContent?.replace(/\s+/g, ' ')).toContain(
+        `${es.roles.ADMIN_CLINICA}, ${es.roles.ODONTOLOGO}`,
+      );
+    });
+
     it('goes to the next page', async () => {
       await show([ME], 25);
 

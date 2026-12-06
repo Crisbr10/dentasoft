@@ -104,6 +104,22 @@ describe('ClinicSelector', () => {
     expect(clinicRow(root, 's').querySelector('button')).toBeNull();
   });
 
+  it('lists every role of a clinic and of an invitation, separated by commas', async () => {
+    const root = await show({
+      clinics: [{ ...NORTE, roles: ['ADMIN_CLINICA', 'ODONTOLOGO'] }],
+      invitations: [{ ...INVITATION, roles: ['ODONTOLOGO', 'HIGIENISTA'] }],
+    });
+    // As the page reads: the browser, like Playwright, collapses the whitespace between nodes.
+    const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ');
+
+    expect(text(clinicRow(root, 'a'))).toContain(
+      `${es.roles.ADMIN_CLINICA}, ${es.roles.ODONTOLOGO}`,
+    );
+    expect(text(root.querySelector('[data-invitation="inv-1"]'))).toContain(
+      `${es.roles.ODONTOLOGO}, ${es.roles.HIGIENISTA}`,
+    );
+  });
+
   it('enters the chosen clinic and starts again from the home page', async () => {
     const root = await show({ clinics: [NORTE, SUR], invitations: [] });
 
