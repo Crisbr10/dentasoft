@@ -107,6 +107,78 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
                 .containsExactlyInAnyOrder("defaultAppointmentMinutes", "contactEmail", "contactPhone");
     }
 
+    /** Without a retention period of its own, the clinic keeps patient records for the platform's minimum, 5 years. */
+    @Test
+    void readsTheRetentionPeriodWithThePlatformsMinimumByDefault() {
+        MvcTestResult result =
+                asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange());
+
+        assertThat(result)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isNull();
+        assertThat(result).bodyJson().extractingPath("$.minimumRetentionYears").isEqualTo(5);
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.effectiveRetentionYears")
+                .isEqualTo(5);
+    }
+
+    @Test
+    void storesTheClinicsRetentionPeriodAndClearsItBackToTheMinimum() {
+        MvcTestResult raised = asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(15, 0)));
+
+        assertThat(raised)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isEqualTo(15);
+        assertThat(raised)
+                .bodyJson()
+                .extractingPath("$.effectiveRetentionYears")
+                .isEqualTo(15);
+        assertThat(raised)
+                .bodyJson()
+                .extractingPath("$.defaultAppointmentMinutes")
+                .isEqualTo(45);
+        MvcTestResult read = asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange());
+        assertThat(read).bodyJson().extractingPath("$.retentionYears").isEqualTo(15);
+        assertThat(asClinicB(() -> mvc.get().uri(CLINIC + "/settings").exchange()))
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isNull();
+
+        MvcTestResult cleared = asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(null, 1)));
+        assertThat(cleared)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.retentionYears")
+                .isNull();
+        assertThat(cleared)
+                .bodyJson()
+                .extractingPath("$.effectiveRetentionYears")
+                .isEqualTo(5);
+    }
+
+    /** Below the legal minimum of 5 years, or above 100, the period is refused and nothing changes. */
+    @Test
+    void rejectsARetentionPeriodBelowFiveOrAboveAHundredYears() {
+        for (int years : new int[] {4, 101}) {
+            assertThat(asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(years, 0))))
+                    .as("%d years", years)
+                    .hasStatus(HttpStatus.BAD_REQUEST)
+                    .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .containsExactly("retentionYears");
+        }
+        MvcTestResult read = asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange());
+        assertThat(read).bodyJson().extractingPath("$.retentionYears").isNull();
+        assertThat(read).bodyJson().extractingPath("$.version").isEqualTo(0);
+    }
+
     @Test
     void replacesTheWeekAndRejectsOverlaps() {
         assertThat(asClinicA(() -> send(
@@ -281,7 +353,13 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
                 .isEqualTo("Orden no válido");
     }
 
-    private static MvcTestResult send(MockMvcRequestBuilder request, String json) {
+    /** Settings with 45-minute appointments, no contact details and {@code retentionYears}, or none. */
+    static String settings(Integer retentionYears, long version) {
+        return "{\"defaultAppointmentMinutes\":45,\"contactEmail\":\"\",\"contactPhone\":\"\",\"retentionYears\":"
+                + retentionYears + ",\"version\":" + version + "}";
+    }
+
+    static MvcTestResult send(MockMvcRequestBuilder request, String json) {
         return request.contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 }

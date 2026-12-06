@@ -112,6 +112,7 @@ El jar empaquetado no activa ningún perfil por sí mismo: se elige con `SPRING_
 | `DENTASOFT_CRYPTO_FIELD_KEYS` | — | Claves AES-256 de los campos cifrados de pacientes, `versión:clave` con 64 dígitos hexadecimales, separadas por comas tras una rotación (`1:…,2:…`). **Obligatoria en todos los perfiles, también `local`** (ADR 0026) |
 | `DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY` | — | Versión de la clave con la que se cifran los valores nuevos; debe estar en `DENTASOFT_CRYPTO_FIELD_KEYS`. **Obligatoria** |
 | `DENTASOFT_CRYPTO_BLIND_INDEX_KEY` | — | Clave HMAC (64 dígitos hexadecimales) del índice ciego para buscar por DNI/NIE. **Obligatoria** |
+| `DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS` | `5` | Años mínimos que una clínica conserva la historia de un paciente tras su última asistencia (`dentasoft.patients.retention.minimum-years`). Cada clínica puede subirlo en su configuración. La aplicación no arranca por debajo de 5 ni por encima de 100 (ADR 0029) |
 
 `application.yml` no contiene secretos: cada valor que cambie por entorno se lee de una variable de entorno.
 

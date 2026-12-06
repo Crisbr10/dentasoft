@@ -1,6 +1,8 @@
 package es.crisbr.dentasoft.tenancy.web;
 
+import es.crisbr.dentasoft.tenancy.internal.ClinicConfiguration;
 import es.crisbr.dentasoft.tenancy.internal.ClinicConfiguration.SettingsChanges;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -15,6 +17,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param defaultAppointmentMinutes default length of a new appointment, from 5 to 480 minutes, as the column allows
  * @param contactPhone digits and spaces, with an optional leading {@code +}
+ * @param retentionYears years the clinic keeps a patient's records after their last care, from the platform's minimum
+ *     to 100; empty or missing for the minimum. One below a minimum the platform raised above 5 is refused with 400
  * @param version the version of the settings the client read; the change is refused with 409 if it is no longer
  *     current
  */
@@ -22,11 +26,19 @@ public record UpdateClinicSettingsRequest(
         @NotNull @Min(5) @Max(480) Integer defaultAppointmentMinutes,
         @Nullable @Email @Size(max = 254) String contactEmail,
         @Nullable @Pattern(regexp = "\\+?[0-9 ]{0,31}") String contactPhone,
+
+        @Schema(description = ClinicConfiguration.RETENTION_YEARS_DESCRIPTION) @Nullable @Min(5) @Max(100)
+        Integer retentionYears,
+
         @NotNull @PositiveOrZero Long version) {
 
     SettingsChanges toChanges() {
         return new SettingsChanges(
-                defaultAppointmentMinutes, blankToNull(contactEmail), blankToNull(contactPhone), version);
+                defaultAppointmentMinutes,
+                blankToNull(contactEmail),
+                blankToNull(contactPhone),
+                retentionYears,
+                version);
     }
 
     private static @Nullable String blankToNull(@Nullable String value) {

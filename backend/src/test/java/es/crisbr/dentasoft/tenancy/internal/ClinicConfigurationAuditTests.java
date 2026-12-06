@@ -140,7 +140,7 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
                 .orElseThrow()));
         long version = asClinicA(() -> configuration.settings().version());
 
-        asClinicA(() -> configuration.updateSettings(new SettingsChanges(45, null, null, version)));
+        asClinicA(() -> configuration.updateSettings(new SettingsChanges(45, null, null, null, version)));
 
         assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
                 .extracting(StoredEntry::action, StoredEntry::entityType)

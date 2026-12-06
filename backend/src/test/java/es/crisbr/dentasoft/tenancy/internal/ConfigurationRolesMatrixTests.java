@@ -137,6 +137,27 @@ class ConfigurationRolesMatrixTests {
                 .containsExactlyInAnyOrder("Locations.requireActive", "Locations.activeAmong");
     }
 
+    /**
+     * Other modules read the retention period for any member (M04-T05): it is no screen of the section, and the
+     * caller decides who sees what it computes with it.
+     */
+    @Test
+    void theClinicRetentionPortIsForEveryMember() {
+        List<Method> port = Arrays.stream(ClinicRetentionSettings.class.getDeclaredMethods())
+                .filter(method -> Modifier.isPublic(method.getModifiers()) && !method.isSynthetic())
+                .toList();
+
+        assertThat(port).extracting(Method::getName).containsExactlyInAnyOrder("minimumYears", "effectiveYears");
+        for (Method method : port) {
+            for (ClinicRole role : ClinicRole.values()) {
+                assertThat(allows(method, "ROLE_" + role.name()))
+                        .as("%s for %s", name(method), role)
+                        .isTrue();
+            }
+            assertThat(allows(method, "ROLE_PLATFORM_ADMIN")).as(name(method)).isFalse();
+        }
+    }
+
     /** Only {@link Locations} implements the port: a method of the same shape elsewhere stays in the matrix. */
     private static boolean isActiveLocationsMethod(Method method) {
         return method.getDeclaringClass() == Locations.class

@@ -141,6 +141,11 @@ dentasoft:
     active-field-key: ${DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY:}
     # HMAC key of the blind indexes (search by DNI/NIE), 64 hexadecimal digits. Not one of the field keys.
     blind-index-key: ${DENTASOFT_CRYPTO_BLIND_INDEX_KEY:}
+  # Retention of patient records (M04-T05, ADR 0029): the fewest years a clinic keeps them after the last care. Each
+  # clinic may raise it in its settings. Ley 41/2002 asks for 5: the application does not start below 5, nor above 100.
+  patients:
+    retention:
+      minimum-years: ${DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS:5}
 
 # One JSON object per line (Elastic Common Schema), with the request ID from the MDC.
 # Never log personal or clinical data: use identifiers.
