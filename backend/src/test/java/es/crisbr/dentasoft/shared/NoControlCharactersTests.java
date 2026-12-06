@@ -12,13 +12,19 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Names keep their letters, spaces and symbols; control characters, U+0000 among them, are refused. */
+/**
+ * Names keep their letters, spaces and symbols; control characters, U+0000 among them, are refused. Text written over
+ * several lines keeps its line breaks and tabs, and nothing else.
+ */
 class NoControlCharactersTests {
 
     private static ValidatorFactory factory;
     private static Validator validator;
 
     record Named(@NoControlCharacters String name) {}
+
+    record Notes(
+            @NoControlCharacters(allowLineBreaks = true) String notes) {}
 
     @BeforeAll
     static void createValidator() {
@@ -46,5 +52,17 @@ class NoControlCharactersTests {
                 .singleElement()
                 .extracting(ConstraintViolation::getMessageTemplate)
                 .isEqualTo("{es.crisbr.dentasoft.shared.NoControlCharacters.message}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Primera línea\nSegunda", "Línea\r\nOtra", "\tSangrado"})
+    void multilineTextKeepsLineBreaksAndTabs(String notes) {
+        assertThat(validator.validate(new Notes(notes))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Nota\u0000", "Nota\u0007", "Nota\u007F", "Nota\u0085"})
+    void multilineTextRefusesOtherControlCharacters(String notes) {
+        assertThat(validator.validate(new Notes(notes))).hasSize(1);
     }
 }

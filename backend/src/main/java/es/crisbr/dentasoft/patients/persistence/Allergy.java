@@ -17,7 +17,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * An allergy or intolerance of a patient ({@code allergy}, V016), as FHIR {@code AllergyIntolerance}. The substance and
  * the notes are encrypted (ADR 0026); the severity is not, so serious allergies can be found without decrypting
- * anything. It never moves to another patient.
+ * anything. It never moves to another patient, and its substance never changes: one recorded by mistake is withdrawn
+ * as {@link es.crisbr.dentasoft.patients.AllergyWithdrawalReason#ENTERED_IN_ERROR} and recorded again. Every insert and
+ * update has its copy in {@link AllergyVersion} ({@link ClinicalHistoryRecorder}, V019).
  *
  * <p>No {@code toString()}: it would put health data in logs and error messages.
  */
@@ -61,10 +63,6 @@ public class Allergy extends TenantScopedEntity {
         return substance;
     }
 
-    public void setSubstance(String substance) {
-        this.substance = substance;
-    }
-
     public AllergySeverity getSeverity() {
         return severity;
     }
@@ -89,7 +87,10 @@ public class Allergy extends TenantScopedEntity {
         return deletedAt != null;
     }
 
-    /** Soft-deletes the allergy: the row stays, as clinical data is never deleted. */
+    /**
+     * Soft-deletes the allergy: the row stays, as clinical data is never deleted. The reason is in its {@link
+     * AllergyVersion}.
+     */
     public void markDeleted(Instant when) {
         this.deletedAt = when;
     }

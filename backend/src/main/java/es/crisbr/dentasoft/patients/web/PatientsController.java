@@ -1,7 +1,6 @@
 package es.crisbr.dentasoft.patients.web;
 
 import es.crisbr.dentasoft.patients.internal.Patients;
-import es.crisbr.dentasoft.patients.internal.Patients.PatientClinicalDetails;
 import es.crisbr.dentasoft.patients.internal.Patients.PatientDetails;
 import es.crisbr.dentasoft.patients.internal.Patients.PatientDuplicate;
 import es.crisbr.dentasoft.patients.internal.Patients.PatientSummary;
@@ -26,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The active clinic's patients (M04-T02). Searches and duplicate checks are {@code POST}s, so their terms never travel
  * in a URL; only the page, its size and the order do. Who may do what, and which data each role gets back, is decided
- * in {@link Patients}.
+ * in {@link Patients}. The clinical data is in {@link PatientClinicalController}.
  *
  * <p>The method names are the operation ids of the OpenAPI document: unique names keep the generated client's
  * functions of other controllers from being renumbered.
@@ -60,12 +59,6 @@ class PatientsController {
     @GetMapping("/{id}")
     PatientDetails getPatient(@PathVariable UUID id) {
         return patients.get(id);
-    }
-
-    /** The medical history and the allergies, only for {@code ODONTOLOGO} and {@code HIGIENISTA}. */
-    @GetMapping("/{id}/clinical")
-    PatientClinicalDetails getPatientClinicalData(@PathVariable UUID id) {
-        return patients.getClinical(id);
     }
 
     /** At most 100 patients a page. */

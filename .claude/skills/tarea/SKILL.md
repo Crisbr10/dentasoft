@@ -45,7 +45,7 @@ Antes de programar, escribe al usuario un plan de 3 a 6 líneas: qué ficheros v
 
 ## 6. Desarrollo
 
-- Commits pequeños con Conventional Commits y el ID: `feat(patients): búsqueda por teléfono [M04-T02]`.
+- Commits pequeños con Conventional Commits y el ID: `feat(patients): búsqueda por teléfono [M04-T02]`. Cada uno por debajo de unas 1000 líneas cambiadas (sin el código generado): planifica desde el principio la migración, las entidades, el servicio, la API y los tests en commits separados, para que la revisión automática los cubra todos sin reescribir el historial (ver `AGENTS.md`).
 - Tests junto al código: unitarios, integración con Testcontainers y test de aislamiento entre clínicas si hay datos.
 - Decisiones, bloqueos o cambios de alcance: coméntalos en el issue (`gh issue comment <N> --body "..."`).
 - Trabajo nuevo que no es de esta tarea: crea otro issue con `gh issue create` (etiqueta `modulo:Mxx` y `tipo:tarea` o `tipo:bug`) y no lo mezcles aquí.

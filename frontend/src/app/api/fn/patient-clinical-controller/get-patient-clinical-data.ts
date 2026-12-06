@@ -10,13 +10,13 @@ import { RequestBuilder } from '../../request-builder';
 import { PatientClinicalDetails } from '../../models/patient-clinical-details';
 
 export interface GetPatientClinicalData$Params {
-  id: string;
+  patientId: string;
 }
 
 export function getPatientClinicalData(http: HttpClient, rootUrl: string, params: GetPatientClinicalData$Params, context?: HttpContext): Observable<StrictHttpResponse<PatientClinicalDetails>> {
   const rb = new RequestBuilder(rootUrl, getPatientClinicalData.PATH, 'get');
   if (params) {
-    rb.path('id', params.id, {});
+    rb.path('patientId', params.patientId, {});
   }
 
   return http.request(
@@ -29,4 +29,4 @@ export function getPatientClinicalData(http: HttpClient, rootUrl: string, params
   );
 }
 
-getPatientClinicalData.PATH = '/api/v1/clinic/patients/{id}/clinical';
+getPatientClinicalData.PATH = '/api/v1/clinic/patients/{patientId}/clinical';

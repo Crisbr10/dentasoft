@@ -13,9 +13,9 @@ import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.patients.persistence.Allergy;
-import es.crisbr.dentasoft.patients.persistence.AllergyRepository;
+import es.crisbr.dentasoft.patients.persistence.ClinicalChange;
+import es.crisbr.dentasoft.patients.persistence.ClinicalHistoryRecorder;
 import es.crisbr.dentasoft.patients.persistence.MedicalHistory;
-import es.crisbr.dentasoft.patients.persistence.MedicalHistoryRepository;
 import es.crisbr.dentasoft.patients.persistence.Patient;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;
 import es.crisbr.dentasoft.shared.ApiSecurity;
@@ -104,10 +104,7 @@ class PatientsApiTests {
     private PatientRepository patients;
 
     @Autowired
-    private MedicalHistoryRepository histories;
-
-    @Autowired
-    private AllergyRepository allergies;
+    private ClinicalHistoryRecorder recorder;
 
     @Autowired
     private TransactionTemplate transaction;
@@ -133,6 +130,8 @@ class PatientsApiTests {
     @AfterEach
     void deleteData() throws SQLException {
         TenancyTestDatabase.deleteClinicsAnd(List.of(
+                "allergy_version",
+                "medical_history_version",
                 "allergy",
                 "medical_history",
                 "patient_contact",
@@ -787,8 +786,9 @@ class PatientsApiTests {
             UUID patient = UUID.fromString(patientId);
             MedicalHistory history = new MedicalHistory(patient);
             history.setConditions(CONDITIONS);
-            histories.save(history);
-            return allergies.save(new Allergy(patient, SUBSTANCE, AllergySeverity.SEVERE));
+            recorder.record(history, ClinicalChange.CREATED);
+            return recorder.record(
+                    new Allergy(patient, SUBSTANCE, AllergySeverity.SEVERE), ClinicalChange.CREATED, null);
         });
     }
 

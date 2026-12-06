@@ -13,7 +13,11 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What the clinic knows about a patient's health before treating them ({@code medical_history}, V016): one per
- * patient, and every text encrypted (ADR 0026). It never moves to another patient.
+ * patient, and every text encrypted (ADR 0026). It never moves to another patient. Every insert and update has its copy
+ * in {@link MedicalHistoryVersion} ({@link ClinicalHistoryRecorder}, V019).
+ *
+ * <p>It also holds the practitioner's confirmation that the patient has no known allergies: without it, and without
+ * allergies in use, nobody knows ({@link es.crisbr.dentasoft.patients.AllergyStatus#UNKNOWN}).
  *
  * <p>No {@code toString()}: it would put health data in logs and error messages.
  */
@@ -38,6 +42,12 @@ public class MedicalHistory extends TenantScopedEntity {
     @Convert(converter = EncryptedColumns.MedicalHistoryNotes.class)
     @Column(name = "notes")
     private @Nullable String notes;
+
+    @Column(name = "no_known_allergies_confirmed_at")
+    private @Nullable Instant noKnownAllergiesConfirmedAt;
+
+    @Column(name = "no_known_allergies_confirmed_by")
+    private @Nullable UUID noKnownAllergiesConfirmedBy;
 
     @Column(name = "deleted_at")
     private @Nullable Instant deletedAt;
@@ -74,6 +84,30 @@ public class MedicalHistory extends TenantScopedEntity {
 
     public void setNotes(@Nullable String notes) {
         this.notes = notes;
+    }
+
+    public @Nullable Instant getNoKnownAllergiesConfirmedAt() {
+        return noKnownAllergiesConfirmedAt;
+    }
+
+    public @Nullable UUID getNoKnownAllergiesConfirmedBy() {
+        return noKnownAllergiesConfirmedBy;
+    }
+
+    public boolean isNoKnownAllergiesConfirmed() {
+        return noKnownAllergiesConfirmedAt != null;
+    }
+
+    /** A practitioner checked that the patient has no known allergies. */
+    public void confirmNoKnownAllergies(Instant when, UUID by) {
+        this.noKnownAllergiesConfirmedAt = when;
+        this.noKnownAllergiesConfirmedBy = by;
+    }
+
+    /** An allergy was recorded: the confirmation no longer holds. */
+    public void clearNoKnownAllergies() {
+        this.noKnownAllergiesConfirmedAt = null;
+        this.noKnownAllergiesConfirmedBy = null;
     }
 
     public @Nullable Instant getDeletedAt() {

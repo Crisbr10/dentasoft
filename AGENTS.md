@@ -156,6 +156,7 @@ Cada tarea del plan tiene un issue en GitHub (título `Mxx-Tyy · …`, etiqueta
    gh pr create --draft --title "feat(patients): búsqueda de pacientes [M04-T02]" --body "Closes #12"
    ```
 5. **Commits** con Conventional Commits y el ID de la tarea: `feat(patients): búsqueda por nombre y teléfono [M04-T02]`.
+   - **Pequeños desde el principio**: cada commit por debajo de unas 1000 líneas cambiadas (sin contar el código generado), separando la migración, las entidades, el servicio, la API y los tests cuando la tarea es grande. La revisión automática no admite commits más grandes, y partirlos después obliga a reescribir el historial ya publicado.
 6. **Decisiones, bloqueos o cambios de alcance**: se dejan como comentario en el issue (`gh issue comment 12 --body "…"`), no solo en el chat.
 7. **Trabajo nuevo descubierto** (un bug, algo que falta): issue nuevo con `gh issue create`, etiqueta del módulo y referencia al issue original. No se mezcla en el PR actual.
 8. **Terminar**: marcar el PR como listo (`gh pr ready`), CI en verde y, en el mismo PR, cambiar el **Estado** de la tarea a `hecho` en `docs/plan/`. Al fusionar, el issue se cierra solo y la tarjeta pasa a «Hecho». Si hubo una decisión de arquitectura, añadir un ADR.

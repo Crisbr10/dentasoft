@@ -96,6 +96,15 @@ public abstract class TenantIsolationTest<E extends TenantScopedEntity> {
     protected abstract String table();
 
     /**
+     * Stores the entity from {@link #newEntity}, in its clinic's transaction. By default {@code saveAndFlush}; override
+     * it when the entity is stored with something else in the same transaction, such as the copy of a clinical record
+     * the database requires (V019).
+     */
+    protected E save(E entity) {
+        return repository().saveAndFlush(entity);
+    }
+
+    /**
      * A new, unsaved entity with invented data from {@link TestData}; {@code n} is 0 for clinic A's entity and 1 for
      * clinic B's. It is saved with that clinic active, inside a transaction.
      */
@@ -164,8 +173,7 @@ public abstract class TenantIsolationTest<E extends TenantScopedEntity> {
     /** Fails with the likely reason: without {@code @TenantId}, nothing gives the entity its clinic. */
     private UUID store(IsolationFixture seeding, UUID clinic, int n) {
         try {
-            return seeding.asClinic(clinic, () -> repository().saveAndFlush(newEntity(n)))
-                    .getId();
+            return seeding.asClinic(clinic, () -> save(newEntity(n))).getId();
         } catch (RuntimeException e) {
             throw new AssertionError(
                     "could not store an entity of %s for clinic %s; does it still extend TenantScopedEntity, whose"

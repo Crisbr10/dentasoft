@@ -4,7 +4,7 @@
 export interface AllergyDetails {
   id?: string;
   notes?: string;
-  severity?: 'MILD' | 'MODERATE' | 'SEVERE';
+  severity?: 'MILD' | 'MODERATE' | 'SEVERE' | 'UNKNOWN';
   substance?: string;
   version?: number;
 }

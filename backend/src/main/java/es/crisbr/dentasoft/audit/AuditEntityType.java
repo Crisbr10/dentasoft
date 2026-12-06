@@ -20,6 +20,15 @@ public enum AuditEntityType {
      * the patient's.
      */
     PATIENT_CLINICAL,
+    /**
+     * The history of changes of a patient's medical history and allergies (M04-T03): the entry's id is the patient's.
+     */
+    PATIENT_CLINICAL_HISTORY,
+    /**
+     * The allergy alert of a patient, as other modules get it ({@code patients.AllergyAlerts}, M04-T03): the entry's id
+     * is the patient's.
+     */
+    ALLERGY_ALERT,
     /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
     AUDIT_LOG,
     /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */
