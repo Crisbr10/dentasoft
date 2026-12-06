@@ -20,6 +20,9 @@ import org.hibernate.persister.entity.EntityPersister;
  * during the flush: same connection, same transaction. If the entry cannot be written the flush fails, and the change
  * with it; if the transaction rolls back later, the entry goes too.
  *
+ * <p>An insert or update described beforehand ({@link ChangeDescriptions}, {@code AuditService#describeChange}) is
+ * stored with its details.
+ *
  * <p>It sees only what Hibernate writes entity by entity: neither bulk JPQL nor native SQL (see {@link AuditedEntity}).
  */
 final class AuditChangeListener implements PostInsertEventListener, PostUpdateEventListener, PostDeleteEventListener {
@@ -58,7 +61,8 @@ final class AuditChangeListener implements PostInsertEventListener, PostUpdateEv
         if (type.isEmpty()) {
             return;
         }
-        AuditEntry entry = AuditEntry.of(action, type.get(), (UUID) id, AuditOutcome.SUCCESS);
+        AuditEntry entry = AuditEntry.of(action, type.get(), (UUID) id, AuditOutcome.SUCCESS)
+                .withDetails(action == AuditAction.DELETE ? null : ChangeDescriptions.take(type.get(), (UUID) id));
         session.doWork(connection -> writer.write(connection, entry));
     }
 }

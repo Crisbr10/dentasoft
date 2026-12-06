@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -89,27 +90,38 @@ public final class IdentityTestDatabase {
 
     /** Gives {@code user} the {@code role} in {@code clinic}, with a fresh id, as an accepted membership. */
     public static UUID insertMembership(UUID clinic, UUID user, ClinicRole role, boolean active) throws SQLException {
-        return insertMembership(clinic, user, role, active, true);
+        return insertMembership(clinic, user, Set.of(role), active, true);
+    }
+
+    /** Gives {@code user} the {@code roles} in {@code clinic}, with a fresh id, as an accepted membership. */
+    public static UUID insertMembership(UUID clinic, UUID user, Set<ClinicRole> roles, boolean active)
+            throws SQLException {
+        return insertMembership(clinic, user, roles, active, true);
     }
 
     /** Invites {@code user} to {@code clinic} with {@code role}: an active membership they have not accepted yet. */
     public static UUID insertInvitation(UUID clinic, UUID user, ClinicRole role) throws SQLException {
-        return insertMembership(clinic, user, role, true, false);
+        return insertMembership(clinic, user, Set.of(role), true, false);
     }
 
-    private static UUID insertMembership(UUID clinic, UUID user, ClinicRole role, boolean active, boolean accepted)
-            throws SQLException {
+    /** Invites {@code user} to {@code clinic} with {@code roles}: an active membership they have not accepted yet. */
+    public static UUID insertInvitation(UUID clinic, UUID user, Set<ClinicRole> roles) throws SQLException {
+        return insertMembership(clinic, user, roles, true, false);
+    }
+
+    private static UUID insertMembership(
+            UUID clinic, UUID user, Set<ClinicRole> roles, boolean active, boolean accepted) throws SQLException {
         UUID id = UUID.randomUUID();
         try (Connection connection = connectAsOwner()) {
             setSession(connection, "app.tenant_id", clinic);
             try (PreparedStatement statement = connection.prepareStatement(
-                    "INSERT INTO clinic_membership (id, tenant_id, user_id, role, active, created_at, updated_at,"
+                    "INSERT INTO clinic_membership (id, tenant_id, user_id, roles, active, created_at, updated_at,"
                             + " accepted_at) VALUES (?, ?, ?, ?, ?, now(), now(), " + (accepted ? "now()" : "NULL")
                             + ")")) {
                 statement.setObject(1, id);
                 statement.setObject(2, clinic);
                 statement.setObject(3, user);
-                statement.setString(4, role.name());
+                statement.setArray(4, connection.createArrayOf("varchar", names(roles)));
                 statement.setBoolean(5, active);
                 statement.executeUpdate();
             }
@@ -117,12 +129,50 @@ public final class IdentityTestDatabase {
         return id;
     }
 
-    /** {@code user}'s membership of {@code clinic} as {@code ROLE/active}, empty if there is none. */
+    /** Marks {@code user}'s invitation to {@code clinic} as accepted, as the owner (the guard of V011 exempts it). */
+    public static void acceptAsOwner(UUID clinic, UUID user) throws SQLException {
+        try (Connection connection = connectAsOwner()) {
+            setSession(connection, "app.tenant_id", clinic);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE clinic_membership SET accepted_at = now() WHERE tenant_id = ? AND user_id = ?")) {
+                statement.setObject(1, clinic);
+                statement.setObject(2, user);
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    /** Sets the roles of {@code user}'s membership of {@code clinic}, as the owner: no rule of the application applies. */
+    public static void setRoles(UUID clinic, UUID user, Set<ClinicRole> roles) throws SQLException {
+        try (Connection connection = connectAsOwner()) {
+            setSession(connection, "app.tenant_id", clinic);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE clinic_membership SET roles = ? WHERE tenant_id = ? AND user_id = ?")) {
+                statement.setArray(1, connection.createArrayOf("varchar", names(roles)));
+                statement.setObject(2, clinic);
+                statement.setObject(3, user);
+                if (statement.executeUpdate() != 1) {
+                    throw new IllegalStateException("No membership to change");
+                }
+            }
+        }
+    }
+
+    /** The names of {@code roles} in {@link ClinicRole}'s order, as {@code clinic_membership.roles} keeps them. */
+    public static String[] names(Set<ClinicRole> roles) {
+        return ClinicRole.setOf(roles).stream().map(ClinicRole::name).toArray(String[]::new);
+    }
+
+    /**
+     * {@code user}'s membership of {@code clinic} as {@code ROLE,ROLE/active}, roles in {@link ClinicRole}'s order;
+     * empty if there is none.
+     */
     public static Optional<String> membership(UUID clinic, UUID user) throws SQLException {
         try (Connection connection = connectAsOwner()) {
             setSession(connection, "app.tenant_id", clinic);
             try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT role || '/' || active FROM clinic_membership WHERE tenant_id = ? AND user_id = ?")) {
+                    "SELECT array_to_string(roles, ',') || '/' || active FROM clinic_membership"
+                            + " WHERE tenant_id = ? AND user_id = ?")) {
                 statement.setObject(1, clinic);
                 statement.setObject(2, user);
                 try (ResultSet result = statement.executeQuery()) {

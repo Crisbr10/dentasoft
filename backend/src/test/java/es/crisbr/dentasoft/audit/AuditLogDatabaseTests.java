@@ -56,15 +56,43 @@ class AuditLogDatabaseTests {
                 .isBetween(before.minus(Duration.ofMinutes(1)), Instant.now().plus(Duration.ofMinutes(1)));
     }
 
-    /** Whoever inserts chooses neither the clinic nor the time, and the application never writes details. */
+    /**
+     * Whoever inserts chooses neither the clinic nor the time. The application writes details since V018 (a change of
+     * a membership's roles), but only codes and UUIDs under identifier keys: never text, whoever writes it.
+     */
     @Test
-    void theApplicationCannotChooseTheClinicTheTimeOrTheDetails() throws SQLException {
+    void theApplicationCannotChooseTheClinicTheTimeOrWriteTextInTheDetails() throws SQLException {
         try (Connection connection = connectAsApplication()) {
             setSessionClinic(connection, clinicA);
             assertRejected(connection, INSUFFICIENT_PRIVILEGE, entryWith("tenant_id", "'" + clinicB + "'"));
             assertRejected(connection, INSUFFICIENT_PRIVILEGE, entryWith("tenant_id", "'" + clinicA + "'"));
             assertRejected(connection, INSUFFICIENT_PRIVILEGE, entryWith("occurred_at", "'2020-01-01T00:00:00Z'"));
-            assertRejected(connection, INSUFFICIENT_PRIVILEGE, entryWith("details", "'{\"nota\": \"Juan Pérez\"}'"));
+            for (String details : List.of(
+                    "'{\"nota\": \"Juan Pérez\"}'",
+                    "'{\"after\": [\"ADMIN_CLINICA\", \"Juan\"]}'",
+                    "'{\"Juan Pérez\": 1}'",
+                    "'{\"inner\": {\"nota\": \"texto libre\"}}'",
+                    "'{\"inner\": [[\"texto libre\"]]}'",
+                    "'\"texto libre\"'")) {
+                assertRejected(connection, CHECK_VIOLATION, entryWith("details", details));
+            }
+        }
+    }
+
+    /** What AuditDetails writes is stored: codes, sets of codes and UUIDs. */
+    @Test
+    void theApplicationStoresDetailsMadeOfCodes() throws SQLException {
+        UUID entity = UUID.randomUUID();
+        try (Connection connection = connectAsApplication()) {
+            setSessionClinic(connection, clinicA);
+            update(
+                    connection,
+                    "INSERT INTO audit_log (id, actor_type, action, entity_type, entity_id, outcome, details) VALUES"
+                            + " (gen_random_uuid(), 'SYSTEM', 'UPDATE', 'CLINIC_MEMBERSHIP', '" + entity + "',"
+                            + " 'SUCCESS', '{\"subtype\": \"CLINIC_MEMBERSHIP_ROLES_CHANGED\", \"before\": [\"RECEPCION\"],"
+                            + " \"after\": [\"ADMIN_CLINICA\", \"ODONTOLOGO\"], \"id\": \"" + entity
+                            + "\", \"n\": 3}')");
+            assertThat(countEntries(connection, entity)).isEqualTo(1);
         }
     }
 
@@ -202,6 +230,12 @@ class AuditLogDatabaseTests {
         }
         try (Connection connection = connectAsPlatform()) {
             assertFails(CHECK_VIOLATION, () -> insertWithDetails(connection, clinicA, "\"texto libre\""));
+        }
+    }
+
+    private static void update(Connection connection, String sql) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.executeUpdate();
         }
     }
 

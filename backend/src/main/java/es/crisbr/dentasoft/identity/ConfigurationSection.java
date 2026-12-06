@@ -4,10 +4,13 @@ import static es.crisbr.dentasoft.identity.SectionAccess.EDIT;
 import static es.crisbr.dentasoft.identity.SectionAccess.VIEW;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -73,8 +76,20 @@ public enum ConfigurationSection {
 
     /** The sections a member of a clinic with {@code role} sees there, in menu order. */
     public static List<VisibleSection> visibleTo(ClinicRole role) {
+        return visibleTo(Set.of(role));
+    }
+
+    /**
+     * The sections a member of a clinic with {@code roles} sees there, in menu order: every section one of the roles
+     * sees, which they edit if one of the roles edits it (M02-T13).
+     */
+    public static List<VisibleSection> visibleTo(Set<ClinicRole> roles) {
         return Arrays.stream(values())
-                .flatMap(section -> Optional.ofNullable(section.clinicAccess.get(role)).stream()
+                .flatMap(section -> roles.stream()
+                        .map(section.clinicAccess::get)
+                        .filter(Objects::nonNull)
+                        .min(Comparator.naturalOrder())
+                        .stream()
                         .map(access -> new VisibleSection(section, access)))
                 .toList();
     }

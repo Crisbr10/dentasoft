@@ -109,17 +109,20 @@ class ClinicUsersApiTests {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "{\"email\":\"ana@localhost\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"role\":\"RECEPCION\"}",
-                "{\"email\":\"ana@clinica\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"role\":\"RECEPCION\"}",
-                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\\u0000\",\"lastName\":\"Pruebas\",\"role\":\"RECEPCION\"}",
-                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pru\\nebas\",\"role\":\"RECEPCION\"}",
-                "{\"email\":\"ana@clinica.test\",\"firstName\":\" \",\"lastName\":\"Pruebas\",\"role\":\"RECEPCION\"}",
-                "{\"email\":\"ana@clinica.test\",\"firstName\":\"\u2003\u2003\",\"lastName\":\"Pruebas\",\"role\":\"RECEPCION\"}",
-                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\u202Eanilc\",\"lastName\":\"Pruebas\",\"role\":\"RECEPCION\"}",
-                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pru\u200Bebas\",\"role\":\"RECEPCION\"}",
-                "{\"email\":\"ana@clinica.test\",\"firstName\":\"123\",\"lastName\":\"Pruebas\",\"role\":\"RECEPCION\"}",
+                "{\"email\":\"ana@localhost\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"roles\":[\"RECEPCION\"]}",
+                "{\"email\":\"ana@clinica\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"roles\":[\"RECEPCION\"]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\\u0000\",\"lastName\":\"Pruebas\",\"roles\":[\"RECEPCION\"]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pru\\nebas\",\"roles\":[\"RECEPCION\"]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\" \",\"lastName\":\"Pruebas\",\"roles\":[\"RECEPCION\"]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"\u2003\u2003\",\"lastName\":\"Pruebas\",\"roles\":[\"RECEPCION\"]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\u202Eanilc\",\"lastName\":\"Pruebas\",\"roles\":[\"RECEPCION\"]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pru\u200Bebas\",\"roles\":[\"RECEPCION\"]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"123\",\"lastName\":\"Pruebas\",\"roles\":[\"RECEPCION\"]}",
                 "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\"}",
-                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"role\":\"PLATFORM_ADMIN\"}"
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"roles\":[\"PLATFORM_ADMIN\"]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"roles\":[]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"roles\":[null]}",
+                "{\"email\":\"ana@clinica.test\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"roles\":\"RECEPCION\"}"
             })
     void invalidInvitationsAreRefusedBeforeReachingKeycloak(String body) {
         assertThat(post(PATH + "/invitations", ADMIN, body)).hasStatus(HttpStatus.BAD_REQUEST);
@@ -130,7 +133,7 @@ class ClinicUsersApiTests {
     @Test
     void aPasswordInTheInvitationIsIgnored() {
         String body = "{\"email\":\"ana@clinica-a.test\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\","
-                + "\"role\":\"RECEPCION\",\"password\":\"Secreta-123\",\"credentials\":[{\"value\":\"Secreta-123\"}]}";
+                + "\"roles\":[\"RECEPCION\"],\"password\":\"Secreta-123\",\"credentials\":[{\"value\":\"Secreta-123\"}]}";
 
         assertThat(post(PATH + "/invitations", ADMIN, body)).hasStatus(HttpStatus.ACCEPTED);
 
@@ -233,7 +236,11 @@ class ClinicUsersApiTests {
                 .extractingPath("$.clinics")
                 .asArray()
                 .isEmpty();
-        assertThat(me).bodyJson().extractingPath("$.invitations[0].role").isEqualTo("HIGIENISTA");
+        assertThat(me)
+                .bodyJson()
+                .extractingPath("$.invitations[0].roles")
+                .asArray()
+                .containsExactly("HIGIENISTA");
         assertForbidden(context(invited));
         String invitation = JsonPath.read(body(me), "$.invitations[0].id");
 
@@ -260,6 +267,115 @@ class ClinicUsersApiTests {
                 .hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    /** Accepting an invitation with several roles gives the person every one of them (M02-T13). */
+    @Test
+    void anInvitationWithSeveralRolesGivesThemAllOnceAccepted() {
+        assertThat(post(
+                        PATH + "/invitations",
+                        ADMIN,
+                        "{\"email\":\"varios@clinica-a.test\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\","
+                                + "\"roles\":[\"RECEPCION\",\"HIGIENISTA\",\"RECEPCION\"]}"))
+                .hasStatus(HttpStatus.ACCEPTED);
+        UUID invited =
+                keycloak.userByEmail("varios@clinica-a.test").orElseThrow().id();
+        MvcTestResult me = me(invited);
+        assertThat(me)
+                .bodyJson()
+                .extractingPath("$.invitations[0].roles")
+                .asArray()
+                .containsExactly("HIGIENISTA", "RECEPCION");
+        String invitation = JsonPath.read(body(me), "$.invitations[0].id");
+
+        assertThat(mvc.post()
+                        .uri("/api/v1/me/invitations/" + invitation + "/acceptance")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                TestTokens.token(invited).bearer())
+                        .exchange())
+                .hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(me(invited))
+                .bodyJson()
+                .extractingPath("$.clinics[0].roles")
+                .asArray()
+                .containsExactly("HIGIENISTA", "RECEPCION");
+        assertThat(context(invited))
+                .bodyJson()
+                .extractingPath("$.authorities")
+                .asArray()
+                .contains("ROLE_HIGIENISTA", "ROLE_RECEPCION")
+                .doesNotContain("ROLE_ODONTOLOGO", "ROLE_ADMIN_CLINICA");
+    }
+
+    /**
+     * Roles come from the database on every request, not from the token: a change counts from the user's next
+     * request, with the same token, which has not expired.
+     */
+    @Test
+    void aChangeOfRolesCountsFromTheNextRequestWithTheSameToken() {
+        TestTokens token = TestTokens.token(dentist);
+        assertThat(clinicGet(ActiveClinicTestEndpoints.DENTISTS_ONLY, token)).hasStatusOk();
+        String membership = membershipOf(dentist);
+        List<Integer> versions = JsonPath.read(body(list()), "$.content[?(@.userId == '" + dentist + "')].version");
+        int version = versions.getFirst();
+
+        assertThat(mvc.put()
+                        .uri(PATH + "/" + membership + "/roles")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                TestTokens.token(ADMIN).bearer())
+                        .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roles\":[\"RECEPCION\"],\"version\":" + version + "}")
+                        .exchange())
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.roles")
+                .asArray()
+                .containsExactly("RECEPCION");
+
+        assertForbidden(clinicGet(ActiveClinicTestEndpoints.DENTISTS_ONLY, token));
+        assertThat(clinicGet(ActiveClinicTestEndpoints.CONTEXT, token))
+                .bodyJson()
+                .extractingPath("$.authorities")
+                .asArray()
+                .contains("ROLE_RECEPCION")
+                .doesNotContain("ROLE_ODONTOLOGO");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[]", "[null]", "[\"PLATFORM_ADMIN\"]", "\"ODONTOLOGO\""})
+    void aChangeToNoRolesOrToAnUnknownOneIsRefused(String roles) {
+        String membership = membershipOf(dentist);
+
+        assertThat(mvc.put()
+                        .uri(PATH + "/" + membership + "/roles")
+                        .header(
+                                HttpHeaders.AUTHORIZATION,
+                                TestTokens.token(ADMIN).bearer())
+                        .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roles\":" + roles + ",\"version\":0}")
+                        .exchange())
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    private MvcTestResult list() {
+        return mvc.get()
+                .uri(PATH + "?size=50")
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.token(ADMIN).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .exchange();
+    }
+
+    private MvcTestResult clinicGet(String path, TestTokens token) {
+        return mvc.get()
+                .uri(path)
+                .header(HttpHeaders.AUTHORIZATION, token.bearer())
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .exchange();
+    }
+
     private MvcTestResult me(UUID user) {
         return mvc.get()
                 .uri("/api/v1/me")
@@ -282,7 +398,7 @@ class ClinicUsersApiTests {
                         .exchange())
                 .hasStatusOk()
                 .bodyJson()
-                .extractingPath("$.content[?(@.role == 'ODONTOLOGO')].profile.email")
+                .extractingPath("$.content[?('ODONTOLOGO' in @.roles)].profile.email")
                 .asArray()
                 .containsExactly("dentista@clinica-a.test");
     }
@@ -310,7 +426,7 @@ class ClinicUsersApiTests {
         return post(
                 PATH + "/invitations",
                 ADMIN,
-                "{\"email\":\"%s\",\"firstName\":\"%s\",\"lastName\":\"%s\",\"role\":\"%s\"}"
+                "{\"email\":\"%s\",\"firstName\":\"%s\",\"lastName\":\"%s\",\"roles\":[\"%s\"]}"
                         .formatted(email, firstName, lastName, role));
     }
 
@@ -320,7 +436,7 @@ class ClinicUsersApiTests {
                 .header(HttpHeaders.AUTHORIZATION, TestTokens.token(ADMIN).bearer())
                 .header(ApiSecurity.CLINIC_HEADER, CLINIC_B.toString())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"role\":\"RECEPCION\"}"
+                .content("{\"email\":\"%s\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"roles\":[\"RECEPCION\"]}"
                         .formatted(email))
                 .exchange();
     }
@@ -329,7 +445,7 @@ class ClinicUsersApiTests {
         return post(
                 PATH + "/invitations",
                 by,
-                "{\"email\":\"%s\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"role\":\"RECEPCION\"}"
+                "{\"email\":\"%s\",\"firstName\":\"Ana\",\"lastName\":\"Pruebas\",\"roles\":[\"RECEPCION\"]}"
                         .formatted(email));
     }
 

@@ -13,6 +13,7 @@ import es.crisbr.dentasoft.tenancy.ClinicTransactions;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -50,16 +51,16 @@ class ClinicMembershipAuditTests {
     }
 
     @Test
-    void creatingChangingTheRoleAndDeactivatingAreAudited() throws SQLException {
+    void creatingChangingTheRolesAndDeactivatingAreAudited() throws SQLException {
         AtomicReference<UUID> id = new AtomicReference<>();
         TestSecurityContext.runAs(ADMIN, List.of(), () -> {
             transactions.run(
                     CLINIC,
                     () -> id.set(memberships
-                            .save(new ClinicMembership(MEMBER, ClinicRole.RECEPCION))
+                            .save(new ClinicMembership(MEMBER, Set.of(ClinicRole.RECEPCION)))
                             .getId()));
             transactions.run(
-                    CLINIC, () -> memberships.findById(id.get()).orElseThrow().setRole(ClinicRole.ODONTOLOGO));
+                    CLINIC, () -> memberships.findById(id.get()).orElseThrow().setRoles(Set.of(ClinicRole.ODONTOLOGO)));
             transactions.run(
                     CLINIC, () -> memberships.findById(id.get()).orElseThrow().deactivate());
         });

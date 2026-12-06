@@ -62,11 +62,11 @@ class MeControllerTests {
     }
 
     @Test
-    void listsEachClinicOfTheUserWithItsRoleAndWhetherItIsSuspended() {
+    void listsEachClinicOfTheUserWithItsRolesAndWhetherItIsSuspended() {
         assertThat(me(TWO_CLINICS)).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                         {"clinics": [
-                          {"clinicId": "%s", "name": "Clínica Prueba Norte", "role": "ODONTOLOGO", "suspended": false},
-                          {"clinicId": "%s", "name": "Clínica Prueba Sur", "role": "RECEPCION", "suspended": true}
+                          {"clinicId": "%s", "name": "Clínica Prueba Norte", "roles": ["ODONTOLOGO"], "suspended": false},
+                          {"clinicId": "%s", "name": "Clínica Prueba Sur", "roles": ["RECEPCION"], "suspended": true}
                         ], "invitations": [], "language": null}""".formatted(CLINIC_A, CLINIC_B));
     }
 
@@ -75,11 +75,11 @@ class MeControllerTests {
     void aUserNeverSeesTheMembershipsOfAnotherUser() {
         assertThat(me(ADMIN_OF_B)).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                         {"clinics": [
-                          {"clinicId": "%s", "name": "Clínica Prueba Sur", "role": "ADMIN_CLINICA", "suspended": true}
+                          {"clinicId": "%s", "name": "Clínica Prueba Sur", "roles": ["ADMIN_CLINICA"], "suspended": true}
                         ], "invitations": [], "language": null}""".formatted(CLINIC_B));
         assertThat(me(TWO_CLINICS))
                 .bodyJson()
-                .extractingPath("$.clinics[*].role")
+                .extractingPath("$.clinics[*].roles[0]")
                 .asArray()
                 .containsExactly("ODONTOLOGO", "RECEPCION");
     }

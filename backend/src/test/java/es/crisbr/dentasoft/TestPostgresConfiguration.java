@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -38,6 +39,8 @@ public class TestPostgresConfiguration {
     public static final String PLATFORM_USER = "dentasoft_platform";
     private static final String APP_PASSWORD = "test-only-app-password";
     private static final String OWNER_PASSWORD = "test-only-owner-password";
+    private static final String SUPERUSER = "postgres";
+    private static final String SUPERUSER_PASSWORD = "test-only-superuser-password";
     private static final String PLATFORM_PASSWORD = "test-only-platform-password";
 
     /** Run by the image on its first start, in this order, as in {@code infra/compose.yml}. */
@@ -68,9 +71,7 @@ public class TestPostgresConfiguration {
 
     /** JDBC URL of the {@code dentasoft} database, the one the application uses. Starts the container if needed. */
     public static String jdbcUrl() {
-        PostgreSQLContainer postgres = container();
-        return "jdbc:postgresql://%s:%d/%s"
-                .formatted(postgres.getHost(), postgres.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT), DATABASE);
+        return jdbcUrl(DATABASE);
     }
 
     /** A connection as the application role, subject to Row Level Security. */
@@ -83,6 +84,56 @@ public class TestPostgresConfiguration {
         return DriverManager.getConnection(jdbcUrl(), PLATFORM_USER, PLATFORM_PASSWORD);
     }
 
+    /**
+     * Creates the empty database {@code name} in the same container, set up as {@code 01-init.sh} and {@code
+     * 02-platform-role.sh} set up {@code dentasoft}: owned by {@code dentasoft_owner}, with pgvector and the same schema
+     * privileges, and no migration applied. For tests of a migration over existing data; drop it with {@link
+     * #dropDatabase}. Returns its JDBC URL.
+     */
+    public static String createDatabaseLikeDentasoft(String name) throws SQLException {
+        try (Connection superuser = connectAsSuperuser("postgres");
+                Statement statement = superuser.createStatement()) {
+            statement.execute("CREATE DATABASE " + name + " OWNER " + OWNER_USER);
+            statement.execute("REVOKE ALL ON DATABASE " + name + " FROM PUBLIC");
+            statement.execute("GRANT CONNECT ON DATABASE " + name + " TO " + APP_USER + ", " + PLATFORM_USER);
+        }
+        try (Connection superuser = connectAsSuperuser(name);
+                Statement statement = superuser.createStatement()) {
+            statement.execute("CREATE EXTENSION IF NOT EXISTS vector");
+            statement.execute("ALTER SCHEMA public OWNER TO " + OWNER_USER);
+            statement.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC");
+            statement.execute("GRANT USAGE ON SCHEMA public TO " + APP_USER + ", " + PLATFORM_USER);
+        }
+        return jdbcUrl(name);
+    }
+
+    /** Drops a database made by {@link #createDatabaseLikeDentasoft}, closing whatever connections are left. */
+    public static void dropDatabase(String name) throws SQLException {
+        try (Connection superuser = connectAsSuperuser("postgres");
+                Statement statement = superuser.createStatement()) {
+            statement.execute("DROP DATABASE IF EXISTS " + name + " WITH (FORCE)");
+        }
+    }
+
+    /** A connection as the owner to the database at {@code url}. */
+    public static Connection connectAsOwner(String url) throws SQLException {
+        return DriverManager.getConnection(url, OWNER_USER, OWNER_PASSWORD);
+    }
+
+    public static String ownerPassword() {
+        return OWNER_PASSWORD;
+    }
+
+    private static Connection connectAsSuperuser(String database) throws SQLException {
+        return DriverManager.getConnection(jdbcUrl(database), SUPERUSER, SUPERUSER_PASSWORD);
+    }
+
+    private static String jdbcUrl(String database) {
+        PostgreSQLContainer postgres = container();
+        return "jdbc:postgresql://%s:%d/%s"
+                .formatted(postgres.getHost(), postgres.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT), database);
+    }
+
     /** A connection as the role that owns the schema and runs the migrations. */
     public static Connection connectAsOwner() throws SQLException {
         return DriverManager.getConnection(jdbcUrl(), OWNER_USER, OWNER_PASSWORD);
@@ -91,8 +142,8 @@ public class TestPostgresConfiguration {
     private static synchronized PostgreSQLContainer container() {
         if (container == null) {
             PostgreSQLContainer postgres = new PostgreSQLContainer(POSTGRES_IMAGE)
-                    .withUsername("postgres")
-                    .withPassword("test-only-superuser-password")
+                    .withUsername(SUPERUSER)
+                    .withPassword(SUPERUSER_PASSWORD)
                     .withDatabaseName("postgres")
                     .withEnv("DENTASOFT_DB_OWNER_PASSWORD", OWNER_PASSWORD)
                     .withEnv("DENTASOFT_DB_APP_PASSWORD", APP_PASSWORD)

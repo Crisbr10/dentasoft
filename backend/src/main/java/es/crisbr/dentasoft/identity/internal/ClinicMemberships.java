@@ -1,5 +1,9 @@
 package es.crisbr.dentasoft.identity.internal;
 
+import es.crisbr.dentasoft.audit.AuditDetails;
+import es.crisbr.dentasoft.audit.AuditEntityType;
+import es.crisbr.dentasoft.audit.AuditService;
+import es.crisbr.dentasoft.audit.AuditSubtype;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.persistence.ClinicMembership;
 import es.crisbr.dentasoft.identity.persistence.ClinicMembershipRepository;
@@ -9,6 +13,7 @@ import es.crisbr.dentasoft.shared.PageLimits;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -25,14 +30,18 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The database side of managing the active clinic's users: each method is one transaction, and none calls Keycloak
  * ({@link ClinicUsers} does that outside them). Every change of a membership is recorded in {@code audit_log} by its
- * entity.
+ * entity; a change of its roles, with the set before and the set after (M02-T13).
  *
- * <p>Changes that could leave the clinic without an administrator first lock its active {@code ADMIN_CLINICA}
- * memberships ({@link ClinicMembershipRepository#lockActiveWithRole}), then check that the user making the change is
- * still one of them. Two administrators demoting each other at the same time therefore run one after the other, and
- * the second, no longer an administrator, is refused: the clinic always keeps one.
+ * <p>A member has one or more roles. Only an administrator changes them, never their own (so no one gives themselves a
+ * role), and a membership never ends up without roles ({@link ClinicRole#setOf}, and V018 in the database).
  *
- * <p>A change of role or a deactivation also deactivates the user's practitioner record when the membership no
+ * <p>Changes that could leave the clinic without an administrator first lock its active memberships that include
+ * {@code ADMIN_CLINICA} ({@link ClinicMembershipRepository#lockActiveWithRole}), then check that the user making the
+ * change is still one of them. Two administrators removing {@code ADMIN_CLINICA} from each other at the same time
+ * therefore run one after the other, and the second, no longer an administrator, is refused: the clinic always keeps
+ * one.
+ *
+ * <p>A change of roles or a deactivation also deactivates the user's practitioner record when the membership no
  * longer allows it ({@link PractitionerRoles#followMembership}), in the same transaction.
  */
 @Service
@@ -47,12 +56,17 @@ class ClinicMemberships {
     private final ClinicMembershipRepository memberships;
     private final PractitionerRoleRepository practitioners;
     private final JdbcClient jdbc;
+    private final AuditService audit;
 
     ClinicMemberships(
-            ClinicMembershipRepository memberships, PractitionerRoleRepository practitioners, JdbcClient jdbc) {
+            ClinicMembershipRepository memberships,
+            PractitionerRoleRepository practitioners,
+            JdbcClient jdbc,
+            AuditService audit) {
         this.memberships = memberships;
         this.practitioners = practitioners;
         this.jdbc = jdbc;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -72,14 +86,14 @@ class ClinicMemberships {
     }
 
     /**
-     * Gives {@code userId} an active membership of the active clinic with {@code role}: a new one, or their inactive
-     * one made active again. Creates their account first if it does not exist yet (V008); an existing account, even
+     * Gives {@code userId} an active membership of the active clinic with {@code roles}: a new one, or their inactive
+     * one made active again, pending until they accept it, and then with all of {@code roles}. Creates their account first if it does not exist yet (V008); an existing account, even
      * a disabled one, is left as it is.
      *
      * @throws AlreadyMemberException if the user already has an active membership of the clinic
      */
     @Transactional
-    ClinicMembership addOrReactivate(UUID userId, ClinicRole role) {
+    ClinicMembership addOrReactivate(UUID userId, Set<ClinicRole> roles) {
         // Not INSERT … ON CONFLICT DO NOTHING: PostgreSQL refuses it when the existing account is another user's,
         // invisible to the application (V008).
         jdbc.sql("SELECT create_invited_user_account(:id)")
@@ -92,11 +106,12 @@ class ClinicMemberships {
             if (membership.isActive()) {
                 throw new AlreadyMemberException();
             }
-            membership.reactivate(role);
+            describeRolesChange(membership, roles);
+            membership.reactivate(roles);
             flush();
             return membership;
         }
-        ClinicMembership membership = new ClinicMembership(userId, role);
+        ClinicMembership membership = new ClinicMembership(userId, roles);
         try {
             memberships.saveAndFlush(membership);
         } catch (DataIntegrityViolationException violation) {
@@ -126,18 +141,21 @@ class ClinicMemberships {
      * @throws OwnMembershipException if it is the membership of the user making the change
      * @throws MembershipInactiveException if it is inactive
      * @throws LastClinicAdminException if it would leave the clinic without an active administrator
+     * @throws IllegalArgumentException if {@code roles} is empty
      */
     @Transactional
-    ClinicMembership changeRole(UUID id, ClinicRole role, long version) {
+    ClinicMembership changeRoles(UUID id, Set<ClinicRole> roles, long version) {
+        Set<ClinicRole> requested = ClinicRole.setOf(roles);
         List<ClinicMembership> admins = lockAdminsCheckingActor();
         ClinicMembership membership = findChangeable(id, version);
         if (!membership.isActive()) {
             throw new MembershipInactiveException();
         }
-        if (role != ClinicRole.ADMIN_CLINICA) {
+        if (!requested.contains(ClinicRole.ADMIN_CLINICA)) {
             requireAnotherAdmin(admins, membership);
         }
-        membership.setRole(role);
+        describeRolesChange(membership, requested);
+        membership.setRoles(requested);
         // The membership first: its row lock waits for a creation or activation of the record that holds it (FOR
         // SHARE), and only then is the record looked up, so a record committed meanwhile is seen and deactivated.
         flush();
@@ -177,10 +195,22 @@ class ClinicMemberships {
         return membership;
     }
 
+    /** Records the change of roles with the membership's update, if the roles change at all. */
+    private void describeRolesChange(ClinicMembership membership, Set<ClinicRole> roles) {
+        Set<ClinicRole> before = membership.getRoles();
+        Set<ClinicRole> after = ClinicRole.setOf(roles);
+        if (!before.equals(after)) {
+            audit.describeChange(
+                    AuditEntityType.CLINIC_MEMBERSHIP,
+                    membership.getId(),
+                    AuditDetails.change(AuditSubtype.CLINIC_MEMBERSHIP_ROLES_CHANGED, before, after));
+        }
+    }
+
     /**
      * Locks the clinic's active administrators and checks that the user making the change is still one of them: the
-     * role checked by {@code @PreAuthorize} was read at the start of the request, and another administrator may have
-     * demoted them since.
+     * roles checked by {@code @PreAuthorize} were read at the start of the request, and another administrator may
+     * have removed {@code ADMIN_CLINICA} from them since.
      */
     private List<ClinicMembership> lockAdminsCheckingActor() {
         UUID actor = currentUser();

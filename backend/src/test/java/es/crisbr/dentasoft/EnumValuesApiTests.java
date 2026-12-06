@@ -46,13 +46,41 @@ class EnumValuesApiTests {
 
     private static final List<String> POSITIONS = List.of("\"1\"", "1", "\"0\"", "0", "\"-1\"");
 
-    /** Each body or query enumeration, with an endpoint that reads it and one valid name. */
-    private record EnumInput(HttpMethod method, String path, String field, String validName, boolean query) {}
+    /**
+     * Each body or query enumeration, with an endpoint that reads it and one valid name. {@code array}: the field is a
+     * list of the enumeration, and the value goes inside one; {@code platform}: the endpoint is the platform's, called
+     * as a platform administrator without a clinic.
+     */
+    private record EnumInput(
+            HttpMethod method,
+            String path,
+            String field,
+            String validName,
+            boolean query,
+            boolean array,
+            boolean platform) {
+
+        EnumInput(HttpMethod method, String path, String field, String validName, boolean query) {
+            this(method, path, field, validName, query, false, false);
+        }
+
+        static EnumInput list(HttpMethod method, String path, String field, String validName) {
+            return new EnumInput(method, path, field, validName, false, true, false);
+        }
+    }
 
     private static final List<EnumInput> INPUTS = List.of(
-            new EnumInput(HttpMethod.POST, "/api/v1/clinic/users/invitations", "role", "RECEPCION", false),
+            EnumInput.list(HttpMethod.POST, "/api/v1/clinic/users/invitations", "roles", "RECEPCION"),
+            EnumInput.list(
+                    HttpMethod.PUT, "/api/v1/clinic/users/" + UUID.randomUUID() + "/roles", "roles", "RECEPCION"),
             new EnumInput(
-                    HttpMethod.PUT, "/api/v1/clinic/users/" + UUID.randomUUID() + "/role", "role", "RECEPCION", false),
+                    HttpMethod.POST,
+                    "/api/v1/platform/clinics/" + UUID.randomUUID() + "/admin-invitation",
+                    "additionalRoles",
+                    "ODONTOLOGO",
+                    false,
+                    true,
+                    true),
             new EnumInput(HttpMethod.POST, "/api/v1/clinic/practitioner-roles", "specialty", "ORTHODONTICS", false),
             new EnumInput(
                     HttpMethod.PUT,
@@ -163,10 +191,17 @@ class EnumValuesApiTests {
             String raw = value.startsWith("\"") ? value.substring(1, value.length() - 1) : value;
             request = mvc.method(input.method()).uri(input.path()).param(input.field(), raw);
         } else {
+            String sent = input.array() ? "[" + value + "]" : value;
             request = mvc.method(input.method())
                     .uri(input.path())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"" + input.field() + "\":" + value + "}");
+                    .content("{\"" + input.field() + "\":" + sent + "}");
+        }
+        if (input.platform()) {
+            return request.header(
+                            HttpHeaders.AUTHORIZATION,
+                            TestTokens.platformAdmin(ADMIN).bearer())
+                    .exchange();
         }
         return request.header(HttpHeaders.AUTHORIZATION, TestTokens.token(ADMIN).bearer())
                 .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())

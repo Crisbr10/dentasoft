@@ -1,5 +1,7 @@
 package es.crisbr.dentasoft.identity;
 
+import java.util.Collection;
+
 /**
  * The clinical area a practitioner works in at one clinic ({@code practitioner_role.specialty}, V012), as FHIR
  * {@code PractitionerRole.specialty}. A closed list, never free text.
@@ -26,5 +28,10 @@ public enum PractitionerSpecialty {
             case ODONTOLOGO -> this != DENTAL_HYGIENE;
             case ADMIN_CLINICA, RECEPCION, FACTURACION -> false;
         };
+    }
+
+    /** Whether one of {@code roles} suits this area: a member with several roles needs only one (M02-T13). */
+    public boolean suitsAny(Collection<ClinicRole> roles) {
+        return roles.stream().anyMatch(this::suits);
     }
 }

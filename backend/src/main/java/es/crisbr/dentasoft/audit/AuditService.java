@@ -2,6 +2,7 @@ package es.crisbr.dentasoft.audit;
 
 import es.crisbr.dentasoft.audit.internal.AuditEntry;
 import es.crisbr.dentasoft.audit.internal.AuditLogWriter;
+import es.crisbr.dentasoft.audit.internal.ChangeDescriptions;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -36,6 +37,18 @@ public class AuditService {
         this.jdbc = jdbc;
         this.ownTransaction = new TransactionTemplate(transactionManager);
         this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    /**
+     * What the next change of {@code entityId} of type {@code entityType}, an {@link AuditedEntity}, means: its entry
+     * in {@code audit_log}, written when Hibernate flushes that change in this same transaction, carries {@code
+     * details}. If the entity does not change after all, nothing is recorded and the description is forgotten when
+     * the transaction ends.
+     *
+     * @throws IllegalStateException without an active transaction
+     */
+    public void describeChange(AuditEntityType entityType, UUID entityId, AuditDetails details) {
+        ChangeDescriptions.describe(entityType, entityId, details);
     }
 
     /** {@code entityId} of type {@code entityType} was read. */

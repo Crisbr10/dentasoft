@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  * clinic reads them. A record is never deleted: it is deactivated, and may be activated again.
  *
  * <p>A record linked to a user follows their membership: it needs an active membership of the clinic as {@code
- * ODONTOLOGO} or {@code HIGIENISTA} whose role suits its clinical area ({@link PractitionerSpecialty#suits}), and
+ * ODONTOLOGO} or {@code HIGIENISTA} with a role that suits its clinical area ({@link PractitionerSpecialty#suits}), and
  * {@link ClinicMemberships} deactivates it when the membership stops meeting that. The membership is locked while
  * checking it ({@code FOR SHARE}), so it cannot be deactivated between the check and the commit.
  *
@@ -277,8 +277,8 @@ public class PractitionerRoles implements ActivePractitioners {
     }
 
     /**
-     * Deactivates the record of the membership's user when the membership no longer allows it: inactive, or with a
-     * role that does not suit the record's area. Called by {@link ClinicMemberships} in its own transaction, after
+     * Deactivates the record of the membership's user when the membership no longer allows it: inactive, or with no
+     * role that suits the record's area. Called by {@link ClinicMemberships} in its own transaction, after
      * changing the membership; never reactivates anything.
      */
     static void followMembership(PractitionerRoleRepository practitioners, ClinicMembership membership) {
@@ -286,22 +286,22 @@ public class PractitionerRoles implements ActivePractitioners {
                 .findByUserId(membership.getUserId())
                 .filter(PractitionerRole::isActive)
                 .filter(practitioner ->
-                        !membership.isActive() || !practitioner.getSpecialty().suits(membership.getRole()))
+                        !membership.isActive() || !practitioner.getSpecialty().suitsAny(membership.getRoles()))
                 .ifPresent(practitioner -> practitioner.setStatus(PractitionerRoleStatus.INACTIVE));
     }
 
     /**
-     * Requires an active membership of the clinic as {@code ODONTOLOGO} or {@code HIGIENISTA} whose role suits {@code
-     * specialty}, pending invitations included, so a record can be prepared before the person accepts. Locks the
+     * Requires an active membership of the clinic with {@code ODONTOLOGO} or {@code HIGIENISTA} among its roles, one of
+     * which suits {@code specialty}, pending invitations included, so a record can be prepared before the person accepts. Locks the
      * membership until the transaction ends.
      */
     private void requireEligible(UUID user, PractitionerSpecialty specialty) {
         ClinicMembership membership = memberships
                 .lockSharedByUserId(user)
                 .filter(ClinicMembership::isActive)
-                .filter(found -> isClinical(found.getRole()))
+                .filter(found -> found.getRoles().stream().anyMatch(PractitionerRoles::isClinical))
                 .orElseThrow(() -> new PractitionerConflictException(Reason.USER_NOT_ELIGIBLE));
-        if (!specialty.suits(membership.getRole())) {
+        if (!specialty.suitsAny(membership.getRoles())) {
             throw new PractitionerConflictException(Reason.SPECIALTY_MISMATCH);
         }
     }

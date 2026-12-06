@@ -11,5 +11,10 @@ public enum AuditSubtype {
     /** The platform sent the first administrator's invitation email again; the membership does not change. */
     FIRST_ADMIN_INVITATION_RESENT,
     /** The platform cancelled the first administrator's pending invitation. */
-    FIRST_ADMIN_INVITATION_CANCELLED
+    FIRST_ADMIN_INVITATION_CANCELLED,
+    /**
+     * A clinic administrator changed the roles of a membership, or invited the same person again with other roles
+     * (M02-T13): {@code before} and {@code after} hold the two sets of roles.
+     */
+    CLINIC_MEMBERSHIP_ROLES_CHANGED
 }

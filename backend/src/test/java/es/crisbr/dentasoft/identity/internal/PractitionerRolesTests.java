@@ -353,12 +353,34 @@ class PractitionerRolesTests extends ClinicUsersTestBase {
                 () -> practitioners.create(linked(toHygiene, PractitionerSpecialty.ORTHODONTICS, "28", "5678")));
 
         ClinicUserDetails reception = detailsOf(toReception);
-        asAdmin(() -> users.changeRole(reception.id(), ClinicRole.RECEPCION, reception.version()));
+        asAdmin(() -> users.changeRoles(reception.id(), roles(ClinicRole.RECEPCION), reception.version()));
         ClinicUserDetails hygiene = detailsOf(toHygiene);
-        asAdmin(() -> users.changeRole(hygiene.id(), ClinicRole.HIGIENISTA, hygiene.version()));
+        asAdmin(() -> users.changeRoles(hygiene.id(), roles(ClinicRole.HIGIENISTA), hygiene.version()));
 
         assertThat(asAdmin(() -> practitioners.get(first.id())).status()).isEqualTo(PractitionerRoleStatus.INACTIVE);
         assertThat(asAdmin(() -> practitioners.get(second.id())).status()).isEqualTo(PractitionerRoleStatus.INACTIVE);
+    }
+
+    /**
+     * A dentist who also becomes an administrator keeps their record: one of their roles still suits it (M02-T13).
+     * Losing {@code ODONTOLOGO} then deactivates it.
+     */
+    @Test
+    void aRecordStaysActiveWhileOneOfTheRolesSuitsIt() throws SQLException {
+        UUID dentist = member(CLINIC_A, ClinicRole.ODONTOLOGO);
+        PractitionerDetails record =
+                asAdmin(() -> practitioners.create(linked(dentist, PractitionerSpecialty.ORTHODONTICS, "28", "1234")));
+        ClinicUserDetails asDentist = detailsOf(dentist);
+
+        asAdmin(() -> users.changeRoles(
+                asDentist.id(), roles(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO), asDentist.version()));
+
+        assertThat(asAdmin(() -> practitioners.get(record.id())).status()).isEqualTo(PractitionerRoleStatus.ACTIVE);
+
+        ClinicUserDetails asBoth = detailsOf(dentist);
+        asAdmin(() -> users.changeRoles(asBoth.id(), roles(ClinicRole.ADMIN_CLINICA), asBoth.version()));
+
+        assertThat(asAdmin(() -> practitioners.get(record.id())).status()).isEqualTo(PractitionerRoleStatus.INACTIVE);
     }
 
     /** An administrator is not a practitioner; coming back as a dentist does not reactivate the record by itself. */
@@ -368,10 +390,10 @@ class PractitionerRolesTests extends ClinicUsersTestBase {
         PractitionerDetails record =
                 asAdmin(() -> practitioners.create(linked(dentist, PractitionerSpecialty.ORTHODONTICS, "28", "1234")));
         ClinicUserDetails asDentist = detailsOf(dentist);
-        asAdmin(() -> users.changeRole(asDentist.id(), ClinicRole.ADMIN_CLINICA, asDentist.version()));
+        asAdmin(() -> users.changeRoles(asDentist.id(), roles(ClinicRole.ADMIN_CLINICA), asDentist.version()));
         ClinicUserDetails asAdministrator = detailsOf(dentist);
 
-        asAdmin(() -> users.changeRole(asAdministrator.id(), ClinicRole.ODONTOLOGO, asAdministrator.version()));
+        asAdmin(() -> users.changeRoles(asAdministrator.id(), roles(ClinicRole.ODONTOLOGO), asAdministrator.version()));
 
         PractitionerDetails inactive = asAdmin(() -> practitioners.get(record.id()));
         assertThat(inactive.status()).isEqualTo(PractitionerRoleStatus.INACTIVE);

@@ -16,6 +16,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -25,6 +26,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.util.PSQLException;
 
 /**
@@ -140,14 +143,95 @@ class PlatformFirstAdminDatabaseTests {
         assertThat(IdentityTestDatabase.membership(CLINIC_A, BRUNO)).isEmpty();
     }
 
-    @Test
-    void refusesAnyRoleButAdministrator() throws SQLException {
+    /**
+     * The invitation always includes ADMIN_CLINICA, and besides it only ODONTOLOGO or HIGIENISTA, for the dentist or
+     * hygienist who owns the clinic (M02-T13, V018).
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "ODONTOLOGO",
+                "RECEPCION",
+                "ADMIN_CLINICA,RECEPCION",
+                "ADMIN_CLINICA,FACTURACION",
+                "ADMIN_CLINICA,ODONTOLOGO,RECEPCION"
+            })
+    void refusesRolesOtherThanAdministratorWithAClinicalRole(String roles) throws SQLException {
         assertRejected(INSUFFICIENT_PRIVILEGE, () -> {
             try (Connection connection = platformTransaction()) {
                 createAccount(connection, ANA);
-                insertMembership(connection, CLINIC_A, ANA, "ODONTOLOGO");
+                insertMembership(connection, CLINIC_A, ANA, roles);
             }
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"ADMIN_CLINICA,ODONTOLOGO", "ADMIN_CLINICA,HIGIENISTA", "ADMIN_CLINICA,ODONTOLOGO,HIGIENISTA"})
+    void invitesTheOwnerAsAdministratorAndPractitioner(String roles) throws SQLException {
+        try (Connection connection = platformTransaction()) {
+            createAccount(connection, ANA);
+            insertMembership(connection, CLINIC_A, ANA, roles);
+            connection.commit();
+        }
+
+        assertThat(IdentityTestDatabase.membership(CLINIC_A, ANA)).contains(roles + "/true");
+    }
+
+    /** A clinic whose administrator is also a dentist has an administrator: the platform cannot invite another. */
+    @Test
+    void anAdministratorWithAnotherRoleStillCounts() throws SQLException {
+        IdentityTestDatabase.insertUser(CARLA);
+        IdentityTestDatabase.insertMembership(
+                CLINIC_A, CARLA, Set.of(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO), true);
+
+        assertFirstAdminRefused(() -> invite(CLINIC_A, ANA));
+    }
+
+    /** The platform sees the memberships that include ADMIN_CLINICA, whatever else they include, and no other. */
+    @Test
+    void seesOnlyMembershipsThatIncludeAdministrator() throws SQLException {
+        IdentityTestDatabase.insertUser(CARLA);
+        IdentityTestDatabase.insertUser(BRUNO);
+        UUID admin = IdentityTestDatabase.insertMembership(
+                CLINIC_A, CARLA, Set.of(ClinicRole.ADMIN_CLINICA, ClinicRole.ODONTOLOGO), true);
+        IdentityTestDatabase.insertMembership(
+                CLINIC_A, BRUNO, Set.of(ClinicRole.ODONTOLOGO, ClinicRole.HIGIENISTA), true);
+
+        assertThat(adminMemberships()).containsExactly(admin + "/" + CLINIC_A + "/" + CARLA + "/true/accepted");
+    }
+
+    /**
+     * Inviting the same person again may change the roles of the pending invitation, under the same rule; an accepted
+     * membership is out of the platform's reach.
+     */
+    @Test
+    void changesTheRolesOfAPendingInvitationOnlyWithinTheRule() throws SQLException {
+        UUID invitation = invite(CLINIC_A, ANA);
+
+        try (Connection connection = platformTransaction()) {
+            update(
+                    connection,
+                    "UPDATE clinic_membership SET roles = '{ADMIN_CLINICA,HIGIENISTA}' WHERE id = ?",
+                    invitation);
+            connection.commit();
+        }
+        assertThat(IdentityTestDatabase.membership(CLINIC_A, ANA)).contains("ADMIN_CLINICA,HIGIENISTA/true");
+        assertRejected(INSUFFICIENT_PRIVILEGE, () -> {
+            try (Connection connection = platformTransaction()) {
+                update(
+                        connection,
+                        "UPDATE clinic_membership SET roles = '{ADMIN_CLINICA,RECEPCION}' WHERE id = ?",
+                        invitation);
+            }
+        });
+
+        IdentityTestDatabase.acceptAsOwner(CLINIC_A, ANA);
+        try (Connection connection = platformTransaction()) {
+            update(connection, "UPDATE clinic_membership SET roles = '{ADMIN_CLINICA}' WHERE id = ?", invitation);
+            connection.commit();
+        }
+        assertThat(IdentityTestDatabase.membership(CLINIC_A, ANA)).contains("ADMIN_CLINICA,HIGIENISTA/true");
     }
 
     /** Without {@code app.user_id} nobody is named in {@code created_by}, and nothing is created. */
@@ -197,7 +281,7 @@ class PlatformFirstAdminDatabaseTests {
         });
         assertRejected(INSUFFICIENT_PRIVILEGE, () -> {
             try (Connection connection = platformTransaction()) {
-                update(connection, "UPDATE clinic_membership SET role = 'ODONTOLOGO' WHERE id = ?", invitation);
+                update(connection, "UPDATE clinic_membership SET roles = '{ODONTOLOGO}' WHERE id = ?", invitation);
             }
         });
     }
@@ -403,16 +487,17 @@ class PlatformFirstAdminDatabaseTests {
         }
     }
 
-    private static UUID insertMembership(Connection connection, UUID clinic, UUID user, String role)
+    /** {@code roles}: role names separated by commas, as an array literal without its braces. */
+    private static UUID insertMembership(Connection connection, UUID clinic, UUID user, String roles)
             throws SQLException {
         UUID id = UUID.randomUUID();
         try (PreparedStatement statement = connection.prepareStatement(
-                "INSERT INTO clinic_membership (id, tenant_id, user_id, role, created_at, created_by, updated_at,"
-                        + " updated_by) VALUES (?, ?, ?, ?, now(), ?, now(), ?)")) {
+                "INSERT INTO clinic_membership (id, tenant_id, user_id, roles, created_at, created_by, updated_at,"
+                        + " updated_by) VALUES (?, ?, ?, ?::varchar[], now(), ?, now(), ?)")) {
             statement.setObject(1, id);
             statement.setObject(2, clinic);
             statement.setObject(3, user);
-            statement.setString(4, role);
+            statement.setString(4, "{" + roles + "}");
             statement.setObject(5, PLATFORM_ADMIN);
             statement.setObject(6, PLATFORM_ADMIN);
             statement.executeUpdate();

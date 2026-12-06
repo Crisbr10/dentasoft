@@ -3,6 +3,7 @@ package es.crisbr.dentasoft.platform.internal;
 import es.crisbr.dentasoft.audit.AuditAction;
 import es.crisbr.dentasoft.audit.AuditDetails;
 import es.crisbr.dentasoft.audit.AuditSubtype;
+import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.platform.internal.FirstAdminInvitations.AdminInvitationState;
 import es.crisbr.dentasoft.platform.internal.FirstAdminInvitations.AdminInvitationStatus;
 import es.crisbr.dentasoft.platform.persistence.PlatformAdminMembership;
@@ -17,7 +18,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -64,8 +67,10 @@ class FirstAdminMemberships {
     }
 
     /**
-     * Creates {@code userId}'s account if missing and invites them as the clinic's administrator: a new pending
-     * membership, or theirs made active again if the platform had cancelled it.
+     * Creates {@code userId}'s account if missing and invites them as the clinic's administrator, with {@code
+     * additionalRoles} besides {@code ADMIN_CLINICA}: a new pending membership, or theirs made active again with those
+     * roles if the platform had cancelled it. The audit entry records the roles, and the previous ones when the
+     * invitation is made active again.
      *
      * @return the membership's id
      * @throws ClinicNotFoundException if there is no clinic with {@code clinicId}
@@ -73,7 +78,7 @@ class FirstAdminMemberships {
      *     already accepted a membership of it
      */
     @Transactional(PlatformPersistenceConfiguration.TRANSACTION_MANAGER)
-    UUID invite(UUID clinicId, UUID userId) {
+    UUID invite(UUID clinicId, UUID userId, Set<ClinicRole> additionalRoles) {
         List<PlatformAdminMembership> admins = adminsOf(clinicId);
         if (admins.stream().anyMatch(PlatformAdminMembership::isActive)) {
             throw new FirstAdminConflictException();
@@ -84,23 +89,28 @@ class FirstAdminMemberships {
                 .findFirst();
         PlatformAdminMembership membership;
         AuditAction action;
+        @Nullable Set<ClinicRole> before = null;
         if (previous.isPresent()) {
             membership = previous.get();
             if (membership.isAccepted()) {
                 // An administrator who accepted once is out of the platform's reach (V013).
                 throw new FirstAdminConflictException();
             }
-            membership.reactivate();
+            before = membership.getRoles();
+            membership.reactivate(additionalRoles);
             action = AuditAction.UPDATE;
         } else {
-            membership = new PlatformAdminMembership(clinicId, userId);
+            membership = new PlatformAdminMembership(clinicId, userId, additionalRoles);
             memberships.add(membership);
             action = AuditAction.CREATE;
         }
         flushRefusingASecondAdministrator();
         UUID id = idOf(membership);
         memberships.add(PlatformAuditRecord.ofMembership(
-                clinicId, id, action, AuditDetails.of(AuditSubtype.FIRST_ADMIN_INVITED)));
+                clinicId,
+                id,
+                action,
+                new AuditDetails(AuditSubtype.FIRST_ADMIN_INVITED, before, membership.getRoles())));
         memberships.flush();
         return id;
     }

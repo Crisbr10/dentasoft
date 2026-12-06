@@ -78,7 +78,7 @@ class PlatformRoleTests {
             "clinic_membership.id: SELECT",
             "clinic_membership.tenant_id: SELECT",
             "clinic_membership.user_id: SELECT",
-            "clinic_membership.role: SELECT",
+            "clinic_membership.roles: SELECT",
             "clinic_membership.active: SELECT",
             "clinic_membership.accepted_at: SELECT",
             "clinic_membership.updated_at: SELECT",
@@ -86,13 +86,14 @@ class PlatformRoleTests {
             "clinic_membership.id: INSERT",
             "clinic_membership.tenant_id: INSERT",
             "clinic_membership.user_id: INSERT",
-            "clinic_membership.role: INSERT",
+            "clinic_membership.roles: INSERT",
             "clinic_membership.active: INSERT",
             "clinic_membership.created_at: INSERT",
             "clinic_membership.created_by: INSERT",
             "clinic_membership.updated_at: INSERT",
             "clinic_membership.updated_by: INSERT",
             "clinic_membership.version: INSERT",
+            "clinic_membership.roles: UPDATE",
             "clinic_membership.active: UPDATE",
             "clinic_membership.updated_at: UPDATE",
             "clinic_membership.updated_by: UPDATE",
@@ -172,16 +173,20 @@ class PlatformRoleTests {
     /**
      * The schema's own functions ({@code enable_tenant_isolation}…), not the extensions' ({@code vector}): none but
      * {@code create_invited_user_account}, which runs as the caller (V008) and so under the platform's own policy on
-     * {@code user_account} (V013).
+     * {@code user_account} (V013), and {@code clinic_roles_valid}, the CHECK of a membership's roles, which reads
+     * nothing (V018).
      */
     @Test
-    void canExecuteOnlyTheInvitedAccountFunction() throws SQLException {
+    void canExecuteOnlyTheInvitedAccountAndTheRolesCheckFunctions() throws SQLException {
         assertThat(names(
                         "SELECT p.proname FROM pg_proc p WHERE p.proowner = (SELECT oid FROM pg_roles WHERE rolname = ?)"
                                 + " AND has_function_privilege(?, p.oid, 'EXECUTE')",
                         TestPostgresConfiguration.OWNER_USER,
                         PLATFORM_USER))
-                .containsExactly("create_invited_user_account");
+                .containsExactlyInAnyOrder("create_invited_user_account", "clinic_roles_valid");
+        assertThat(count("SELECT count(*) FROM pg_proc WHERE proname = 'clinic_roles_valid' AND NOT prosecdef"
+                        + " AND provolatile = 'i'"))
+                .isEqualTo(1);
         assertThat(count("SELECT count(*) FROM pg_proc WHERE proname = 'create_invited_user_account' AND prosecdef"))
                 .isZero();
         assertThat(count("SELECT count(*) FROM pg_proc WHERE proname = 'enable_tenant_isolation'"))
@@ -206,16 +211,16 @@ class PlatformRoleTests {
                 "SELECT * FROM tenancy_test_record",
                 "SELECT * FROM flyway_schema_history",
                 "CREATE TABLE platform_probe (id int)",
-                // Memberships (V013): never accepting, changing the role or reading other columns.
+                // Memberships (V013): never accepting or reading other columns. It may write roles since V018,
+                // within platform_insert and platform_update (PlatformFirstAdminDatabaseTests).
                 "UPDATE clinic_membership SET accepted_at = now()",
-                "UPDATE clinic_membership SET role = 'ODONTOLOGO'",
                 "UPDATE clinic_membership SET user_id = gen_random_uuid()",
                 "UPDATE clinic_membership SET tenant_id = gen_random_uuid()",
                 "SELECT created_by FROM clinic_membership",
                 "SELECT * FROM clinic_membership",
                 "DELETE FROM clinic_membership",
-                "INSERT INTO clinic_membership (id, tenant_id, user_id, role, accepted_at, created_at, updated_at)"
-                        + " VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'ADMIN_CLINICA', now(),"
+                "INSERT INTO clinic_membership (id, tenant_id, user_id, roles, accepted_at, created_at, updated_at)"
+                        + " VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), '{ADMIN_CLINICA}', now(),"
                         + " now(), now())",
                 // Accounts: creating them only.
                 "SELECT id FROM user_account",

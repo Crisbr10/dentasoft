@@ -15,6 +15,7 @@ import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.identity.internal.keycloak.KeycloakAdmin;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -200,8 +201,8 @@ class ClinicUsersInvitationTests extends ClinicUsersTestBase {
         IdentityTestDatabase.insertUser(existing);
         IdentityTestDatabase.insertMembership(CLINIC_B, existing, ClinicRole.RECEPCION, true);
 
-        asAdmin(() -> users.invite(new ClinicUsers.Invitation(EMAIL, "Ana", "Pruebas", ClinicRole.ODONTOLOGO)));
-        asAdmin(() -> users.invite(new ClinicUsers.Invitation(known, "Otro", "Nombre", ClinicRole.ODONTOLOGO)));
+        asAdmin(() -> users.invite(new ClinicUsers.Invitation(EMAIL, "Ana", "Pruebas", Set.of(ClinicRole.ODONTOLOGO))));
+        asAdmin(() -> users.invite(new ClinicUsers.Invitation(known, "Otro", "Nombre", Set.of(ClinicRole.ODONTOLOGO))));
 
         UUID created = keycloak.userByEmail(EMAIL).orElseThrow().id();
         ClinicUserDetails newPerson = detailsOf(created);
@@ -209,7 +210,7 @@ class ClinicUsersInvitationTests extends ClinicUsersTestBase {
         assertThat(List.of(newPerson, knownPerson)).allSatisfy(details -> {
             assertThat(details.invitationPending()).isTrue();
             assertThat(details.active()).isTrue();
-            assertThat(details.role()).isEqualTo(ClinicRole.ODONTOLOGO);
+            assertThat(details.roles()).containsExactly(ClinicRole.ODONTOLOGO);
             assertThat(details.profile().firstName()).isNull();
             assertThat(details.profile().lastName()).isNull();
         });

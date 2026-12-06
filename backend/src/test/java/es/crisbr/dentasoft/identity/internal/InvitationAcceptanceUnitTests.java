@@ -11,6 +11,7 @@ import es.crisbr.dentasoft.identity.persistence.ClinicMembership;
 import es.crisbr.dentasoft.identity.persistence.ClinicMembershipRepository;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -28,7 +29,7 @@ class InvitationAcceptanceUnitTests {
     void anInvitationChangedWhileBeingAcceptedIsAConflict() {
         ClinicMembershipRepository repository = mock(ClinicMembershipRepository.class);
         when(repository.findById(MEMBERSHIP))
-                .thenReturn(Optional.of(new ClinicMembership(INVITED, ClinicRole.ODONTOLOGO)));
+                .thenReturn(Optional.of(new ClinicMembership(INVITED, Set.of(ClinicRole.ODONTOLOGO))));
         doThrow(new ObjectOptimisticLockingFailureException(ClinicMembership.class, MEMBERSHIP))
                 .when(repository)
                 .flush();

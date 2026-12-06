@@ -33,7 +33,7 @@ class ClinicUsersController {
         this.users = users;
     }
 
-    /** Sortable by {@code role}, {@code active} and {@code createdAt}; names live in Keycloak. */
+    /** Sortable by {@code roles}, {@code active} and {@code createdAt}; names live in Keycloak. */
     @GetMapping
     PagedModel<ClinicUserDetails> list(
             @PageableDefault(sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable) {
@@ -57,9 +57,9 @@ class ClinicUsersController {
         return ResponseEntity.accepted().build();
     }
 
-    @PutMapping("/{id}/role")
-    ClinicUserDetails changeRole(@PathVariable UUID id, @Valid @RequestBody RoleChangeRequest body) {
-        return users.changeRole(id, body.role(), body.version());
+    @PutMapping("/{id}/roles")
+    ClinicUserDetails changeRoles(@PathVariable UUID id, @Valid @RequestBody RolesChangeRequest body) {
+        return users.changeRoles(id, body.roles(), body.version());
     }
 
     @PostMapping("/{id}/deactivation")

@@ -50,6 +50,13 @@ class RowLevelSecurityGuardTests {
      */
     private static final Map<String, String> TENANT_COLUMN_EXCEPTIONS = Map.of("clinic", "id");
 
+    /** A membership that includes {@code ADMIN_CLINICA} (V018: roles is an array). */
+    private static final String ADMIN_IN_ROLES = "('ADMIN_CLINICA'::text = ANY ((roles)::text[]))";
+
+    /** The platform invites the first administrator, who may also be a dentist or hygienist, and nothing else (V018). */
+    private static final String ROLES_THE_PLATFORM_GIVES = "(roles <@ ARRAY['ADMIN_CLINICA'::character varying,"
+            + " 'ODONTOLOGO'::character varying, 'HIGIENISTA'::character varying])";
+
     /**
      * Policies allowed next to {@code tenant_isolation}. Every entry needs a reason: the platform administration
      * (ADR 0011, V002) lists, creates and changes the status of every clinic, and creates their initial settings, as
@@ -91,7 +98,7 @@ class RowLevelSecurityGuardTests {
                     "platform_select",
                     PLATFORM_USER,
                     "SELECT",
-                    "((role)::text = 'ADMIN_CLINICA'::text)",
+                    "('ADMIN_CLINICA'::text = ANY ((roles)::text[]))",
                     null),
             new AllowedPolicy(
                     "clinic_membership",
@@ -99,17 +106,17 @@ class RowLevelSecurityGuardTests {
                     PLATFORM_USER,
                     "INSERT",
                     null,
-                    "(((role)::text = 'ADMIN_CLINICA'::text) AND active AND (accepted_at IS NULL) AND (created_by = "
-                            + CURRENT_USER + ") AND (updated_by = created_by) AND (user_id <> " + CURRENT_USER
-                            + "))"),
+                    "(" + ADMIN_IN_ROLES + " AND " + ROLES_THE_PLATFORM_GIVES + " AND active AND (accepted_at IS NULL)"
+                            + " AND (created_by = " + CURRENT_USER + ") AND (updated_by = created_by) AND (user_id <> "
+                            + CURRENT_USER + "))"),
             new AllowedPolicy(
                     "clinic_membership",
                     "platform_update",
                     PLATFORM_USER,
                     "UPDATE",
-                    "(((role)::text = 'ADMIN_CLINICA'::text) AND (accepted_at IS NULL))",
-                    "(((role)::text = 'ADMIN_CLINICA'::text) AND (accepted_at IS NULL) AND (updated_by = "
-                            + CURRENT_USER + ") AND (user_id <> " + CURRENT_USER + "))"),
+                    "(" + ADMIN_IN_ROLES + " AND (accepted_at IS NULL))",
+                    "(" + ADMIN_IN_ROLES + " AND " + ROLES_THE_PLATFORM_GIVES + " AND (accepted_at IS NULL)"
+                            + " AND (updated_by = " + CURRENT_USER + ") AND (user_id <> " + CURRENT_USER + "))"),
             new AllowedPolicy(
                     "clinic_membership", "platform_without_clinic", PLATFORM_USER, "ALL", NO_CLINIC, NO_CLINIC, true),
             new AllowedPolicy(
@@ -166,7 +173,7 @@ class RowLevelSecurityGuardTests {
             "(((status)::text = 'ACTIVE'::text) AND (created_by = " + CURRENT_USER + ") AND (updated_by = created_by)"
                     + " AND (EXISTS ( SELECT 1\n   FROM clinic_membership m\n  WHERE ((m.tenant_id = " + CURRENT_CLINIC
                     + ") AND (m.user_id = " + CURRENT_USER + ") AND m.active AND (m.accepted_at IS NOT NULL)"
-                    + " AND ((m.role)::text = 'ADMIN_CLINICA'::text)))))"));
+                    + " AND ('ADMIN_CLINICA'::text = ANY ((m.roles)::text[]))))))"));
 
     /**
      * Schemas other than {@code public}, which hold no clinic data and so have no Row Level Security. Every entry needs a

@@ -2,6 +2,7 @@ package es.crisbr.dentasoft.audit.internal;
 
 import es.crisbr.dentasoft.audit.AuditAction;
 import es.crisbr.dentasoft.audit.AuditActorType;
+import es.crisbr.dentasoft.audit.AuditDetails;
 import es.crisbr.dentasoft.audit.AuditEntityType;
 import es.crisbr.dentasoft.audit.AuditOutcome;
 import java.util.UUID;
@@ -17,11 +18,17 @@ public record AuditEntry(
         AuditAction action,
         AuditEntityType entityType,
         UUID entityId,
-        AuditOutcome outcome) {
+        AuditOutcome outcome,
+        @Nullable AuditDetails details) {
 
-    /** By whoever is acting now ({@link CurrentActor}). */
+    /** By whoever is acting now ({@link CurrentActor}), without details. */
     public static AuditEntry of(AuditAction action, AuditEntityType entityType, UUID entityId, AuditOutcome outcome) {
         CurrentActor actor = CurrentActor.get();
-        return new AuditEntry(actor.type(), actor.id(), action, entityType, entityId, outcome);
+        return new AuditEntry(actor.type(), actor.id(), action, entityType, entityId, outcome, null);
+    }
+
+    /** The same entry with {@code details}. */
+    public AuditEntry withDetails(@Nullable AuditDetails details) {
+        return new AuditEntry(actorType, actorId, action, entityType, entityId, outcome, details);
     }
 }

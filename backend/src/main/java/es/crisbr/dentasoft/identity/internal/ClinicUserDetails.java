@@ -3,6 +3,7 @@ package es.crisbr.dentasoft.identity.internal;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.internal.keycloak.KeycloakUser;
 import es.crisbr.dentasoft.identity.persistence.ClinicMembership;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -10,15 +11,16 @@ import org.jspecify.annotations.Nullable;
  * A user of the active clinic: their membership, from the database, and their profile, from Keycloak.
  *
  * @param id the membership's id, which the other operations take
+ * @param roles one or more, in {@link ClinicRole}'s order
  * @param invitationPending the person has not accepted the invitation yet; until then the membership grants nothing,
  *     and the profile only has the email, the same for everyone invited (ADR 0016)
- * @param version the membership's version, sent back to change its role or deactivate it
+ * @param version the membership's version, sent back to change its roles or deactivate it
  * @param profile empty if Keycloak did not answer, or no longer knows the user
  */
 public record ClinicUserDetails(
         UUID id,
         UUID userId,
-        ClinicRole role,
+        Set<ClinicRole> roles,
         boolean active,
         boolean invitationPending,
         long version,
@@ -50,7 +52,7 @@ public record ClinicUserDetails(
         return new ClinicUserDetails(
                 membership.getId(),
                 membership.getUserId(),
-                membership.getRole(),
+                membership.getRoles(),
                 membership.isActive(),
                 !membership.isAccepted(),
                 membership.getVersion() == null ? 0 : membership.getVersion(),
