@@ -52,9 +52,13 @@ export type { PagedModelPractitionerDetails } from './models/paged-model-practit
 export type { PageMetadata } from './models/page-metadata';
 export type { PatientClinicalDetails } from './models/patient-clinical-details';
 export type { PatientConsents } from './models/patient-consents';
+export type { PatientDeactivationRequest } from './models/patient-deactivation-request';
 export type { PatientDetails } from './models/patient-details';
 export type { PatientDuplicate } from './models/patient-duplicate';
+export type { PatientExportDocument } from './models/patient-export-document';
+export type { PatientReactivationRequest } from './models/patient-reactivation-request';
 export type { PatientRequest } from './models/patient-request';
+export type { PatientRetentionDetails } from './models/patient-retention-details';
 export type { PatientSearchRequest } from './models/patient-search-request';
 export type { PatientSummary } from './models/patient-summary';
 export type { PlatformClinicDetails } from './models/platform-clinic-details';
@@ -151,6 +155,10 @@ export type { UpdatePatient$Params as UpdatePatient$Params } from './fn/patients
 export { updatePatient as updatePatient } from './fn/patients-controller/update-patient';
 export type { CreatePatient$Params as CreatePatient$Params } from './fn/patients-controller/create-patient';
 export { createPatient as createPatient } from './fn/patients-controller/create-patient';
+export type { ReactivatePatient$Params as ReactivatePatient$Params } from './fn/patients-controller/reactivate-patient';
+export { reactivatePatient as reactivatePatient } from './fn/patients-controller/reactivate-patient';
+export type { DeactivatePatient$Params as DeactivatePatient$Params } from './fn/patients-controller/deactivate-patient';
+export { deactivatePatient as deactivatePatient } from './fn/patients-controller/deactivate-patient';
 export type { SearchPatients$Params as SearchPatients$Params } from './fn/patients-controller/search-patients';
 export { searchPatients as searchPatients } from './fn/patients-controller/search-patients';
 export type { FindPatientDuplicates$Params as FindPatientDuplicates$Params } from './fn/patients-controller/find-patient-duplicates';
@@ -195,6 +203,10 @@ export type { PlatformSections$Params as PlatformSections$Params } from './fn/co
 export { platformSections as platformSections } from './fn/configuration-sections-controller/platform-sections';
 export type { ClinicSections$Params as ClinicSections$Params } from './fn/configuration-sections-controller/clinic-sections';
 export { clinicSections as clinicSections } from './fn/configuration-sections-controller/clinic-sections';
+export type { GetPatientRetention$Params as GetPatientRetention$Params } from './fn/patient-retention-controller/get-patient-retention';
+export { getPatientRetention as getPatientRetention } from './fn/patient-retention-controller/get-patient-retention';
+export type { ExportPatient$Params as ExportPatient$Params } from './fn/patient-export-controller/export-patient';
+export { exportPatient as exportPatient } from './fn/patient-export-controller/export-patient';
 export type { List4$Params as List4$Params } from './fn/audit-log-controller/list-4';
 export { list4 as list4 } from './fn/audit-log-controller/list-4';
 export type { Export$Params as Export$Params } from './fn/audit-log-controller/export';

@@ -6,4 +6,5 @@ export interface PatientSearchRequest {
   nationalId?: string;
   phone?: string;
   recordNumber?: number;
+  status?: 'ACTIVE' | 'DEACTIVATED' | 'ALL';
 }

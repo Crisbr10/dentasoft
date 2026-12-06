@@ -5,5 +5,20 @@ export interface SettingsDetails {
   contactEmail?: string;
   contactPhone?: string;
   defaultAppointmentMinutes?: number;
+
+  /**
+   * The retention period that applies, in years: retentionYears, or the minimum.
+   */
+  effectiveRetentionYears?: number;
+
+  /**
+   * The platform's minimum retention period, in years: never below 5.
+   */
+  minimumRetentionYears?: number;
+
+  /**
+   * Years the clinic keeps a patient's records after their last care, from the platform's minimum (never below 5) to 100; null for the minimum. Nothing is deleted automatically. Before setting it, the clinic must check the rules of its autonomous community: Ley 41/2002 sets at least 5 years from the discharge of each care process, and some communities require more (Catalonia, for example, 15).
+   */
+  retentionYears?: number;
   version?: number;
 }

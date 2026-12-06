@@ -541,6 +541,7 @@
       "PRACTITIONER_ROLE": "Profesional",
       "PATIENT": "Paciente",
       "PATIENT_CONTACT": "Contacto del paciente",
+      "PATIENT_STATUS_CHANGE": "Baja o reactivación del paciente",
       "MEDICAL_HISTORY": "Antecedentes médicos",
       "ALLERGY": "Alergia",
       "PATIENT_CLINICAL": "Datos clínicos del paciente",
@@ -549,6 +550,8 @@
       "CONSENT_TEXT": "Texto legal de consentimiento",
       "CONSENT_RECORD": "Consentimiento",
       "PATIENT_CONSENTS": "Consentimientos del paciente",
+      "PATIENT_RETENTION": "Plazo de conservación del paciente",
+      "PATIENT_EXPORT": "Exportación de los datos del paciente",
       "AUDIT_LOG": "Registro de auditoría",
       "AUDIT_LOG_EXPORT": "Exportación del registro de auditoría"
     },
