@@ -13,13 +13,8 @@ import es.crisbr.dentasoft.audit.AuditLogDatabase;
 import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
-import es.crisbr.dentasoft.patients.persistence.Patient;
-import es.crisbr.dentasoft.patients.persistence.PatientRepository;
-import es.crisbr.dentasoft.patients.persistence.PatientStatusChange;
-import es.crisbr.dentasoft.patients.persistence.PatientStatusChangeRepository;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -52,7 +47,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The clinical data of a patient through {@code /api/v1/clinic/patients/{id}/…}, with real tokens and the active clinic
@@ -101,15 +95,6 @@ class ClinicalRecordsApiTests {
 
     @Autowired
     private MockMvcTester mvc;
-
-    @Autowired
-    private PatientRepository patients;
-
-    @Autowired
-    private PatientStatusChangeRepository statusChanges;
-
-    @Autowired
-    private TransactionTemplate transaction;
 
     @BeforeEach
     void seed() throws SQLException {
@@ -473,13 +458,12 @@ class ClinicalRecordsApiTests {
     @Test
     void aSoftDeletedPatientsClinicalDataIsNotChanged() {
         String patient = newPatient();
-        asClinic(CLINIC_A, () -> {
-            Patient stored = patients.findById(UUID.fromString(patient)).orElseThrow();
-            stored.deactivate(Instant.now());
-            statusChanges.save(PatientStatusChange.deactivation(
-                    stored.getId(), PatientDeactivationReason.DUPLICATE, stored.getVersion() + 1));
-            return patients.save(stored);
-        });
+        assertThat(send(
+                        mvc.post().uri(PATH + "/" + patient + "/deactivation"),
+                        RECEPTIONIST,
+                        CLINIC_A,
+                        "{\"reason\":\"DUPLICATE\"}"))
+                .hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(saveHistory(DENTIST, CLINIC_A, patient, history(CONDITIONS, null, null)))
                 .hasStatus(HttpStatus.NOT_FOUND);
@@ -728,10 +712,6 @@ class ClinicalRecordsApiTests {
     }
 
     // Concurrency
-
-    private <T> T asClinic(UUID clinic, Supplier<T> work) {
-        return TenantContext.callAs(clinic, () -> transaction.execute(status -> work.get()));
-    }
 
     /** Runs both at the same time, once both are ready to start. */
     private static List<MvcTestResult> concurrently(Supplier<MvcTestResult> first, Supplier<MvcTestResult> second)

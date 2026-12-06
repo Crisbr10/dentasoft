@@ -27,6 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
  * in a URL; only the page, its size and the order do. Who may do what, and which data each role gets back, is decided
  * in {@link Patients}. The clinical data is in {@link PatientClinicalController}.
  *
+ * <p>Patients are never deleted, only deactivated (ADR 0029). Only {@code ADMIN_CLINICA} sees deactivated patients:
+ * for every other role, every route of a deactivated patient is a 404.
+ *
  * <p>The method names are the operation ids of the OpenAPI document: unique names keep the generated client's
  * functions of other controllers from being renumbered.
  */
@@ -55,13 +58,40 @@ class PatientsController {
         return patients.update(id, body.toData(), body.version());
     }
 
-    /** The administrative data, for every member of the clinic. */
+    /**
+     * The administrative data, for every member of the clinic. A deactivated patient only for {@code ADMIN_CLINICA},
+     * with when and why they were deactivated.
+     */
     @GetMapping("/{id}")
     PatientDetails getPatient(@PathVariable UUID id) {
         return patients.get(id);
     }
 
-    /** At most 100 patients a page. */
+    /**
+     * Deactivates the patient, with a reason from a closed list: {@code ADMIN_CLINICA} and {@code RECEPCION}. Nothing
+     * else changes: contacts, clinical data and consents stay as they were. 409 if an administrator deactivates a
+     * deactivated patient; for anyone else that patient is not found.
+     */
+    @PostMapping("/{id}/deactivation")
+    ResponseEntity<Void> deactivatePatient(@PathVariable UUID id, @Valid @RequestBody PatientDeactivationRequest body) {
+        patients.deactivate(id, body.reason());
+        // No body: the user who deactivated the patient may no longer be allowed to see them.
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Puts a deactivated patient back in use, exactly as they were, with a reason from a closed list: only {@code
+     * ADMIN_CLINICA}. 409 if the patient is in use.
+     */
+    @PostMapping("/{id}/reactivation")
+    PatientDetails reactivatePatient(@PathVariable UUID id, @Valid @RequestBody PatientReactivationRequest body) {
+        return patients.reactivate(id, body.reason());
+    }
+
+    /**
+     * At most 100 patients a page. Only the patients in use, unless {@code ADMIN_CLINICA} asks for the deactivated
+     * ones with {@code status}; anyone else who asks gets a 403.
+     */
     @PostMapping("/search")
     PagedModel<PatientSummary> searchPatients(
             @Valid @RequestBody PatientSearchRequest body,

@@ -17,14 +17,13 @@ import es.crisbr.dentasoft.patients.internal.Consents.ConsentStatus;
 import es.crisbr.dentasoft.patients.internal.Consents.ConsentTextDetails;
 import es.crisbr.dentasoft.patients.internal.Consents.GrantData;
 import es.crisbr.dentasoft.patients.internal.Consents.RevocationData;
+import es.crisbr.dentasoft.patients.internal.Patients;
 import es.crisbr.dentasoft.patients.persistence.ConsentText;
 import es.crisbr.dentasoft.patients.persistence.ConsentTextRepository;
 import es.crisbr.dentasoft.patients.persistence.Patient;
 import es.crisbr.dentasoft.patients.persistence.PatientContact;
 import es.crisbr.dentasoft.patients.persistence.PatientContactRepository;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;
-import es.crisbr.dentasoft.patients.persistence.PatientStatusChange;
-import es.crisbr.dentasoft.patients.persistence.PatientStatusChangeRepository;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.sql.Connection;
@@ -79,7 +78,7 @@ class ConsentsTests {
     private PatientRepository patients;
 
     @Autowired
-    private PatientStatusChangeRepository statusChanges;
+    private Patients patientRecords;
 
     @Autowired
     private PatientContactRepository contacts;
@@ -325,13 +324,7 @@ class ConsentsTests {
     void aSoftDeletedPatientIsNeverContactedNorChanged() {
         UUID patient = patient(CLINIC_A, 0, ADULT);
         grant(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.EMAIL, remindersText, null);
-        asClinic(CLINIC_A, () -> {
-            Patient stored = patients.findById(patient).orElseThrow();
-            stored.deactivate(Instant.now());
-            statusChanges.save(PatientStatusChange.deactivation(
-                    stored.getId(), PatientDeactivationReason.DUPLICATE, stored.getVersion() + 1));
-            return patients.save(stored);
-        });
+        deactivate(patient);
 
         assertThat(check(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.EMAIL))
                 .extracting(ContactPermission::allowed, ContactPermission::reason)
@@ -339,6 +332,39 @@ class ConsentsTests {
         assertRefused(
                 () -> grant(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.SMS, remindersText, null),
                 HttpStatus.NOT_FOUND);
+        assertRefused(
+                () -> revoke(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.EMAIL, null),
+                HttpStatus.NOT_FOUND);
+        assertRefused(() -> inClinic(CLINIC_A, () -> consents.getConsents(patient)), HttpStatus.NOT_FOUND);
+        assertRefused(() -> inClinic(CLINIC_A, () -> consents.getHistory(patient)), HttpStatus.NOT_FOUND);
+    }
+
+    /**
+     * The real flow (M04-T05): a deactivated patient is never contacted, whatever they consented to, and a reactivated
+     * one is contacted again as before, as a deactivation changes no consent.
+     */
+    @Test
+    @WithJwtUser(roles = {"RECEPCION", "ADMIN_CLINICA"})
+    void aReactivatedPatientsConsentsCountAgain() {
+        UUID patient = patient(CLINIC_A, 0, ADULT);
+        grant(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.EMAIL, remindersText, null);
+        revoke(patient, ContactPurpose.MARKETING, ContactChannel.SMS, null);
+        List<ConsentRecordDetails> before = inClinic(CLINIC_A, () -> consents.getHistory(patient));
+
+        deactivate(patient);
+        assertThat(check(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.EMAIL)
+                        .reason())
+                .isEqualTo(Reason.PATIENT_INACTIVE);
+        assertThat(check(patient, ContactPurpose.MARKETING, ContactChannel.SMS).reason())
+                .isEqualTo(Reason.PATIENT_INACTIVE);
+        inClinic(CLINIC_A, () -> patientRecords.reactivate(patient, PatientReactivationReason.PATIENT_RETURNED));
+
+        assertThat(check(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.EMAIL))
+                .extracting(ContactPermission::allowed, ContactPermission::reason)
+                .containsExactly(true, Reason.GRANTED);
+        assertThat(check(patient, ContactPurpose.MARKETING, ContactChannel.SMS).reason())
+                .isEqualTo(Reason.REVOKED);
+        assertThat(inClinic(CLINIC_A, () -> consents.getHistory(patient))).isEqualTo(before);
     }
 
     @Test
@@ -474,6 +500,14 @@ class ConsentsTests {
                 .filteredOn(text -> text.purpose() == ContactPurpose.APPOINTMENT_REMINDERS)
                 .extracting(ConsentTextDetails::version)
                 .containsExactly(2, 1);
+    }
+
+    /** Deactivates the patient as the user of the test does, through the service. */
+    private void deactivate(UUID patient) {
+        inClinic(CLINIC_A, () -> {
+            patientRecords.deactivate(patient, PatientDeactivationReason.DUPLICATE);
+            return null;
+        });
     }
 
     private ContactPermission check(UUID patient, ContactPurpose purpose, ContactChannel channel) {
