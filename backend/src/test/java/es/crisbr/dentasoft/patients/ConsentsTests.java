@@ -23,6 +23,8 @@ import es.crisbr.dentasoft.patients.persistence.Patient;
 import es.crisbr.dentasoft.patients.persistence.PatientContact;
 import es.crisbr.dentasoft.patients.persistence.PatientContactRepository;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;
+import es.crisbr.dentasoft.patients.persistence.PatientStatusChange;
+import es.crisbr.dentasoft.patients.persistence.PatientStatusChangeRepository;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.sql.Connection;
@@ -77,6 +79,9 @@ class ConsentsTests {
     private PatientRepository patients;
 
     @Autowired
+    private PatientStatusChangeRepository statusChanges;
+
+    @Autowired
     private PatientContactRepository contacts;
 
     @Autowired
@@ -98,7 +103,8 @@ class ConsentsTests {
 
     @AfterEach
     void deleteData() throws SQLException {
-        TenancyTestDatabase.deleteClinicsAnd(List.of("consent_record", "consent_text", "patient_contact", "patient"));
+        TenancyTestDatabase.deleteClinicsAnd(
+                List.of("consent_record", "consent_text", "patient_contact", "patient_status_change", "patient"));
     }
 
     @Test
@@ -321,7 +327,9 @@ class ConsentsTests {
         grant(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.EMAIL, remindersText, null);
         asClinic(CLINIC_A, () -> {
             Patient stored = patients.findById(patient).orElseThrow();
-            stored.markDeleted(Instant.now());
+            stored.deactivate(Instant.now());
+            statusChanges.save(PatientStatusChange.deactivation(
+                    stored.getId(), PatientDeactivationReason.DUPLICATE, stored.getVersion() + 1));
             return patients.save(stored);
         });
 

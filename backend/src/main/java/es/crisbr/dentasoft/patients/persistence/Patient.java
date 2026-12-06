@@ -230,17 +230,26 @@ public class Patient extends TenantScopedEntity {
         this.preferredLanguage = preferredLanguage;
     }
 
-    /** When the patient was soft-deleted; {@code null} while the record is in use. */
+    /** When the patient was deactivated; {@code null} while the record is in use. */
     public @Nullable Instant getDeletedAt() {
         return deletedAt;
     }
 
+    /** Whether the patient is deactivated (soft-deleted). */
     public boolean isDeleted() {
         return deletedAt != null;
     }
 
-    /** Soft-deletes the patient: the row stays, as clinical data is never deleted. */
-    public void markDeleted(Instant when) {
+    /**
+     * Deactivates the patient: the row stays, as clinical data is never deleted. The database refuses it without its
+     * {@link PatientStatusChange} for the version it leaves (V021).
+     */
+    public void deactivate(Instant when) {
         this.deletedAt = when;
+    }
+
+    /** Puts a deactivated patient back in use, exactly as they were. Needs its {@link PatientStatusChange} too. */
+    public void reactivate() {
+        this.deletedAt = null;
     }
 }

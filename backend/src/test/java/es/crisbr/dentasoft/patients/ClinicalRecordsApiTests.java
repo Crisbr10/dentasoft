@@ -15,6 +15,8 @@ import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.patients.persistence.Patient;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;
+import es.crisbr.dentasoft.patients.persistence.PatientStatusChange;
+import es.crisbr.dentasoft.patients.persistence.PatientStatusChangeRepository;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.tenancy.TenantContext;
@@ -104,6 +106,9 @@ class ClinicalRecordsApiTests {
     private PatientRepository patients;
 
     @Autowired
+    private PatientStatusChangeRepository statusChanges;
+
+    @Autowired
     private TransactionTemplate transaction;
 
     @BeforeEach
@@ -131,6 +136,7 @@ class ClinicalRecordsApiTests {
                 "allergy",
                 "medical_history",
                 "patient_contact",
+                "patient_status_change",
                 "patient",
                 "patient_record_counter",
                 "clinic_membership"));
@@ -469,7 +475,9 @@ class ClinicalRecordsApiTests {
         String patient = newPatient();
         asClinic(CLINIC_A, () -> {
             Patient stored = patients.findById(UUID.fromString(patient)).orElseThrow();
-            stored.markDeleted(Instant.now());
+            stored.deactivate(Instant.now());
+            statusChanges.save(PatientStatusChange.deactivation(
+                    stored.getId(), PatientDeactivationReason.DUPLICATE, stored.getVersion() + 1));
             return patients.save(stored);
         });
 

@@ -18,6 +18,8 @@ import es.crisbr.dentasoft.patients.persistence.ClinicalHistoryRecorder;
 import es.crisbr.dentasoft.patients.persistence.MedicalHistory;
 import es.crisbr.dentasoft.patients.persistence.Patient;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;
+import es.crisbr.dentasoft.patients.persistence.PatientStatusChange;
+import es.crisbr.dentasoft.patients.persistence.PatientStatusChangeRepository;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.tenancy.TenantContext;
@@ -104,6 +106,9 @@ class PatientsApiTests {
     private PatientRepository patients;
 
     @Autowired
+    private PatientStatusChangeRepository statusChanges;
+
+    @Autowired
     private ClinicalHistoryRecorder recorder;
 
     @Autowired
@@ -135,6 +140,7 @@ class PatientsApiTests {
                 "allergy",
                 "medical_history",
                 "patient_contact",
+                "patient_status_change",
                 "patient",
                 "patient_record_counter",
                 "clinic_membership"));
@@ -408,7 +414,9 @@ class PatientsApiTests {
         String luis = idOf(create(RECEPTIONIST, CLINIC_A, patient("Luis", "Prueba", null)));
         asClinic(CLINIC_A, () -> {
             Patient patient = patients.findById(UUID.fromString(ana)).orElseThrow();
-            patient.markDeleted(Instant.now());
+            patient.deactivate(Instant.now());
+            statusChanges.save(PatientStatusChange.deactivation(
+                    patient.getId(), PatientDeactivationReason.DUPLICATE, patient.getVersion() + 1));
             return patients.save(patient);
         });
 

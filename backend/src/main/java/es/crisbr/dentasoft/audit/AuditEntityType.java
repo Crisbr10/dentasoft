@@ -13,6 +13,8 @@ public enum AuditEntityType {
     PRACTITIONER_ROLE,
     PATIENT,
     PATIENT_CONTACT,
+    /** A deactivation or reactivation of a patient, with its reason (M04-T05). */
+    PATIENT_STATUS_CHANGE,
     MEDICAL_HISTORY,
     ALLERGY,
     /**
