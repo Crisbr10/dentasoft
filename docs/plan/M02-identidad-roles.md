@@ -75,7 +75,7 @@ La matriz detallada de permisos por endpoint se mantiene en este fichero a medid
 - **Decisiones** (ADR 0015):
   - `user_account` solo guarda el `sub` como `id`, el estado y las fechas.
   - Cada transacción con usuario fija `app.user_id`. Las políticas `user_isolation`, `own_memberships` y `member_select` solo dejan ver al usuario lo suyo.
-  - Un enumerado `ClinicRole` cerrado, con un rol por clínica. No hay endpoint de alta de membresías.
+  - Un enumerado `ClinicRole` cerrado, con un rol por clínica (varios desde M02-T13). No hay endpoint de alta de membresías.
   - `GET /api/v1/me` devuelve las membresías activas del usuario, con el rol y si la clínica está suspendida.
   - Un lote lanzado desde una petición se audita como el usuario que lo lanzó.
 - **Nota**: desde M02-T02 el registro de auditoría guarda `USER` con el `sub` del token, y los procesos sin usuario (`ClinicBatch`, listeners con `ClinicTransactions`, M01-T08) siguen registrándose como `SYSTEM`: sin usuario autenticado, `SYSTEM`. Una autenticación que no sea de token se rechaza en lugar de registrarse como `SYSTEM` (`shared.CurrentUser`). Si se permite lanzar un lote desde una petición con usuario (por ejemplo, un `PLATFORM_ADMIN`), aquí se decide si se audita como ese usuario o como `SYSTEM`; en el segundo caso, `ClinicTransactions` tendrá que fijar el actor o limpiar el `SecurityContext`.

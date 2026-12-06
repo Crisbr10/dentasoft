@@ -1,10 +1,10 @@
 # 0015 — Roles de clínica en la base de datos y usuarios aislados por usuario
 
-Fecha: 2026-11-26 · Estado: aceptada
+Fecha: 2026-11-26 · Estado: aceptada · Actualizada: 2026-12-06 (varios roles por clínica, M02-T13)
 
 ## Contexto
 
-Un usuario trabaja en una o varias clínicas, con un rol en cada una (M02-T03). Había que decidir dónde vive ese rol y cómo se protegen los datos de los usuarios. Las restricciones eran cinco:
+Un usuario trabaja en una o varias clínicas, con uno o varios roles en cada una (M02-T03; varios desde M02-T13). Había que decidir dónde viven esos roles y cómo se protegen los datos de los usuarios. Las restricciones eran cinco:
 
 - **Keycloak ya tiene organizaciones**: el realm las tiene activadas (M02-T01) y cada clínica guarda su `keycloak_org_id`.
 - **Desactivar es inmediato**: una membresía desactivada tiene que dejar de valer en el acto (criterio de M02-T05), y un token de acceso vive 5 minutos.
@@ -15,8 +15,8 @@ Un usuario trabaja en una o varias clínicas, con un rol en cada una (M02-T03). 
 ## Decisión
 
 - **Fuente de verdad**:
-  - Los roles de clínica están en `clinic_membership`, con un solo rol por clínica (`UNIQUE (tenant_id, user_id)`).
-  - Los roles son un enumerado cerrado (`identity.ClinicRole`), igual al `CHECK` de la tabla y a las columnas de `docs/plan/configuracion.md`. Lo comprueba `ClinicRoleTests`.
+  - Los roles de clínica están en `clinic_membership.roles`, una fila por usuario y clínica (`UNIQUE (tenant_id, user_id)`) con uno o varios roles (V018, ver «Varios roles por clínica»).
+  - Los roles son un enumerado cerrado (`identity.ClinicRole`), igual a la función `clinic_roles_valid` del `CHECK` de la tabla y a las columnas de `docs/plan/configuracion.md`, en el mismo orden. Lo comprueba `ClinicRoleTests`.
   - Del token solo sale el `sub` y el rol del realm `PLATFORM_ADMIN` (ADR 0014).
 - **Papel de las organizaciones de Keycloak**: son un espejo para lo que Keycloak hace bien:
   - La invitación por email y el alta del usuario en la clínica (M02-T05).
@@ -38,13 +38,33 @@ Un usuario trabaja en una o varias clínicas, con un rol en cada una (M02-T03). 
   - Cada petición a `/api/v1/clinic/**` indica su clínica en la cabecera `X-Clinic-Id`.
   - Un filtro posterior a Spring Security y al alta del usuario (`identity.internal.ActiveClinicFilter`) la comprueba contra la base de datos en cada petición, sin caché: membresía activa, cuenta `ACTIVE` y clínica no suspendida.
   - La comprobación usa una transacción de solo lectura propia, en la conexión de `dentasoft_app` con `app.user_id`, nunca en la de plataforma. Así `own_memberships` y `member_select` también la imponen en PostgreSQL.
-  - Si pasa, el resto de la petición corre dentro de `TenantContext` con `ROLE_<rol>` añadido a las autoridades del token, solo para esa petición.
+  - Si pasa, el resto de la petición corre dentro de `TenantContext` con un `ROLE_<rol>` por cada rol de la membresía añadido a las autoridades del token, solo para esa petición.
   - Sin cabecera, con la cabecera repetida o con un valor que no es un UUID: 400.
   - Clínica inexistente, ajena o suspendida, membresía inactiva o cuenta desactivada: el mismo 403 que cualquier otra denegación, registrado en el log solo con los ids del usuario y de la clínica.
   - `PLATFORM_ADMIN` sin membresía recibe ese mismo 403.
 - **Los roles de clínica solo valen con `@PreAuthorize` en los servicios**: se añaden después de que Spring Security haya autorizado la petición, así que una regla por URL (`requestMatchers(…).hasRole("ODONTOLOGO")`) nunca los ve y deniega siempre. Las cadenas de seguridad solo piden un usuario autenticado.
 - **Membresías**: no hay endpoint para crearlas: llegan con las invitaciones (M02-T05). `ClinicMembership` lleva `@AuditedEntity` desde ya.
 - **Lotes lanzados por un usuario**: si un proceso por lotes se lanza desde una petición, por ejemplo de un `PLATFORM_ADMIN`, se audita como ese usuario (`USER`, con su `sub`). Así se sabe quién lo lanzó. Los que lanza el planificador siguen siendo `SYSTEM` (ADR 0013).
+
+## Varios roles por clínica (M02-T13)
+
+El dueño dentista de una clínica es `ADMIN_CLINICA` y `ODONTOLOGO`. Con un solo rol no podía ver los datos clínicos de sus pacientes (M04-T02).
+
+- **Modelo**: `clinic_membership.role` pasa a `roles varchar(20)[]` (V018) en lugar de una tabla `clinic_membership_role`:
+  - **RLS**: la fila sigue protegida por las mismas políticas (`tenant_isolation`, `own_memberships` y las de plataforma). Una tabla aparte necesitaría las suyas y, para la plataforma, otra excepción en el guardián.
+  - **Integridad**: un `CHECK` con `clinic_roles_valid` exige al menos un rol, solo los conocidos, sin repetir y en el orden de `ClinicRole`. Con un único orden, dos conjuntos iguales son arrays iguales para las políticas y para Hibernate. Una tabla no impide que una membresía se quede sin roles.
+  - **Claves**: `UNIQUE (tenant_id, user_id)` no cambia, y de ella dependen las FK de V012 y V015.
+  - **Índices**: no hace falta ninguno. Se busca por clínica y usuario, y una clínica tiene pocos miembros.
+  - **Auditoría y JPA**: un cambio de roles es la actualización de una sola entidad auditada, y Hibernate mapea `String[]` sin tipos propios.
+- **Migración**: V018 convierte cada `role` en `ARRAY[role]` con `ALTER COLUMN … TYPE … USING`, que es DDL y no pasa por RLS. Antes deja en `false` las políticas que leen `role` y después las reescribe con `roles`. La vuelta atrás manual está en la cabecera de V018. `ClinicMembershipRolesMigrationTests` prueba que cada miembro conserva su rol.
+- **Autoridades**: `ActiveClinicFilter` añade un `ROLE_<rol>` por rol. `@PreAuthorize` pide uno de los roles, así que la unión de roles da la unión de permisos. Los cambios valen en la siguiente petición.
+- **Quién asigna qué**:
+  - Solo `ADMIN_CLINICA` cambia roles (`PUT /api/v1/clinic/users/{id}/roles`) e invita con uno o varios roles. Al aceptar la invitación se tienen todos. El guardián de aceptación (V011) rechaza que cambien al aceptar.
+  - Nadie cambia sus propios roles, así que nadie se da un rol que no tiene.
+  - No se puede quitar `ADMIN_CLINICA` al último administrador activo. Las filas de los administradores se bloquean con `FOR UPDATE`, así que dos peticiones a la vez no lo dejan sin ninguno.
+  - La plataforma invita al primer administrador con `ADMIN_CLINICA` y, si se pide, `ODONTOLOGO` o `HIGIENISTA` (`additionalRoles`). Sus políticas (V018) no admiten otros roles. El `PLATFORM_ADMIN` sigue sin membresía, así que no ve datos de pacientes.
+- **Configuración**: las secciones visibles son la unión de las de cada rol, con el acceso mayor (`EDIT` antes que `VIEW`).
+- **Auditoría del cambio**: la entrada `UPDATE` de la membresía lleva en `details` el subtipo `CLINIC_MEMBERSHIP_ROLES_CHANGED` y los conjuntos `before` y `after`. Para eso `dentasoft_app` puede escribir `details` (ADR 0012), pero un `CHECK` de la base de datos solo admite códigos en mayúsculas y UUID como valores, y claves de identificador.
 
 ## Consecuencias
 
