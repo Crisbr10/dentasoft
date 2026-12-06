@@ -472,6 +472,7 @@ describe('PlatformHome', () => {
         email: 'admin@clinica-norte.test',
         firstName: 'Ana',
         lastName: 'Pérez Gómez',
+        additionalRoles: [],
       });
       expect(request.request.headers.has('X-Clinic-Id')).toBe(false);
       request.flush(null, { status: 202, statusText: 'Accepted' });
@@ -484,6 +485,32 @@ describe('PlatformHome', () => {
         es.platform.admin.invited,
       );
       expect(form().textContent).toContain('2026');
+    });
+
+    it('invites the owner as administrator and dentist when asked (M02-T13)', async () => {
+      await show([NORTE]);
+      await open(NORTE, NONE);
+      const options = [...form().querySelectorAll<HTMLElement>('mat-list-option')];
+      expect(options.map((option) => option.textContent?.trim())).toEqual([
+        es.roles.ODONTOLOGO,
+        es.roles.HIGIENISTA,
+      ]);
+
+      await fillInvitation();
+      options[0].click();
+      await settle();
+      await save(form());
+      const request = await expectRequest('POST', `${CLINICS}/c-1/admin-invitation`);
+
+      expect(request.request.body).toEqual({
+        email: 'admin@clinica-norte.test',
+        firstName: 'Ana',
+        lastName: 'Pérez Gómez',
+        additionalRoles: ['ODONTOLOGO'],
+      });
+      request.flush(null, { status: 202, statusText: 'Accepted' });
+      (await expectRequest('GET', `${CLINICS}/c-1/admin-invitation`)).flush(PENDING);
+      await settle();
     });
 
     it('refuses an invalid email without asking the server', async () => {
@@ -612,6 +639,7 @@ describe('PlatformHome', () => {
       email: 'admin@clinica-este.test',
       firstName: 'Luis',
       lastName: 'Martín',
+      additionalRoles: [],
     });
     invitation.flush(null, { status: 202, statusText: 'Accepted' });
     (await expectRequest('GET', `${CLINICS}/c-3/admin-invitation`)).flush(PENDING);

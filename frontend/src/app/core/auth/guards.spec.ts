@@ -19,7 +19,7 @@ import { Session } from './session';
 
 interface FakeClinic {
   id: ReturnType<typeof signal<string | null>>;
-  role: ReturnType<typeof signal<ClinicRole | null>>;
+  roles: ReturnType<typeof signal<readonly ClinicRole[]>>;
   clinics: ReturnType<typeof signal<unknown[]>>;
   invitations: ReturnType<typeof signal<unknown[]>>;
   ensureLoaded: ReturnType<typeof vi.fn>;
@@ -43,7 +43,7 @@ describe('guards', () => {
     };
     clinic = {
       id: signal<string | null>('a'),
-      role: signal<ClinicRole | null>('ODONTOLOGO'),
+      roles: signal<readonly ClinicRole[]>(['ODONTOLOGO']),
       clinics: signal<unknown[]>([{ clinicId: 'a' }]),
       invitations: signal<unknown[]>([]),
       ensureLoaded: vi.fn(() => Promise.resolve()),
@@ -138,7 +138,7 @@ describe('guards', () => {
 
   describe('roleGuard', () => {
     it.each(CLINIC_ROLES)('lets %s through only where the route allows it', async (role) => {
-      clinic.role.set(role);
+      clinic.roles.set([role]);
 
       expect(await run(roleGuard, { roles: [role] })).toBe(true);
       const others = CLINIC_ROLES.filter((other) => other !== role);
@@ -146,9 +146,16 @@ describe('guards', () => {
     });
 
     it('lets no one through without an active clinic', async () => {
-      clinic.role.set(null);
+      clinic.roles.set([]);
 
       expect(path(await run(roleGuard, { roles: CLINIC_ROLES }))).toBe('/');
+    });
+
+    it('lets a member with several roles through when any of them is allowed (M02-T13)', async () => {
+      clinic.roles.set(['ADMIN_CLINICA', 'ODONTOLOGO']);
+
+      expect(await run(roleGuard, { roles: ['ODONTOLOGO', 'HIGIENISTA'] })).toBe(true);
+      expect(path(await run(roleGuard, { roles: ['RECEPCION', 'FACTURACION'] }))).toBe('/');
     });
 
     it('lets no one through when the route names no roles', async () => {
@@ -166,7 +173,7 @@ describe('guards', () => {
     it.each(CLINIC_ROLES)(
       'decides by the realm role, never by the clinic role %s',
       async (role) => {
-        clinic.role.set(role);
+        clinic.roles.set([role]);
 
         session.checkPlatformAdmin.mockResolvedValue(false);
         expect(path(await run(platformAdminGuard))).toBe('/');

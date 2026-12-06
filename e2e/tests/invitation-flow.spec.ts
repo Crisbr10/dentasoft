@@ -10,8 +10,11 @@ import { platformAuthenticator } from '../support/state.ts';
 // Texts are the ones of frontend/src/assets/i18n/es.json; form fields are found by the name of
 // their control, which does not change with the wording.
 
-/** The person accepts the invitation of the email: password and OTP in Keycloak, then the clinic. */
-async function joinClinic(page: Page, account: Account, clinicName: string, role: string) {
+/**
+ * The person accepts the invitation of the email: password and OTP in Keycloak, then the clinic.
+ * The invitation and the membership show every one of `roles`.
+ */
+async function joinClinic(page: Page, account: Account, clinicName: string, roles: string[]) {
   await page.goto(await invitationLink(page.request, account.email));
   const setUp = await passKeycloak(page, account);
   // Keycloak decides the order; both must have been asked for.
@@ -19,17 +22,17 @@ async function joinClinic(page: Page, account: Account, clinicName: string, role
   expect(setUp).toContain('otp-setup');
 
   const invitation = page.locator('[data-invitation]').filter({ hasText: clinicName });
-  await expect(invitation).toContainText(role);
+  await expect(invitation).toContainText(roles.join(', '));
   await invitation.getByRole('button', { name: 'Aceptar invitación' }).click();
 
   // Their only clinic, so the application chooses it without asking.
   const membership = page.locator('[data-clinic]').filter({ hasText: clinicName });
-  await expect(membership).toContainText(role);
+  await expect(membership).toContainText(roles.join(', '));
   await expect(membership).toContainText('Clínica actual');
   await expect(page.locator('[data-invitation]')).toHaveCount(0);
 }
 
-test('a clinic is created, and its administrator and a dentist join it by invitation', async ({
+test('a clinic is created, and its owner dentist and a dentist join it by invitation', async ({
   page,
   browser,
 }) => {
@@ -83,12 +86,14 @@ test('a clinic is created, and its administrator and a dentist join it by invita
     await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'ACTIVE');
   });
 
-  await test.step('invites the administrator of the clinic', async () => {
+  // The owner of the clinic is also its dentist (M02-T13): the platform gives both roles at once.
+  await test.step('invites the administrator of the clinic, who is also a dentist', async () => {
     await page.getByRole('button', { name: `Gestionar ${clinic.name}` }).click();
     const form = page.getByRole('form', { name: 'Primer administrador' });
     await form.locator('[formcontrolname=email]').fill(administrator.email);
     await form.locator('[formcontrolname=firstName]').fill('Alba');
     await form.locator('[formcontrolname=lastName]').fill('Administradora Prueba');
+    await form.getByRole('option', { name: 'Odontología' }).click();
     await form.getByRole('button', { name: 'Enviar invitación' }).click();
 
     await expect(page.getByText('Pendiente de aceptar')).toBeVisible();
@@ -96,7 +101,7 @@ test('a clinic is created, and its administrator and a dentist join it by invita
 
   const administratorPage = await newPerson();
   await test.step('the administrator accepts the invitation of the email', async () => {
-    await joinClinic(administratorPage, administrator, clinic.name, 'Administración de la clínica');
+    await joinClinic(administratorPage, administrator, clinic.name, ['Administración de la clínica', 'Odontología']);
   });
 
   await test.step('the administrator invites a dentist', async () => {
@@ -107,7 +112,7 @@ test('a clinic is created, and its administrator and a dentist join it by invita
     await form.locator('[formcontrolname=email]').fill(dentist.email);
     await form.locator('[formcontrolname=firstName]').fill('Olivia');
     await form.locator('[formcontrolname=lastName]').fill('Odontóloga Prueba');
-    await form.getByRole('radio', { name: 'Odontología' }).check();
+    await form.getByRole('option', { name: 'Odontología' }).click();
     await form.getByRole('button', { name: 'Enviar invitación' }).click();
 
     await expect(administratorPage.getByText(`Invitación enviada a ${dentist.email}.`)).toBeVisible();
@@ -116,7 +121,7 @@ test('a clinic is created, and its administrator and a dentist join it by invita
   });
 
   await test.step('the dentist accepts the invitation of the email', async () => {
-    await joinClinic(await newPerson(), dentist, clinic.name, 'Odontología');
+    await joinClinic(await newPerson(), dentist, clinic.name, ['Odontología']);
   });
 
   await test.step('both invitations show as accepted to who sent them', async () => {

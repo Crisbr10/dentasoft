@@ -33,7 +33,7 @@
             <tr>
               <th [attr.scope]="'col'">{{ 'clinicUsers.list.person' | transloco }}</th>
               <th [attr.scope]="'col'">{{ 'clinicUsers.list.email' | transloco }}</th>
-              <th [attr.scope]="'col'">{{ 'clinicUsers.list.role' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'clinicUsers.list.roles' | transloco }}</th>
               <th [attr.scope]="'col'">{{ 'clinicUsers.list.status' | transloco }}</th>
               <th [attr.scope]="'col'">{{ 'clinicUsers.list.actions' | transloco }}</th>
             </tr>
@@ -51,8 +51,13 @@
                 <td [attr.data-label]="'clinicUsers.list.email' | transloco">
                   {{ user.profile?.email }}
                 </td>
-                <td [attr.data-label]="'clinicUsers.list.role' | transloco">
-                  {{ 'roles.' + user.role | transloco }}
+                <td [attr.data-label]="'clinicUsers.list.roles' | transloco">
+                  @for (role of user.roles; track role) {
+                    {{ 'roles.' + role | transloco }}
+                    @if (!$last) {
+                      ,
+                    }
+                  }
                 </td>
                 <td [attr.data-label]="'clinicUsers.list.status' | transloco">
                   <span class="clinic-users__status" [attr.data-status]="status(user)">
@@ -84,8 +89,9 @@
                       </span>
                     } @else if (user.active) {
                       <mat-form-field class="clinic-users__role" [subscriptSizing]="'dynamic'">
-                        <mat-label>{{ 'clinicUsers.actions.newRole' | transloco }}</mat-label>
+                        <mat-label>{{ 'clinicUsers.actions.newRoles' | transloco }}</mat-label>
                         <mat-select
+                          multiple
                           [value]="choice(user)"
                           [disabled]="busy() !== null"
                           (valueChange)="choose(user, $event)"
@@ -101,10 +107,10 @@
                         mat-stroked-button
                         type="button"
                         class="clinic-users__apply-role"
-                        [disabled]="busy() !== null || choice(user) === user.role"
-                        (click)="applyRole(user)"
+                        [disabled]="busy() !== null || !canApply(user)"
+                        (click)="applyRoles(user)"
                       >
-                        {{ 'clinicUsers.actions.applyRole' | transloco }}
+                        {{ 'clinicUsers.actions.applyRoles' | transloco }}
                       </button>
                       <button
                         mat-button

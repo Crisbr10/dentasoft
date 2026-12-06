@@ -5,5 +5,5 @@ export interface InvitationRequest {
   email: string;
   firstName: string;
   lastName: string;
-  role: 'ADMIN_CLINICA' | 'ODONTOLOGO' | 'HIGIENISTA' | 'RECEPCION' | 'FACTURACION';
+  roles: Array<'ADMIN_CLINICA' | 'ODONTOLOGO' | 'HIGIENISTA' | 'RECEPCION' | 'FACTURACION'>;
 }

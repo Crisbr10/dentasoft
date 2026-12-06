@@ -65,7 +65,8 @@
       "taxId": "CIF, NIF o NIE",
       "email": "Email",
       "firstName": "Nombre",
-      "lastName": "Apellidos"
+      "lastName": "Apellidos",
+      "additionalRoles": "Además de administrar la clínica, trabaja como"
     },
     "create": {
       "title": "Nueva clínica",
@@ -95,6 +96,7 @@
       "retry": "Volver a intentarlo",
       "none": "Todavía no se ha invitado a ningún administrador. Indica a quién invitar:",
       "send": "Enviar invitación",
+      "additionalRolesHint": "Opcional. Márcalo si el dueño también atiende a pacientes: nadie puede añadirse un rol a sí mismo.",
       "pending": "Invitación enviada el {{date}}. Pendiente de aceptar.",
       "accepted": "El administrador aceptó la invitación el {{date}}.",
       "resend": "Reenviar",
@@ -259,12 +261,12 @@
   },
   "clinicUsers": {
     "title": "Usuarios y roles",
-    "intro": "Invita a las personas que trabajan en la clínica, cambia su rol o desactiva su acceso. Para que alguien desactivado vuelva a entrar, invítale de nuevo con su email.",
+    "intro": "Invita a las personas que trabajan en la clínica, cambia sus roles o desactiva su acceso. Para que alguien desactivado vuelva a entrar, invítale de nuevo con su email.",
     "list": {
       "caption": "Personas de la clínica",
       "person": "Persona",
       "email": "Email",
-      "role": "Rol",
+      "roles": "Roles",
       "status": "Acceso",
       "actions": "Acciones",
       "you": "{{name}} (tú)",
@@ -281,9 +283,9 @@
     },
     "actions": {
       "group": "Acciones para {{name}}",
-      "self": "Es tu cuenta: otra persona con el rol de administración puede cambiar tu rol o desactivarte.",
-      "newRole": "Rol nuevo",
-      "applyRole": "Cambiar rol",
+      "self": "Es tu cuenta: otra persona con el rol de administración puede cambiar tus roles o desactivarte.",
+      "newRoles": "Roles",
+      "applyRoles": "Cambiar roles",
       "resend": "Reenviar invitación",
       "deactivate": "Desactivar"
     },
@@ -294,16 +296,16 @@
     },
     "notices": {
       "resent": "Invitación reenviada a {{name}}.",
-      "roleChanged": "Rol de {{name}} cambiado a «{{role}}».",
+      "rolesChanged": "Roles de {{name}}: {{roles}}.",
       "deactivated": "{{name}} ya no tiene acceso a la clínica."
     },
     "invite": {
       "title": "Invitar a una persona",
-      "intro": "Recibirá un email para unirse a la clínica con el rol que elijas.",
+      "intro": "Recibirá un email para unirse a la clínica con los roles que elijas. Puedes elegir varios, por ejemplo administración y odontología.",
       "email": "Email",
       "firstName": "Nombre",
       "lastName": "Apellidos",
-      "role": "Rol",
+      "roles": "Roles",
       "send": "Enviar invitación",
       "invited": "Invitación enviada a {{email}}."
     }

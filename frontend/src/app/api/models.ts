@@ -45,7 +45,7 @@ export type { PractitionerRoleStatusChangeRequest } from './models/practitioner-
 export type { PreferencesDetails } from './models/preferences-details';
 export type { Profile } from './models/profile';
 export type { ReplaceOpeningHoursRequest } from './models/replace-opening-hours-request';
-export type { RoleChangeRequest } from './models/role-change-request';
+export type { RolesChangeRequest } from './models/roles-change-request';
 export type { SettingsDetails } from './models/settings-details';
 export type { Slot } from './models/slot';
 export type { SlotRequest } from './models/slot-request';

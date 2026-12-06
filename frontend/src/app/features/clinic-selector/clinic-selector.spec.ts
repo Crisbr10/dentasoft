@@ -6,6 +6,8 @@ import { Router, provideRouter } from '@angular/router';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { MeResponse } from '../../api/models/me-response';
+import { MyClinic } from '../../api/models/my-clinic';
+import { MyInvitation } from '../../api/models/my-invitation';
 import { Session } from '../../core/auth/session';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { ClinicSelector } from './clinic-selector';
@@ -16,22 +18,27 @@ const ME = `${API}/api/v1/me`;
 const NORTE = {
   clinicId: 'a',
   name: 'Clínica Norte',
-  role: 'ODONTOLOGO',
+  roles: ['ODONTOLOGO'],
   suspended: false,
-} as const;
-const SUR = { clinicId: 'b', name: 'Clínica Sur', role: 'RECEPCION', suspended: false } as const;
+} satisfies MyClinic;
+const SUR = {
+  clinicId: 'b',
+  name: 'Clínica Sur',
+  roles: ['RECEPCION'],
+  suspended: false,
+} satisfies MyClinic;
 const CERRADA = {
   clinicId: 's',
   name: 'Clínica Cerrada',
-  role: 'ADMIN_CLINICA',
+  roles: ['ADMIN_CLINICA'],
   suspended: true,
-} as const;
+} satisfies MyClinic;
 const INVITATION = {
   id: 'inv-1',
   clinicId: 'c',
   name: 'Clínica Este',
-  role: 'HIGIENISTA',
-} as const;
+  roles: ['HIGIENISTA'],
+} satisfies MyInvitation;
 
 describe('ClinicSelector', () => {
   let fixture: ComponentFixture<ClinicSelector>;
@@ -129,7 +136,7 @@ describe('ClinicSelector', () => {
       http.expectOne(ME).flush({
         clinics: [
           NORTE,
-          { clinicId: 'c', name: 'Clínica Este', role: 'HIGIENISTA', suspended: false },
+          { clinicId: 'c', name: 'Clínica Este', roles: ['HIGIENISTA'], suspended: false },
         ],
         invitations: [],
       }),

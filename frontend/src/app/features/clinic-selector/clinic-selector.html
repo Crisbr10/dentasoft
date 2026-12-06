@@ -25,7 +25,14 @@
               [attr.data-clinic]="item.clinicId"
             >
               <span matListItemTitle>{{ item.name }}</span>
-              <span matListItemLine>{{ 'roles.' + item.role | transloco }}</span>
+              <span matListItemLine>
+                @for (role of item.roles; track role) {
+                  {{ 'roles.' + role | transloco }}
+                  @if (!$last) {
+                    ,
+                  }
+                }
+              </span>
               <span matListItemMeta class="selector__actions">
                 @if (item.suspended) {
                   <mat-chip-set [attr.aria-label]="'clinicSelector.suspendedHint' | transloco">
@@ -58,7 +65,14 @@
               [attr.data-invitation]="invitation.id"
             >
               <span matListItemTitle>{{ invitation.name }}</span>
-              <span matListItemLine>{{ 'roles.' + invitation.role | transloco }}</span>
+              <span matListItemLine>
+                @for (role of invitation.roles; track role) {
+                  {{ 'roles.' + role | transloco }}
+                  @if (!$last) {
+                    ,
+                  }
+                }
+              </span>
               <span matListItemMeta class="selector__actions">
                 <button
                   mat-stroked-button

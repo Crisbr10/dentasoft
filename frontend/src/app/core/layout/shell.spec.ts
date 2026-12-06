@@ -25,7 +25,7 @@ class CountingPage {
 describe('Shell', () => {
   let clinic: {
     id: ReturnType<typeof signal<string | null>>;
-    role: ReturnType<typeof signal<ClinicRole | null>>;
+    roles: ReturnType<typeof signal<readonly ClinicRole[]>>;
     current: ReturnType<typeof signal<{ clinicId: string; name: string } | null>>;
     clinics: ReturnType<typeof signal<unknown[]>>;
     invitations: ReturnType<typeof signal<unknown[]>>;
@@ -40,7 +40,7 @@ describe('Shell', () => {
     created = 0;
     clinic = {
       id: signal<string | null>('a'),
-      role: signal<ClinicRole | null>('RECEPCION'),
+      roles: signal<readonly ClinicRole[]>(['RECEPCION']),
       current: signal<{ clinicId: string; name: string } | null>({
         clinicId: 'a',
         name: 'Clínica Norte',

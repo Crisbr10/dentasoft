@@ -7,7 +7,7 @@ export interface ClinicUserDetails {
   id?: string;
   invitationPending?: boolean;
   profile?: Profile;
-  role?: 'ADMIN_CLINICA' | 'ODONTOLOGO' | 'HIGIENISTA' | 'RECEPCION' | 'FACTURACION';
+  roles?: Array<'ADMIN_CLINICA' | 'ODONTOLOGO' | 'HIGIENISTA' | 'RECEPCION' | 'FACTURACION'>;
   userId?: string;
   version?: number;
 }

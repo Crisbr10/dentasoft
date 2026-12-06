@@ -7,7 +7,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { map, take } from 'rxjs';
 
-import { ActiveClinic, ClinicRole } from '../clinic/active-clinic';
+import { ActiveClinic, ClinicRole, hasAnyRole } from '../clinic/active-clinic';
 import { CLINIC_SELECTOR_ROUTE, PLATFORM_ROUTE } from './routes';
 import { Session } from './session';
 
@@ -51,13 +51,12 @@ export const clinicGuard: CanActivateFn = async () => {
 };
 
 /**
- * The role in the active clinic is one of the route's data.roles. Place it after clinicGuard.
- * Without the role, the user goes to the home page.
+ * One of the user's roles in the active clinic is one of the route's data.roles. Place it after
+ * clinicGuard. Without any of them, the user goes to the home page.
  */
 export const roleGuard: CanActivateFn = (route) => {
   const roles = (route.data['roles'] ?? []) as readonly ClinicRole[];
-  const role = inject(ActiveClinic).role();
-  return (role !== null && roles.includes(role)) || inject(Router).parseUrl('/');
+  return hasAnyRole(inject(ActiveClinic).roles(), roles) || inject(Router).parseUrl('/');
 };
 
 /** PLATFORM_ADMIN in the token. Others go to the home page. */

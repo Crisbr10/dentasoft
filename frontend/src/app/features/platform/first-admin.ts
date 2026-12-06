@@ -15,6 +15,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatListModule } from '@angular/material/list';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -23,6 +24,7 @@ import { cancel } from '../../api/fn/first-admin-invitation-controller/cancel';
 import { invite } from '../../api/fn/first-admin-invitation-controller/invite';
 import { resend } from '../../api/fn/first-admin-invitation-controller/resend';
 import { status } from '../../api/fn/first-admin-invitation-controller/status';
+import { AdminInvitationRequest } from '../../api/models/admin-invitation-request';
 import { AdminInvitationStatus } from '../../api/models/admin-invitation-status';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
@@ -35,6 +37,11 @@ import { focusFirstInvalid } from '../../shared/forms/form-focus';
 const PERSON_NAME_MAX = 100;
 
 type Notice = 'invited' | 'resent' | 'cancelled';
+
+/** The roles the platform may give the first administrator besides ADMIN_CLINICA (M02-T13). */
+type AdditionalRole = NonNullable<AdminInvitationRequest['additionalRoles']>[number];
+
+const ADDITIONAL_ROLES: readonly AdditionalRole[] = ['ODONTOLOGO', 'HIGIENISTA'];
 
 /**
  * The first administrator of a clinic (M02-T11): whether someone was invited and when, never who.
@@ -52,6 +59,7 @@ type Notice = 'invited' | 'resent' | 'cancelled';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatListModule,
     MatProgressSpinnerModule,
     ReactiveFormsModule,
     TranslocoPipe,
@@ -123,6 +131,25 @@ type Notice = 'invited' | 'resent' | 'cancelled';
               <input matInput formControlName="lastName" autocomplete="off" required />
               <mat-error><app-control-error [control]="form.controls.lastName" /></mat-error>
             </mat-form-field>
+            <fieldset class="first-admin__roles">
+              <legend id="first-admin-roles-legend">
+                {{ 'platform.fields.additionalRoles' | transloco }}
+              </legend>
+              <p id="first-admin-roles-hint" class="first-admin__hint">
+                {{ 'platform.admin.additionalRolesHint' | transloco }}
+              </p>
+              <mat-selection-list
+                formControlName="additionalRoles"
+                [attr.aria-labelledby]="'first-admin-roles-legend'"
+                [attr.aria-describedby]="'first-admin-roles-hint'"
+              >
+                @for (role of additionalRoles; track role) {
+                  <mat-list-option [value]="role" [togglePosition]="'before'">{{
+                    'roles.' + role | transloco
+                  }}</mat-list-option>
+                }
+              </mat-selection-list>
+            </fieldset>
             <app-form-actions
               [form]="form"
               [saving]="saving()"
@@ -154,6 +181,24 @@ type Notice = 'invited' | 'resent' | 'cancelled';
     </p>
   `,
   styleUrl: './platform-form.scss',
+  styles: `
+    .first-admin__roles {
+      margin: 0 0 var(--ds-space-2);
+      padding: 0;
+      border: none;
+
+      legend {
+        font: var(--mat-sys-body-large);
+        padding: 0;
+      }
+    }
+
+    .first-admin__hint {
+      margin: var(--ds-space-1) 0 0;
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FirstAdmin {
@@ -182,7 +227,10 @@ export class FirstAdmin {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(PERSON_NAME_MAX)],
     }),
+    // Optional: the owner who is also a dentist or hygienist cannot add the role to themselves later.
+    additionalRoles: new FormControl<AdditionalRole[]>([], { nonNullable: true }),
   });
+  protected readonly additionalRoles = ADDITIONAL_ROLES;
   protected readonly saving = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
 

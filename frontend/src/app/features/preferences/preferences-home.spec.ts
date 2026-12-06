@@ -31,10 +31,10 @@ function page<T>(content: T[]) {
 describe('PreferencesHome', () => {
   let fixture: ComponentFixture<PreferencesHome>;
   let http: HttpTestingController;
-  let role: ReturnType<typeof signal<ClinicRole | null>>;
+  let roles: ReturnType<typeof signal<readonly ClinicRole[]>>;
 
   beforeEach(() => {
-    role = signal<ClinicRole | null>('RECEPCION');
+    roles = signal<readonly ClinicRole[]>(['RECEPCION']);
     TestBed.configureTestingModule({
       imports: [PreferencesHome, translocoTesting()],
       providers: [
@@ -45,7 +45,7 @@ describe('PreferencesHome', () => {
           provide: ActiveClinic,
           useValue: {
             id: signal('clinic-a'),
-            role,
+            roles,
             language: signal(null),
             load: () => Promise.resolve(),
           },
@@ -166,7 +166,7 @@ describe('PreferencesHome', () => {
   });
 
   it('offers a dentist the colour of their own record, and changes only that', async () => {
-    role.set('ODONTOLOGO');
+    roles.set(['ODONTOLOGO']);
     await show();
     (await expectRequest('GET', OWN_COLOR)).flush({
       practitionerId: 'p-1',
@@ -197,7 +197,7 @@ describe('PreferencesHome', () => {
   });
 
   it('tells a dentist without an active record of their own that there is no colour to change', async () => {
-    role.set('HIGIENISTA');
+    roles.set(['ADMIN_CLINICA', 'HIGIENISTA']);
     await show();
     (await expectRequest('GET', OWN_COLOR)).flush(
       { title: 'No encontrado' },

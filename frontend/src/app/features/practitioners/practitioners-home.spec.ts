@@ -51,14 +51,14 @@ const FORMER: PractitionerDetails = {
 
 function member(
   id: string,
-  role: ClinicUserDetails['role'],
+  role: NonNullable<ClinicUserDetails['roles']>[number],
   firstName: string,
   extra: Partial<ClinicUserDetails> = {},
 ): ClinicUserDetails {
   return {
     id: `m-${id}`,
     userId: `kc-${id}`,
-    role,
+    roles: [role],
     active: true,
     invitationPending: false,
     version: 0,

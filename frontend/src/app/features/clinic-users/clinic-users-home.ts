@@ -18,7 +18,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
-import { changeRole } from '../../api/fn/clinic-users-controller/change-role';
+import { changeRoles } from '../../api/fn/clinic-users-controller/change-roles';
 import { deactivate } from '../../api/fn/clinic-users-controller/deactivate';
 import { list3 } from '../../api/fn/clinic-users-controller/list-3';
 import { resendInvitation } from '../../api/fn/clinic-users-controller/resend-invitation';
@@ -38,7 +38,7 @@ export const USERS_PAGE_SIZE = 20;
 
 /** What the status region announces after an action on a row. */
 interface Notice {
-  readonly key: 'resent' | 'roleChanged' | 'deactivated';
+  readonly key: 'resent' | 'rolesChanged' | 'deactivated';
   readonly params: Record<string, string>;
 }
 
@@ -90,8 +90,8 @@ export class ClinicUsersHome implements OnInit {
   protected readonly busy = signal<string | null>(null);
   protected readonly failure = signal<SaveFailure | null>(null);
   protected readonly notice = signal<Notice | null>(null);
-  /** The role chosen in each row's select, until it is applied. */
-  private readonly chosen = signal<Readonly<Record<string, ClinicRole>>>({});
+  /** The roles chosen in each row's select, until they are applied. */
+  private readonly chosen = signal<Readonly<Record<string, readonly ClinicRole[]>>>({});
 
   /** The Keycloak `sub` of the signed-in user, which is the `userId` of their own row. */
   private readonly currentUserId = this.session.userId;
@@ -105,12 +105,24 @@ export class ClinicUsersHome implements OnInit {
     return id !== null && user.userId === id;
   }
 
-  protected choice(user: ClinicUserDetails): ClinicRole | undefined {
-    return this.chosen()[user.id ?? ''] ?? user.role;
+  protected choice(user: ClinicUserDetails): readonly ClinicRole[] {
+    return this.chosen()[user.id ?? ''] ?? user.roles ?? [];
   }
 
-  protected choose(user: ClinicUserDetails, role: ClinicRole): void {
-    this.chosen.update((chosen) => ({ ...chosen, [user.id ?? '']: role }));
+  /** The select keeps the order of the clicks; the roles are kept in CLINIC_ROLES order. */
+  protected choose(user: ClinicUserDetails, roles: readonly ClinicRole[]): void {
+    const ordered = CLINIC_ROLES.filter((role) => roles.includes(role));
+    this.chosen.update((chosen) => ({ ...chosen, [user.id ?? '']: ordered }));
+  }
+
+  /** Something to apply: at least one role, and not the ones the user already has. */
+  protected canApply(user: ClinicUserDetails): boolean {
+    const roles = this.choice(user);
+    return roles.length > 0 && !sameRoles(roles, user.roles ?? []);
+  }
+
+  private rolesText(roles: readonly ClinicRole[]): string {
+    return (roles ?? []).map((role) => this.transloco.translate(`roles.${role}`)).join(', ');
   }
 
   // The backend's default order is the creation order; no sort is sent (see issue #160).
@@ -151,23 +163,20 @@ export class ClinicUsersHome implements OnInit {
     });
   }
 
-  protected applyRole(user: ClinicUserDetails): Promise<void> {
-    const role = this.choice(user);
-    if (!role || role === user.role) {
+  protected applyRoles(user: ClinicUserDetails): Promise<void> {
+    if (!this.canApply(user)) {
       return Promise.resolve();
     }
+    const roles = [...this.choice(user)];
     return this.act(user, async () => {
-      const changed = await this.api.invoke(changeRole, {
+      const changed = await this.api.invoke(changeRoles, {
         id: user.id ?? '',
-        body: { role, version: user.version ?? 0 },
+        body: { roles, version: user.version ?? 0 },
       });
       this.replace(changed);
       return {
-        key: 'roleChanged',
-        params: {
-          name: displayName(changed),
-          role: this.transloco.translate(`roles.${changed.role ?? role}`),
-        },
+        key: 'rolesChanged',
+        params: { name: displayName(changed), roles: this.rolesText(changed.roles ?? roles) },
       };
     });
   }
@@ -230,4 +239,8 @@ export class ClinicUsersHome implements OnInit {
       { injector: this.injector },
     );
   }
+}
+
+function sameRoles(a: readonly ClinicRole[], b: readonly ClinicRole[]): boolean {
+  return a.length === b.length && a.every((role) => b.includes(role));
 }
