@@ -134,6 +134,7 @@
       "CLINIC": "Clínica",
       "USERS_AND_ROLES": "Usuarios y roles",
       "PRACTITIONERS": "Profesionales",
+      "PRIVACY_AND_GDPR": "Privacidad y RGPD",
       "SECURITY_AND_AUDIT": "Seguridad y auditoría",
       "PLATFORM": "Plataforma",
       "PREFERENCES": "Preferencias"
@@ -851,6 +852,7 @@
       "ALLERGY_ALERT": "Alerta de alergias",
       "CONSENT_TEXT": "Texto legal de consentimiento",
       "CONSENT_RECORD": "Consentimiento",
+      "CONSENT_PURPOSE": "Finalidad de consentimiento",
       "PATIENT_CONSENTS": "Consentimientos del paciente",
       "PATIENT_RETENTION": "Plazo de conservación del paciente",
       "PATIENT_EXPORT": "Exportación de los datos del paciente",
@@ -862,6 +864,43 @@
       "hint": "Con los filtros aplicados, hasta 10.000 entradas. El fichero lleva el nombre y el identificador de cada usuario, pero no su email.",
       "running": "Preparando la exportación…",
       "done": "Exportación descargada."
+    }
+  },
+  "privacy": {
+    "title": "Privacidad y RGPD",
+    "intro": "Textos legales de los consentimientos, finalidades que ofrece la clínica, plazo de conservación de la historia clínica y exportación de los datos de un paciente.",
+    "purposes": {
+      "APPOINTMENT_REMINDERS": "Recordatorios de cita",
+      "SERVICE_NOTICES": "Avisos del servicio",
+      "MARKETING": "Publicidad"
+    },
+    "texts": {
+      "title": "Textos legales",
+      "intro": "Lo que acepta el paciente al dar cada consentimiento. Una versión publicada no se cambia nunca: para corregirla se publica la siguiente, y cada consentimiento sigue apuntando a la versión que aceptó el paciente.",
+      "current": "Vigente · versión {{version}}",
+      "publishedAt": "Publicada el {{date}}",
+      "none": "Todavía no hay ningún texto para esta finalidad: no se pueden conceder consentimientos hasta publicarlo.",
+      "write": "Escribir el primer texto",
+      "correct": "Corregir (publicar la versión {{version}})",
+      "editorLabel": "Nueva versión {{version}} del texto de {{purpose}}",
+      "body": "Texto de la versión {{version}}",
+      "bodyHint": "Se muestra tal cual, como texto: los saltos de línea se conservan.",
+      "cancel": "Cancelar",
+      "preview": "Ver vista previa",
+      "previewTitle": "Vista previa de la versión {{version}}",
+      "previewNotice": "Revisa el texto antes de publicarlo. Una vez publicada, esta versión no se podrá editar: para corregirla tendrás que publicar otra. Los consentimientos ya dados seguirán apuntando a la versión que aceptó cada paciente.",
+      "backToEditing": "Volver a editar",
+      "publish": "Publicar la versión {{version}}",
+      "publishing": "Publicando…",
+      "published": "Publicada la versión {{version}} del texto de {{purpose}}.",
+      "previous": "Versiones anteriores ({{count}})",
+      "version": "Versión {{version}}",
+      "versionPublishedAt": "Versión {{version}}, publicada el {{date}}",
+      "confirm": {
+        "title": "Publicar el texto legal",
+        "message": "Vas a publicar la versión {{version}} del texto de «{{purpose}}». Desde ahora los consentimientos nuevos de esta finalidad se darán con esta versión. Una versión publicada no se puede editar ni borrar.",
+        "action": "Publicar versión"
+      }
     }
   },
   "preferences": {

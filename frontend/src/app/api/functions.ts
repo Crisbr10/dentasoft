@@ -101,6 +101,10 @@ export type { Week$Params as Week$Params } from './fn/opening-hours-controller/w
 export { week as week } from './fn/opening-hours-controller/week';
 export type { ReplaceWeek$Params as ReplaceWeek$Params } from './fn/opening-hours-controller/replace-week';
 export { replaceWeek as replaceWeek } from './fn/opening-hours-controller/replace-week';
+export type { ListConsentPurposes$Params as ListConsentPurposes$Params } from './fn/consent-purposes-controller/list-consent-purposes';
+export { listConsentPurposes as listConsentPurposes } from './fn/consent-purposes-controller/list-consent-purposes';
+export type { ChooseConsentPurpose$Params as ChooseConsentPurpose$Params } from './fn/consent-purposes-controller/choose-consent-purpose';
+export { chooseConsentPurpose as chooseConsentPurpose } from './fn/consent-purposes-controller/choose-consent-purpose';
 export type { Status$Params as Status$Params } from './fn/first-admin-invitation-controller/status';
 export { status as status } from './fn/first-admin-invitation-controller/status';
 export type { Invite$Params as Invite$Params } from './fn/first-admin-invitation-controller/invite';

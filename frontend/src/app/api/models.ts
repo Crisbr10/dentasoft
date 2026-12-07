@@ -13,6 +13,7 @@ export type { ClinicalHistory } from './models/clinical-history';
 export type { ClinicConfigurationDetails } from './models/clinic-configuration-details';
 export type { ClinicUserDetails } from './models/clinic-user-details';
 export type { ConsentGrantRequest } from './models/consent-grant-request';
+export type { ConsentPurposeRequest } from './models/consent-purpose-request';
 export type { ConsentRecordDetails } from './models/consent-record-details';
 export type { ConsentRevocationRequest } from './models/consent-revocation-request';
 export type { ConsentStatus } from './models/consent-status';
@@ -61,6 +62,7 @@ export type { PractitionerRoleRequest } from './models/practitioner-role-request
 export type { PractitionerRoleStatusChangeRequest } from './models/practitioner-role-status-change-request';
 export type { PreferencesDetails } from './models/preferences-details';
 export type { Profile } from './models/profile';
+export type { PurposeDetails } from './models/purpose-details';
 export type { ReplaceOpeningHoursRequest } from './models/replace-opening-hours-request';
 export type { ResetRetentionRequest } from './models/reset-retention-request';
 export type { RolesChangeRequest } from './models/roles-change-request';
