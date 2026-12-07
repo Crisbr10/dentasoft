@@ -11,6 +11,8 @@ import es.crisbr.dentasoft.WithJwtUser;
 import es.crisbr.dentasoft.audit.AuditLogDatabase;
 import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.patients.ContactPermission.Reason;
+import es.crisbr.dentasoft.patients.internal.ConsentPurposes;
+import es.crisbr.dentasoft.patients.internal.ConsentPurposes.PurposeDetails;
 import es.crisbr.dentasoft.patients.internal.Consents;
 import es.crisbr.dentasoft.patients.internal.Consents.ConsentRecordDetails;
 import es.crisbr.dentasoft.patients.internal.Consents.ConsentStatus;
@@ -18,6 +20,7 @@ import es.crisbr.dentasoft.patients.internal.Consents.ConsentTextDetails;
 import es.crisbr.dentasoft.patients.internal.Consents.GrantData;
 import es.crisbr.dentasoft.patients.internal.Consents.RevocationData;
 import es.crisbr.dentasoft.patients.internal.Patients;
+import es.crisbr.dentasoft.patients.persistence.ConsentPurposeSettingRepository;
 import es.crisbr.dentasoft.patients.persistence.ConsentText;
 import es.crisbr.dentasoft.patients.persistence.ConsentTextRepository;
 import es.crisbr.dentasoft.patients.persistence.Patient;
@@ -75,6 +78,12 @@ class ConsentsTests {
     private ContactConsents contactConsents;
 
     @Autowired
+    private ConsentPurposes purposes;
+
+    @Autowired
+    private ConsentPurposeSettingRepository purposeSettings;
+
+    @Autowired
     private PatientRepository patients;
 
     @Autowired
@@ -102,8 +111,13 @@ class ConsentsTests {
 
     @AfterEach
     void deleteData() throws SQLException {
-        TenancyTestDatabase.deleteClinicsAnd(
-                List.of("consent_record", "consent_text", "patient_contact", "patient_status_change", "patient"));
+        TenancyTestDatabase.deleteClinicsAnd(List.of(
+                "consent_record",
+                "consent_text",
+                "consent_purpose_setting",
+                "patient_contact",
+                "patient_status_change",
+                "patient"));
     }
 
     @Test
@@ -503,6 +517,164 @@ class ConsentsTests {
     }
 
     /** Deactivates the patient as the user of the test does, through the service. */
+    /** ADR 0031: every purpose is offered until the clinic chooses otherwise. */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void everyPurposeIsOfferedUntilTheClinicChooses() {
+        assertThat(inClinic(CLINIC_A, () -> purposes.list()))
+                .extracting(PurposeDetails::purpose, PurposeDetails::offered)
+                .containsExactly(
+                        tuple(ContactPurpose.APPOINTMENT_REMINDERS, true),
+                        tuple(ContactPurpose.SERVICE_NOTICES, true),
+                        tuple(ContactPurpose.MARKETING, true));
+    }
+
+    /**
+     * ADR 0031: a purpose the clinic stops offering is "no" even for a patient whose last record is a grant, and no
+     * grant is recorded for it, but every record is kept.
+     */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void aPurposeTheClinicStopsOfferingIsNoAndKeepsItsRecords() {
+        UUID patient = patient(CLINIC_A, 0, ADULT);
+        grant(patient, ContactPurpose.MARKETING, ContactChannel.EMAIL, marketingText, null);
+
+        List<PurposeDetails> chosen = choose(ContactPurpose.MARKETING, false);
+
+        assertThat(chosen)
+                .extracting(PurposeDetails::purpose, PurposeDetails::offered)
+                .contains(tuple(ContactPurpose.MARKETING, false), tuple(ContactPurpose.SERVICE_NOTICES, true));
+        assertThat(check(patient, ContactPurpose.MARKETING, ContactChannel.EMAIL))
+                .extracting(ContactPermission::allowed, ContactPermission::reason)
+                .containsExactly(false, Reason.PURPOSE_DISABLED);
+        assertThat(check(patient, ContactPurpose.MARKETING, ContactChannel.SMS).reason())
+                .isEqualTo(Reason.PURPOSE_DISABLED);
+        assertRefused(
+                () -> grant(patient, ContactPurpose.MARKETING, ContactChannel.SMS, marketingText, null),
+                HttpStatus.CONFLICT);
+        assertThat(inClinic(CLINIC_A, () -> consents.getHistory(patient)))
+                .extracting(ConsentRecordDetails::purpose, ConsentRecordDetails::channel, ConsentRecordDetails::action)
+                .containsExactly(tuple(ContactPurpose.MARKETING, ContactChannel.EMAIL, ConsentAction.GRANTED));
+        ConsentStatus marketingByEmail = inClinic(CLINIC_A, () -> consents.getConsents(patient)).consents().stream()
+                .filter(status ->
+                        status.purpose() == ContactPurpose.MARKETING && status.channel() == ContactChannel.EMAIL)
+                .findFirst()
+                .orElseThrow();
+        assertThat(marketingByEmail.allowed()).isFalse();
+        assertThat(marketingByEmail.offered()).isFalse();
+        assertThat(marketingByEmail.current()).isNotNull();
+    }
+
+    /** The other purposes are not affected by the one the clinic stops offering. */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void stoppingOnePurposeLeavesTheOthersAsTheyAre() {
+        UUID patient = patient(CLINIC_A, 0, ADULT);
+        grant(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.EMAIL, remindersText, null);
+
+        choose(ContactPurpose.MARKETING, false);
+
+        assertThat(check(patient, ContactPurpose.APPOINTMENT_REMINDERS, ContactChannel.EMAIL)
+                        .reason())
+                .isEqualTo(Reason.GRANTED);
+        assertThat(check(patient, ContactPurpose.SERVICE_NOTICES, ContactChannel.EMAIL)
+                        .reason())
+                .isEqualTo(Reason.NO_CONSENT);
+    }
+
+    /** ADR 0031: offering the purpose again lets the last record decide: grants count again, revocations stay. */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void offeringAPurposeAgainRestoresTheGrantsThatWereNotRevoked() {
+        UUID patient = patient(CLINIC_A, 0, ADULT);
+        grant(patient, ContactPurpose.MARKETING, ContactChannel.EMAIL, marketingText, null);
+        grant(patient, ContactPurpose.MARKETING, ContactChannel.SMS, marketingText, null);
+        revoke(patient, ContactPurpose.MARKETING, ContactChannel.SMS, null);
+
+        choose(ContactPurpose.MARKETING, false);
+        choose(ContactPurpose.MARKETING, true);
+
+        assertThat(check(patient, ContactPurpose.MARKETING, ContactChannel.EMAIL))
+                .extracting(ContactPermission::allowed, ContactPermission::reason)
+                .containsExactly(true, Reason.GRANTED);
+        assertThat(check(patient, ContactPurpose.MARKETING, ContactChannel.SMS).reason())
+                .isEqualTo(Reason.REVOKED);
+        assertThat(check(patient, ContactPurpose.MARKETING, ContactChannel.WHATSAPP)
+                        .reason())
+                .isEqualTo(Reason.NO_CONSENT);
+    }
+
+    /** ADR 0031: withdrawing is the patient's right, so a purpose the clinic does not offer is still revoked. */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void aPurposeTheClinicDoesNotOfferIsStillRevoked() {
+        UUID patient = patient(CLINIC_A, 0, ADULT);
+        grant(patient, ContactPurpose.MARKETING, ContactChannel.EMAIL, marketingText, null);
+        choose(ContactPurpose.MARKETING, false);
+
+        ConsentRecordDetails revocation = revoke(patient, ContactPurpose.MARKETING, ContactChannel.EMAIL, null);
+        choose(ContactPurpose.MARKETING, true);
+
+        assertThat(revocation.action()).isEqualTo(ConsentAction.REVOKED);
+        assertThat(check(patient, ContactPurpose.MARKETING, ContactChannel.EMAIL)
+                        .reason())
+                .isEqualTo(Reason.REVOKED);
+    }
+
+    /** The patient's own state comes first: a soft-deleted patient is inactive whatever the clinic offers. */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void anInactivePatientIsInactiveBeforeThePurposeIsLookedAt() {
+        UUID patient = patient(CLINIC_A, 0, ADULT);
+        choose(ContactPurpose.MARKETING, false);
+        deactivate(patient);
+
+        assertThat(check(patient, ContactPurpose.MARKETING, ContactChannel.EMAIL)
+                        .reason())
+                .isEqualTo(Reason.PATIENT_INACTIVE);
+    }
+
+    /** Each clinic chooses its own purposes. */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void aClinicsChoiceDoesNotReachAnotherClinic() {
+        choose(ContactPurpose.MARKETING, false);
+
+        assertThat(inClinic(CLINIC_B, () -> purposes.list()))
+                .extracting(PurposeDetails::offered)
+                .containsOnly(true);
+    }
+
+    /** Choosing what is already stored changes nothing; every change is audited. */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void choicesAreAuditedAndRepeatingOneChangesNothing() throws SQLException {
+        choose(ContactPurpose.MARKETING, false);
+        choose(ContactPurpose.MARKETING, false);
+        choose(ContactPurpose.MARKETING, true);
+
+        UUID setting = asClinic(
+                        CLINIC_A,
+                        () -> purposeSettings
+                                .findByPurpose(ContactPurpose.MARKETING)
+                                .orElseThrow())
+                .getId();
+        assertThat(AuditLogDatabase.entries(CLINIC_A, setting))
+                .extracting(StoredEntry::action, StoredEntry::entityType, StoredEntry::outcome)
+                .containsExactly(
+                        tuple("CREATE", "CONSENT_PURPOSE", "SUCCESS"), tuple("UPDATE", "CONSENT_PURPOSE", "SUCCESS"));
+    }
+
+    @Test
+    void onlyAnAdministratorReadsOrChoosesThePurposes() {
+        assertThatThrownBy(() -> inClinic(CLINIC_A, () -> purposes.list())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> choose(ContactPurpose.MARKETING, false)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    private List<PurposeDetails> choose(ContactPurpose purpose, boolean offered) {
+        return inClinic(CLINIC_A, () -> purposes.choose(purpose, offered));
+    }
+
     private void deactivate(UUID patient) {
         inClinic(CLINIC_A, () -> {
             patientRecords.deactivate(patient, PatientDeactivationReason.DUPLICATE);

@@ -22,7 +22,7 @@ M04-T04 registra los consentimientos del paciente. M07 los consultará antes de 
   - `SERVICE_NOTICES`: avisos, como confirmaciones o documentos disponibles.
   - `MARKETING`: publicidad.
 - **Canales** (`ContactChannel`): `EMAIL`, `WHATSAPP` y `SMS`.
-- **M07 clasifica cada mensaje en una finalidad**, así que la lista está en el código. En M04-T07 la clínica elegirá cuáles ofrece, pero no podrá crear finalidades nuevas.
+- **M07 clasifica cada mensaje en una finalidad**, así que la lista está en el código. En M04-T07 la clínica elegirá cuáles ofrece, pero no podrá crear finalidades nuevas ([ADR 0031](0031-finalidades-de-consentimiento-que-ofrece-la-clinica.md)).
 
 ### «No» por defecto
 

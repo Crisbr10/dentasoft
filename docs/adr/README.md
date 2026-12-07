@@ -34,6 +34,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0028](0028-consentimientos-de-comunicacion.md) | Consentimientos de comunicación: por finalidad y canal, de solo inserción y «no» por defecto | Aceptada |
 | [0029](0029-baja-conservacion-y-exportacion-de-pacientes.md) | Baja de pacientes reversible, plazo de conservación por clínica y exportación del derecho de acceso | Aceptada |
 | [0030](0030-tipo-estable-en-los-conflictos.md) | Tipo estable en los conflictos (409) del ProblemDetail | Aceptada |
+| [0031](0031-finalidades-de-consentimiento-que-ofrece-la-clinica.md) | Finalidades de consentimiento que ofrece la clínica | Aceptada |
 
 ## Plantilla
 

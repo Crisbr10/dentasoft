@@ -35,6 +35,8 @@ public enum AuditEntityType {
     CONSENT_TEXT,
     /** A grant or revocation of a patient's consent to be contacted (M04-T04). */
     CONSENT_RECORD,
+    /** Whether a clinic offers a consent purpose (M04-T07, ADR 0031). */
+    CONSENT_PURPOSE,
     /** The consents of a patient, their current state or their history (M04-T04): the entry's id is the patient's. */
     PATIENT_CONSENTS,
     /**

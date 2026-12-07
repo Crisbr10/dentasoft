@@ -11,6 +11,7 @@ import es.crisbr.dentasoft.patients.ContactPermission;
 import es.crisbr.dentasoft.patients.ContactPermission.Reason;
 import es.crisbr.dentasoft.patients.ContactPurpose;
 import es.crisbr.dentasoft.patients.PatientContactKind;
+import es.crisbr.dentasoft.patients.persistence.ConsentPurposeSettingRepository;
 import es.crisbr.dentasoft.patients.persistence.ConsentRecord;
 import es.crisbr.dentasoft.patients.persistence.ConsentRecordRepository;
 import es.crisbr.dentasoft.patients.persistence.ConsentText;
@@ -66,6 +67,7 @@ public class Consents implements ContactConsents {
     private final PatientContactRepository contacts;
     private final ConsentRecordRepository records;
     private final ConsentTextRepository texts;
+    private final ConsentPurposeSettingRepository purposes;
     private final ClinicDirectory clinics;
 
     Consents(
@@ -73,11 +75,13 @@ public class Consents implements ContactConsents {
             PatientContactRepository contacts,
             ConsentRecordRepository records,
             ConsentTextRepository texts,
+            ConsentPurposeSettingRepository purposes,
             ClinicDirectory clinics) {
         this.patients = patients;
         this.contacts = contacts;
         this.records = records;
         this.texts = texts;
+        this.purposes = purposes;
         this.clinics = clinics;
     }
 
@@ -90,6 +94,8 @@ public class Consents implements ContactConsents {
             reason = Reason.PATIENT_NOT_FOUND;
         } else if (patient.isDeleted()) {
             reason = Reason.PATIENT_INACTIVE;
+        } else if (!isOffered(purpose)) {
+            reason = Reason.PURPOSE_DISABLED;
         } else {
             reason = records.findFirstByPatientIdAndPurposeAndChannelOrderBySequenceNumberDesc(
                             patientId, purpose, channel)
@@ -101,7 +107,8 @@ public class Consents implements ContactConsents {
 
     /**
      * The current state of every purpose and channel for the patient: the last record of each, or none, which means
-     * "no".
+     * "no", and whether the clinic offers the purpose. A purpose the clinic does not offer is "no" whatever its last
+     * record is.
      *
      * @throws PatientNotFoundException if the active clinic has no patient in use with {@code patientId}
      */
@@ -112,14 +119,17 @@ public class Consents implements ContactConsents {
         Patient patient = find(patientId);
         Map<Key, ConsentRecord> current = records.findCurrentOfPatient(patient.getId()).stream()
                 .collect(Collectors.toMap(Key::of, Function.identity()));
+        Map<ContactPurpose, Boolean> offeredByPurpose = ConsentPurposes.offeredByPurpose(purposes);
         List<ConsentStatus> statuses = new ArrayList<>();
         for (ContactPurpose purpose : ContactPurpose.values()) {
+            boolean offered = offeredByPurpose.getOrDefault(purpose, true);
             for (ContactChannel channel : ContactChannel.values()) {
                 ConsentRecord last = current.get(new Key(purpose, channel));
                 statuses.add(new ConsentStatus(
                         purpose,
                         channel,
-                        last != null && last.getAction() == ConsentAction.GRANTED,
+                        offered && last != null && last.getAction() == ConsentAction.GRANTED,
+                        offered,
                         last == null ? null : ConsentRecordDetails.of(last)));
             }
         }
@@ -146,6 +156,7 @@ public class Consents implements ContactConsents {
      * a version of the clinic's legal text for that purpose.
      *
      * @throws PatientNotFoundException if the active clinic has no patient in use with {@code patientId}
+     * @throws PurposeNotOfferedException if the clinic does not offer the purpose (ADR 0031)
      * @throws InvalidConsentTextException if the text is not the active clinic's, or is of another purpose
      * @throws BirthDateRequiredException if the patient's date of birth is unknown
      * @throws RepresentativeRequiredException if the patient is under 14 and no guardian consents for them
@@ -155,6 +166,9 @@ public class Consents implements ContactConsents {
     @Transactional
     public ConsentRecordDetails grant(UUID patientId, GrantData data) {
         Patient patient = lockInUse(patientId);
+        if (!isOffered(data.purpose())) {
+            throw new PurposeNotOfferedException();
+        }
         ConsentText text = texts.findById(data.consentTextId())
                 .filter(found -> found.getPurpose() == data.purpose())
                 .orElseThrow(InvalidConsentTextException::new);
@@ -179,7 +193,9 @@ public class Consents implements ContactConsents {
 
     /**
      * Records that the patient withdraws, or refuses, their consent to be contacted for a purpose on a channel. It
-     * counts as soon as the transaction commits, and needs no previous grant.
+     * counts as soon as the transaction commits, and needs no previous grant. It is allowed even for a purpose the
+     * clinic no longer offers: withdrawing is the patient's right, and the revocation still counts if the clinic offers
+     * the purpose again.
      *
      * @throws PatientNotFoundException if the active clinic has no patient in use with {@code patientId}
      * @throws InvalidRepresentativeException if the representative is not a guardian in use of the patient
@@ -237,6 +253,13 @@ public class Consents implements ContactConsents {
             }
         }
         return false;
+    }
+
+    /** Whether the active clinic offers {@code purpose}: a purpose without a stored choice is offered. */
+    private boolean isOffered(ContactPurpose purpose) {
+        return purposes.findByPurpose(purpose)
+                .map(setting -> setting.isOffered())
+                .orElse(true);
     }
 
     private boolean isUnderAgeOfConsent(LocalDate birthDate) {
@@ -304,13 +327,14 @@ public class Consents implements ContactConsents {
     public record PatientConsents(UUID patientId, List<ConsentStatus> consents) {}
 
     /**
-     * The state of one purpose and channel: allowed only when the last record is a grant; {@code current} is {@code
-     * null} when there is no record, which means "no".
+     * The state of one purpose and channel: allowed only when the clinic offers the purpose and the last record is a
+     * grant; {@code current} is {@code null} when there is no record, which means "no".
      */
     public record ConsentStatus(
             ContactPurpose purpose,
             ContactChannel channel,
             boolean allowed,
+            boolean offered,
             @Nullable ConsentRecordDetails current) {}
 
     /** One grant or revocation, with its evidence: who recorded it, when and how. */
