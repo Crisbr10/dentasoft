@@ -17,6 +17,10 @@ module.exports = defineConfig([
     ],
     processor: angular.processInlineTemplates,
     rules: {
+      // Nothing reaches the browser console: it is kept by DevTools and by error reporters, and a
+      // value logged there may be a patient's name or document (AGENTS.md, M04-T06). A justified
+      // exception logs only identifiers or error types, with an eslint-disable comment saying why.
+      'no-console': 'error',
       '@angular-eslint/directive-selector': [
         'error',
         {
@@ -56,7 +60,16 @@ module.exports = defineConfig([
           checkId: false,
           checkText: true,
           checkAttributes: true,
-          ignoreAttributes: ['appearance', 'aria-hidden', 'ariaCurrentWhenActive', 'diameter'],
+          ignoreAttributes: [
+            'appearance',
+            'aria-hidden',
+            'ariaCurrentWhenActive',
+            'diameter',
+            // Input hints for the keyboard and autofill, never text (Modern Web Guidance «forms»).
+            'autocapitalize',
+            'autocorrect',
+            'inputmode',
+          ],
         },
       ],
     },

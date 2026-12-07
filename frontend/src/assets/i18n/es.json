@@ -7,6 +7,7 @@
     "mainNavigation": "Navegación principal",
     "nav": {
       "home": "Inicio",
+      "patients": "Pacientes",
       "configuration": "Configuración"
     },
     "clinic": {
@@ -445,6 +446,45 @@
         "licenseComplete": "El número de colegiado y la provincia de su colegio van juntos.",
         "licenseGiven": "El colegiado es obligatorio salvo en higiene dental."
       }
+    }
+  },
+  "patients": {
+    "status": {
+      "ACTIVE": "Activo",
+      "DEACTIVATED": "De baja"
+    },
+    "list": {
+      "title": "Pacientes",
+      "create": "Nuevo paciente",
+      "results": "Resultados de la búsqueda",
+      "loading": "Buscando pacientes…",
+      "retry": "Reintentar",
+      "empty": "No hay pacientes que coincidan con la búsqueda.",
+      "caption": "Pacientes encontrados: {{total}}",
+      "patient": "Paciente",
+      "name": "{{family}}, {{given}}",
+      "recordNumber": "Nº de historia",
+      "birthDate": "Fecha de nacimiento",
+      "phone": "Teléfono",
+      "status": "Estado",
+      "none": "—",
+      "paginator": "Páginas de pacientes"
+    },
+    "search": {
+      "label": "Buscar pacientes",
+      "name": "Nombre o apellidos",
+      "nationalId": "DNI o NIE",
+      "phone": "Teléfono",
+      "recordNumber": "Nº de historia",
+      "recordNumberInvalid": "Escribe un número entero mayor que cero.",
+      "status": "Estado",
+      "statuses": {
+        "ACTIVE": "Activos",
+        "DEACTIVATED": "De baja",
+        "ALL": "Todos"
+      },
+      "clear": "Limpiar",
+      "submit": "Buscar"
     }
   },
   "forms": {
