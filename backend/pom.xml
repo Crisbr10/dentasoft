@@ -22,6 +22,7 @@
     <springdoc.version>3.2.1</springdoc.version>
     <bucket4j.version>8.22.0</bucket4j.version>
     <shedlock.version>7.11.0</shedlock.version>
+    <awssdk.version>2.60.0</awssdk.version>
     <spotless.version>3.11.0</spotless.version>
     <palantir-java-format.version>2.103.0</palantir-java-format.version>
     <jacoco.version>0.8.16</jacoco.version>
@@ -72,6 +73,18 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-redis</artifactId>
+    </dependency>
+    <!-- S3 storage of documents (M05-T01, ADR 0032): Apache 2.0. Only the synchronous client is used, so the Netty one
+         is left out. -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>com.bucket4j</groupId>
@@ -179,6 +192,13 @@
         <groupId>org.springframework.modulith</groupId>
         <artifactId>spring-modulith-bom</artifactId>
         <version>${spring-modulith.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${awssdk.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>

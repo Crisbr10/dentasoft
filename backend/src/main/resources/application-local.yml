@@ -12,6 +12,12 @@ dentasoft:
   # start with it off unless local is its only profile.
   keycloak-admin:
     invitation-configure-otp: false
+  # The SeaweedFS of infra/ (compose.yml), reached from the host, with the keys of infra/.env (no default: secrets).
+  s3:
+    endpoint: ${DENTASOFT_S3_ENDPOINT:http://localhost:8333}
+    public-endpoint: ${DENTASOFT_S3_PUBLIC_ENDPOINT:http://localhost:8333}
+    region: ${DENTASOFT_S3_REGION:us-east-1}
+    bucket: ${DENTASOFT_S3_BUCKET:dentasoft-docs}
   # The platform role of infra/ (postgres/init/02-platform-role.sh), with the password variable of infra/.env.
   platform:
     datasource:

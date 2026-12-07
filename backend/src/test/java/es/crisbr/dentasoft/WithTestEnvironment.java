@@ -8,8 +8,8 @@ import java.lang.annotation.Target;
 import org.springframework.context.annotation.Import;
 
 /**
- * What every non-local profile must receive from the environment: the public URLs, the rate-limit key and the field
- * encryption keys (which the local profile needs too), plus a Redis container. Uses the reserved {@code .test} domain so no real host ends up in the tests.
+ * What every non-local profile must receive from the environment: the public URLs, the rate-limit key, the field
+ * encryption keys and the keys of the S3 storage (which the local profile needs too), plus a Redis container. Uses the reserved {@code .test} domain so no real host ends up in the tests.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -28,4 +28,15 @@ public @interface WithTestEnvironment {
 
     String CRYPTO_ACTIVE_FIELD_KEY = "1";
     String CRYPTO_BLIND_INDEX_KEY = "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a";
+
+    /**
+     * The S3 storage of documents (ADR 0032). The client does not connect until it is used, so no test needs a storage
+     * behind it except those that bring one ({@link TestSeaweedFsContainer}).
+     */
+    String S3_ENDPOINT = "https://s3.dentasoft.test";
+
+    String S3_REGION = "us-east-1";
+    String S3_BUCKET = "dentasoft-test-documents";
+    String S3_ACCESS_KEY = TestSeaweedFsContainer.ACCESS_KEY;
+    String S3_SECRET_KEY = TestSeaweedFsContainer.SECRET_KEY;
 }
