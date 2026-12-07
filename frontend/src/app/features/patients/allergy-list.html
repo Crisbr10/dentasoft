@@ -1,0 +1,198 @@
+<section class="allergy-list" [attr.aria-labelledby]="'allergy-list-title'">
+  <h2 id="allergy-list-title">{{ 'patients.clinical.allergies.title' | transloco }}</h2>
+
+  @switch (status()) {
+    @case ('UNKNOWN') {
+      <p class="allergy-list__status allergy-list__status--unknown">
+        {{ 'patients.alert.unknown' | transloco }}
+        {{ 'patients.alert.unknownDetail' | transloco }}
+      </p>
+      <button mat-stroked-button type="button" [disabled]="busy()" (click)="confirmNone()">
+        {{ 'patients.clinical.allergies.none.action' | transloco }}
+      </button>
+    }
+    @case ('NO_KNOWN_ALLERGIES') {
+      <p class="allergy-list__status">
+        @if (confirmedAt(); as confirmedAt) {
+          {{
+            'patients.clinical.allergies.none.confirmedOn'
+              | transloco: { date: (confirmedAt | date: 'dd/MM/yyyy') }
+          }}
+        } @else {
+          {{ 'patients.alert.none' | transloco }}
+        }
+      </p>
+    }
+  }
+
+  @if (allergies().length > 0) {
+    <table class="allergy-list__table">
+      <caption class="allergy-list__caption">
+        {{
+          'patients.clinical.allergies.caption' | transloco
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th [attr.scope]="'col'">{{ 'patients.clinical.allergies.substance' | transloco }}</th>
+          <th [attr.scope]="'col'">{{ 'patients.clinical.allergies.severity' | transloco }}</th>
+          <th [attr.scope]="'col'">{{ 'patients.clinical.allergies.notes' | transloco }}</th>
+          <th [attr.scope]="'col'">
+            <span class="allergy-list__actions-head">{{
+              'patients.clinical.allergies.actions' | transloco
+            }}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (allergy of allergies(); track allergy.id) {
+          <tr [attr.data-allergy]="allergy.id">
+            <th [attr.scope]="'row'">{{ allergy.substance }}</th>
+            <td>
+              <span
+                class="allergy-list__severity"
+                [class.allergy-list__severity--severe]="allergy.severity === 'SEVERE'"
+                [class.allergy-list__severity--unknown]="
+                  (allergy.severity ?? 'UNKNOWN') === 'UNKNOWN'
+                "
+              >
+                {{ 'patients.severity.' + (allergy.severity ?? 'UNKNOWN') | transloco }}
+              </span>
+            </td>
+            <td class="allergy-list__notes">{{ allergy.notes }}</td>
+            <td class="allergy-list__row-actions">
+              <button
+                mat-button
+                type="button"
+                [disabled]="busy()"
+                [attr.aria-label]="
+                  'patients.clinical.allergies.editLabel'
+                    | transloco: { substance: allergy.substance }
+                "
+                (click)="edit(allergy)"
+              >
+                {{ 'patients.clinical.allergies.edit' | transloco }}
+              </button>
+              <button
+                mat-button
+                type="button"
+                [disabled]="busy()"
+                [attr.aria-label]="
+                  'patients.clinical.allergies.withdrawLabel'
+                    | transloco: { substance: allergy.substance }
+                "
+                (click)="withdraw(allergy)"
+              >
+                {{ 'patients.clinical.allergies.withdraw' | transloco }}
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+
+  @if (conflict()) {
+    <app-version-conflict-notice (reload)="reload()" />
+  }
+  <app-failure-message [failure]="failure()" />
+  <p class="allergy-list__outcome" role="status">
+    @if (outcome(); as outcome) {
+      {{ outcome.key | transloco: outcome.params }}
+    }
+  </p>
+
+  @if (editing(); as allergy) {
+    <form
+      class="allergy-list__form allergy-edit"
+      novalidate
+      [attr.aria-labelledby]="'allergy-edit-title'"
+      [formGroup]="editForm"
+      (ngSubmit)="saveEdit()"
+    >
+      <h3 id="allergy-edit-title">
+        {{ 'patients.clinical.allergies.editTitle' | transloco: { substance: allergy.substance } }}
+      </h3>
+      <div class="allergy-list__fields">
+        <mat-form-field>
+          <mat-label>{{ 'patients.clinical.allergies.severity' | transloco }}</mat-label>
+          <mat-select formControlName="severity">
+            @for (severity of severities; track severity) {
+              <mat-option [value]="severity">{{
+                'patients.severity.' + severity | transloco
+              }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field class="allergy-list__wide">
+          <mat-label>{{ 'patients.clinical.allergies.notes' | transloco }}</mat-label>
+          <textarea
+            matInput
+            rows="2"
+            formControlName="notes"
+            autocomplete="off"
+            [maxlength]="maxNotes"
+          ></textarea>
+          <mat-error><app-control-error [control]="editForm.controls.notes" /></mat-error>
+        </mat-form-field>
+      </div>
+      <div class="allergy-list__form-actions">
+        <button mat-stroked-button type="button" [disabled]="busy()" (click)="editing.set(null)">
+          {{ 'dialogs.cancel' | transloco }}
+        </button>
+        <button mat-flat-button type="submit" [disabled]="busy()">
+          {{ 'patients.clinical.allergies.saveEdit' | transloco }}
+        </button>
+      </div>
+    </form>
+  }
+
+  <form
+    class="allergy-list__form allergy-add"
+    novalidate
+    [attr.aria-labelledby]="'allergy-add-title'"
+    [formGroup]="addForm"
+    (ngSubmit)="add()"
+  >
+    <h3 id="allergy-add-title">{{ 'patients.clinical.allergies.addTitle' | transloco }}</h3>
+    <div class="allergy-list__fields">
+      <mat-form-field>
+        <mat-label>{{ 'patients.clinical.allergies.substance' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="substance"
+          autocomplete="off"
+          required
+          [maxlength]="maxSubstance"
+        />
+        <mat-error><app-control-error [control]="addForm.controls.substance" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.clinical.allergies.severity' | transloco }}</mat-label>
+        <mat-select formControlName="severity">
+          @for (severity of severities; track severity) {
+            <mat-option [value]="severity">{{
+              'patients.severity.' + severity | transloco
+            }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field class="allergy-list__wide">
+        <mat-label>{{ 'patients.clinical.allergies.notes' | transloco }}</mat-label>
+        <textarea
+          matInput
+          rows="2"
+          formControlName="notes"
+          autocomplete="off"
+          [maxlength]="maxNotes"
+        ></textarea>
+        <mat-error><app-control-error [control]="addForm.controls.notes" /></mat-error>
+      </mat-form-field>
+    </div>
+    <div class="allergy-list__form-actions">
+      <button mat-flat-button type="submit" [disabled]="busy()">
+        {{ 'patients.clinical.allergies.add' | transloco }}
+      </button>
+    </div>
+  </form>
+</section>

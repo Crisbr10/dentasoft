@@ -1,0 +1,121 @@
+.allergy-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  max-inline-size: 960px;
+
+  h2 {
+    margin: 0;
+    font: var(--ds-font-section-title);
+  }
+
+  h3 {
+    margin: 0 0 var(--ds-space-3);
+    font: var(--ds-font-subsection-title);
+  }
+}
+
+.allergy-list__status {
+  margin: 0;
+}
+
+.allergy-list__status--unknown {
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: var(--ds-border-width) solid var(--ds-color-warning);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-warning-subtle);
+}
+
+.allergy-list__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
+
+  th,
+  td {
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: var(--ds-color-surface-muted);
+    font: var(--ds-font-label);
+  }
+
+  tbody th {
+    font-weight: var(--ds-font-weight-medium);
+  }
+}
+
+.allergy-list__caption {
+  padding-block-end: var(--ds-space-2);
+  text-align: start;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+// The header of the actions column is for screen readers; the buttons explain themselves.
+.allergy-list__actions-head {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.allergy-list__row-actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.allergy-list__notes {
+  white-space: pre-line;
+}
+
+// Never colour alone: the severity is also written.
+.allergy-list__severity--severe {
+  color: var(--ds-color-error);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.allergy-list__severity--unknown {
+  color: var(--ds-color-warning);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.allergy-list__outcome {
+  margin: 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.allergy-list__form {
+  align-self: stretch;
+  padding: var(--ds-space-4);
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface);
+}
+
+.allergy-list__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  column-gap: var(--ds-space-4);
+}
+
+.allergy-list__wide {
+  grid-column: 1 / -1;
+}
+
+.allergy-list__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ds-space-2);
+}
