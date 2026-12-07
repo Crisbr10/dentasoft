@@ -1,0 +1,6 @@
+# Findings of gitleaks that are not secrets, one fingerprint per line (commit:file:rule:line).
+# Prefer an inline "gitleaks:allow" comment; list here only what is already in a pushed commit.
+# Commit 4c9862f (M05-T01): the names of the variables DENTASOFT_S3_SECRET_KEY, not their values.
+4c9862f9d0888cfa69190378d33e19026aadaecd:backend/src/main/java/es/crisbr/dentasoft/documents/internal/S3StorageProperties.java:generic-api-key:55
+4c9862f9d0888cfa69190378d33e19026aadaecd:backend/src/main/java/es/crisbr/dentasoft/documents/internal/S3StorageProperties.java:generic-api-key:92
+4c9862f9d0888cfa69190378d33e19026aadaecd:backend/src/test/java/es/crisbr/dentasoft/documents/internal/S3StoragePropertiesTests.java:generic-api-key:46

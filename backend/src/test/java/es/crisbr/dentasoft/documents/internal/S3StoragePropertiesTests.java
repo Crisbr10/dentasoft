@@ -43,7 +43,7 @@ class S3StoragePropertiesTests {
             {"dentasoft.s3.region", "DENTASOFT_S3_REGION"},
             {"dentasoft.s3.bucket", "DENTASOFT_S3_BUCKET"},
             {"dentasoft.s3.access-key", "DENTASOFT_S3_ACCESS_KEY"},
-            {"dentasoft.s3.secret-key", "DENTASOFT_S3_SECRET_KEY"}
+            {"dentasoft.s3.secret-key", "DENTASOFT_S3_SECRET_KEY"} // gitleaks:allow
         }) {
             runner.withPropertyValues(missing[0] + "=")
                     .run(context -> assertFailsNaming(context.getStartupFailure(), missing[1]));

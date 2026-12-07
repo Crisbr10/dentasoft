@@ -52,7 +52,7 @@ record S3StorageProperties(
         required(region, "dentasoft.s3.region", "DENTASOFT_S3_REGION");
         required(bucket, "dentasoft.s3.bucket", "DENTASOFT_S3_BUCKET");
         required(accessKey, "dentasoft.s3.access-key", "DENTASOFT_S3_ACCESS_KEY");
-        required(secretKey, "dentasoft.s3.secret-key", "DENTASOFT_S3_SECRET_KEY");
+        required(secretKey, "dentasoft.s3.secret-key", "DENTASOFT_S3_SECRET_KEY"); // gitleaks:allow
         if (downloadUrlTtl.isNegative()
                 || downloadUrlTtl.isZero()
                 || downloadUrlTtl.compareTo(MAX_DOWNLOAD_URL_TTL) > 0) {
@@ -89,7 +89,7 @@ record S3StorageProperties(
     }
 
     String requiredSecretKey() {
-        return required(secretKey, "dentasoft.s3.secret-key", "DENTASOFT_S3_SECRET_KEY");
+        return required(secretKey, "dentasoft.s3.secret-key", "DENTASOFT_S3_SECRET_KEY"); // gitleaks:allow
     }
 
     @Override
