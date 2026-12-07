@@ -49,6 +49,13 @@
   padding-block: var(--ds-space-4);
 }
 
+// The sections of the clinical tab, projected into its TabState.
+.record__clinical > app-tab-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-8);
+}
+
 .record__edit {
   margin-block-end: var(--ds-space-4);
 }

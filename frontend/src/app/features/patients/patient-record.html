@@ -117,6 +117,30 @@
         }
       </div>
     </mat-tab>
+    @if (isClinical()) {
+      <mat-tab [label]="'patients.tabs.clinical' | transloco">
+        <div class="record__tab record__clinical">
+          <app-tab-state [state]="clinicalState()" (retry)="loadClinical()">
+            @if (clinical(); as clinical) {
+              <app-allergy-list
+                [patientId]="patient.id ?? ''"
+                [clinical]="clinical"
+                (changed)="refreshClinical()"
+              />
+              <app-medical-history-form
+                [patientId]="patient.id ?? ''"
+                [history]="clinical.medicalHistory"
+                (changed)="refreshClinical()"
+              />
+              <app-clinical-changes
+                [patientId]="patient.id ?? ''"
+                [revision]="clinicalRevision()"
+              />
+            }
+          </app-tab-state>
+        </div>
+      </mat-tab>
+    }
     @for (tab of upcomingTabs; track tab) {
       <mat-tab [label]="'patients.tabs.' + tab | transloco" [disabled]="true" />
     }

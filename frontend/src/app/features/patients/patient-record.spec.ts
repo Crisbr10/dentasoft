@@ -121,7 +121,14 @@ describe('PatientRecord', () => {
     const tabs = [...root().querySelectorAll('[role="tab"]')];
     expect(tabs[0].textContent).toContain(es.patients.tabs.details);
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
-    expect(tabs.slice(1).every((tab) => tab.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(tabs[1].textContent).toContain(es.patients.tabs.clinical);
+    expect(tabs[1].getAttribute('aria-disabled')).toBe('false');
+    expect(tabs.slice(2).map((tab) => tab.getAttribute('aria-disabled'))).toEqual([
+      'true',
+      'true',
+      'true',
+      'true',
+    ]);
   });
 
   it('does not ask for the allergies, nor show the alert, to a non-clinical role', async () => {
@@ -131,6 +138,7 @@ describe('PatientRecord', () => {
 
     expect(http.match((req) => req.url === CLINICAL_OF_ANA)).toEqual([]);
     expect(root().querySelector('app-allergy-alert')).toBeNull();
+    expect(root().textContent).not.toContain(es.patients.tabs.clinical);
   });
 
   it('explains a patient that is not found, and offers to retry a failure', async () => {
@@ -224,5 +232,50 @@ describe('PatientRecord', () => {
     await shows(es.patients.record.saved);
     expect(root().querySelector('app-patient-form')).toBeNull();
     expect(root().querySelector('.record__details')?.textContent).toContain('600 000 009');
+  });
+
+  it('updates the header alert after a clinician adds a severe allergy', async () => {
+    await open(['HIGIENISTA']);
+    (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+    (await expectRequest('GET', CLINICAL_OF_ANA)).flush({
+      allergyStatus: 'UNKNOWN',
+      allergies: [],
+    });
+    await shows(es.patients.alert.unknown);
+
+    const clinicalTab = [...root().querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) =>
+      tab.textContent?.includes(es.patients.tabs.clinical),
+    )!;
+    clinicalTab.click();
+    await shows(es.patients.clinical.allergies.addTitle);
+
+    const substance = root().querySelector(
+      '.allergy-add [formcontrolname="substance"]',
+    ) as HTMLInputElement;
+    substance.value = 'Penicilina';
+    substance.dispatchEvent(new Event('input'));
+    [...root().querySelectorAll<HTMLButtonElement>('button')]
+      .find((found) => found.textContent?.trim() === es.patients.clinical.allergies.add)!
+      .click();
+    (await expectRequest('POST', `${URL_OF_ANA}/allergies`)).flush({
+      id: 'a1',
+      substance: 'Penicilina',
+      severity: 'UNKNOWN',
+      version: 0,
+    });
+    (await expectRequest('GET', CLINICAL_OF_ANA)).flush({
+      allergyStatus: 'ALLERGIES',
+      allergies: [{ id: 'a1', substance: 'Penicilina', severity: 'SEVERE', version: 1 }],
+    });
+
+    await vi.waitFor(async () => {
+      await settle();
+      expect(root().querySelector('.allergy-alert__box--error')?.textContent).toContain(
+        'Penicilina',
+      );
+    });
+    expect(root().querySelector('app-allergy-alert')?.textContent).not.toContain(
+      es.patients.alert.unknown,
+    );
   });
 });

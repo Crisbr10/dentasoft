@@ -21,7 +21,10 @@ import { askReason } from '../../shared/dialogs/reason-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
 import { AllergyAlert } from './allergy-alert';
+import { AllergyList } from './allergy-list';
+import { ClinicalChanges } from './clinical-changes';
 import { LoadState, failedState } from './load-state';
+import { MedicalHistoryForm } from './medical-history-form';
 import { PatientForm } from './patient-form';
 import {
   CLINICAL_ROLES,
@@ -61,10 +64,13 @@ const UPCOMING_TABS = ['documents', 'appointments', 'odontogram', 'carePlans'] a
   selector: 'app-patient-record',
   imports: [
     AllergyAlert,
+    AllergyList,
+    ClinicalChanges,
     DatePipe,
     FailureMessage,
     MatButtonModule,
     MatTabsModule,
+    MedicalHistoryForm,
     PatientForm,
     RouterLink,
     TabState,
@@ -85,6 +91,8 @@ export class PatientRecord {
   protected readonly patientState = signal<LoadState>('loading');
   protected readonly clinical = signal<PatientClinicalDetails | null>(null);
   protected readonly clinicalState = signal<LoadState>('loading');
+  /** Counts the changes to the clinical data, so the history of changes follows them. */
+  protected readonly clinicalRevision = signal(0);
 
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
@@ -141,6 +149,20 @@ export class PatientRecord {
       this.clinicalState.set('ready');
     } catch (error) {
       this.clinical.set(null);
+      this.clinicalState.set(failedState(error));
+    }
+  }
+
+  /**
+   * Loads the clinical data again after a change, without going through «loading»: the tab keeps
+   * its content, and what the user is typing in another section of it.
+   */
+  protected async refreshClinical(): Promise<void> {
+    try {
+      this.clinical.set(await this.api.invoke(getPatientClinicalData, { patientId: this.id }));
+      this.clinicalState.set('ready');
+      this.clinicalRevision.update((revision) => revision + 1);
+    } catch (error) {
       this.clinicalState.set(failedState(error));
     }
   }
