@@ -200,6 +200,9 @@ describe('AllergyList', () => {
     button(es.patients.clinical.allergies.edit).click();
     await settle();
     expect(root().querySelector('.allergy-edit h3')?.textContent).toContain('Penicilina');
+    expect(root().querySelector('.allergy-edit')?.textContent).toContain(
+      es.patients.clinical.allergies.substanceFixed,
+    );
     type('allergy-edit', 'notes', 'Reacción cutánea');
     button(es.patients.clinical.allergies.saveEdit).click();
 

@@ -585,7 +585,7 @@
       "notFound": "No se ha encontrado el paciente. Puede que se haya dado de baja."
     },
     "alert": {
-      "label": "Alergias",
+      "label": "Aviso de alergias",
       "loading": "Comprobando alergias…",
       "severe": "Alergias graves:",
       "unknown": "Alergias: no consta.",
@@ -670,7 +670,8 @@
           "confirm": "Confirmar sin alergias",
           "done": "Se ha confirmado que el paciente no tiene alergias conocidas.",
           "confirmedOn": "Sin alergias conocidas (confirmado el {{date}})."
-        }
+        },
+        "substanceFixed": "La sustancia no se cambia: si está mal, retira esta alergia como «Registrada por error» y añade otra."
       },
       "changes": {
         "title": "Historial de cambios",

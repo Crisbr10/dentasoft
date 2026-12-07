@@ -113,6 +113,9 @@
       <h3 id="allergy-edit-title">
         {{ 'patients.clinical.allergies.editTitle' | transloco: { substance: allergy.substance } }}
       </h3>
+      <p class="allergy-list__hint">
+        {{ 'patients.clinical.allergies.substanceFixed' | transloco }}
+      </p>
       <div class="allergy-list__fields">
         <mat-form-field>
           <mat-label>{{ 'patients.clinical.allergies.severity' | transloco }}</mat-label>
