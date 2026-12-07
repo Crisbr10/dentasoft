@@ -20,6 +20,8 @@ export interface ReasonRequest<R extends string> {
   readonly messageKey: string;
   readonly messageParams?: Record<string, unknown>;
   readonly reasons: readonly R[];
+  /** The label of the options; «Motivo» by default. */
+  readonly labelKey?: string;
   /** `prefix + reason` is the reason's label. */
   readonly reasonKeyPrefix: string;
   readonly confirmKey: string;
@@ -36,9 +38,9 @@ export interface ReasonRequest<R extends string> {
   template: `
     <h2 mat-dialog-title>{{ data.titleKey | transloco }}</h2>
     <mat-dialog-content>
-      <p>{{ data.messageKey | transloco: data.messageParams }}</p>
+      <p class="reason-dialog__message">{{ data.messageKey | transloco: data.messageParams }}</p>
       <p id="reason-dialog-label" class="reason-dialog__label">
-        {{ 'dialogs.reason' | transloco }}
+        {{ data.labelKey ?? 'dialogs.reason' | transloco }}
       </p>
       <mat-radio-group
         class="reason-dialog__options"
@@ -75,6 +77,10 @@ export interface ReasonRequest<R extends string> {
     </mat-dialog-actions>
   `,
   styles: `
+    .reason-dialog__message {
+      white-space: pre-line;
+    }
+
     .reason-dialog__label {
       margin-block-end: var(--ds-space-1);
       font: var(--ds-font-label);

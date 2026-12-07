@@ -123,7 +123,8 @@ describe('PatientRecord', () => {
     expect(tabs[0].getAttribute('aria-selected')).toBe('true');
     expect(tabs[1].textContent).toContain(es.patients.tabs.clinical);
     expect(tabs[1].getAttribute('aria-disabled')).toBe('false');
-    expect(tabs.slice(2).map((tab) => tab.getAttribute('aria-disabled'))).toEqual([
+    expect(tabs[2].textContent).toContain(es.patients.tabs.consents);
+    expect(tabs.slice(3).map((tab) => tab.getAttribute('aria-disabled'))).toEqual([
       'true',
       'true',
       'true',

@@ -1,0 +1,87 @@
+.consents {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  max-inline-size: 960px;
+  margin-block-end: var(--ds-space-8);
+
+  h2 {
+    margin: 0;
+    font: var(--ds-font-section-title);
+  }
+}
+
+.consents__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
+
+  th,
+  td {
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: var(--ds-color-surface-muted);
+    font: var(--ds-font-label);
+  }
+
+  tbody th {
+    font-weight: var(--ds-font-weight-medium);
+  }
+}
+
+.consents__caption {
+  padding-block-end: var(--ds-space-2);
+  text-align: start;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+// The header of the actions column is for screen readers; the buttons explain themselves.
+.consents__hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// Never colour alone: the status is also written.
+.consents__status {
+  font-weight: var(--ds-font-weight-medium);
+}
+
+.consents__status--allowed {
+  color: var(--ds-color-success);
+}
+
+.consents__since {
+  display: block;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+.consents__actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.consents__date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.consents__outcome {
+  margin: 0;
+
+  &:empty {
+    display: none;
+  }
+}

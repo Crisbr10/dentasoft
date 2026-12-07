@@ -23,6 +23,7 @@ import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
 import { AllergyAlert } from './allergy-alert';
 import { AllergyList } from './allergy-list';
 import { ClinicalChanges } from './clinical-changes';
+import { ConsentsTab } from './consents-tab';
 import { LoadState, failedState } from './load-state';
 import { MedicalHistoryForm } from './medical-history-form';
 import { PatientForm } from './patient-form';
@@ -66,6 +67,7 @@ const UPCOMING_TABS = ['documents', 'appointments', 'odontogram', 'carePlans'] a
     AllergyAlert,
     AllergyList,
     ClinicalChanges,
+    ConsentsTab,
     DatePipe,
     FailureMessage,
     MatButtonModule,

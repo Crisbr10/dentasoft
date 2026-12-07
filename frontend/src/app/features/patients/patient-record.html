@@ -141,6 +141,13 @@
         </div>
       </mat-tab>
     }
+    <mat-tab [label]="'patients.tabs.consents' | transloco">
+      <ng-template matTabContent>
+        <div class="record__tab">
+          <app-consents-tab [patientId]="patient.id ?? ''" [language]="patient.preferredLanguage" />
+        </div>
+      </ng-template>
+    </mat-tab>
     @for (tab of upcomingTabs; track tab) {
       <mat-tab [label]="'patients.tabs.' + tab | transloco" [disabled]="true" />
     }

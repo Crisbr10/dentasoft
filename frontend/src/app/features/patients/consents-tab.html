@@ -1,0 +1,147 @@
+<app-tab-state [state]="state()" (retry)="load()">
+  <section class="consents" [attr.aria-labelledby]="'consents-title'">
+    <h2 id="consents-title">{{ 'patients.consents.title' | transloco }}</h2>
+    <table class="consents__table">
+      <caption class="consents__caption">
+        {{
+          'patients.consents.caption' | transloco
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th [attr.scope]="'col'">{{ 'patients.consents.purpose' | transloco }}</th>
+          <th [attr.scope]="'col'">{{ 'patients.consents.channel' | transloco }}</th>
+          <th [attr.scope]="'col'">{{ 'patients.consents.status' | transloco }}</th>
+          <th [attr.scope]="'col'">
+            <span class="consents__hidden">{{ 'patients.consents.actions' | transloco }}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (consent of consents(); track consent.purpose + '-' + consent.channel) {
+          <tr [attr.data-consent]="consent.purpose + '-' + consent.channel">
+            <th [attr.scope]="'row'">
+              {{ 'patients.consents.purposes.' + consent.purpose | transloco }}
+            </th>
+            <td>{{ 'patients.consents.channels.' + consent.channel | transloco }}</td>
+            <td>
+              <span class="consents__status" [class.consents__status--allowed]="consent.allowed">
+                {{
+                  (consent.allowed ? 'patients.consents.allowed' : 'patients.consents.notAllowed')
+                    | transloco
+                }}
+              </span>
+              @if (consent.current; as current) {
+                <span class="consents__since">
+                  {{
+                    'patients.consents.since'
+                      | transloco
+                        : {
+                            date: (current.recordedAt | date: 'dd/MM/yyyy'),
+                            via: ('patients.consents.via.' + current.obtainedVia | transloco),
+                          }
+                  }}
+                </span>
+              }
+            </td>
+            <td class="consents__actions">
+              @if (consent.allowed) {
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="
+                    'patients.consents.revoke.label'
+                      | transloco
+                        : {
+                            purpose: ('patients.consents.purposes.' + consent.purpose | transloco),
+                            channel: ('patients.consents.channels.' + consent.channel | transloco),
+                          }
+                  "
+                  (click)="revoke(consent)"
+                >
+                  {{ 'patients.consents.revoke.action' | transloco }}
+                </button>
+              } @else if (canGrant()) {
+                @if (textFor(consent.purpose)) {
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="busy()"
+                    [attr.aria-label]="
+                      'patients.consents.grant.label'
+                        | transloco
+                          : {
+                              purpose:
+                                ('patients.consents.purposes.' + consent.purpose | transloco),
+                              channel:
+                                ('patients.consents.channels.' + consent.channel | transloco),
+                            }
+                    "
+                    (click)="grant(consent)"
+                  >
+                    {{ 'patients.consents.grant.action' | transloco }}
+                  </button>
+                } @else {
+                  <span class="consents__since">{{ 'patients.consents.noText' | transloco }}</span>
+                }
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <app-failure-message [failure]="failure()" />
+    <p class="consents__outcome" role="status">
+      @if (outcome(); as outcome) {
+        {{ outcome | transloco }}
+      }
+    </p>
+  </section>
+
+  <section class="consents" [attr.aria-labelledby]="'consents-history-title'">
+    <h2 id="consents-history-title">{{ 'patients.consents.history.title' | transloco }}</h2>
+    @if (historyState(); as historyState) {
+      <app-tab-state
+        [state]="historyState"
+        [emptyKey]="'patients.consents.history.empty'"
+        (retry)="loadHistory()"
+      >
+        @if (history().length > 0) {
+          <table class="consents__table">
+            <caption class="consents__caption">
+              {{
+                'patients.consents.history.caption' | transloco
+              }}
+            </caption>
+            <thead>
+              <tr>
+                <th [attr.scope]="'col'">{{ 'patients.clinical.changes.when' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'patients.consents.purpose' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'patients.consents.channel' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'patients.consents.history.action' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'patients.consents.viaLabel' | transloco }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (record of history(); track record.id) {
+                <tr>
+                  <td class="consents__date">{{ record.recordedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>{{ 'patients.consents.purposes.' + record.purpose | transloco }}</td>
+                  <td>{{ 'patients.consents.channels.' + record.channel | transloco }}</td>
+                  <td>{{ 'patients.consents.history.actions.' + record.action | transloco }}</td>
+                  <td>{{ 'patients.consents.via.' + record.obtainedVia | transloco }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </app-tab-state>
+    } @else {
+      <button mat-stroked-button type="button" (click)="loadHistory()">
+        {{ 'patients.consents.history.show' | transloco }}
+      </button>
+    }
+  </section>
+</app-tab-state>

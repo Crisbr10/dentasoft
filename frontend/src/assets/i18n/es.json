@@ -686,6 +686,63 @@
           "WITHDRAWN": "Retirada"
         }
       }
+    },
+    "consents": {
+      "title": "Consentimientos de contacto",
+      "caption": "Si el paciente acepta que la clínica le contacte, por finalidad y canal",
+      "purpose": "Finalidad",
+      "channel": "Canal",
+      "status": "Estado",
+      "actions": "Acciones",
+      "allowed": "Autorizado",
+      "notAllowed": "No autorizado",
+      "since": "Desde el {{date}} · {{via}}",
+      "noText": "Sin texto legal publicado",
+      "viaLabel": "Cómo se ha obtenido",
+      "granted": "Consentimiento registrado.",
+      "revoked": "Revocación registrada.",
+      "purposes": {
+        "APPOINTMENT_REMINDERS": "Recordatorios de citas",
+        "SERVICE_NOTICES": "Avisos del servicio",
+        "MARKETING": "Comunicaciones comerciales"
+      },
+      "channels": {
+        "EMAIL": "Correo electrónico",
+        "WHATSAPP": "WhatsApp",
+        "SMS": "SMS"
+      },
+      "via": {
+        "IN_PERSON": "En persona",
+        "PAPER": "En papel",
+        "PHONE": "Por teléfono",
+        "TABLET": "En la tablet",
+        "WEB": "En la web"
+      },
+      "grant": {
+        "action": "Registrar",
+        "label": "Registrar el consentimiento para {{purpose}} por {{channel}}",
+        "title": "¿Registrar el consentimiento?",
+        "message": "El paciente acepta este texto legal (versión {{version}}):\n\n{{text}}",
+        "confirm": "Registrar consentimiento"
+      },
+      "revoke": {
+        "action": "Revocar",
+        "label": "Revocar el consentimiento para {{purpose}} por {{channel}}",
+        "title": "¿Registrar la revocación?",
+        "message": "La clínica deja de contactar al paciente para esta finalidad por este canal desde ahora.",
+        "confirm": "Registrar revocación"
+      },
+      "history": {
+        "title": "Historial de consentimientos",
+        "show": "Ver el historial de consentimientos",
+        "empty": "Todavía no hay consentimientos registrados.",
+        "caption": "Cada consentimiento y revocación registrados",
+        "action": "Acción",
+        "actions": {
+          "GRANTED": "Consentimiento",
+          "REVOKED": "Revocación"
+        }
+      }
     }
   },
   "forms": {
