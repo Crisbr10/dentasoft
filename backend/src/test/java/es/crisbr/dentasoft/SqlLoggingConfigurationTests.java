@@ -28,7 +28,9 @@ import org.springframework.core.io.FileSystemResource;
 
 /**
  * No configuration file turns on the loggers that write SQL statements, their parameters or the rows they read (#123):
- * parameters and rows are personal and clinical data, which never go to the log ({@code AGENTS.md}).
+ * parameters and rows are personal and clinical data, which never go to the log ({@code AGENTS.md}). The same holds for
+ * the loggers of the S3 storage of documents (M05-T01, ADR 0032): the AWS SDK and its HTTP client write requests,
+ * signatures and, on the wire, the content of documents and their headers.
  *
  * <ul>
  *   <li>{@code spring.jpa.show-sql}, {@code hibernate.show_sql} and Spring Boot's {@code debug} and {@code trace} modes
@@ -53,8 +55,9 @@ class SqlLoggingConfigurationTests {
 
     /**
      * Loggers that write SQL statements, their parameter values or the values they read; the entities Hibernate
-     * flushes ({@code EntityPrinter}, at {@code DEBUG} on its event and core loggers); and the request and response
-     * bodies Spring MVC reads and writes.
+     * flushes ({@code EntityPrinter}, at {@code DEBUG} on its event and core loggers); the request and response bodies
+     * Spring MVC reads and writes; and the requests, signing steps and wire traffic of the AWS SDK and its Apache
+     * HttpClient 5, which carry the content of documents.
      */
     static final Set<String> SENSITIVE = Set.of(
             "org.hibernate.SQL",
@@ -66,6 +69,8 @@ class SqlLoggingConfigurationTests {
             "org.springframework.jdbc.core",
             "org.springframework.web",
             "org.postgresql",
+            "software.amazon.awssdk",
+            "org.apache.hc.client5.http",
             SQL_ERRORS);
 
     /** Spring Boot's predefined groups that hold any of {@link #SENSITIVE}. */
@@ -147,6 +152,25 @@ class SqlLoggingConfigurationTests {
                         "application-local.properties: logging.level.org.hibernate=debug",
                         "application-local.properties: logging.level.root=trace",
                         "application-local.properties: logging.level.org.springframework.jdbc.core=${JDBC_LEVEL}");
+    }
+
+    @Test
+    void detectsTheLoggersOfTheDocumentStorage(@TempDir Path root) throws IOException {
+        Files.writeString(root.resolve("application.yml"), """
+                logging:
+                  level:
+                    software.amazon.awssdk.request: debug
+                    software.amazon.awssdk.auth.signer: trace
+                    org.apache.hc.client5.http.wire: debug
+                    org.apache.hc.client5.http.headers: info
+                """);
+
+        assertThat(violations(root))
+                .containsExactlyInAnyOrder(
+                        "application.yml: logging.level.software.amazon.awssdk.request=debug",
+                        "application.yml: logging.level.software.amazon.awssdk.auth.signer=trace",
+                        "application.yml: logging.level.org.apache.hc.client5.http.wire=debug",
+                        "application.yml: logging.level.org.apache.hc.client5.http.headers=info");
     }
 
     @Test
