@@ -3,6 +3,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { ConsentPurposes } from './consent-purposes';
 import { LegalTexts } from './legal-texts';
+import { RetentionPeriod } from './retention-period';
 
 /**
  * «Privacidad y RGPD» of the configuration area (M04-T07): the clinic's legal texts for each
@@ -13,7 +14,7 @@ import { LegalTexts } from './legal-texts';
  */
 @Component({
   selector: 'app-privacy-home',
-  imports: [ConsentPurposes, LegalTexts, TranslocoPipe],
+  imports: [ConsentPurposes, LegalTexts, RetentionPeriod, TranslocoPipe],
   template: `
     <h2>{{ 'privacy.title' | transloco }}</h2>
     <p>{{ 'privacy.intro' | transloco }}</p>
@@ -23,6 +24,9 @@ import { LegalTexts } from './legal-texts';
     </section>
     <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-purposes-title'">
       <app-consent-purposes />
+    </section>
+    <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-retention-title'">
+      <app-retention-period />
     </section>
   `,
   styles: `

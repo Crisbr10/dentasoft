@@ -901,6 +901,39 @@
         }
       }
     },
+    "retention": {
+      "title": "Plazo de conservación de la historia clínica",
+      "intro": "Años que la clínica conserva los datos de un paciente desde su última atención. Nunca puede ser menor que el mínimo de la plataforma.",
+      "warning": {
+        "title": "Comprueba la normativa de tu comunidad autónoma",
+        "law": "La Ley 41/2002 obliga a conservar la historia clínica al menos 5 años desde el alta de cada proceso asistencial, y algunas comunidades exigen más: en Cataluña, por ejemplo, la ley exige al menos 15 años. Compruébalo con tu asesor antes de fijar el plazo.",
+        "nothingDeleted": "Dentasoft no borra nada automáticamente al cumplirse el plazo."
+      },
+      "applied": "Plazo que se aplica",
+      "minimum": "Mínimo de la plataforma",
+      "years": "{{years}} años",
+      "isMinimum": "El mínimo",
+      "field": "Plazo de conservación (años)",
+      "fieldHint": "Entre {{min}} y {{max}} años.",
+      "errors": {
+        "range": "Escribe un número entero de años entre {{min}} y {{max}}."
+      },
+      "save": "Guardar el plazo",
+      "saved": "Guardado: la clínica conserva los datos {{years}} años.",
+      "reset": "Volver al mínimo ({{minimum}} años)",
+      "resetDone": "La clínica vuelve al mínimo de la plataforma: {{years}} años.",
+      "reload": "Volver a leer el plazo",
+      "confirmLower": {
+        "title": "Bajar el plazo de conservación",
+        "message": "Vas a bajar el plazo de conservación de {{before}} a {{after}} años. Comprueba antes que la normativa de tu comunidad autónoma lo permite: algunas exigen bastante más que el mínimo.",
+        "action": "Bajar el plazo"
+      },
+      "confirmReset": {
+        "title": "Volver al mínimo de la plataforma",
+        "message": "El plazo pasará de {{before}} años al mínimo de la plataforma, {{minimum}} años. Comprueba antes que la normativa de tu comunidad autónoma lo permite.",
+        "action": "Volver al mínimo"
+      }
+    },
     "texts": {
       "title": "Textos legales",
       "intro": "Lo que acepta el paciente al dar cada consentimiento. Una versión publicada no se cambia nunca: para corregirla se publica la siguiente, y cada consentimiento sigue apuntando a la versión que aceptó el paciente.",
