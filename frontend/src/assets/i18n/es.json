@@ -934,6 +934,35 @@
         "action": "Volver al mínimo"
       }
     },
+    "export": {
+      "title": "Exportar los datos de un paciente",
+      "intro": "Derecho de acceso: un fichero con todo lo que la clínica conserva de un paciente, para entregárselo cuando lo pida.",
+      "warning": {
+        "title": "El fichero contiene datos de salud",
+        "text": "Entrégalo solo al paciente o a quien lo represente, y por un canal seguro: en mano, o cifrado y con la contraseña por otra vía. No lo envíes por email sin cifrar ni lo guardes en carpetas compartidas, y bórralo de este equipo cuando lo hayas entregado."
+      },
+      "query": "Nombre o número de historia",
+      "queryHint": "Busca al paciente: no se muestra ninguna lista de la clínica.",
+      "search": "Buscar",
+      "searching": "Buscando…",
+      "noResults": "No hay ningún paciente con ese nombre o número de historia.",
+      "caption": "Pacientes encontrados",
+      "record": "N.º de historia",
+      "name": "Paciente",
+      "actions": "Acciones",
+      "deactivated": "De baja",
+      "export": "Exportar",
+      "exporting": "Exportando…",
+      "exportLabel": "Exportar los datos de {{name}} (historia {{record}})",
+      "fileName": "paciente-{{record}}.json",
+      "done": "Descargado el fichero de la historia {{record}}. Entrégalo al paciente por un canal seguro.",
+      "notAllowed": "Exportar los datos de un paciente lo hace un administrador que además sea odontólogo o higienista, porque el fichero incluye toda su información clínica. Pídeselo a quien tenga los dos roles.",
+      "confirm": {
+        "title": "Exportar los datos del paciente",
+        "message": "Vas a descargar todos los datos que la clínica conserva de {{name}} (historia {{record}}), incluidos sus datos de salud. Queda registrado en la auditoría. Entrega el fichero solo al paciente y por un canal seguro.",
+        "action": "Descargar el fichero"
+      }
+    },
     "texts": {
       "title": "Textos legales",
       "intro": "Lo que acepta el paciente al dar cada consentimiento. Una versión publicada no se cambia nunca: para corregirla se publica la siguiente, y cada consentimiento sigue apuntando a la versión que aceptó el paciente.",

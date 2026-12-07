@@ -3,6 +3,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { ConsentPurposes } from './consent-purposes';
 import { LegalTexts } from './legal-texts';
+import { PatientExport } from './patient-export';
 import { RetentionPeriod } from './retention-period';
 
 /**
@@ -14,7 +15,7 @@ import { RetentionPeriod } from './retention-period';
  */
 @Component({
   selector: 'app-privacy-home',
-  imports: [ConsentPurposes, LegalTexts, RetentionPeriod, TranslocoPipe],
+  imports: [ConsentPurposes, LegalTexts, PatientExport, RetentionPeriod, TranslocoPipe],
   template: `
     <h2>{{ 'privacy.title' | transloco }}</h2>
     <p>{{ 'privacy.intro' | transloco }}</p>
@@ -27,6 +28,9 @@ import { RetentionPeriod } from './retention-period';
     </section>
     <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-retention-title'">
       <app-retention-period />
+    </section>
+    <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-export-title'">
+      <app-patient-export />
     </section>
   `,
   styles: `
