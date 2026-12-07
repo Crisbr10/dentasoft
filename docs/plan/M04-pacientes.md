@@ -79,14 +79,14 @@
 
 ### M04-T06 · Pantallas de pacientes
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M04-T02, M02-T07
 - **Descripción**: listado con búsqueda y filtros, alta y edición, y ficha con pestañas (datos, antecedentes y alergias, consentimientos; y huecos preparados para documentos, citas, odontograma y planes).
 - **Nota (de M04-T03)**: la pestaña de alergias muestra el estado (`UNKNOWN` se ve como aviso «no consta», distinto de «sin alergias conocidas»), la acción de confirmar «sin alergias conocidas», la retirada con su motivo (corregir una sustancia es retirarla como registrada por error y crear otra) y el historial de cambios. Las alergias graves y las de gravedad desconocida se destacan.
 - **Nota (de M04-T05)**: la ficha ofrece «Dar de baja» con un motivo de la lista cerrada (`ADMIN_CLINICA` y `RECEPCION`). El listado del administrador tiene el filtro de estado (activos, de baja, todos), y desde la ficha de un paciente de baja puede reactivarlo con su motivo. Un alta con el documento de un paciente de baja responde 409: el aviso pide al administrador que lo reactive.
 - **Criterios de aceptación**:
-  - [ ] Alerta visible de alergias graves en la cabecera de la ficha
-  - [ ] Formularios accesibles (teclado, etiquetas) y textos con Transloco
+  - [x] Alerta visible de alergias graves en la cabecera de la ficha
+  - [x] Formularios accesibles (teclado, etiquetas) y textos con Transloco
 
 ### M04-T07 · Privacidad y RGPD de la clínica
 

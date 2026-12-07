@@ -206,6 +206,10 @@ class ClinicalRecordsApiTests {
 
         assertThat(conflicts).allSatisfy(conflict -> {
             assertThat(conflict).hasStatus(HttpStatus.CONFLICT);
+            assertThat(conflict)
+                    .bodyJson()
+                    .extractingPath("$.type")
+                    .isEqualTo("urn:dentasoft:problem:version-conflict");
             assertThat(body(conflict)).doesNotContain(VALUES);
         });
         assertThat(clinicalHistory(DENTIST, patient, "$.medicalHistory[*].version"))

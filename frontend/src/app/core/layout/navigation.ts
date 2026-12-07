@@ -17,6 +17,12 @@ export interface NavItem {
 export const NAVIGATION: readonly NavItem[] = [
   { path: '/', labelKey: 'layout.nav.home', icon: 'home', exact: true, clinicRoles: CLINIC_ROLES },
   {
+    path: '/pacientes',
+    labelKey: 'layout.nav.patients',
+    icon: 'patients',
+    clinicRoles: CLINIC_ROLES,
+  },
+  {
     path: '/configuracion',
     labelKey: 'layout.nav.configuration',
     icon: 'settings',

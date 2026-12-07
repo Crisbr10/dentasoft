@@ -17,7 +17,14 @@ interface InvalidField {
   readonly message?: unknown;
 }
 
+/** Someone changed the data since the client read it (any version conflict of the API). */
+export const VERSION_CONFLICT = 'urn:dentasoft:problem:version-conflict';
+
+/** A new patient has the document of a deactivated one. */
+export const DEACTIVATED_PATIENT_EXISTS = 'urn:dentasoft:problem:deactivated-patient-exists';
+
 interface Problem {
+  readonly type?: unknown;
   readonly title?: unknown;
   readonly detail?: unknown;
   readonly errors?: unknown;
@@ -52,6 +59,15 @@ export function toSaveFailure(form: AbstractControl, error: unknown): SaveFailur
  */
 export function toActionFailure(error: unknown): SaveFailure {
   return toSaveFailure(new FormGroup({}), error);
+}
+
+/**
+ * The stable `type` of a failed request's ProblemDetail, such as {@link VERSION_CONFLICT}: what
+ * a screen reads to react to one conflict and not to the others, never the translated title. The
+ * backend gives one to every 409 (`urn:dentasoft:problem:<code>`); none for anything else.
+ */
+export function problemType(error: unknown): string | null {
+  return error instanceof HttpErrorResponse ? text(problemOf(error.error).type) : null;
 }
 
 /**

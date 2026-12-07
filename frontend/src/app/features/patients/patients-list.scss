@@ -1,0 +1,145 @@
+.patients__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-4);
+}
+
+.patients__form {
+  max-inline-size: 1280px;
+}
+
+.patients__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  column-gap: var(--ds-space-4);
+}
+
+.patients__status {
+  margin: 0 0 var(--ds-space-4);
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    font: var(--mat-sys-label-large);
+  }
+}
+
+.patients__search-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ds-space-2);
+}
+
+.patients__results {
+  margin-block-start: var(--ds-space-6);
+}
+
+.patients__loading {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+// Responsive table, as in the configuration lists: the wrapper scrolls, can be reached with the
+// keyboard and adapts to its own width; the patient's name stays visible as row header.
+.patients__table-wrapper {
+  overflow: auto;
+  max-inline-size: 1280px;
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
+  container-type: inline-size;
+}
+
+.patients__table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+
+  caption {
+    text-align: start;
+    font: var(--mat-sys-title-small);
+    padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-2);
+  }
+
+  th,
+  td {
+    padding: var(--ds-space-2) var(--ds-space-3);
+    text-align: start;
+    border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+    white-space: nowrap;
+  }
+
+  thead th {
+    background: var(--ds-color-surface-muted);
+    font: var(--mat-sys-label-large);
+  }
+
+  tbody tr:last-child > * {
+    border-block-end: 0;
+  }
+
+  tbody th {
+    position: sticky;
+    inset-inline-start: 0;
+    background: var(--ds-color-surface);
+    font-weight: var(--ds-font-weight-medium);
+  }
+
+  .patients__number {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// A state is never shown by colour alone: the badge has its text (DESIGN.md).
+.patients__badge {
+  display: inline-block;
+  padding: 0 var(--ds-space-2);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-warning-subtle);
+  color: var(--ds-color-text);
+  font: var(--ds-font-caption);
+}
+
+@container (width < 720px) {
+  .patients__table {
+    &,
+    thead,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tr {
+      margin-block-end: var(--ds-space-4);
+      border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+    }
+
+    th,
+    td {
+      white-space: normal;
+    }
+
+    tbody th {
+      position: static;
+    }
+
+    .patients__number {
+      text-align: start;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label) ': ';
+      font-weight: var(--ds-font-weight-medium);
+    }
+  }
+}

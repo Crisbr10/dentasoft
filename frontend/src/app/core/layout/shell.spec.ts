@@ -102,13 +102,21 @@ describe('Shell', () => {
   });
 
   it('shows the menu of a clinic role with the configuration', async () => {
-    expect(menu(await render())).toEqual([es.layout.nav.home, es.layout.nav.configuration]);
+    expect(menu(await render())).toEqual([
+      es.layout.nav.home,
+      es.layout.nav.patients,
+      es.layout.nav.configuration,
+    ]);
   });
 
   it('shows the configuration once to a platform administrator who works in a clinic', async () => {
     session.isPlatformAdmin.set(true);
 
-    expect(menu(await render())).toEqual([es.layout.nav.home, es.layout.nav.configuration]);
+    expect(menu(await render())).toEqual([
+      es.layout.nav.home,
+      es.layout.nav.patients,
+      es.layout.nav.configuration,
+    ]);
   });
 
   it('shows the active clinic, the user and a way to change clinic', async () => {

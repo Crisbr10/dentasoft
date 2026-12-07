@@ -1,0 +1,332 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { WritableSignal, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+
+import { es, translocoTesting } from '../../../testing/i18n';
+import { ApiConfiguration } from '../../api/api-configuration';
+import { PatientSummary } from '../../api/models/patient-summary';
+import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
+import { PatientSearchState } from './patient-search-state';
+import { PatientsList } from './patients-list';
+
+const API = 'https://api.dentasoft.test';
+const SEARCH = `${API}/api/v1/clinic/patients/search`;
+
+// Invented patients: never real data, not even in tests (AGENTS.md).
+const ANA: PatientSummary = {
+  id: '0190a1b2-0000-7000-8000-000000000001',
+  recordNumber: 12,
+  givenName: 'Ana',
+  familyName: 'Prueba Ejemplo',
+  birthDate: '1980-03-04',
+  phone: '+34 600 000 001',
+};
+const LUIS: PatientSummary = {
+  id: '0190a1b2-0000-7000-8000-000000000002',
+  recordNumber: 13,
+  givenName: 'Luis',
+  familyName: 'Inventado',
+  deactivatedAt: '2026-11-30T10:00:00Z',
+};
+
+const ANA_SEARCH = {
+  name: 'Ana',
+  nationalId: '',
+  phone: '',
+  recordNumber: '',
+  status: 'ACTIVE',
+} as const;
+
+function page(content: PatientSummary[], number = 0, totalElements = content.length) {
+  return { content, page: { number, size: 20, totalElements, totalPages: 1 } };
+}
+
+describe('PatientsList', () => {
+  let fixture: ComponentFixture<PatientsList>;
+  let http: HttpTestingController;
+  let roles: WritableSignal<readonly ClinicRole[]>;
+  let clinicId: WritableSignal<string | null>;
+
+  beforeEach(() => {
+    roles = signal<readonly ClinicRole[]>(['RECEPCION']);
+    clinicId = signal<string | null>('clinic-1');
+    TestBed.configureTestingModule({
+      imports: [PatientsList, translocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ApiConfiguration, useValue: { rootUrl: API } },
+        { provide: ActiveClinic, useValue: { roles, id: clinicId } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.restoreAllMocks();
+  });
+
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  async function expectSearch(): Promise<TestRequest> {
+    let found: TestRequest[] = [];
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      found = http.match((req) => req.method === 'POST' && req.url === SEARCH);
+      expect(found.length).toBe(1);
+    });
+    return found[0];
+  }
+
+  async function settle(): Promise<void> {
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(root().textContent).not.toContain(es.patients.list.loading);
+    });
+  }
+
+  async function show(content: PatientSummary[] = [ANA]): Promise<TestRequest> {
+    fixture = TestBed.createComponent(PatientsList);
+    fixture.detectChanges();
+    const request = await expectSearch();
+    request.flush(page(content));
+    await settle();
+    return request;
+  }
+
+  function input(name: string): HTMLInputElement {
+    return root().querySelector(`[formcontrolname="${name}"]`) as HTMLInputElement;
+  }
+
+  function type(name: string, value: string): void {
+    const field = input(name);
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+  }
+
+  function submit(): void {
+    (root().querySelector('button[type="submit"]') as HTMLButtonElement).click();
+  }
+
+  it('lists the active patients first, each one linked to its record by id only', async () => {
+    const request = await show([ANA, LUIS]);
+
+    expect(request.request.body).toEqual({});
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('size')).toBe('20');
+    const link = root().querySelector(`[data-patient="${ANA.id}"] a`) as HTMLAnchorElement;
+    expect(link.textContent?.trim()).toBe('Prueba Ejemplo, Ana');
+    expect(link.getAttribute('href')).toBe(`/pacientes/${ANA.id}`);
+    expect(root().querySelector(`[data-patient="${ANA.id}"]`)?.textContent).toContain('04/03/1980');
+    expect(root().querySelector(`[data-patient="${LUIS.id}"]`)?.textContent).toContain(
+      es.patients.status.DEACTIVATED,
+    );
+    expect(root().querySelector('caption')?.textContent).toContain('2');
+  });
+
+  it('sends the search terms only in the body, and keeps them out of the URL and of storage', async () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    const router = TestBed.inject(Router);
+    await show();
+    const urlBefore = router.url;
+
+    type('name', ' Ana Prueba ');
+    type('nationalId', '12345678Z');
+    type('phone', '600 000 001');
+    type('recordNumber', '12');
+    submit();
+    const request = await expectSearch();
+
+    expect(request.request.body).toEqual({
+      name: 'Ana Prueba',
+      nationalId: '12345678Z',
+      phone: '600 000 001',
+      recordNumber: 12,
+    });
+    expect(request.request.urlWithParams).not.toMatch(/Ana|12345678Z|600/);
+    request.flush(page([ANA]));
+    await settle();
+    expect(router.url).toBe(urlBefore);
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('does not offer the status filter to roles that cannot see deactivated patients', async () => {
+    roles.set(['RECEPCION', 'ODONTOLOGO']);
+    const request = await show();
+
+    expect(root().querySelector('mat-radio-group')).toBeNull();
+    expect(request.request.body).toEqual({});
+  });
+
+  it('lets the clinic administrator search deactivated patients', async () => {
+    roles.set(['ADMIN_CLINICA']);
+    const first = await show();
+    expect(first.request.body).toEqual({ status: 'ACTIVE' });
+
+    const deactivated = [...root().querySelectorAll('mat-radio-button')].find(
+      (radio) => radio.textContent?.trim() === es.patients.search.statuses.DEACTIVATED,
+    );
+    (deactivated?.querySelector('input') as HTMLInputElement).click();
+    // Choosing a status does not search on its own: the user submits.
+    await fixture.whenStable();
+    expect(http.match((req) => req.url === SEARCH)).toEqual([]);
+    submit();
+
+    const request = await expectSearch();
+    expect(request.request.body).toEqual({ status: 'DEACTIVATED' });
+    request.flush(page([LUIS]));
+    await settle();
+  });
+
+  it('offers to create a patient only to the roles that may', async () => {
+    roles.set(['FACTURACION']);
+    await show();
+    expect(root().querySelector('a[href="/pacientes/nuevo"]')).toBeNull();
+
+    fixture.destroy();
+    roles.set(['RECEPCION']);
+    await show();
+    expect(root().querySelector('a[href="/pacientes/nuevo"]')?.textContent).toContain(
+      es.patients.list.create,
+    );
+  });
+
+  it('refuses a record number that is not a positive integer, and moves the focus to it', async () => {
+    await show();
+
+    type('recordNumber', '12a');
+    submit();
+    await fixture.whenStable();
+
+    expect(http.match((req) => req.url === SEARCH)).toEqual([]);
+    expect(root().textContent).toContain(es.patients.search.recordNumberInvalid);
+    expect(document.activeElement).toBe(input('recordNumber'));
+  });
+
+  it('says when nothing matches', async () => {
+    await show([]);
+
+    expect(root().querySelector('[role="status"]')?.textContent).toContain(es.patients.list.empty);
+  });
+
+  it('explains a refused search instead of breaking, and searches again on retry', async () => {
+    fixture = TestBed.createComponent(PatientsList);
+    fixture.detectChanges();
+    (await expectSearch()).flush(
+      { title: 'Acceso denegado', detail: 'No tienes permiso para realizar esta operación.' },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    await settle();
+
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain(
+      'No tienes permiso para realizar esta operación.',
+    );
+    const retry = [...root().querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === es.patients.list.retry,
+    );
+    retry?.click();
+    (await expectSearch()).flush(page([ANA]));
+    await settle();
+    expect(root().querySelector(`[data-patient="${ANA.id}"]`)).not.toBeNull();
+  });
+
+  it('retries the page that failed, not the first one', async () => {
+    TestBed.inject(PatientSearchState).save({ ...ANA_SEARCH }, 2);
+    fixture = TestBed.createComponent(PatientsList);
+    fixture.detectChanges();
+    (await expectSearch()).flush(
+      { title: 'Error' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await settle();
+
+    [...root().querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === es.patients.list.retry)
+      ?.click();
+    const retried = await expectSearch();
+
+    expect(retried.request.params.get('page')).toBe('2');
+    retried.flush(page([ANA], 2, 41));
+    await settle();
+  });
+
+  it('goes back to the last page when the remembered one is past the end', async () => {
+    TestBed.inject(PatientSearchState).save({ ...ANA_SEARCH }, 3);
+    fixture = TestBed.createComponent(PatientsList);
+    fixture.detectChanges();
+    const first = await expectSearch();
+    expect(first.request.params.get('page')).toBe('3');
+    first.flush({ content: [], page: { number: 3, size: 20, totalElements: 21, totalPages: 2 } });
+    const last = await expectSearch();
+
+    expect(last.request.params.get('page')).toBe('1');
+    last.flush(page([ANA], 1, 21));
+    await settle();
+    expect(root().querySelector(`[data-patient="${ANA.id}"]`)).not.toBeNull();
+    expect(root().textContent).not.toContain(es.patients.list.empty);
+  });
+
+  it('puts the server message on the field the backend refused', async () => {
+    await show();
+    type('nationalId', '1234');
+    submit();
+    (await expectSearch()).flush(
+      {
+        title: 'Datos no válidos',
+        errors: [{ field: 'nationalId', message: 'No es un DNI ni un NIE válido.' }],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle();
+
+    expect(root().querySelector('mat-error')?.textContent).toContain(
+      'No es un DNI ni un NIE válido.',
+    );
+  });
+
+  it('remembers the last search in memory for the same clinic only', async () => {
+    await show();
+    type('name', 'Ana');
+    submit();
+    (await expectSearch()).flush(page([ANA], 0, 1));
+    await settle();
+    fixture.destroy();
+
+    await show();
+    expect(input('name').value).toBe('Ana');
+
+    fixture.destroy();
+    clinicId.set('clinic-2');
+    const request = await show();
+    expect(input('name').value).toBe('');
+    expect(request.request.body).toEqual({});
+    TestBed.inject(PatientSearchState).clear();
+  });
+
+  it('pages the search that is shown, not what is being typed', async () => {
+    fixture = TestBed.createComponent(PatientsList);
+    fixture.detectChanges();
+    (await expectSearch()).flush(page([ANA], 0, 45));
+    await settle();
+
+    type('name', 'sin enviar');
+    const next = root().querySelector('.mat-mdc-paginator-navigation-next') as HTMLButtonElement;
+    next.click();
+
+    const request = await expectSearch();
+    expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.body).toEqual({});
+    request.flush(page([LUIS], 1, 45));
+    await settle();
+  });
+});

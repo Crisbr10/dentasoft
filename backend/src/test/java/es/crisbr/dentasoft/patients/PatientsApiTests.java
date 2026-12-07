@@ -300,6 +300,7 @@ class PatientsApiTests {
         assertThat(changed).bodyJson().extractingPath("$.recordNumber").isEqualTo(1);
         assertThat(changed).bodyJson().extractingPath("$.version").isEqualTo(1);
         assertThat(stale).hasStatus(HttpStatus.CONFLICT);
+        assertThat(stale).bodyJson().extractingPath("$.type").isEqualTo("urn:dentasoft:problem:version-conflict");
     }
 
     /** A new document gets a new blind index: the patient is found by it, and no longer by the old one. */

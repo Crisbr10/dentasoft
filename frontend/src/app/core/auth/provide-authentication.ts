@@ -47,6 +47,7 @@ export function provideAuthentication(): EnvironmentProviders {
       } catch (error) {
         // Without a session, sessionGuard sends the user to the login. Only the error's type is
         // logged: its message could carry a token or a code from the URL.
+        // eslint-disable-next-line no-console -- only the error's type, never its message.
         console.error('Login check failed', error instanceof Error ? error.name : typeof error);
       }
     }),

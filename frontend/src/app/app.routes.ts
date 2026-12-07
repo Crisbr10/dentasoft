@@ -23,6 +23,12 @@ export const routes: Routes = [
           import('./features/clinic-selector/clinic-selector').then((m) => m.ClinicSelector),
       },
       {
+        path: 'pacientes',
+        canActivate: [clinicGuard],
+        loadChildren: () =>
+          import('./features/patients/patients.routes').then((m) => m.PATIENTS_ROUTES),
+      },
+      {
         path: 'configuracion',
         canActivate: [configurationGuard],
         loadChildren: () =>

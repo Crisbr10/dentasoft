@@ -7,6 +7,7 @@
     "mainNavigation": "Navegación principal",
     "nav": {
       "home": "Inicio",
+      "patients": "Pacientes",
       "configuration": "Configuración"
     },
     "clinic": {
@@ -447,6 +448,304 @@
       }
     }
   },
+  "patients": {
+    "status": {
+      "ACTIVE": "Activo",
+      "DEACTIVATED": "De baja"
+    },
+    "list": {
+      "title": "Pacientes",
+      "create": "Nuevo paciente",
+      "results": "Resultados de la búsqueda",
+      "loading": "Buscando pacientes…",
+      "retry": "Reintentar",
+      "empty": "No hay pacientes que coincidan con la búsqueda.",
+      "caption": "Pacientes encontrados: {{total}}",
+      "patient": "Paciente",
+      "name": "{{family}}, {{given}}",
+      "recordNumber": "Nº de historia",
+      "birthDate": "Fecha de nacimiento",
+      "phone": "Teléfono",
+      "status": "Estado",
+      "none": "—",
+      "paginator": "Páginas de pacientes"
+    },
+    "search": {
+      "label": "Buscar pacientes",
+      "name": "Nombre o apellidos",
+      "nationalId": "DNI o NIE",
+      "phone": "Teléfono",
+      "recordNumber": "Nº de historia",
+      "recordNumberInvalid": "Escribe un número entero mayor que cero.",
+      "status": "Estado",
+      "statuses": {
+        "ACTIVE": "Activos",
+        "DEACTIVATED": "De baja",
+        "ALL": "Todos"
+      },
+      "clear": "Limpiar",
+      "submit": "Buscar"
+    },
+    "sex": {
+      "FEMALE": "Mujer",
+      "MALE": "Hombre",
+      "OTHER": "Otro",
+      "UNKNOWN": "No consta"
+    },
+    "languages": {
+      "es": "Español",
+      "ca": "Catalán",
+      "eu": "Euskera",
+      "gl": "Gallego",
+      "en": "Inglés",
+      "fr": "Francés",
+      "de": "Alemán",
+      "it": "Italiano",
+      "pt": "Portugués"
+    },
+    "form": {
+      "createTitle": "Nuevo paciente",
+      "createLabel": "Datos del nuevo paciente",
+      "editLabel": "Editar los datos del paciente",
+      "requiredHint": "Los campos marcados con * son obligatorios.",
+      "identity": "Identificación",
+      "contact": "Contacto",
+      "address": "Dirección",
+      "givenName": "Nombre",
+      "familyName": "Apellidos",
+      "birthDate": "Fecha de nacimiento",
+      "sex": "Sexo",
+      "nationalId": "DNI o NIE",
+      "nationalIdHint": "Con su letra, por ejemplo 12345678Z.",
+      "phone": "Teléfono",
+      "email": "Correo electrónico",
+      "preferredLanguage": "Idioma de las comunicaciones",
+      "clinicLanguage": "El de la clínica",
+      "addressLine": "Dirección",
+      "postalCode": "Código postal",
+      "city": "Localidad",
+      "province": "Provincia",
+      "countryCode": "País",
+      "countryCodeHint": "Código de dos letras, por ejemplo ES.",
+      "countryCodeInvalid": "Escribe el código de dos letras del país, por ejemplo ES.",
+      "create": "Dar de alta",
+      "createAnyway": "Dar de alta igualmente",
+      "save": "Guardar cambios"
+    },
+    "duplicates": {
+      "title": "Puede que este paciente ya exista ({{count}}):",
+      "item": "{{family}}, {{given}} · Nº de historia {{number}}",
+      "reasons": {
+        "NATIONAL_ID": "mismo DNI o NIE",
+        "NAME_AND_BIRTH_DATE": "mismo nombre y fecha de nacimiento"
+      },
+      "detail": "Comprueba que no es la misma persona. Si no lo es, pulsa «Dar de alta igualmente»."
+    },
+    "deactivatedExists": {
+      "title": "Ya existe una ficha dada de baja con ese documento",
+      "admin": "Busca la ficha con el filtro de estado «De baja» y reactívala en lugar de crear otra.",
+      "others": "Pide a un administrador de la clínica que reactive esa ficha en lugar de crear otra."
+    },
+    "conflict": {
+      "title": "Otra persona ha cambiado esta ficha",
+      "detail": "Mientras la editabas, alguien ha guardado otros cambios. Lo que has escrito sigue en el formulario: cópialo si lo necesitas y recarga la ficha para ver la versión actual.",
+      "reload": "Recargar la ficha",
+      "confirm": {
+        "title": "¿Recargar la ficha?",
+        "message": "Se perderá lo que has escrito y verás la versión que ha guardado la otra persona.",
+        "confirm": "Recargar y descartar mis cambios"
+      }
+    },
+    "record": {
+      "breadcrumb": "Ruta de navegación",
+      "back": "Volver a pacientes",
+      "title": "Ficha del paciente",
+      "recordNumber": "Nº de historia {{number}}",
+      "born": "Fecha de nacimiento: {{date}}",
+      "edit": "Editar datos",
+      "saved": "Cambios guardados.",
+      "deactivated": "El paciente se ha dado de baja.",
+      "reactivated": "El paciente se ha reactivado."
+    },
+    "tabs": {
+      "details": "Datos",
+      "clinical": "Antecedentes y alergias",
+      "consents": "Consentimientos",
+      "documents": "Documentos",
+      "appointments": "Citas",
+      "odontogram": "Odontograma",
+      "carePlans": "Planes de tratamiento"
+    },
+    "tabState": {
+      "loading": "Cargando…",
+      "empty": "Todavía no hay datos.",
+      "failed": "No se han podido cargar los datos.",
+      "retry": "Reintentar",
+      "forbidden": "Tu rol no permite ver esta información.",
+      "notFound": "No se ha encontrado el paciente. Puede que se haya dado de baja."
+    },
+    "alert": {
+      "label": "Aviso de alergias",
+      "loading": "Comprobando alergias…",
+      "severe": "Alergias graves:",
+      "unknown": "Alergias: no consta.",
+      "unknownDetail": "No se ha registrado si el paciente tiene alergias. Pregúntaselo antes de tratarle.",
+      "unknownSeverity": "Alergias de gravedad no registrada:",
+      "others": "Otras alergias:",
+      "none": "Sin alergias conocidas.",
+      "failed": "No se han podido cargar las alergias.",
+      "failedDetail": "Compruébalas antes de tratar al paciente."
+    },
+    "deactivation": {
+      "action": "Dar de baja",
+      "title": "¿Dar de baja al paciente?",
+      "message": "La ficha deja de aparecer en las búsquedas y solo un administrador de la clínica puede reactivarla. Sus datos se conservan.",
+      "confirm": "Dar de baja",
+      "reasons": {
+        "DUPLICATE": "Ficha duplicada",
+        "ENTERED_IN_ERROR": "Alta por error",
+        "TRANSFERRED": "Trasladado a otra clínica",
+        "DECEASED": "Fallecido",
+        "PATIENT_REQUEST": "A petición del paciente",
+        "NO_LONGER_ATTENDING": "Ya no acude a la clínica"
+      }
+    },
+    "reactivation": {
+      "action": "Reactivar",
+      "title": "¿Reactivar al paciente?",
+      "message": "La ficha vuelve a aparecer en las búsquedas de la clínica.",
+      "confirm": "Reactivar",
+      "reasons": {
+        "DEACTIVATED_IN_ERROR": "Se dio de baja por error",
+        "PATIENT_RETURNED": "El paciente ha vuelto"
+      }
+    },
+    "severity": {
+      "SEVERE": "Grave",
+      "MODERATE": "Moderada",
+      "MILD": "Leve",
+      "UNKNOWN": "No registrada"
+    },
+    "clinical": {
+      "history": {
+        "title": "Antecedentes",
+        "conditions": "Enfermedades y antecedentes",
+        "medications": "Medicación habitual",
+        "notes": "Observaciones",
+        "save": "Guardar antecedentes",
+        "saved": "Antecedentes guardados."
+      },
+      "allergies": {
+        "title": "Alergias",
+        "caption": "Alergias vigentes del paciente",
+        "substance": "Sustancia",
+        "severity": "Gravedad",
+        "notes": "Notas",
+        "actions": "Acciones",
+        "edit": "Cambiar",
+        "editLabel": "Cambiar la alergia a {{substance}}",
+        "editTitle": "Cambiar la alergia a {{substance}}",
+        "saveEdit": "Guardar cambios",
+        "withdraw": "Retirar",
+        "withdrawLabel": "Retirar la alergia a {{substance}}",
+        "addTitle": "Añadir una alergia",
+        "add": "Añadir alergia",
+        "added": "Alergia añadida.",
+        "updated": "Alergia actualizada.",
+        "withdrawn": "Alergia retirada.",
+        "withdrawal": {
+          "title": "¿Retirar la alergia?",
+          "message": "La alergia a {{substance}} deja de estar vigente. Queda en el historial con el motivo.",
+          "confirm": "Retirar alergia",
+          "reasons": {
+            "ENTERED_IN_ERROR": "Registrada por error",
+            "RESOLVED": "Ya no la tiene",
+            "REFUTED": "Descartada tras comprobarla"
+          }
+        },
+        "none": {
+          "action": "Confirmar sin alergias conocidas",
+          "title": "¿Confirmar «sin alergias conocidas»?",
+          "message": "Confirma que has preguntado al paciente y no tiene alergias conocidas. Quedará registrado con tu usuario y la fecha.",
+          "confirm": "Confirmar sin alergias",
+          "done": "Se ha confirmado que el paciente no tiene alergias conocidas.",
+          "confirmedOn": "Sin alergias conocidas (confirmado el {{date}})."
+        },
+        "substanceFixed": "La sustancia no se cambia: si está mal, retira esta alergia como «Registrada por error» y añade otra."
+      },
+      "changes": {
+        "title": "Historial de cambios",
+        "show": "Ver el historial de cambios",
+        "empty": "Todavía no hay cambios registrados.",
+        "allergies": "Alergias",
+        "medicalHistory": "Antecedentes",
+        "when": "Fecha",
+        "change": "Cambio",
+        "kinds": {
+          "CREATED": "Alta",
+          "UPDATED": "Cambio",
+          "WITHDRAWN": "Retirada"
+        }
+      }
+    },
+    "consents": {
+      "title": "Consentimientos de contacto",
+      "caption": "Si el paciente acepta que la clínica le contacte, por finalidad y canal",
+      "purpose": "Finalidad",
+      "channel": "Canal",
+      "status": "Estado",
+      "actions": "Acciones",
+      "allowed": "Autorizado",
+      "notAllowed": "No autorizado",
+      "since": "Desde el {{date}} · {{via}}",
+      "noText": "Sin texto legal publicado",
+      "viaLabel": "Cómo se ha obtenido",
+      "granted": "Consentimiento registrado.",
+      "revoked": "Revocación registrada.",
+      "purposes": {
+        "APPOINTMENT_REMINDERS": "Recordatorios de citas",
+        "SERVICE_NOTICES": "Avisos del servicio",
+        "MARKETING": "Comunicaciones comerciales"
+      },
+      "channels": {
+        "EMAIL": "Correo electrónico",
+        "WHATSAPP": "WhatsApp",
+        "SMS": "SMS"
+      },
+      "via": {
+        "IN_PERSON": "En persona",
+        "PAPER": "En papel",
+        "PHONE": "Por teléfono",
+        "TABLET": "En la tablet",
+        "WEB": "En la web"
+      },
+      "grant": {
+        "action": "Registrar",
+        "label": "Registrar el consentimiento para {{purpose}} por {{channel}}",
+        "title": "¿Registrar el consentimiento?",
+        "message": "El paciente acepta este texto legal (versión {{version}}):\n\n{{text}}",
+        "confirm": "Registrar consentimiento"
+      },
+      "revoke": {
+        "action": "Revocar",
+        "label": "Revocar el consentimiento para {{purpose}} por {{channel}}",
+        "title": "¿Registrar la revocación?",
+        "message": "La clínica deja de contactar al paciente para esta finalidad por este canal desde ahora.",
+        "confirm": "Registrar revocación"
+      },
+      "history": {
+        "title": "Historial de consentimientos",
+        "show": "Ver el historial de consentimientos",
+        "empty": "Todavía no hay consentimientos registrados.",
+        "caption": "Cada consentimiento y revocación registrados",
+        "action": "Acción",
+        "actions": {
+          "GRANTED": "Consentimiento",
+          "REVOKED": "Revocación"
+        }
+      }
+    }
+  },
   "forms": {
     "save": "Guardar",
     "saving": "Guardando…",
@@ -472,7 +771,9 @@
     }
   },
   "dialogs": {
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "reason": "Motivo",
+    "reasonRequired": "Elige un motivo."
   },
   "lists": {
     "paginator": {

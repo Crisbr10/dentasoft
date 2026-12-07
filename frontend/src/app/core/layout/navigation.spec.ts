@@ -6,8 +6,12 @@ function paths(items: { path: string }[]): string[] {
 }
 
 describe('visibleNavigation', () => {
-  it.each(CLINIC_ROLES)('shows %s the home page and the configuration', (role) => {
-    expect(paths(visibleNavigation(NAVIGATION, [role], false))).toEqual(['/', '/configuracion']);
+  it.each(CLINIC_ROLES)('shows %s the home page, the patients and the configuration', (role) => {
+    expect(paths(visibleNavigation(NAVIGATION, [role], false))).toEqual([
+      '/',
+      '/pacientes',
+      '/configuracion',
+    ]);
   });
 
   it('shows a platform administrator without an active clinic only the configuration', () => {
@@ -17,6 +21,7 @@ describe('visibleNavigation', () => {
   it('shows a platform administrator who also works in a clinic each entry once', () => {
     expect(paths(visibleNavigation(NAVIGATION, ['ADMIN_CLINICA'], true))).toEqual([
       '/',
+      '/pacientes',
       '/configuracion',
     ]);
   });

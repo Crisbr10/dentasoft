@@ -499,6 +499,10 @@ class PatientStatusApiTests {
             assertThat(refused).bodyJson().extractingPath("$.title").isEqualTo("Existe una ficha dada de baja");
             assertThat(refused)
                     .bodyJson()
+                    .extractingPath("$.type")
+                    .isEqualTo("urn:dentasoft:problem:deactivated-patient-exists");
+            assertThat(refused)
+                    .bodyJson()
                     .extractingPath("$.detail")
                     .isEqualTo("Ya existe una ficha dada de baja con ese documento en la clínica. Pide a un"
                             + " administrador que la reactive en lugar de crear otra.");
