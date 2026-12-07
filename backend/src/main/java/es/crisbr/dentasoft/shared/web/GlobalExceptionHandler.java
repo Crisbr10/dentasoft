@@ -4,10 +4,13 @@ import es.crisbr.dentasoft.shared.internal.RedactedException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
+import java.net.URI;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +26,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -39,11 +43,22 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  * handlers, so they are not turned into the generic 500: 403 for a refused caller, and 401 only when there is no
  * authentication at all. Over HTTP, Spring Security gives an unauthenticated request an anonymous authentication,
  * so it is refused with 403 too; M02-T02 decides how anonymous calls get their 401.
+ *
+ * <p>A 409 names its reason in a stable {@code type}, {@code urn:dentasoft:problem:<code>}, taken from the
+ * exception's {@code problemDetail.<code>.title} message code: the client tells a version conflict
+ * ({@code urn:dentasoft:problem:version-conflict}) from the other conflicts without reading the translated title.
+ * The code is part of the API contract: renaming a message code changes the type.
  */
 @RestControllerAdvice
 class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** Where a conflict's reason is read: {@code problemDetail.<code>.title}. */
+    private static final Pattern TITLE_CODE = Pattern.compile("problemDetail\\.([a-z0-9-]+)\\.title");
+
+    /** The prefix of every problem type this API defines. A URN, so no domain is fixed in the code (ADR 0006). */
+    static final String PROBLEM_TYPE_PREFIX = "urn:dentasoft:problem:";
 
     /** One invalid field. Never carries the rejected value, which may be personal data. */
     record InvalidField(String field, @Nullable String message) {}
@@ -67,6 +82,25 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             return handleErrorResponseException(tooLarge, tooLarge.getHeaders(), tooLarge.getStatusCode(), request);
         }
         return super.handleHttpMessageNotReadable(ex, headers, status, request);
+    }
+
+    @Override
+    protected @Nullable ResponseEntity<Object> handleErrorResponseException(
+            ErrorResponseException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        URI type = conflictType(ex, status);
+        if (type != null) {
+            ex.getBody().setType(type);
+        }
+        return super.handleErrorResponseException(ex, headers, status, request);
+    }
+
+    /** {@code urn:dentasoft:problem:<code>} for a 409 with a {@code problemDetail.<code>.title}, or none. */
+    static @Nullable URI conflictType(ErrorResponse ex, HttpStatusCode status) {
+        if (status.value() != HttpStatus.CONFLICT.value()) {
+            return null;
+        }
+        Matcher code = TITLE_CODE.matcher(ex.getTitleMessageCode());
+        return code.matches() ? URI.create(PROBLEM_TYPE_PREFIX + code.group(1)) : null;
     }
 
     @ExceptionHandler(ConstraintViolationException.class)

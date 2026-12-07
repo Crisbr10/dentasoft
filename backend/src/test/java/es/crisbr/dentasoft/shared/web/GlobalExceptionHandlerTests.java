@@ -25,6 +25,7 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -158,6 +159,39 @@ class GlobalExceptionHandlerTests {
                 });
     }
 
+    /** A 409 names its reason in a stable {@code type}, so a client can tell a version conflict from the others. */
+    @Test
+    void conflictCarriesAStableTypeTakenFromItsMessageCode() {
+        assertThat(mvc.get().uri("/test/version-conflict").header(HttpHeaders.AUTHORIZATION, SIGNED_IN))
+                .hasStatus(HttpStatus.CONFLICT)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson()
+                .satisfies(json -> {
+                    assertThat(json).extractingPath("$.type").isEqualTo("urn:dentasoft:problem:version-conflict");
+                    assertThat(json).extractingPath("$.title").isEqualTo("Datos modificados por otra persona");
+                });
+    }
+
+    /**
+     * Without a {@code problemDetail.<code>.title} there is no reason to name: the type stays
+     * {@code about:blank}, which Spring leaves out of the body. */
+    @Test
+    void conflictWithoutAMessageCodeKeepsTheDefaultType() {
+        assertThat(mvc.get().uri("/test/plain-conflict").header(HttpHeaders.AUTHORIZATION, SIGNED_IN))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .doesNotHavePath("$.type");
+    }
+
+    /** Only conflicts get a type: other problems keep theirs. */
+    @Test
+    void otherStatusesKeepTheDefaultType() {
+        assertThat(mvc.get().uri("/test/coded-not-found").header(HttpHeaders.AUTHORIZATION, SIGNED_IN))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .doesNotHavePath("$.type");
+    }
+
     @Test
     void unknownPathReturnsNotFoundProblemDetail() {
         assertThat(mvc.get().uri("/test/does-not-exist").header(HttpHeaders.AUTHORIZATION, SIGNED_IN))
@@ -181,6 +215,26 @@ class GlobalExceptionHandlerTests {
         }
     }
 
+    /** Like the modules' 409s: a {@link ErrorResponseException} with its own message codes. */
+    static class CodedException extends ErrorResponseException {
+        private final String code;
+
+        CodedException(HttpStatus status, String code) {
+            super(status, null);
+            this.code = code;
+        }
+
+        @Override
+        public String getTitleMessageCode() {
+            return "problemDetail." + code + ".title";
+        }
+
+        @Override
+        public String getDetailMessageCode() {
+            return "problemDetail." + code + ".detail";
+        }
+    }
+
     @RestController
     static class FailingController {
 
@@ -198,6 +252,21 @@ class GlobalExceptionHandlerTests {
         @GetMapping("/test/conflict")
         String conflict() {
             throw new ConflictException(INTERNAL_MESSAGE);
+        }
+
+        @GetMapping("/test/version-conflict")
+        String versionConflict() {
+            throw new CodedException(HttpStatus.CONFLICT, "version-conflict");
+        }
+
+        @GetMapping("/test/plain-conflict")
+        String plainConflict() {
+            throw new ErrorResponseException(HttpStatus.CONFLICT);
+        }
+
+        @GetMapping("/test/coded-not-found")
+        String codedNotFound() {
+            throw new CodedException(HttpStatus.NOT_FOUND, "version-conflict");
         }
 
         @GetMapping("/test/constraint")
