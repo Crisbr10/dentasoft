@@ -99,6 +99,8 @@ export class PatientsList implements OnInit {
   protected readonly failure = signal<SaveFailure | null>(null);
   /** The search the list shows, so the paginator pages that one and not what is being typed. */
   private shown: PatientSearchCriteria = EMPTY_CRITERIA;
+  /** The page asked for last, so a retry asks for the same one even after a failure. */
+  private shownPage = 0;
 
   ngOnInit(): void {
     const saved = this.state.restore();
@@ -128,19 +130,25 @@ export class PatientsList implements OnInit {
   }
 
   protected retry(): Promise<void> {
-    return this.load(this.shown, this.page()?.page?.number ?? 0);
+    return this.load(this.shown, this.shownPage);
   }
 
   private async load(criteria: PatientSearchCriteria, pageIndex: number): Promise<void> {
     this.loading.set(true);
     this.failure.set(null);
     this.shown = criteria;
+    this.shownPage = pageIndex;
     this.state.save(criteria, pageIndex);
     try {
       const page = await this.api.invoke(searchPatients, {
         pageable: { page: pageIndex, size: PATIENTS_PAGE_SIZE },
         body: this.request(criteria),
       });
+      const lastPage = (page.page?.totalPages ?? 0) - 1;
+      if (page.content?.length === 0 && pageIndex > lastPage && lastPage >= 0) {
+        // A remembered page can be past the end once patients leave the search: show the last one.
+        return await this.load(criteria, lastPage);
+      }
       this.page.set(page);
     } catch (error) {
       this.page.set(null);

@@ -35,6 +35,14 @@ const LUIS: PatientSummary = {
   deactivatedAt: '2026-11-30T10:00:00Z',
 };
 
+const ANA_SEARCH = {
+  name: 'Ana',
+  nationalId: '',
+  phone: '',
+  recordNumber: '',
+  status: 'ACTIVE',
+} as const;
+
 function page(content: PatientSummary[], number = 0, totalElements = content.length) {
   return { content, page: { number, size: 20, totalElements, totalPages: 1 } };
 }
@@ -230,6 +238,42 @@ describe('PatientsList', () => {
     (await expectSearch()).flush(page([ANA]));
     await settle();
     expect(root().querySelector(`[data-patient="${ANA.id}"]`)).not.toBeNull();
+  });
+
+  it('retries the page that failed, not the first one', async () => {
+    TestBed.inject(PatientSearchState).save({ ...ANA_SEARCH }, 2);
+    fixture = TestBed.createComponent(PatientsList);
+    fixture.detectChanges();
+    (await expectSearch()).flush(
+      { title: 'Error' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await settle();
+
+    [...root().querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === es.patients.list.retry)
+      ?.click();
+    const retried = await expectSearch();
+
+    expect(retried.request.params.get('page')).toBe('2');
+    retried.flush(page([ANA], 2, 41));
+    await settle();
+  });
+
+  it('goes back to the last page when the remembered one is past the end', async () => {
+    TestBed.inject(PatientSearchState).save({ ...ANA_SEARCH }, 3);
+    fixture = TestBed.createComponent(PatientsList);
+    fixture.detectChanges();
+    const first = await expectSearch();
+    expect(first.request.params.get('page')).toBe('3');
+    first.flush({ content: [], page: { number: 3, size: 20, totalElements: 21, totalPages: 2 } });
+    const last = await expectSearch();
+
+    expect(last.request.params.get('page')).toBe('1');
+    last.flush(page([ANA], 1, 21));
+    await settle();
+    expect(root().querySelector(`[data-patient="${ANA.id}"]`)).not.toBeNull();
+    expect(root().textContent).not.toContain(es.patients.list.empty);
   });
 
   it('puts the server message on the field the backend refused', async () => {

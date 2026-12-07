@@ -31,8 +31,9 @@ interface SavedSearch {
 /**
  * The last patient search, so going back from a record shows the same list. It lives in memory
  * only: names, documents and telephones are personal data, so they never go to localStorage,
- * sessionStorage or the URL (M04-T06). A reload or a logout forgets it, and it belongs to the
- * clinic it was made in: another clinic starts with an empty search.
+ * sessionStorage or the URL (M04-T06). A reload forgets it, and so does a logout or an expired
+ * session, because both leave the app for Keycloak (Session). It belongs to the clinic it was made
+ * in: another clinic starts with an empty search.
  */
 @Injectable({ providedIn: 'root' })
 export class PatientSearchState {
