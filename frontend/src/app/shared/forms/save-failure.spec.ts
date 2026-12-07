@@ -1,7 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
 
-import { toActionFailure, toSaveFailure } from './save-failure';
+import {
+  DEACTIVATED_PATIENT_EXISTS,
+  VERSION_CONFLICT,
+  problemType,
+  toActionFailure,
+  toSaveFailure,
+} from './save-failure';
 
 function form() {
   return new FormGroup({
@@ -187,5 +193,29 @@ describe('toActionFailure', () => {
 
   it('treats a lost connection as unexpected', () => {
     expect(toActionFailure(new HttpErrorResponse({ status: 0 }))).toEqual({ kind: 'unexpected' });
+  });
+});
+
+describe('problemType', () => {
+  it('reads the stable type the backend gives each conflict', () => {
+    expect(problemType(response(409, { type: VERSION_CONFLICT, title: 'Datos modificados' }))).toBe(
+      VERSION_CONFLICT,
+    );
+    expect(problemType(response(409, { type: DEACTIVATED_PATIENT_EXISTS }))).toBe(
+      DEACTIVATED_PATIENT_EXISTS,
+    );
+  });
+
+  it('reads it from the text body of an endpoint with no content', () => {
+    expect(problemType(response(409, JSON.stringify({ type: VERSION_CONFLICT })))).toBe(
+      VERSION_CONFLICT,
+    );
+  });
+
+  it('gives none without a type, for another error or for anything that is not a response', () => {
+    expect(problemType(response(409, { title: 'Conflicto' }))).toBeNull();
+    expect(problemType(response(409, 'not json'))).toBeNull();
+    expect(problemType(new Error('offline'))).toBeNull();
+    expect(problemType(response(400, { type: '' }))).toBeNull();
   });
 });

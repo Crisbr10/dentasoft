@@ -485,6 +485,80 @@
       },
       "clear": "Limpiar",
       "submit": "Buscar"
+    },
+    "sex": {
+      "FEMALE": "Mujer",
+      "MALE": "Hombre",
+      "OTHER": "Otro",
+      "UNKNOWN": "No consta"
+    },
+    "languages": {
+      "es": "Español",
+      "ca": "Catalán",
+      "eu": "Euskera",
+      "gl": "Gallego",
+      "en": "Inglés",
+      "fr": "Francés",
+      "de": "Alemán",
+      "it": "Italiano",
+      "pt": "Portugués"
+    },
+    "form": {
+      "createTitle": "Nuevo paciente",
+      "createLabel": "Datos del nuevo paciente",
+      "editLabel": "Editar los datos del paciente",
+      "requiredHint": "Los campos marcados con * son obligatorios.",
+      "identity": "Identificación",
+      "contact": "Contacto",
+      "address": "Dirección",
+      "givenName": "Nombre",
+      "familyName": "Apellidos",
+      "birthDate": "Fecha de nacimiento",
+      "sex": "Sexo",
+      "nationalId": "DNI o NIE",
+      "nationalIdHint": "Con su letra, por ejemplo 12345678Z.",
+      "phone": "Teléfono",
+      "email": "Correo electrónico",
+      "preferredLanguage": "Idioma de las comunicaciones",
+      "clinicLanguage": "El de la clínica",
+      "addressLine": "Dirección",
+      "postalCode": "Código postal",
+      "city": "Localidad",
+      "province": "Provincia",
+      "countryCode": "País",
+      "countryCodeHint": "Código de dos letras, por ejemplo ES.",
+      "countryCodeInvalid": "Escribe el código de dos letras del país, por ejemplo ES.",
+      "create": "Dar de alta",
+      "createAnyway": "Dar de alta igualmente",
+      "save": "Guardar cambios"
+    },
+    "duplicates": {
+      "title": "Puede que este paciente ya exista ({{count}}):",
+      "item": "{{family}}, {{given}} · Nº de historia {{number}}",
+      "reasons": {
+        "NATIONAL_ID": "mismo DNI o NIE",
+        "NAME_AND_BIRTH_DATE": "mismo nombre y fecha de nacimiento"
+      },
+      "detail": "Comprueba que no es la misma persona. Si no lo es, pulsa «Dar de alta igualmente»."
+    },
+    "deactivatedExists": {
+      "title": "Ya existe una ficha dada de baja con ese documento",
+      "admin": "Busca la ficha con el filtro de estado «De baja» y reactívala en lugar de crear otra.",
+      "others": "Pide a un administrador de la clínica que reactive esa ficha en lugar de crear otra."
+    },
+    "conflict": {
+      "title": "Otra persona ha cambiado esta ficha",
+      "detail": "Mientras la editabas, alguien ha guardado otros cambios. Lo que has escrito sigue en el formulario: cópialo si lo necesitas y recarga la ficha para ver la versión actual.",
+      "reload": "Recargar la ficha",
+      "confirm": {
+        "title": "¿Recargar la ficha?",
+        "message": "Se perderá lo que has escrito y verás la versión que ha guardado la otra persona.",
+        "confirm": "Recargar y descartar mis cambios"
+      }
+    },
+    "record": {
+      "breadcrumb": "Ruta de navegación",
+      "back": "Volver a pacientes"
     }
   },
   "forms": {
