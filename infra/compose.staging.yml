@@ -120,7 +120,8 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${DENTASOFT_REDIS_PASSWORD:?set DENTASOFT_REDIS_PASSWORD in .env.staging}
-      # Prepared for M05, like in compose.local.yml: nothing reads them yet.
+      # The storage of documents (M05-T01, ADR 0032). There is no DENTASOFT_S3_PUBLIC_ENDPOINT yet: the browser cannot
+      # reach SeaweedFS, on the internal network storage, and M05-T03 decides how download URLs reach it.
       DENTASOFT_S3_ENDPOINT: http://seaweedfs:8333
       DENTASOFT_S3_REGION: ${DENTASOFT_S3_REGION:?set DENTASOFT_S3_REGION in .env.staging}
       DENTASOFT_S3_BUCKET: ${DENTASOFT_S3_BUCKET:?set DENTASOFT_S3_BUCKET in .env.staging}

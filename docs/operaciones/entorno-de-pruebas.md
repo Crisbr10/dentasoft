@@ -67,8 +67,9 @@ En total, unos 3,2 GB como máximo. `desplegar.sh` compara esa suma con la memor
 - **Es idempotente**: nunca cambia una variable que ya está en el fichero. Una segunda ejecución solo añade lo que falte.
 - La contraseña de SMTP es el único secreto que no es aleatorio: la da el proveedor de correo. Nunca es un argumento: el script la pide sin mostrarla, o lee una línea de la entrada estándar con `--smtp-clave-stdin`.
 - **Las claves de los campos cifrados** (`DENTASOFT_CRYPTO_FIELD_KEYS`, `DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY` y `DENTASOFT_CRYPTO_BLIND_INDEX_KEY`, [ADR 0026](../adr/0026-cifrado-de-campos-sensibles.md)) son distintas de una contraseña: **una clave perdida no se puede volver a poner**, porque lo que cifró ya no se lee, ni en la base ni en ninguna copia. El script las añade si faltan las tres, nunca cambia una que ya está y se niega a seguir si el fichero tiene la de los campos y no la del índice ciego, o al revés: esa línea se ha perdido y está en el gestor de contraseñas.
+- **La clave maestra de los documentos** (`DENTASOFT_S3_SSE_KEK`, [ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)) es igual: SeaweedFS cifra con ella cada documento, y **sin ella no se lee ninguno**, ni en el servidor ni en una copia. El script la añade si falta y nunca la cambia. `desplegar.sh` no despliega sin ella ni con un valor que no sean 64 dígitos hexadecimales.
 
-**Guárdalos en el gestor de contraseñas** después de generarlos: abre el fichero en el servidor (`less ~/dentasoft/infra/.env.staging`) y copia su contenido a una nota segura. Si se pierde el fichero y el volumen de PostgreSQL sigue ahí, las contraseñas nuevas no coincidirían con las de la base de datos, y los campos cifrados no se podrían leer. Las claves `DENTASOFT_CRYPTO_*` no van en las copias: restaurar una copia exige sacarlas del gestor ([copias-y-monitorizacion.md](copias-y-monitorizacion.md#las-claves-de-los-campos-cifrados)).
+**Guárdalos en el gestor de contraseñas** después de generarlos: abre el fichero en el servidor (`less ~/dentasoft/infra/.env.staging`) y copia su contenido a una nota segura. Si se pierde el fichero y el volumen de PostgreSQL sigue ahí, las contraseñas nuevas no coincidirían con las de la base de datos, y los campos cifrados no se podrían leer. Las claves `DENTASOFT_CRYPTO_*` y `DENTASOFT_S3_SSE_KEK` no van en las copias: restaurar una copia exige sacarlas del gestor ([copias-y-monitorizacion.md](copias-y-monitorizacion.md#las-claves-de-los-campos-cifrados)).
 
 Nunca pegues en un issue, un PR o un chat la salida de `docker compose config` ni la de `docker inspect` de estos contenedores: muestran todos los secretos.
 
@@ -388,6 +389,39 @@ Mira primero por qué: `bash despliegue-automatico.sh estado` y `journalctl -u d
 - **`pausado`**: tampoco arrancó la versión anterior. Se mira a mano, como cualquier `pausado` (tabla de resultados de arriba).
 - **No borres una clave para que se genere otra.** Mientras no haya pacientes no se pierde nada, pero en cuanto los haya, lo cifrado con la clave borrada no se vuelve a leer. Si una clave está mal, recupérala del gestor.
 - Deshacer `V016` a mano (su cabecera dice cómo) solo tiene sentido si hay que volver atrás del todo, y nunca con datos reales.
+
+### Antes de fusionar M05-T01: la clave maestra de los documentos
+
+M05-T01 añade una variable obligatoria, `DENTASOFT_S3_SSE_KEK`, la clave maestra con la que SeaweedFS cifra los documentos ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)). Sin ella, `desplegar.sh` falla en sus comprobaciones, Compose no arranca SeaweedFS y el commit queda en `fallo`. El backend, además, ya lee las variables `DENTASOFT_S3_*`. Se hace como con M04-T01: con el PR aprobado y justo antes de fusionarlo, en el servidor, con tu usuario (del grupo `dentasoft-deploy`):
+
+```bash
+cd /var/lib/dentasoft-deploy/repo/infra/staging
+bash despliegue-automatico.sh estado                     # anota el commit desplegado
+bash despliegue-automatico.sh pausar "clave de M05-T01"
+
+# El generar-env.sh de la rama, que es el que conoce la clave.
+sudo -u dentasoft-deploy git fetch --no-tags origin feature/37-M05-T01-almacenamiento-s3
+sudo -u dentasoft-deploy git switch --detach FETCH_HEAD
+sudo -u dentasoft-deploy bash generar-env.sh --dry-run   # debe decir: would add  DENTASOFT_S3_SSE_KEK y
+                                                         # «1 variable(s) would be added»; nada más
+sudo -u dentasoft-deploy bash generar-env.sh             # la añade; no muestra ningún valor
+
+# Al gestor de contraseñas, ahora: no está en ninguna copia. less usa su propia pantalla, y al salir (q)
+# la clave no queda en el historial de la terminal.
+sudo -u dentasoft-deploy grep '^DENTASOFT_S3_SSE_KEK=' ../.env.staging | less
+
+# El clon, como estaba: el automático rechaza un clon con cambios o en otro commit.
+sudo -u dentasoft-deploy git switch --detach <commit-desplegado>
+sudo -u dentasoft-deploy git status --porcelain          # no debe mostrar nada
+bash despliegue-automatico.sh reanudar
+```
+
+- **Si el `--dry-run` dice otra cosa, para.** Si dice que no añadiría ninguna, ya estaba: comprueba que está en el gestor.
+- Hoy SeaweedFS no guarda ningún documento, así que añadir la clave no cambia nada de lo guardado. **A partir de M05-T02, nunca la borres para que se genere otra**: los documentos cifrados con la anterior no se volverían a leer.
+- La variable de más no molesta a la versión en marcha: su Compose no la usa.
+- Copia la línea en el gestor de contraseñas, en la misma nota que el resto de `.env.staging`.
+- Fusiona el PR y, cuando el automático lo despliegue, comprueba `bash despliegue-automatico.sh estado` (ok, en el commit de la fusión) y `docker compose -p dentasoft-staging ps` (todo healthy).
+- Si el despliegue falla en las comprobaciones, haz los pasos de [«Cuando un commit necesita una variable nueva»](#cuando-un-commit-necesita-una-variable-nueva) con el commit de la fusión, guarda la clave en el gestor y termina con `reanudar`. Esta tarea no tiene migraciones.
 
 ### Desplegar a mano
 

@@ -7,8 +7,9 @@
 #   - Idempotent: a variable that is already in the file is never changed. A second run adds what is missing (after
 #     an update that needs a new variable, for example) and otherwise changes nothing.
 #   - Nothing here names a host, an address or a domain: they are parameters (ADR 0006).
-#   - The keys that encrypt patient fields (DENTASOFT_CRYPTO_*, ADR 0026) are generated like the other secrets, but
-#     they cannot be replaced: keep them in the password manager, as they are in no backup of the database.
+#   - The keys that encrypt patient fields (DENTASOFT_CRYPTO_*, ADR 0026) and the master key of the documents in
+#     SeaweedFS (DENTASOFT_S3_SSE_KEK, ADR 0032) are generated like the other secrets, but they cannot be replaced:
+#     keep them in the password manager, as they are in no backup.
 #
 # The SMTP password is the only secret that is not random: it comes from the email provider. It is never an
 # argument (it would stay in the shell history): the script asks for it without showing it, or reads one line from
@@ -46,6 +47,7 @@ readonly SECRETS=(
     DENTASOFT_CRYPTO_BLIND_INDEX_KEY:32
     DENTASOFT_S3_ACCESS_KEY:10
     DENTASOFT_S3_SECRET_KEY:20
+    DENTASOFT_S3_SSE_KEK:32
 )
 
 ENV_FILE="$HERE/../.env.staging"
@@ -357,4 +359,8 @@ echo "Copy the file into the password manager from your own terminal. Its values
 if [[ " ${ADDED[*]} " == *" DENTASOFT_CRYPTO_"* ]]; then
     echo "Do it now: the keys DENTASOFT_CRYPTO_* are in no backup of the database, and without them the encrypted" \
         "fields of patients cannot be read again, not even from a restored backup (ADR 0026)."
+fi
+if [[ " ${ADDED[*]} " == *" DENTASOFT_S3_SSE_KEK "* ]]; then
+    echo "Do it now: DENTASOFT_S3_SSE_KEK, the master key of the documents in SeaweedFS, is in no backup, and" \
+        "without it no stored document can be read again, not even from a restored backup (ADR 0032)."
 fi

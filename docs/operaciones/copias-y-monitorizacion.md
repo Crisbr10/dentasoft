@@ -63,6 +63,14 @@ Desde M04-T01, algunos campos van cifrados dentro de la base: el documento de id
   `restaurar.sh` solo lee esas dos líneas del fichero, así que también vale el `.env.staging` entero si lo tienes a mano.
 - Mientras el entorno no tenga pacientes, el simulacro lo dice («the copy has no encrypted value yet») y solo puede comprobar que las claves están bien formadas.
 
+## La clave maestra de los documentos
+
+Desde M05-T01, SeaweedFS cifra cada documento que guarda con SSE-S3, y la clave de cada documento va protegida por una clave maestra: `DENTASOFT_S3_SSE_KEK`, del `.env.staging` ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)). Como las claves de los campos, **no va en ninguna copia**.
+
+- **Sin ella no se leen los ficheros.** Una copia de SeaweedFS restaurada sin la misma clave maestra tiene los objetos, pero ninguno se puede descifrar: **perderla es perder todos los documentos**, de todas las copias.
+- `generar-env.sh` la crea una vez y nunca la cambia. No la borres para que se genere otra: los documentos guardados con la anterior dejarían de leerse.
+- SeaweedFS todavía no entra en las copias (ver [Qué se copia](#qué-se-copia)). Cuando entre, el simulacro tendrá que recibirla también, como `--claves-cifrado`.
+
 ## Qué se copia
 
 | Se copia | Por qué |
@@ -74,8 +82,8 @@ Desde M04-T01, algunos campos van cifrados dentro de la base: el documento de id
 
 | No se copia | Por qué |
 | --- | --- |
-| `.env.staging` | Está en el gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#secretos)). Hace falta para recuperar el entorno, y sus claves `DENTASOFT_CRYPTO_*` para leer los [campos cifrados](#las-claves-de-los-campos-cifrados) de cualquier copia |
-| SeaweedFS | No guarda ficheros hasta M05; su copia entra con esa tarea |
+| `.env.staging` | Está en el gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#secretos)). Hace falta para recuperar el entorno, sus claves `DENTASOFT_CRYPTO_*` para leer los [campos cifrados](#las-claves-de-los-campos-cifrados) de cualquier copia y `DENTASOFT_S3_SSE_KEK` para leer los [documentos](#la-clave-maestra-de-los-documentos) |
+| SeaweedFS | No guarda ficheros hasta M05-T02; su copia entra con esa tarea, y restaurarla exigirá `DENTASOFT_S3_SSE_KEK` |
 | Redis | Caché y límites de peticiones: se reconstruye solo |
 | Uptime Kuma | Media docena de monitores que se vuelven a crear con esta guía |
 
@@ -131,7 +139,7 @@ Solo si se han perdido los datos. **No está ensayado sobre el entorno**, por di
 
 **Antes, haz el simulacro con esa misma copia, esa clave y las claves de los campos** (`restaurar.sh --copia ./copia --clave … --claves-cifrado …`). Si no termina en `Restore verified`, no sigas: lo que quede en el servidor vale más que una copia que no se abre.
 
-**El entorno recuperado necesita las mismas claves `DENTASOFT_CRYPTO_*`** que tenía cuando se hizo la copia. En un servidor nuevo, pon primero el `.env.staging` del gestor de contraseñas y no ejecutes `generar-env.sh` sin él: sin esas líneas generaría claves nuevas, y con ellas los campos cifrados de la copia no se pueden leer (la aplicación responde con un error al abrir esos pacientes).
+**El entorno recuperado necesita las mismas claves `DENTASOFT_CRYPTO_*` y la misma `DENTASOFT_S3_SSE_KEK`** que tenía cuando se hizo la copia. En un servidor nuevo, pon primero el `.env.staging` del gestor de contraseñas y no ejecutes `generar-env.sh` sin él: sin esas líneas generaría claves nuevas, y con ellas los campos cifrados de la copia no se pueden leer (la aplicación responde con un error al abrir esos pacientes).
 
 1. En el servidor, pausa el despliegue automático (`bash infra/staging/despliegue-automatico.sh pausar`) y para lo que usa las bases y el proxy: `docker compose -p dentasoft-staging stop app keycloak proxy frontend`. PostgreSQL sigue en marcha. En un servidor nuevo, antes se instala el entorno con el `.env.staging` del gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#camino-rápido)).
 2. Desde tu PC, por cada base (`dentasoft` y `keycloak`):
@@ -230,7 +238,7 @@ El registro está en `/var/lib/dentasoft-deploy/estado/copias.log`: una línea p
 
 - **No se restaura sobre el entorno de pruebas para probar.** Para eso está el desechable.
 - **La clave privada no se copia al servidor**, ni un momento.
-- **Las claves `DENTASOFT_CRYPTO_*` no se guardan junto a las copias**, ni en el disco de copias ni con la clave privada: solo en el gestor de contraseñas y en el `.env.staging` del servidor.
+- **Las claves `DENTASOFT_CRYPTO_*` y `DENTASOFT_S3_SSE_KEK` no se guardan junto a las copias**, ni en el disco de copias ni con la clave privada: solo en el gestor de contraseñas y en el `.env.staging` del servidor.
 - No se añaden las URL de healthchecks.io a `.env.staging`, a Git ni a un comando: solo a `avisos.env`.
 - No se publica Uptime Kuma en el proxy ni en otra interfaz.
 

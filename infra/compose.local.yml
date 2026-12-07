@@ -62,8 +62,7 @@ services:
       DENTASOFT_URLS_API: http://localhost:8080
       DENTASOFT_URLS_AUTH: http://localhost:8180
       # Backing services, reached by their service name inside the Docker network.
-      # Prepared for the tasks that add them (database M01-T01, Redis M00-T08, S3 M05,
-      # email M07): those tasks may rename these variables when they wire them up.
+      # Email (M07) is still to come: that task may rename its variables when it wires them up.
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dentasoft
       SPRING_DATASOURCE_USERNAME: dentasoft_app
       SPRING_DATASOURCE_PASSWORD: ${DENTASOFT_DB_APP_PASSWORD:?set DENTASOFT_DB_APP_PASSWORD in .env}
@@ -75,6 +74,8 @@ services:
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${DENTASOFT_REDIS_PASSWORD:?set DENTASOFT_REDIS_PASSWORD in .env}
       DENTASOFT_S3_ENDPOINT: http://seaweedfs:8333
+      # Download URLs are signed for the S3 API the browser reaches (ADR 0032).
+      DENTASOFT_S3_PUBLIC_ENDPOINT: http://localhost:8333
       DENTASOFT_S3_REGION: ${DENTASOFT_S3_REGION:?set DENTASOFT_S3_REGION in .env}
       DENTASOFT_S3_BUCKET: ${DENTASOFT_S3_BUCKET:?set DENTASOFT_S3_BUCKET in .env}
       DENTASOFT_S3_ACCESS_KEY: ${DENTASOFT_S3_ACCESS_KEY:?set DENTASOFT_S3_ACCESS_KEY in .env}

@@ -36,6 +36,14 @@ printf 'DENTASOFT_CRYPTO_FIELD_KEYS=1:%s\nDENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=1\nD
 
 Antes, quita de `.env` las líneas `DENTASOFT_CRYPTO_*` que hubieras copiado de `.env.example`. Si cambias una clave en local, los pacientes ya guardados dejan de leerse: borra esos datos o conserva la clave. En el entorno de pruebas las genera `staging/generar-env.sh`.
 
+La clave maestra con la que SeaweedFS cifra los documentos (`DENTASOFT_S3_SSE_KEK`, M05-T01, ADR 0032) es igual: el valor de `.env.example` es falso. Quita esa línea de tu `.env` y genera la tuya:
+
+```bash
+printf 'DENTASOFT_S3_SSE_KEK=%s\n' "$(openssl rand -hex 32)" >> infra/.env
+```
+
+Sin ella, Compose no arranca SeaweedFS. Si la cambias, los documentos que ya hubiera en SeaweedFS dejan de leerse.
+
 Para parar sin borrar datos:
 
 ```powershell
@@ -228,6 +236,8 @@ En local, el almacenamiento S3 es SeaweedFS en lugar de MinIO. El motivo y las a
 El contenedor `seaweedfs-init` (AWS CLI) crea el bucket `dentasoft-docs`, activa el versionado y se queda en reposo; está sano cuando el bucket está listo. Se puede repetir sin problemas. Si la configuración falla, lo reintenta 3 veces y después se queda parado con el error: míralo con `docker compose -f compose.yml -f compose.local.yml logs seaweedfs-init`.
 
 Solo la API S3 (puerto 8333) comprueba las credenciales. Los demás componentes que arranca SeaweedFS (master, volume y filer) escuchan sin autenticación dentro de la red de Docker. Por eso `compose.local.yml` publica solo el 8333, y en `127.0.0.1`: no publiques ningún otro puerto de SeaweedFS.
+
+El backend sube cada documento cifrado (SSE-S3), y SeaweedFS lo cifra con la clave maestra `DENTASOFT_S3_SSE_KEK`, que recibe como `WEED_S3_SSE_KEK`. Sin ella rechaza esas subidas. Las URL de descarga se firman para `http://localhost:8333`, la dirección que ve el navegador ([ADR 0032](../docs/adr/0032-almacenamiento-de-documentos-en-s3.md)).
 
 ## Comprobaciones
 
