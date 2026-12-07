@@ -6,6 +6,7 @@ import es.crisbr.dentasoft.patients.persistence.ConsentPurposeSettingRepository;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -49,8 +50,12 @@ public class ConsentPurposes {
     @Transactional
     public List<PurposeDetails> choose(ContactPurpose purpose, boolean offered) {
         try {
-            ConsentPurposeSetting setting =
-                    settings.findByPurpose(purpose).orElseGet(() -> new ConsentPurposeSetting(purpose, offered));
+            Optional<ConsentPurposeSetting> stored = settings.findByPurpose(purpose);
+            if (stored.isEmpty() && offered) {
+                // No row means offered: there is nothing to store, nor to audit.
+                return list();
+            }
+            ConsentPurposeSetting setting = stored.orElseGet(() -> new ConsentPurposeSetting(purpose, offered));
             setting.setOffered(offered);
             settings.saveAndFlush(setting);
         } catch (DataIntegrityViolationException | ObjectOptimisticLockingFailureException concurrent) {

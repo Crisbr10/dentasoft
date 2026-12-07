@@ -118,7 +118,7 @@ export class PatientExport {
     this.exported.set(null);
     try {
       const document = await this.api.invoke(exportPatient, { patientId: patient.id! });
-      // The file the backend names: by the record number, never by the patient's name.
+      // Named like the backend names it: by the record number, never by the patient's name.
       download(
         new Blob([JSON.stringify(document, null, 2)], { type: 'application/json' }),
         this.transloco.translate('privacy.export.fileName', { record: patient.recordNumber }),

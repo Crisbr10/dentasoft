@@ -634,15 +634,47 @@ class ConsentsTests {
                 .isEqualTo(Reason.PATIENT_INACTIVE);
     }
 
-    /** Each clinic chooses its own purposes. */
+    /** Each clinic chooses its own purposes: B still offers, grants and answers yes for what A stopped. */
     @Test
     @WithJwtUser(roles = "ADMIN_CLINICA")
     void aClinicsChoiceDoesNotReachAnotherClinic() {
+        UUID textB = publish(CLINIC_B, ContactPurpose.MARKETING);
+        UUID patientB = patient(CLINIC_B, 5, ADULT);
+        inClinic(
+                CLINIC_B,
+                () -> consents.grant(
+                        patientB,
+                        new GrantData(
+                                ContactPurpose.MARKETING, ContactChannel.EMAIL, ConsentMethod.IN_PERSON, textB, null)));
+
         choose(ContactPurpose.MARKETING, false);
 
         assertThat(inClinic(CLINIC_B, () -> purposes.list()))
                 .extracting(PurposeDetails::offered)
                 .containsOnly(true);
+        assertThat(TenantContext.callAs(
+                        CLINIC_B,
+                        () -> contactConsents.check(patientB, ContactPurpose.MARKETING, ContactChannel.EMAIL)))
+                .extracting(ContactPermission::allowed, ContactPermission::reason)
+                .containsExactly(true, Reason.GRANTED);
+        inClinic(
+                CLINIC_B,
+                () -> consents.grant(
+                        patientB,
+                        new GrantData(
+                                ContactPurpose.MARKETING, ContactChannel.SMS, ConsentMethod.IN_PERSON, textB, null)));
+    }
+
+    /** Offering a purpose the clinic never stopped offering stores and audits nothing. */
+    @Test
+    @WithJwtUser(roles = "ADMIN_CLINICA")
+    void offeringAPurposeNeverStoppedStoresNothing() {
+        assertThat(choose(ContactPurpose.SERVICE_NOTICES, true))
+                .extracting(PurposeDetails::offered)
+                .containsOnly(true);
+
+        assertThat(asClinic(CLINIC_A, () -> purposeSettings.findByPurpose(ContactPurpose.SERVICE_NOTICES)))
+                .isEmpty();
     }
 
     /** Choosing what is already stored changes nothing; every change is audited. */
