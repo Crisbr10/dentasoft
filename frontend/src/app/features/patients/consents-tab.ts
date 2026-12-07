@@ -27,9 +27,9 @@ import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import { askReason } from '../../shared/dialogs/reason-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
-import { LoadState, failedState } from './load-state';
+import { LoadState, failedState } from '../../shared/state/load-state';
 import { CONSENT_GRANTERS } from './patient-roles';
-import { TabState } from './tab-state';
+import { TabState } from '../../shared/state/tab-state';
 
 type ObtainedVia = ConsentGrantRequest['obtainedVia'];
 

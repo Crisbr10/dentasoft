@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { PatientClinicalDetails } from '../../api/models/patient-clinical-details';
 import { AllergyAlert } from './allergy-alert';
-import { LoadState } from './load-state';
+import { LoadState } from '../../shared/state/load-state';
 
 // Invented data only.
 const WITH_ALLERGIES: PatientClinicalDetails = {

@@ -24,7 +24,7 @@ import { AllergyAlert } from './allergy-alert';
 import { AllergyList } from './allergy-list';
 import { ClinicalChanges } from './clinical-changes';
 import { ConsentsTab } from './consents-tab';
-import { LoadState, failedState } from './load-state';
+import { LoadState, failedState } from '../../shared/state/load-state';
 import { MedicalHistoryForm } from './medical-history-form';
 import { PatientForm } from './patient-form';
 import {
@@ -33,7 +33,7 @@ import {
   PATIENT_DEACTIVATORS,
   PATIENT_EDITORS,
 } from './patient-roles';
-import { TabState } from './tab-state';
+import { TabState } from '../../shared/state/tab-state';
 
 type DeactivationReason = PatientDeactivationRequest['reason'];
 type ReactivationReason = PatientReactivationRequest['reason'];

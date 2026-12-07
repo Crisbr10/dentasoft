@@ -145,15 +145,15 @@ describe('PatientRecord', () => {
   it('explains a patient that is not found, and offers to retry a failure', async () => {
     await open(['RECEPCION']);
     (await expectRequest('GET', URL_OF_ANA)).flush(null, { status: 500, statusText: 'Error' });
-    await shows(es.patients.tabState.failed);
+    await shows(es.states.failed);
 
-    button(es.patients.tabState.retry)!.click();
+    button(es.states.retry)!.click();
     (await expectRequest('GET', URL_OF_ANA)).flush(null, {
       status: 404,
       statusText: 'Not Found',
     });
-    await shows(es.patients.tabState.notFound);
-    expect(button(es.patients.tabState.retry)).toBeUndefined();
+    await shows(es.patients.recordNotFound);
+    expect(button(es.states.retry)).toBeUndefined();
   });
 
   it('keeps the actions a role cannot use out of sight', async () => {

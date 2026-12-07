@@ -92,6 +92,6 @@ describe('ClinicalChanges', () => {
   it('offers to retry a failure', async () => {
     show();
     http.expectOne(URL).flush(null, { status: 500, statusText: 'Error' });
-    await shows(es.patients.tabState.failed);
+    await shows(es.states.failed);
   });
 });

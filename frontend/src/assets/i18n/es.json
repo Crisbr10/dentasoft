@@ -576,14 +576,7 @@
       "odontogram": "Odontograma",
       "carePlans": "Planes de tratamiento"
     },
-    "tabState": {
-      "loading": "Cargando…",
-      "empty": "Todavía no hay datos.",
-      "failed": "No se han podido cargar los datos.",
-      "retry": "Reintentar",
-      "forbidden": "Tu rol no permite ver esta información.",
-      "notFound": "No se ha encontrado el paciente. Puede que se haya dado de baja."
-    },
+    "recordNotFound": "No se ha encontrado el paciente. Puede que se haya dado de baja.",
     "alert": {
       "label": "Aviso de alergias",
       "loading": "Comprobando alergias…",
@@ -774,6 +767,14 @@
     "cancel": "Cancelar",
     "reason": "Motivo",
     "reasonRequired": "Elige un motivo."
+  },
+  "states": {
+    "loading": "Cargando…",
+    "empty": "Todavía no hay datos.",
+    "failed": "No se han podido cargar los datos.",
+    "retry": "Reintentar",
+    "forbidden": "Tu rol no permite ver esta información.",
+    "notFound": "No se ha encontrado."
   },
   "lists": {
     "paginator": {

@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 /**
- * Where loading some data of the record stands. `forbidden` (403) and `notFound` (404) are answers,
+ * Where loading some data stands. `forbidden` (403) and `notFound` (404) are answers,
  * not failures: the screen explains them and does not offer to try again.
  */
 export type LoadState = 'loading' | 'ready' | 'empty' | 'forbidden' | 'notFound' | 'failed';

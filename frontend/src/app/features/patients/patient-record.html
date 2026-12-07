@@ -120,7 +120,11 @@
     @if (isClinical()) {
       <mat-tab [label]="'patients.tabs.clinical' | transloco">
         <div class="record__tab record__clinical">
-          <app-tab-state [state]="clinicalState()" (retry)="loadClinical()">
+          <app-tab-state
+            [notFoundKey]="'patients.recordNotFound'"
+            [state]="clinicalState()"
+            (retry)="loadClinical()"
+          >
             @if (clinical(); as clinical) {
               <app-allergy-list
                 [patientId]="patient.id ?? ''"
@@ -154,5 +158,9 @@
   </mat-tab-group>
 } @else {
   <h1>{{ 'patients.record.title' | transloco }}</h1>
-  <app-tab-state [state]="patientState()" (retry)="loadPatient()" />
+  <app-tab-state
+    [notFoundKey]="'patients.recordNotFound'"
+    [state]="patientState()"
+    (retry)="loadPatient()"
+  />
 }

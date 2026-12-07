@@ -14,8 +14,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { Api } from '../../api/api';
 import { getPatientClinicalHistory } from '../../api/fn/patient-clinical-controller/get-patient-clinical-history';
 import { ClinicalHistory } from '../../api/models/clinical-history';
-import { LoadState, failedState } from './load-state';
-import { TabState } from './tab-state';
+import { LoadState, failedState } from '../../shared/state/load-state';
+import { TabState } from '../../shared/state/tab-state';
 
 /**
  * Every version of the medical history and of the allergies, loaded only when the
@@ -34,6 +34,7 @@ import { TabState } from './tab-state';
         </button>
       } @else {
         <app-tab-state
+          [notFoundKey]="'patients.recordNotFound'"
           [state]="state()!"
           [emptyKey]="'patients.clinical.changes.empty'"
           (retry)="load()"

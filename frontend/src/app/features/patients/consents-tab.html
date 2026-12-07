@@ -1,4 +1,4 @@
-<app-tab-state [state]="state()" (retry)="load()">
+<app-tab-state [notFoundKey]="'patients.recordNotFound'" [state]="state()" (retry)="load()">
   <section class="consents" [attr.aria-labelledby]="'consents-title'">
     <h2 id="consents-title">{{ 'patients.consents.title' | transloco }}</h2>
     <table class="consents__table">
@@ -104,6 +104,7 @@
     <h2 id="consents-history-title">{{ 'patients.consents.history.title' | transloco }}</h2>
     @if (historyState(); as historyState) {
       <app-tab-state
+        [notFoundKey]="'patients.recordNotFound'"
         [state]="historyState"
         [emptyKey]="'patients.consents.history.empty'"
         (retry)="loadHistory()"

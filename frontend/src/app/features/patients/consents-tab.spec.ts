@@ -244,6 +244,6 @@ describe('ConsentsTab', () => {
     fixture.detectChanges();
     (await expectRequest('GET', BASE)).flush(null, { status: 500, statusText: 'Error' });
     (await expectRequest('GET', TEXTS)).flush(LEGAL_TEXTS);
-    await shows(es.patients.tabState.failed);
+    await shows(es.states.failed);
   });
 });
