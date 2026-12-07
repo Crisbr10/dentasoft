@@ -1,0 +1,226 @@
+<form
+  class="patient-form"
+  novalidate
+  [attr.aria-label]="
+    (patient() ? 'patients.form.editLabel' : 'patients.form.createLabel') | transloco
+  "
+  [formGroup]="form"
+  (ngSubmit)="submit()"
+>
+  <p class="patient-form__required">{{ 'patients.form.requiredHint' | transloco }}</p>
+
+  <fieldset>
+    <legend>{{ 'patients.form.identity' | transloco }}</legend>
+    <div class="patient-form__grid">
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.givenName' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="givenName"
+          autocomplete="off"
+          required
+          (input)="identityChanged()"
+        />
+        <mat-error><app-control-error [control]="form.controls.givenName" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.familyName' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="familyName"
+          autocomplete="off"
+          required
+          (input)="identityChanged()"
+        />
+        <mat-error><app-control-error [control]="form.controls.familyName" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.birthDate' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="birthDate"
+          type="date"
+          min="1900-01-01"
+          autocomplete="off"
+          [max]="maxBirthDate"
+          (input)="identityChanged()"
+        />
+        <mat-error><app-control-error [control]="form.controls.birthDate" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.nationalId' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="nationalId"
+          autocomplete="off"
+          autocapitalize="characters"
+          autocorrect="off"
+          spellcheck="false"
+          (input)="identityChanged()"
+        />
+        <mat-hint>{{ 'patients.form.nationalIdHint' | transloco }}</mat-hint>
+        <mat-error><app-control-error [control]="form.controls.nationalId" /></mat-error>
+      </mat-form-field>
+    </div>
+    <div class="patient-form__radios">
+      <span id="patient-sex-label" class="patient-form__radios-label">{{
+        'patients.form.sex' | transloco
+      }}</span>
+      <mat-radio-group formControlName="sex" [attr.aria-labelledby]="'patient-sex-label'">
+        @for (sex of sexes; track sex) {
+          <mat-radio-button [value]="sex">{{ 'patients.sex.' + sex | transloco }}</mat-radio-button>
+        }
+      </mat-radio-group>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>{{ 'patients.form.contact' | transloco }}</legend>
+    <div class="patient-form__grid">
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.phone' | transloco }}</mat-label>
+        <input matInput formControlName="phone" type="tel" inputmode="tel" autocomplete="off" />
+        <mat-error><app-control-error [control]="form.controls.phone" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.email' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="email"
+          type="email"
+          autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+        />
+        <mat-error><app-control-error [control]="form.controls.email" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.preferredLanguage' | transloco }}</mat-label>
+        <mat-select formControlName="preferredLanguage">
+          <mat-option value="">{{ 'patients.form.clinicLanguage' | transloco }}</mat-option>
+          @for (language of languages; track language) {
+            <mat-option [value]="language">{{
+              'patients.languages.' + language | transloco
+            }}</mat-option>
+          }
+        </mat-select>
+        <mat-error><app-control-error [control]="form.controls.preferredLanguage" /></mat-error>
+      </mat-form-field>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>{{ 'patients.form.address' | transloco }}</legend>
+    <div class="patient-form__grid">
+      <mat-form-field class="patient-form__wide">
+        <mat-label>{{ 'patients.form.addressLine' | transloco }}</mat-label>
+        <input matInput formControlName="addressLine" autocomplete="off" />
+        <mat-error><app-control-error [control]="form.controls.addressLine" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.postalCode' | transloco }}</mat-label>
+        <input matInput formControlName="postalCode" autocomplete="off" />
+        <mat-error><app-control-error [control]="form.controls.postalCode" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.city' | transloco }}</mat-label>
+        <input matInput formControlName="city" autocomplete="off" />
+        <mat-error><app-control-error [control]="form.controls.city" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.province' | transloco }}</mat-label>
+        <input matInput formControlName="province" autocomplete="off" />
+        <mat-error><app-control-error [control]="form.controls.province" /></mat-error>
+      </mat-form-field>
+      <mat-form-field>
+        <mat-label>{{ 'patients.form.countryCode' | transloco }}</mat-label>
+        <input
+          matInput
+          formControlName="countryCode"
+          autocomplete="off"
+          autocapitalize="characters"
+          maxlength="2"
+        />
+        <mat-hint>{{ 'patients.form.countryCodeHint' | transloco }}</mat-hint>
+        <mat-error>
+          @if (form.controls.countryCode.hasError('pattern')) {
+            {{ 'patients.form.countryCodeInvalid' | transloco }}
+          } @else {
+            <app-control-error [control]="form.controls.countryCode" />
+          }
+        </mat-error>
+      </mat-form-field>
+    </div>
+  </fieldset>
+
+  @if (duplicates(); as duplicates) {
+    <div class="patient-form__duplicates" role="alert">
+      <p class="patient-form__duplicates-title">
+        {{ 'patients.duplicates.title' | transloco: { count: duplicates.length } }}
+      </p>
+      <ul>
+        @for (duplicate of duplicates; track duplicate.id) {
+          <li>
+            <a [routerLink]="['/pacientes', duplicate.id]">
+              {{
+                'patients.duplicates.item'
+                  | transloco
+                    : {
+                        family: duplicate.familyName,
+                        given: duplicate.givenName,
+                        number: duplicate.recordNumber,
+                      }
+              }}
+            </a>
+            <span class="patient-form__reasons">
+              @for (reason of duplicate.reasons ?? []; track reason) {
+                <span class="patient-form__reason">{{
+                  'patients.duplicates.reasons.' + reason | transloco
+                }}</span>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+      <p>{{ 'patients.duplicates.detail' | transloco }}</p>
+    </div>
+  }
+
+  @switch (blocked()) {
+    @case ('versionConflict') {
+      <app-version-conflict-notice [reloading]="reloading()" (reload)="reload()" />
+    }
+    @case ('deactivatedExists') {
+      <div class="patient-form__blocked" role="alert">
+        <p class="patient-form__blocked-title">
+          {{ 'patients.deactivatedExists.title' | transloco }}
+        </p>
+        <p>
+          {{
+            (isAdmin() ? 'patients.deactivatedExists.admin' : 'patients.deactivatedExists.others')
+              | transloco
+          }}
+        </p>
+      </div>
+    }
+  }
+  <app-failure-message [failure]="failure()" />
+
+  <div class="patient-form__actions">
+    <button mat-stroked-button type="button" [disabled]="saving()" (click)="cancelled.emit()">
+      {{ 'dialogs.cancel' | transloco }}
+    </button>
+    <button mat-flat-button type="submit" [disabled]="saving() || reloading()">
+      @if (saving()) {
+        {{ 'forms.saving' | transloco }}
+      } @else if (patient()) {
+        {{ 'patients.form.save' | transloco }}
+      } @else if (duplicates()) {
+        {{ 'patients.form.createAnyway' | transloco }}
+      } @else {
+        {{ 'patients.form.create' | transloco }}
+      }
+    </button>
+  </div>
+</form>

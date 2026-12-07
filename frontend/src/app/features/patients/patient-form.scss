@@ -1,0 +1,93 @@
+.patient-form {
+  max-inline-size: 720px;
+
+  fieldset {
+    margin: 0 0 var(--ds-space-4);
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+    margin-block-end: var(--ds-space-3);
+    font: var(--ds-font-subsection-title);
+  }
+}
+
+.patient-form__required {
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+.patient-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  column-gap: var(--ds-space-4);
+}
+
+.patient-form__wide {
+  grid-column: 1 / -1;
+}
+
+.patient-form__radios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1);
+  margin-block-end: var(--ds-space-4);
+}
+
+.patient-form__radios-label {
+  font: var(--ds-font-label);
+}
+
+// Inline alerts of the design system: subtle background, strong colour for the edge, never colour
+// alone (each one has its title).
+.patient-form__duplicates,
+.patient-form__blocked {
+  margin-block-end: var(--ds-space-4);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-color-text);
+
+  p {
+    margin: 0 0 var(--ds-space-2);
+  }
+
+  ul {
+    margin: 0 0 var(--ds-space-2);
+    padding-inline-start: var(--ds-space-6);
+  }
+}
+
+.patient-form__duplicates {
+  border: var(--ds-border-width) solid var(--ds-color-warning);
+  background: var(--ds-color-warning-subtle);
+}
+
+.patient-form__blocked {
+  border: var(--ds-border-width) solid var(--ds-color-error);
+  background: var(--ds-color-error-subtle);
+}
+
+.patient-form__duplicates-title,
+.patient-form__blocked-title {
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.patient-form__reasons {
+  display: block;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+// Decorative separator between the reasons; each reason is its own text.
+.patient-form__reason + .patient-form__reason::before {
+  content: ' · ' / '';
+}
+
+.patient-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ds-space-2);
+  margin-block-start: var(--ds-space-4);
+}
