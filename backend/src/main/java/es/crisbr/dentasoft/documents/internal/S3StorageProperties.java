@@ -24,7 +24,7 @@ import org.springframework.util.unit.DataSize;
  * @param bucket the private bucket of documents ({@code DENTASOFT_S3_BUCKET})
  * @param accessKey the access key ({@code DENTASOFT_S3_ACCESS_KEY})
  * @param secretKey the secret key ({@code DENTASOFT_S3_SECRET_KEY})
- * @param pathStyle whether the bucket goes in the path ({@code https://host/bucket/key}) instead of the host name
+ * @param pathStyle whether the bucket goes in the path ({@code <endpoint>/<bucket>/<key>}) instead of the host name
  *     ({@code DENTASOFT_S3_PATH_STYLE}). SeaweedFS needs it
  * @param downloadUrlTtl how long a download URL works ({@code DENTASOFT_S3_DOWNLOAD_URL_TTL}), at most 15 minutes
  * @param maxObjectSize the largest object accepted ({@code DENTASOFT_S3_MAX_OBJECT_SIZE}), at most 5 GB, the limit of
@@ -123,9 +123,8 @@ record S3StorageProperties(
                 && uri.getRawFragment() == null
                 && uri.getRawUserInfo() == null;
         if (!http || uri.getHost() == null || !bare) {
-            throw new IllegalArgumentException(
-                    variable + " must be an http or https URL with a host and nothing after it, such as"
-                            + " https://s3.example.test");
+            throw new IllegalArgumentException(variable
+                    + " must be an http or https URL with a host and nothing after it: no path, query or" + " user");
         }
         return uri;
     }
