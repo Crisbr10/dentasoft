@@ -33,6 +33,8 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.util.unit.DataSize;
 import org.testcontainers.containers.Container.ExecResult;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -197,9 +199,16 @@ class S3DocumentStorageTests {
             URI url = asClinic(CLINIC_A, () -> shortStorage.downloadUrl(key, DOWNLOAD_NAME, "image/jpeg"))
                     .uri();
 
-            Thread.sleep(Duration.ofMillis(2500));
+            // SeaweedFS decides with its own clock, which may run behind the host's: wait until it refuses the URL,
+            // within a margin far above any usual drift, instead of a fixed sleep.
+            long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+            int status = get(url).statusCode();
+            while (status != 403 && System.nanoTime() < deadline) {
+                Thread.sleep(Duration.ofMillis(500));
+                status = get(url).statusCode();
+            }
 
-            assertThat(get(url).statusCode()).isEqualTo(403);
+            assertThat(status).isEqualTo(403);
         }
     }
 
@@ -219,9 +228,11 @@ class S3DocumentStorageTests {
         assertThat(exists(newKeyOfA)).isFalse();
     }
 
-    @Test
-    void storesNothingWhenTheContentIsShorterOrLongerThanDeclared() {
-        byte[] content = randomBytes(200 * 1024);
+    /** Above and below the 128 KB the SDK can buffer and replay on a retry. */
+    @ParameterizedTest
+    @ValueSource(ints = {200 * 1024, 10})
+    void storesNothingWhenTheContentIsShorterOrLongerThanDeclared(int size) {
+        byte[] content = randomBytes(size);
         StorageKey shorter = newKey(CLINIC_A);
         StorageKey longer = newKey(CLINIC_A);
 

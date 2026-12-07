@@ -61,6 +61,7 @@ Hay que decidir cómo se nombran los objetos, cómo se protegen en reposo y al d
 - Una URL firmada lleva el identificador de la clave de acceso (`X-Amz-Credential`), como cualquier URL firmada de S3. No es el secreto, pero dice qué cuenta firma.
 - La subida no se reintenta a mitad: el SDK no puede volver a leer un flujo de entrada. Si falla, la repite el llamante.
 - Una subida cuyo cifrado no se confirma deja un objeto sin fila en `document`. No se puede usar, y lo limpiará el borrado físico (M04-T08).
+- El SDK reintenta solo los contenidos pequeños, que puede guardar en memoria. Si S3 guarda uno y se pierde su respuesta, el reintento recibe `412` y `store` falla aunque el contenido esté guardado. El llamante vuelve a subirlo con un documento nuevo (M05-T02), y el objeto anterior queda sin fila hasta el borrado físico (M04-T08).
 - Al elegir proveedor (M13), hay que comprobar que admite SSE-S3 e `If-None-Match` en `PutObject`. Si no los admite, las subidas fallan en lugar de guardar sin cifrar o sobrescribir.
 - SeaweedFS aún no está en las copias del entorno de pruebas. Cuando entre (M05-T02), restaurar exigirá también `DENTASOFT_S3_SSE_KEK`.
 - Probado con la imagen de SeaweedFS fijada en `infra/.env.example`, en `S3DocumentStorageTests`. Cubre:
