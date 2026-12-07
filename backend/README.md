@@ -112,9 +112,26 @@ El jar empaquetado no activa ningún perfil por sí mismo: se elige con `SPRING_
 | `DENTASOFT_CRYPTO_FIELD_KEYS` | — | Claves AES-256 de los campos cifrados de pacientes, `versión:clave` con 64 dígitos hexadecimales, separadas por comas tras una rotación (`1:…,2:…`). **Obligatoria en todos los perfiles, también `local`** (ADR 0026) |
 | `DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY` | — | Versión de la clave con la que se cifran los valores nuevos; debe estar en `DENTASOFT_CRYPTO_FIELD_KEYS`. **Obligatoria** |
 | `DENTASOFT_CRYPTO_BLIND_INDEX_KEY` | — | Clave HMAC (64 dígitos hexadecimales) del índice ciego para buscar por DNI/NIE. **Obligatoria** |
+| `DENTASOFT_S3_ENDPOINT` | en `local`: `http://localhost:8333` | URL de la API S3 a la que llama el backend. Vacía: Amazon S3 de la región. Cambiar de proveedor (SeaweedFS, Hetzner, OVHcloud, AWS) es cambiar estas variables (ADR 0032) |
+| `DENTASOFT_S3_PUBLIC_ENDPOINT` | en `local`: `http://localhost:8333`; si no, `DENTASOFT_S3_ENDPOINT` | URL desde la que el navegador llega a la misma API S3. Solo se usa para firmar las URL de descarga, porque el host va en la firma |
+| `DENTASOFT_S3_REGION`, `DENTASOFT_S3_BUCKET` | en `local`: `us-east-1`, `dentasoft-docs` | Región y bucket privado de los documentos. **Obligatorias fuera de `local`** |
+| `DENTASOFT_S3_ACCESS_KEY`, `DENTASOFT_S3_SECRET_KEY` | — | Credenciales de S3. **Obligatorias en todos los perfiles, también `local`** |
+| `DENTASOFT_S3_PATH_STYLE` | `true` | El bucket va en la ruta (`https://host/bucket/clave`) y no en el nombre del host. SeaweedFS lo necesita |
+| `DENTASOFT_S3_DOWNLOAD_URL_TTL` | `5m` | Cuánto dura una URL de descarga. La aplicación no arranca con más de 15 minutos |
+| `DENTASOFT_S3_MAX_OBJECT_SIZE` | `100MB` | Tamaño máximo de un documento, como mucho `5GB`. Cada tipo de subida fija el suyo, más bajo |
 | `DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS` | `5` | Años mínimos que una clínica conserva la historia de un paciente tras su última asistencia (`dentasoft.patients.retention.minimum-years`). Cada clínica puede subirlo en su configuración. La aplicación no arranca por debajo de 5 ni por encima de 100 (ADR 0029) |
 
 `application.yml` no contiene secretos: cada valor que cambie por entorno se lee de una variable de entorno.
+
+### Almacenamiento de documentos
+
+El contenido de los documentos va a un bucket privado compatible con S3, por `documents.DocumentStorage` ([ADR 0032](../docs/adr/0032-almacenamiento-de-documentos-en-s3.md)):
+
+- Las claves de objeto solo llevan identificadores (`{clínica}/patients/{paciente}/{documento}`). Salen de `StorageKey.forDocument`, con la clínica del `TenantContext`, y cada operación rechaza una clave de otra clínica.
+- `store` sube por flujo, con el tamaño declarado. Pide el cifrado SSE-S3 y envía el SHA-256 para que S3 lo compruebe. Nunca sustituye un objeto (`If-None-Match: *`) y devuelve el SHA-256 para guardarlo con el documento.
+- `downloadUrl` firma solo descargas, con el nombre de descarga y el tipo dentro de la firma. El nombre es siempre neutro y generado (`radiografia-2026-12-07.jpg`), nunca el original del fichero.
+- No hay borrado: dar de baja un documento es un borrado lógico en la base de datos (M05-T02).
+- `S3DocumentStorageTests` lo prueba contra SeaweedFS en Testcontainers, con la misma imagen que `infra/`.
 
 ### Campos cifrados
 
