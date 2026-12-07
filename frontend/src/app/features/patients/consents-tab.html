@@ -1,4 +1,4 @@
-<app-tab-state [state]="state()" (retry)="load()">
+<app-tab-state [notFoundKey]="'patients.recordNotFound'" [state]="state()" (retry)="load()">
   <section class="consents" [attr.aria-labelledby]="'consents-title'">
     <h2 id="consents-title">{{ 'patients.consents.title' | transloco }}</h2>
     <table class="consents__table">
@@ -31,6 +31,11 @@
                     | transloco
                 }}
               </span>
+              @if (consent.offered === false) {
+                <span class="consents__since">{{
+                  'patients.consents.notOffered' | transloco
+                }}</span>
+              }
               @if (consent.current; as current) {
                 <span class="consents__since">
                   {{
@@ -45,7 +50,7 @@
               }
             </td>
             <td class="consents__actions">
-              @if (consent.allowed) {
+              @if (canRevoke(consent)) {
                 <button
                   mat-button
                   type="button"
@@ -62,7 +67,7 @@
                 >
                   {{ 'patients.consents.revoke.action' | transloco }}
                 </button>
-              } @else if (canGrant()) {
+              } @else if (canGrant() && consent.offered !== false) {
                 @if (textFor(consent.purpose)) {
                   <button
                     mat-button
@@ -104,6 +109,7 @@
     <h2 id="consents-history-title">{{ 'patients.consents.history.title' | transloco }}</h2>
     @if (historyState(); as historyState) {
       <app-tab-state
+        [notFoundKey]="'patients.recordNotFound'"
         [state]="historyState"
         [emptyKey]="'patients.consents.history.empty'"
         (retry)="loadHistory()"

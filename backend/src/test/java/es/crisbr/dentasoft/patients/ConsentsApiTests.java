@@ -51,6 +51,7 @@ class ConsentsApiTests {
 
     private static final String PATIENTS = "/api/v1/clinic/patients";
     private static final String TEXTS = "/api/v1/clinic/consent-texts";
+    private static final String PURPOSES = "/api/v1/clinic/consent-purposes";
 
     private static final UUID CLINIC_A = TestData.CLINIC_A.id();
     private static final UUID CLINIC_B = TestData.CLINIC_B.id();
@@ -94,6 +95,7 @@ class ConsentsApiTests {
         TenancyTestDatabase.deleteClinicsAnd(List.of(
                 "consent_record",
                 "consent_text",
+                "consent_purpose_setting",
                 "patient_contact",
                 "patient_status_change",
                 "patient",
@@ -269,6 +271,56 @@ class ConsentsApiTests {
         assertThat(output.getAll()).doesNotContain(GIVEN_NAME, GUARDIAN_NAME);
     }
 
+    /** ADR 0031: a purpose the clinic stops offering is refused with a stable type, and shown as not offered. */
+    @Test
+    void aPurposeTheClinicDoesNotOfferIsNotGrantedButStillRevoked() {
+        String text = publish(ADMIN, CLINIC_A, "MARKETING");
+        String patient = newPatient("1980-01-01");
+        assertThat(grant(RECEPTIONIST, patient, "MARKETING", "EMAIL", text, null))
+                .hasStatus(HttpStatus.CREATED);
+
+        MvcTestResult chosen = send(mvc.put().uri(PURPOSES), ADMIN, CLINIC_A, purposeBody("MARKETING", false));
+
+        assertThat(chosen).hasStatus(HttpStatus.OK);
+        List<Boolean> offered = JsonPath.read(body(chosen), "$[?(@.purpose == 'MARKETING')].offered");
+        assertThat(offered).containsExactly(false);
+        MvcTestResult refused = grant(RECEPTIONIST, patient, "MARKETING", "SMS", text, null);
+        assertThat(refused).hasStatus(HttpStatus.CONFLICT);
+        assertThat(refused).bodyJson().extractingPath("$.type").isEqualTo("urn:dentasoft:problem:purpose-not-offered");
+        assertThat(currentOf(RECEPTIONIST, patient, "MARKETING", "EMAIL"))
+                .containsEntry("allowed", false)
+                .containsEntry("offered", false);
+        assertThat(currentOf(RECEPTIONIST, patient, "APPOINTMENT_REMINDERS", "EMAIL"))
+                .containsEntry("offered", true);
+        assertThat(revoke(BILLING, patient, "MARKETING", "EMAIL")).hasStatus(HttpStatus.CREATED);
+    }
+
+    @Test
+    void onlyAnAdministratorReadsOrChoosesThePurposes() {
+        for (UUID user : List.of(RECEPTIONIST, DENTIST, BILLING)) {
+            assertForbidden(get(user, CLINIC_A, PURPOSES));
+            assertForbidden(send(mvc.put().uri(PURPOSES), user, CLINIC_A, purposeBody("MARKETING", false)));
+        }
+
+        MvcTestResult purposes = get(ADMIN, CLINIC_A, PURPOSES);
+
+        assertThat(purposes).hasStatus(HttpStatus.OK);
+        List<String> names = JsonPath.read(body(purposes), "$[*].purpose");
+        assertThat(names).containsExactly("APPOINTMENT_REMINDERS", "SERVICE_NOTICES", "MARKETING");
+    }
+
+    @Test
+    void aChoiceNeedsAPurposeAndWhetherItIsOffered() {
+        MvcTestResult refused = send(mvc.put().uri(PURPOSES), ADMIN, CLINIC_A, "{\"purpose\":\"MARKETING\"}");
+
+        assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(refused)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("offered");
+    }
+
     // Requests
 
     /** A new patient of clinic A, admitted by its receptionist; {@code birthDate} may be {@code null}. */
@@ -315,6 +367,10 @@ class ConsentsApiTests {
 
     private static String revocationBody(String purpose, String channel) {
         return "{\"purpose\":\"" + purpose + "\",\"channel\":\"" + channel + "\",\"obtainedVia\":\"PHONE\"}";
+    }
+
+    private static String purposeBody(String purpose, boolean offered) {
+        return "{\"purpose\":\"" + purpose + "\",\"offered\":" + offered + "}";
     }
 
     private static String textBody(String purpose, String language, String body) {

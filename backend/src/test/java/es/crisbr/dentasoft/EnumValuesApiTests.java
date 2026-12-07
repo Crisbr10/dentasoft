@@ -158,6 +158,7 @@ class EnumValuesApiTests {
                     false),
             new EnumInput(HttpMethod.POST, "/api/v1/clinic/patients/search", "status", "ALL", false),
             new EnumInput(HttpMethod.POST, "/api/v1/clinic/consent-texts", "purpose", "MARKETING", false),
+            new EnumInput(HttpMethod.PUT, "/api/v1/clinic/consent-purposes", "purpose", "MARKETING", false),
             new EnumInput(HttpMethod.PUT, "/api/v1/me/language", "language", "ES", false),
             new EnumInput(HttpMethod.PUT, "/api/v1/clinic/preferences", "agendaView", "WEEK", false),
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/practitioner-roles", "status", "ACTIVE", true),
@@ -180,7 +181,8 @@ class EnumValuesApiTests {
 
     @AfterEach
     void deleteData() throws SQLException {
-        TenancyTestDatabase.deleteClinicsAnd(List.of("user_clinic_preference", "clinic_membership"));
+        TenancyTestDatabase.deleteClinicsAnd(
+                List.of("user_clinic_preference", "consent_purpose_setting", "clinic_membership"));
         IdentityTestDatabase.deleteUsers(List.of(ADMIN));
     }
 

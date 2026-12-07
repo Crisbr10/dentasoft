@@ -5,7 +5,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AllergyDetails } from '../../api/models/allergy-details';
 import { PatientClinicalDetails } from '../../api/models/patient-clinical-details';
-import { LoadState } from './load-state';
+import { LoadState } from '../../shared/state/load-state';
 
 /**
  * What the clinician must see before treating the patient, at the top of the record:
@@ -75,7 +75,7 @@ import { LoadState } from './load-state';
               </p>
               @if (state() === 'failed') {
                 <button mat-button type="button" (click)="retry.emit()">
-                  {{ 'patients.tabState.retry' | transloco }}
+                  {{ 'states.retry' | transloco }}
                 </button>
               }
             </div>

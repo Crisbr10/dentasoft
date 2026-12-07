@@ -1,0 +1,101 @@
+<h3 id="privacy-export-title">{{ 'privacy.export.title' | transloco }}</h3>
+<p class="privacy-block__hint">{{ 'privacy.export.intro' | transloco }}</p>
+
+@if (canExport()) {
+  <div class="privacy-notice privacy-notice--warning">
+    <mat-icon svgIcon="warning" aria-hidden="true" />
+    <div>
+      <p class="privacy-notice__title">{{ 'privacy.export.warning.title' | transloco }}</p>
+      <p>{{ 'privacy.export.warning.text' | transloco }}</p>
+    </div>
+  </div>
+
+  <form
+    class="privacy-block__form"
+    role="search"
+    [attr.aria-labelledby]="'privacy-export-title'"
+    [formGroup]="form"
+    (ngSubmit)="search()"
+  >
+    <mat-form-field [subscriptSizing]="'dynamic'">
+      <mat-label>{{ 'privacy.export.query' | transloco }}</mat-label>
+      <input matInput type="search" formControlName="query" autocomplete="off" />
+      <mat-hint>{{ 'privacy.export.queryHint' | transloco }}</mat-hint>
+      <mat-error><app-control-error [control]="form.controls.query" /></mat-error>
+    </mat-form-field>
+    <div class="privacy-block__actions privacy-block__actions--start">
+      <button mat-stroked-button type="submit" [disabled]="searching()">
+        <mat-icon svgIcon="search" />
+        {{ (searching() ? 'privacy.export.searching' : 'privacy.export.search') | transloco }}
+      </button>
+    </div>
+  </form>
+
+  @if (results(); as results) {
+    @if (results.length === 0) {
+      <p role="status">{{ 'privacy.export.noResults' | transloco }}</p>
+    } @else {
+      <table class="privacy-table">
+        <caption class="privacy-table__caption">
+          {{
+            'privacy.export.caption' | transloco
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th [attr.scope]="'col'">{{ 'privacy.export.record' | transloco }}</th>
+            <th [attr.scope]="'col'">{{ 'privacy.export.name' | transloco }}</th>
+            <th [attr.scope]="'col'">
+              <span class="privacy-table__hidden">{{ 'privacy.export.actions' | transloco }}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (patient of results; track patient.id) {
+            <tr [attr.data-patient]="patient.id">
+              <td>{{ patient.recordNumber }}</td>
+              <th [attr.scope]="'row'">
+                {{ name(patient) }}
+                @if (patient.deactivatedAt) {
+                  <span class="privacy-badge privacy-badge--muted">
+                    {{ 'privacy.export.deactivated' | transloco }}
+                  </span>
+                }
+              </th>
+              <td class="privacy-table__actions">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="exporting() !== null"
+                  [attr.aria-label]="
+                    'privacy.export.exportLabel'
+                      | transloco: { name: name(patient), record: patient.recordNumber }
+                  "
+                  (click)="export(patient)"
+                >
+                  <mat-icon svgIcon="download" />
+                  {{
+                    (exporting() === patient.id
+                      ? 'privacy.export.exporting'
+                      : 'privacy.export.export'
+                    ) | transloco
+                  }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+  <app-failure-message [failure]="failure()" />
+  <p class="privacy-block__notice" role="status">
+    @if (exported(); as record) {
+      {{ 'privacy.export.done' | transloco: { record: record } }}
+    }
+  </p>
+} @else {
+  <div class="privacy-notice privacy-notice--info" data-export-unavailable>
+    <p>{{ 'privacy.export.notAllowed' | transloco }}</p>
+  </div>
+}

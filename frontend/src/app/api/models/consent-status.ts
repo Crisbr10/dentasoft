@@ -6,5 +6,6 @@ export interface ConsentStatus {
   allowed?: boolean;
   channel?: 'EMAIL' | 'WHATSAPP' | 'SMS';
   current?: ConsentRecordDetails;
+  offered?: boolean;
   purpose?: 'APPOINTMENT_REMINDERS' | 'SERVICE_NOTICES' | 'MARKETING';
 }

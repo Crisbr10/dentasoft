@@ -134,6 +134,7 @@
       "CLINIC": "Clínica",
       "USERS_AND_ROLES": "Usuarios y roles",
       "PRACTITIONERS": "Profesionales",
+      "PRIVACY_AND_GDPR": "Privacidad y RGPD",
       "SECURITY_AND_AUDIT": "Seguridad y auditoría",
       "PLATFORM": "Plataforma",
       "PREFERENCES": "Preferencias"
@@ -576,14 +577,7 @@
       "odontogram": "Odontograma",
       "carePlans": "Planes de tratamiento"
     },
-    "tabState": {
-      "loading": "Cargando…",
-      "empty": "Todavía no hay datos.",
-      "failed": "No se han podido cargar los datos.",
-      "retry": "Reintentar",
-      "forbidden": "Tu rol no permite ver esta información.",
-      "notFound": "No se ha encontrado el paciente. Puede que se haya dado de baja."
-    },
+    "recordNotFound": "No se ha encontrado el paciente. Puede que se haya dado de baja.",
     "alert": {
       "label": "Aviso de alergias",
       "loading": "Comprobando alergias…",
@@ -698,6 +692,7 @@
       "allowed": "Autorizado",
       "notAllowed": "No autorizado",
       "since": "Desde el {{date}} · {{via}}",
+      "notOffered": "La clínica no ofrece esta finalidad.",
       "noText": "Sin texto legal publicado",
       "viaLabel": "Cómo se ha obtenido",
       "granted": "Consentimiento registrado.",
@@ -775,6 +770,14 @@
     "reason": "Motivo",
     "reasonRequired": "Elige un motivo."
   },
+  "states": {
+    "loading": "Cargando…",
+    "empty": "Todavía no hay datos.",
+    "failed": "No se han podido cargar los datos.",
+    "retry": "Reintentar",
+    "forbidden": "Tu rol no permite ver esta información.",
+    "notFound": "No se ha encontrado."
+  },
   "lists": {
     "paginator": {
       "itemsPerPage": "Elementos por página",
@@ -850,6 +853,7 @@
       "ALLERGY_ALERT": "Alerta de alergias",
       "CONSENT_TEXT": "Texto legal de consentimiento",
       "CONSENT_RECORD": "Consentimiento",
+      "CONSENT_PURPOSE": "Finalidad de consentimiento",
       "PATIENT_CONSENTS": "Consentimientos del paciente",
       "PATIENT_RETENTION": "Plazo de conservación del paciente",
       "PATIENT_EXPORT": "Exportación de los datos del paciente",
@@ -861,6 +865,131 @@
       "hint": "Con los filtros aplicados, hasta 10.000 entradas. El fichero lleva el nombre y el identificador de cada usuario, pero no su email.",
       "running": "Preparando la exportación…",
       "done": "Exportación descargada."
+    }
+  },
+  "privacy": {
+    "title": "Privacidad y RGPD",
+    "intro": "Textos legales de los consentimientos, finalidades que ofrece la clínica, plazo de conservación de la historia clínica y exportación de los datos de un paciente.",
+    "purposes": {
+      "APPOINTMENT_REMINDERS": "Recordatorios de citas",
+      "SERVICE_NOTICES": "Avisos del servicio",
+      "MARKETING": "Comunicaciones comerciales"
+    },
+    "offered": {
+      "title": "Finalidades que ofrece la clínica",
+      "intro": "La lista de finalidades es fija. La clínica elige cuáles ofrece: si deja de ofrecer una, no se pueden conceder consentimientos nuevos para ella y no se envía ningún mensaje de esa finalidad, aunque el paciente lo hubiera aceptado. Los consentimientos se conservan y se pueden seguir revocando.",
+      "caption": "Finalidades de consentimiento y si la clínica las ofrece",
+      "purpose": "Finalidad",
+      "status": "Estado",
+      "actions": "Acciones",
+      "yes": "Se ofrece",
+      "no": "No se ofrece",
+      "stop": "Dejar de ofrecer",
+      "offer": "Volver a ofrecer",
+      "stopDone": "La clínica ya no ofrece «{{purpose}}».",
+      "offerDone": "La clínica vuelve a ofrecer «{{purpose}}».",
+      "confirm": {
+        "stop": {
+          "title": "Dejar de ofrecer una finalidad",
+          "message": "Si dejas de ofrecer «{{purpose}}», no se podrán conceder consentimientos nuevos para ella y no se enviará ningún mensaje de esta finalidad, aunque el paciente lo hubiera aceptado. No se borra ningún consentimiento: si la vuelves a ofrecer, volverán a valer los que no se hayan revocado.",
+          "action": "Dejar de ofrecer"
+        },
+        "offer": {
+          "title": "Volver a ofrecer una finalidad",
+          "message": "Si vuelves a ofrecer «{{purpose}}», volverán a valer los consentimientos que los pacientes dieron y no revocaron, y se podrán enviar mensajes de esta finalidad a esos pacientes.",
+          "action": "Volver a ofrecer"
+        }
+      }
+    },
+    "retention": {
+      "title": "Plazo de conservación de la historia clínica",
+      "intro": "Años que la clínica conserva los datos de un paciente desde su última atención. Nunca puede ser menor que el mínimo de la plataforma.",
+      "warning": {
+        "title": "Comprueba la normativa de tu comunidad autónoma",
+        "law": "La Ley 41/2002 obliga a conservar la historia clínica al menos 5 años desde el alta de cada proceso asistencial, y algunas comunidades exigen más: en Cataluña, por ejemplo, la ley exige al menos 15 años. Compruébalo con tu asesor antes de fijar el plazo.",
+        "nothingDeleted": "Dentasoft no borra nada automáticamente al cumplirse el plazo."
+      },
+      "applied": "Plazo que se aplica",
+      "minimum": "Mínimo de la plataforma",
+      "years": "{{years}} años",
+      "isMinimum": "El mínimo",
+      "field": "Plazo de conservación (años)",
+      "fieldHint": "Entre {{min}} y {{max}} años.",
+      "errors": {
+        "range": "Escribe un número entero de años entre {{min}} y {{max}}."
+      },
+      "save": "Guardar el plazo",
+      "saved": "Guardado: la clínica conserva los datos {{years}} años.",
+      "reset": "Volver al mínimo ({{minimum}} años)",
+      "resetDone": "La clínica vuelve al mínimo de la plataforma: {{years}} años.",
+      "reload": "Volver a leer el plazo",
+      "confirmLower": {
+        "title": "Bajar el plazo de conservación",
+        "message": "Vas a bajar el plazo de conservación de {{before}} a {{after}} años. Comprueba antes que la normativa de tu comunidad autónoma lo permite: algunas exigen bastante más que el mínimo.",
+        "action": "Bajar el plazo"
+      },
+      "confirmReset": {
+        "title": "Volver al mínimo de la plataforma",
+        "message": "El plazo pasará de {{before}} años al mínimo de la plataforma, {{minimum}} años. Comprueba antes que la normativa de tu comunidad autónoma lo permite.",
+        "action": "Volver al mínimo"
+      }
+    },
+    "export": {
+      "title": "Exportar los datos de un paciente",
+      "intro": "Derecho de acceso: un fichero con todo lo que la clínica conserva de un paciente, para entregárselo cuando lo pida.",
+      "warning": {
+        "title": "El fichero contiene datos de salud",
+        "text": "Entrégalo solo al paciente o a quien lo represente, y por un canal seguro: en mano, o cifrado y con la contraseña por otra vía. No lo envíes por email sin cifrar ni lo guardes en carpetas compartidas, y bórralo de este equipo cuando lo hayas entregado."
+      },
+      "query": "Nombre o número de historia",
+      "queryHint": "Busca al paciente: no se muestra ninguna lista de la clínica.",
+      "search": "Buscar",
+      "searching": "Buscando…",
+      "noResults": "No hay ningún paciente con ese nombre o número de historia.",
+      "caption": "Pacientes encontrados",
+      "record": "N.º de historia",
+      "name": "Paciente",
+      "actions": "Acciones",
+      "deactivated": "De baja",
+      "export": "Exportar",
+      "exporting": "Exportando…",
+      "exportLabel": "Exportar los datos de {{name}} (historia {{record}})",
+      "fileName": "paciente-{{record}}.json",
+      "done": "Descargado el fichero de la historia {{record}}. Entrégalo al paciente por un canal seguro.",
+      "notAllowed": "Exportar los datos de un paciente lo hace un administrador que además sea odontólogo o higienista, porque el fichero incluye toda su información clínica. Pídeselo a quien tenga los dos roles.",
+      "confirm": {
+        "title": "Exportar los datos del paciente",
+        "message": "Vas a descargar todos los datos que la clínica conserva de {{name}} (historia {{record}}), incluidos sus datos de salud. Queda registrado en la auditoría. Entrega el fichero solo al paciente y por un canal seguro.",
+        "action": "Descargar el fichero"
+      }
+    },
+    "texts": {
+      "title": "Textos legales",
+      "intro": "Lo que acepta el paciente al dar cada consentimiento. Una versión publicada no se cambia nunca: para corregirla se publica la siguiente, y cada consentimiento sigue apuntando a la versión que aceptó el paciente.",
+      "current": "Vigente · versión {{version}}",
+      "publishedAt": "Publicada el {{date}}",
+      "none": "Todavía no hay ningún texto para esta finalidad: no se pueden conceder consentimientos hasta publicarlo.",
+      "write": "Escribir el primer texto",
+      "correct": "Corregir (publicar la versión {{version}})",
+      "editorLabel": "Nueva versión {{version}} del texto de {{purpose}}",
+      "body": "Texto de la versión {{version}}",
+      "bodyHint": "Se muestra tal cual, como texto: los saltos de línea se conservan.",
+      "cancel": "Cancelar",
+      "preview": "Ver vista previa",
+      "previewTitle": "Vista previa de la versión {{version}}",
+      "previewNotice": "Revisa el texto antes de publicarlo. Una vez publicada, esta versión no se podrá editar: para corregirla tendrás que publicar otra. Los consentimientos ya dados seguirán apuntando a la versión que aceptó cada paciente.",
+      "backToEditing": "Volver a editar",
+      "publish": "Publicar la versión {{version}}",
+      "publishing": "Publicando…",
+      "published": "Publicada la versión {{version}} del texto de {{purpose}}.",
+      "previous": "Versiones anteriores ({{count}})",
+      "version": "Versión {{version}}",
+      "versionPublishedAt": "Versión {{version}}, publicada el {{date}}",
+      "confirm": {
+        "title": "Publicar el texto legal",
+        "message": "Vas a publicar la versión {{version}} del texto de «{{purpose}}». Desde ahora los consentimientos nuevos de esta finalidad se darán con esta versión. Una versión publicada no se puede editar ni borrar.",
+        "action": "Publicar versión"
+      }
     }
   },
   "preferences": {

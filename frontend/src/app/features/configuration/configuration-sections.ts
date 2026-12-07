@@ -42,6 +42,12 @@ export const SECTIONS: readonly SectionEntry[] = [
     icon: 'person',
   },
   {
+    id: 'PRIVACY_AND_GDPR',
+    path: 'privacidad',
+    labelKey: 'configuration.sections.PRIVACY_AND_GDPR',
+    icon: 'shield',
+  },
+  {
     id: 'SECURITY_AND_AUDIT',
     path: 'seguridad',
     labelKey: 'configuration.sections.SECURITY_AND_AUDIT',

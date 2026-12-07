@@ -90,14 +90,20 @@
 
 ### M04-T07 · Privacidad y RGPD de la clínica
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M04-T04, M02-T09
 - **Descripción**: sección «Privacidad y RGPD» del apartado de Configuración: textos legales de la clínica (información de privacidad para pacientes), finalidades de consentimiento disponibles, plazo de conservación aplicable y acceso a la exportación de datos de un paciente.
 - **Nota (de M04-T04)**: la tabla `consent_text` (versión, fecha e idioma por finalidad) y su endpoint mínimo (`/api/v1/clinic/consent-texts`) ya existen, y cada consentimiento guarda la versión aceptada. Esta tarea añade la pantalla y la elección de finalidades de la lista cerrada `ContactPurpose` (ADR 0028).
 - **Nota (de M04-T05)**: el plazo ya se guarda en `clinic_settings.retention_years` y se edita con `PUT /api/v1/clinic/settings`, que también devuelve el mínimo de la plataforma. La pantalla muestra junto al plazo un aviso visible: hay que comprobar la normativa de la comunidad autónoma (la ley estatal fija un mínimo de 5 años y algunas comunidades exigen más, como Cataluña con 15). El acceso a la exportación lo tiene solo quien sea `ADMIN_CLINICA` y además `ODONTOLOGO` o `HIGIENISTA` (ADR 0029).
+- **Nota (hecha)**: la sección está en `frontend/src/app/features/privacy/` y solo la ve `ADMIN_CLINICA`.
+  - Textos legales: una versión publicada no se edita nunca; corregirla es publicar la siguiente, tras una vista previa y una confirmación. El texto se muestra como texto plano, nunca como HTML.
+  - Finalidades: la tabla `consent_purpose_setting` (V024) guarda las que la clínica deja de ofrecer. Una finalidad no ofrecida no se puede conceder (409 `purpose-not-offered`), `ContactConsents` responde `PURPOSE_DISABLED` sin borrar nada y se puede seguir revocando; al volver a ofrecerla vuelven a valer los consentimientos no revocados ([ADR 0031](../adr/0031-finalidades-de-consentimiento-que-ofrece-la-clinica.md)).
+  - Plazo: aviso de la normativa autonómica siempre visible; bajarlo pide confirmación y volver al mínimo usa `POST /settings/retention-reset`.
+  - Exportación: solo `ADMIN_CLINICA` con rol clínico; busca al paciente, confirma con el aviso de datos de salud y canal seguro y descarga el fichero sin guardarlo en el navegador.
+  - La cláusula informativa general para pacientes queda en M04-T09, requisito de M13-T07.
 - **Criterios de aceptación**:
-  - [ ] Los textos legales tienen versión y fecha, y el consentimiento guarda qué versión aceptó el paciente
-  - [ ] El plazo de conservación no puede ser inferior al mínimo legal configurado por la plataforma
+  - [x] Los textos legales tienen versión y fecha, y el consentimiento guarda qué versión aceptó el paciente
+  - [x] El plazo de conservación no puede ser inferior al mínimo legal configurado por la plataforma
 
 ### M04-T08 · Borrado o anonimización al vencer la conservación
 

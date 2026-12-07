@@ -16,6 +16,11 @@ public record ContactPermission(UUID patientId, ContactPurpose purpose, ContactC
         NO_CONSENT,
         /** The last record is a revocation. */
         REVOKED,
+        /**
+         * The clinic does not offer the purpose (ADR 0031): "no" whatever the last record is. The records are kept, and
+         * the last one decides again if the clinic offers the purpose again.
+         */
+        PURPOSE_DISABLED,
         /** The patient is soft-deleted. */
         PATIENT_INACTIVE,
         /** The active clinic has no patient with that id. */

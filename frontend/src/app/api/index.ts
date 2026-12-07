@@ -19,6 +19,7 @@ export type { ClinicalHistory } from './models/clinical-history';
 export type { ClinicConfigurationDetails } from './models/clinic-configuration-details';
 export type { ClinicUserDetails } from './models/clinic-user-details';
 export type { ConsentGrantRequest } from './models/consent-grant-request';
+export type { ConsentPurposeRequest } from './models/consent-purpose-request';
 export type { ConsentRecordDetails } from './models/consent-record-details';
 export type { ConsentRevocationRequest } from './models/consent-revocation-request';
 export type { ConsentStatus } from './models/consent-status';
@@ -67,6 +68,7 @@ export type { PractitionerRoleRequest } from './models/practitioner-role-request
 export type { PractitionerRoleStatusChangeRequest } from './models/practitioner-role-status-change-request';
 export type { PreferencesDetails } from './models/preferences-details';
 export type { Profile } from './models/profile';
+export type { PurposeDetails } from './models/purpose-details';
 export type { ReplaceOpeningHoursRequest } from './models/replace-opening-hours-request';
 export type { ResetRetentionRequest } from './models/reset-retention-request';
 export type { RolesChangeRequest } from './models/roles-change-request';
@@ -182,6 +184,10 @@ export type { Week$Params as Week$Params } from './fn/opening-hours-controller/w
 export { week as week } from './fn/opening-hours-controller/week';
 export type { ReplaceWeek$Params as ReplaceWeek$Params } from './fn/opening-hours-controller/replace-week';
 export { replaceWeek as replaceWeek } from './fn/opening-hours-controller/replace-week';
+export type { ListConsentPurposes$Params as ListConsentPurposes$Params } from './fn/consent-purposes-controller/list-consent-purposes';
+export { listConsentPurposes as listConsentPurposes } from './fn/consent-purposes-controller/list-consent-purposes';
+export type { ChooseConsentPurpose$Params as ChooseConsentPurpose$Params } from './fn/consent-purposes-controller/choose-consent-purpose';
+export { chooseConsentPurpose as chooseConsentPurpose } from './fn/consent-purposes-controller/choose-consent-purpose';
 export type { Status$Params as Status$Params } from './fn/first-admin-invitation-controller/status';
 export { status as status } from './fn/first-admin-invitation-controller/status';
 export type { Invite$Params as Invite$Params } from './fn/first-admin-invitation-controller/invite';

@@ -11,6 +11,7 @@ Solo datos inventados: cada ejecución crea su clínica y sus personas, con domi
 | `tests/smoke.spec.ts` | El bundle de producción arranca en Chromium, lleva al login de Keycloak y no deja errores en la consola (tampoco de la CSP) |
 | `tests/invitation-flow.spec.ts` | El administrador de plataforma entra con contraseña y OTP, crea una clínica e invita a su administradora. Ella acepta desde el email, con su contraseña y su OTP, e invita a una odontóloga, que acepta igual |
 | `tests/patients-flow.spec.ts` | La odontóloga dueña de una clínica nueva busca un paciente, lo da de alta y abre su ficha, que avisa de «Alergias: no consta». Añade una alergia grave, la alerta de la cabecera la muestra al momento y sigue ahí al volver a encontrarlo |
+| `tests/privacy-legal-texts.spec.ts` | La administradora de una clínica nueva publica en «Privacidad y RGPD» la primera versión del texto legal de una finalidad, con vista previa y confirmación, y la corrige publicando la versión 2, que contiene HTML y se muestra como texto plano. La versión 1 sigue igual entre las anteriores |
 | `support/totp.spec.ts` | El cálculo del OTP (vectores de la RFC 6238) y la espera al siguiente periodo. No usa navegador |
 
 ## Ejecutarlos

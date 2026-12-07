@@ -39,6 +39,11 @@ public enum ConfigurationSection {
             ClinicRole.HIGIENISTA, VIEW,
             ClinicRole.RECEPCION, VIEW,
             ClinicRole.FACTURACION, VIEW)),
+    /**
+     * The clinic's legal texts for consents, the consent purposes it offers, its retention period and the export of a
+     * patient's data (M04-T07).
+     */
+    PRIVACY_AND_GDPR(Map.of(ClinicRole.ADMIN_CLINICA, EDIT)),
     /** The clinic's audit log, consulted and exported (M01-T09); active sessions are still to come. */
     SECURITY_AND_AUDIT(Map.of(ClinicRole.ADMIN_CLINICA, EDIT)),
     /**

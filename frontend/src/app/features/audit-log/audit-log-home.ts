@@ -17,6 +17,7 @@ import { list3 } from '../../api/fn/clinic-users-controller/list-3';
 import { AuditLogEntry } from '../../api/models/audit-log-entry';
 import { ClinicUserDetails } from '../../api/models/clinic-user-details';
 import { PagedModelAuditLogEntry } from '../../api/models/paged-model-audit-log-entry';
+import { download } from '../../shared/files/download';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
@@ -51,6 +52,7 @@ const ENTITY_TYPES: readonly EntityType[] = [
   'ALLERGY_ALERT',
   'CONSENT_TEXT',
   'CONSENT_RECORD',
+  'CONSENT_PURPOSE',
   'PATIENT_CONSENTS',
   'PATIENT_RETENTION',
   'PATIENT_EXPORT',
@@ -277,17 +279,6 @@ function option(user: ClinicUserDetails): UserOption[] {
   const name = [user.profile?.firstName, user.profile?.lastName].filter(Boolean).join(' ');
   const label = name || user.profile?.email || user.userId;
   return [{ id: user.userId, label }];
-}
-
-/** Hands the file to the browser to save, then frees it. */
-function download(file: Blob, name: string): void {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  // Freed once the click has been handled: some browsers read the URL after click() returns.
-  setTimeout(() => URL.revokeObjectURL(url));
 }
 
 /**

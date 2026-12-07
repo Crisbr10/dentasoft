@@ -244,6 +244,45 @@ describe('ConsentsTab', () => {
     fixture.detectChanges();
     (await expectRequest('GET', BASE)).flush(null, { status: 500, statusText: 'Error' });
     (await expectRequest('GET', TEXTS)).flush(LEGAL_TEXTS);
-    await shows(es.patients.tabState.failed);
+    await shows(es.states.failed);
+  });
+  it('never grants a purpose the clinic does not offer, but still revokes its grant', async () => {
+    roles.set(['RECEPCION']);
+    fixture = TestBed.createComponent(ConsentsTab);
+    fixture.componentRef.setInput('patientId', 'p-1');
+    fixture.detectChanges();
+    (await expectRequest('GET', BASE)).flush({
+      patientId: 'p-1',
+      consents: [
+        {
+          purpose: 'MARKETING',
+          channel: 'EMAIL',
+          allowed: false,
+          offered: false,
+          current: { action: 'GRANTED', obtainedVia: 'PAPER', recordedAt: '2026-11-20T09:00:00Z' },
+        },
+        { purpose: 'MARKETING', channel: 'SMS', allowed: false, offered: false },
+        { purpose: 'APPOINTMENT_REMINDERS', channel: 'SMS', allowed: false, offered: true },
+      ],
+    } satisfies PatientConsents);
+    (await expectRequest('GET', TEXTS)).flush([
+      ...LEGAL_TEXTS,
+      { id: 't-m', purpose: 'MARKETING', language: 'es', version: 1, body: 'Publicidad.' },
+    ]);
+    await shows(es.patients.consents.notOffered);
+
+    const granted = row('MARKETING-EMAIL');
+    expect(granted.textContent).toContain(es.patients.consents.notAllowed);
+    expect(granted.textContent).toContain(es.patients.consents.notOffered);
+    expect(granted.querySelector('button')?.textContent).toContain(
+      es.patients.consents.revoke.action,
+    );
+    expect(row('MARKETING-SMS').querySelector('button')).toBeNull();
+    expect(row('APPOINTMENT_REMINDERS-SMS').querySelector('button')?.textContent).toContain(
+      es.patients.consents.grant.action,
+    );
+    expect(row('APPOINTMENT_REMINDERS-SMS').textContent).not.toContain(
+      es.patients.consents.notOffered,
+    );
   });
 });
