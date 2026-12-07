@@ -558,7 +558,67 @@
     },
     "record": {
       "breadcrumb": "Ruta de navegación",
-      "back": "Volver a pacientes"
+      "back": "Volver a pacientes",
+      "title": "Ficha del paciente",
+      "recordNumber": "Nº de historia {{number}}",
+      "born": "Fecha de nacimiento: {{date}}",
+      "edit": "Editar datos",
+      "saved": "Cambios guardados.",
+      "deactivated": "El paciente se ha dado de baja.",
+      "reactivated": "El paciente se ha reactivado."
+    },
+    "tabs": {
+      "details": "Datos",
+      "clinical": "Antecedentes y alergias",
+      "consents": "Consentimientos",
+      "documents": "Documentos",
+      "appointments": "Citas",
+      "odontogram": "Odontograma",
+      "carePlans": "Planes de tratamiento"
+    },
+    "tabState": {
+      "loading": "Cargando…",
+      "empty": "Todavía no hay datos.",
+      "failed": "No se han podido cargar los datos.",
+      "retry": "Reintentar",
+      "forbidden": "Tu rol no permite ver esta información.",
+      "notFound": "No se ha encontrado el paciente. Puede que se haya dado de baja."
+    },
+    "alert": {
+      "label": "Alergias",
+      "loading": "Comprobando alergias…",
+      "severe": "Alergias graves:",
+      "unknown": "Alergias: no consta.",
+      "unknownDetail": "No se ha registrado si el paciente tiene alergias. Pregúntaselo antes de tratarle.",
+      "unknownSeverity": "Alergias de gravedad no registrada:",
+      "others": "Otras alergias:",
+      "none": "Sin alergias conocidas.",
+      "failed": "No se han podido cargar las alergias.",
+      "failedDetail": "Compruébalas antes de tratar al paciente."
+    },
+    "deactivation": {
+      "action": "Dar de baja",
+      "title": "¿Dar de baja al paciente?",
+      "message": "La ficha deja de aparecer en las búsquedas y solo un administrador de la clínica puede reactivarla. Sus datos se conservan.",
+      "confirm": "Dar de baja",
+      "reasons": {
+        "DUPLICATE": "Ficha duplicada",
+        "ENTERED_IN_ERROR": "Alta por error",
+        "TRANSFERRED": "Trasladado a otra clínica",
+        "DECEASED": "Fallecido",
+        "PATIENT_REQUEST": "A petición del paciente",
+        "NO_LONGER_ATTENDING": "Ya no acude a la clínica"
+      }
+    },
+    "reactivation": {
+      "action": "Reactivar",
+      "title": "¿Reactivar al paciente?",
+      "message": "La ficha vuelve a aparecer en las búsquedas de la clínica.",
+      "confirm": "Reactivar",
+      "reasons": {
+        "DEACTIVATED_IN_ERROR": "Se dio de baja por error",
+        "PATIENT_RETURNED": "El paciente ha vuelto"
+      }
     }
   },
   "forms": {
@@ -586,7 +646,9 @@
     }
   },
   "dialogs": {
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "reason": "Motivo",
+    "reasonRequired": "Elige un motivo."
   },
   "lists": {
     "paginator": {
