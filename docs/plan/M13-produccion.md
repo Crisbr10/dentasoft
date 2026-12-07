@@ -64,7 +64,7 @@
 ### M13-T07 · Puesta en marcha de la primera clínica
 
 - **Estado**: pendiente
-- **Depende de**: M13-T02, M13-T04, M13-T05, M13-T06, M03-T09
+- **Depende de**: M13-T02, M13-T04, M13-T05, M13-T06, M03-T09, M04-T09
 - **Descripción**: guía de usuario básica, alta de la clínica, configuración (gabinetes, profesionales, catálogo, plantillas), formación y periodo de acompañamiento.
 - **Criterios de aceptación**:
   - [ ] La clínica trabaja una semana completa con Dentasoft

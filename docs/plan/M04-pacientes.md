@@ -114,3 +114,14 @@
 - **Criterios de aceptación**:
   - [ ] Ningún dato se borra ni se anonimiza antes de `eligibleFrom`
   - [ ] Cada borrado o anonimización queda auditado y es comprobable
+
+### M04-T09 · Cláusula informativa de privacidad para pacientes
+
+- **Estado**: aplazado
+- **Depende de**: M04-T07
+- **Descripción**: texto legal general de la clínica con la información que exige el artículo 13 del RGPD (responsable, finalidades y base jurídica del tratamiento de los datos de salud, plazo de conservación, derechos y cómo ejercerlos), que no depende de ninguna finalidad de consentimiento. Tiene versión y es de solo inserción como `consent_text` (ADR 0028), se publica desde la sección «Privacidad y RGPD» (M04-T07) y queda constancia de qué versión se informó a cada paciente y cuándo.
+- **Nota**: **tiene que estar hecha antes de atender a pacientes reales**. Informar al paciente del tratamiento de sus datos es obligatorio aunque no haya ningún consentimiento que pedir.
+- **Nota (aplazada, 2026-12-07)**: sale de M04-T07, que solo cubre los textos de cada finalidad de consentimiento. Se hará con M13, antes de cargar datos reales y nunca después. Para que no se quede atrás, M13-T07 «Puesta en marcha de la primera clínica» depende de esta tarea. El issue #219 sigue abierto.
+- **Criterios de aceptación**:
+  - [ ] El texto tiene versión y fecha, y una versión publicada no se edita
+  - [ ] Consta qué versión se informó a cada paciente y cuándo
