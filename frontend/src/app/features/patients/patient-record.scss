@@ -1,0 +1,70 @@
+.record__back {
+  margin-block-end: var(--ds-space-2);
+}
+
+.record__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.record__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1) var(--ds-space-3);
+  margin: var(--ds-space-1) 0 0;
+  color: var(--ds-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.record__status {
+  padding: 0 var(--ds-space-2);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-color-text);
+  font: var(--ds-font-label);
+}
+
+.record__actions {
+  display: flex;
+  gap: var(--ds-space-2);
+}
+
+// Always in the DOM, so that screen readers announce each new outcome; empty takes no room.
+.record__outcome {
+  margin: 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.record__tab {
+  padding-block: var(--ds-space-4);
+}
+
+.record__edit {
+  margin-block-end: var(--ds-space-4);
+}
+
+.record__details {
+  display: grid;
+  grid-template-columns: minmax(10rem, max-content) 1fr;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  margin: 0;
+
+  dt {
+    color: var(--ds-color-text-secondary);
+    font: var(--ds-font-label);
+  }
+
+  dd {
+    margin: 0;
+  }
+}

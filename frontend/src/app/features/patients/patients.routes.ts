@@ -18,4 +18,8 @@ export const PATIENTS_ROUTES: Routes = [
     data: { roles: PATIENT_EDITORS },
     loadComponent: () => import('./patient-create').then((m) => m.PatientCreate),
   },
+  {
+    path: ':id',
+    loadComponent: () => import('./patient-record').then((m) => m.PatientRecord),
+  },
 ];
