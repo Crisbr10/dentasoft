@@ -75,6 +75,7 @@ class ConfigurationSectionsApiTests {
                         "[{\"section\":\"CLINIC\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"USERS_AND_ROLES\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"PRACTITIONERS\",\"access\":\"EDIT\"},"
+                                + "{\"section\":\"PRIVACY_AND_GDPR\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"SECURITY_AND_AUDIT\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"PREFERENCES\",\"access\":\"EDIT\"}]"),
                 Arguments.of(ClinicRole.ODONTOLOGO, viewer),
