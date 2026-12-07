@@ -619,6 +619,73 @@
         "DEACTIVATED_IN_ERROR": "Se dio de baja por error",
         "PATIENT_RETURNED": "El paciente ha vuelto"
       }
+    },
+    "severity": {
+      "SEVERE": "Grave",
+      "MODERATE": "Moderada",
+      "MILD": "Leve",
+      "UNKNOWN": "No registrada"
+    },
+    "clinical": {
+      "history": {
+        "title": "Antecedentes",
+        "conditions": "Enfermedades y antecedentes",
+        "medications": "Medicación habitual",
+        "notes": "Observaciones",
+        "save": "Guardar antecedentes",
+        "saved": "Antecedentes guardados."
+      },
+      "allergies": {
+        "title": "Alergias",
+        "caption": "Alergias vigentes del paciente",
+        "substance": "Sustancia",
+        "severity": "Gravedad",
+        "notes": "Notas",
+        "actions": "Acciones",
+        "edit": "Cambiar",
+        "editLabel": "Cambiar la alergia a {{substance}}",
+        "editTitle": "Cambiar la alergia a {{substance}}",
+        "saveEdit": "Guardar cambios",
+        "withdraw": "Retirar",
+        "withdrawLabel": "Retirar la alergia a {{substance}}",
+        "addTitle": "Añadir una alergia",
+        "add": "Añadir alergia",
+        "added": "Alergia añadida.",
+        "updated": "Alergia actualizada.",
+        "withdrawn": "Alergia retirada.",
+        "withdrawal": {
+          "title": "¿Retirar la alergia?",
+          "message": "La alergia a {{substance}} deja de estar vigente. Queda en el historial con el motivo.",
+          "confirm": "Retirar alergia",
+          "reasons": {
+            "ENTERED_IN_ERROR": "Registrada por error",
+            "RESOLVED": "Ya no la tiene",
+            "REFUTED": "Descartada tras comprobarla"
+          }
+        },
+        "none": {
+          "action": "Confirmar sin alergias conocidas",
+          "title": "¿Confirmar «sin alergias conocidas»?",
+          "message": "Confirma que has preguntado al paciente y no tiene alergias conocidas. Quedará registrado con tu usuario y la fecha.",
+          "confirm": "Confirmar sin alergias",
+          "done": "Se ha confirmado que el paciente no tiene alergias conocidas.",
+          "confirmedOn": "Sin alergias conocidas (confirmado el {{date}})."
+        }
+      },
+      "changes": {
+        "title": "Historial de cambios",
+        "show": "Ver el historial de cambios",
+        "empty": "Todavía no hay cambios registrados.",
+        "allergies": "Alergias",
+        "medicalHistory": "Antecedentes",
+        "when": "Fecha",
+        "change": "Cambio",
+        "kinds": {
+          "CREATED": "Alta",
+          "UPDATED": "Cambio",
+          "WITHDRAWN": "Retirada"
+        }
+      }
     }
   },
   "forms": {
