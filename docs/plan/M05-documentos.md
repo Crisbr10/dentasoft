@@ -19,13 +19,13 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T01 · Abstracción de almacenamiento S3
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M00-T03
 - **Descripción**: interfaz `DocumentStorage` con implementación AWS SDK v2 (`endpointOverride`) que funciona con SeaweedFS (local, ADR 0007), Hetzner, OVHcloud o AWS; subida, descarga y URL firmada.
 - **Nota (M05-T01)**: `DocumentStorage` no borra nada. El borrado lógico pasa a M05-T02 y el borrado físico es otra operación, solo para M04-T08. Claves solo con identificadores, bucket privado con cifrado SSE-S3 (clave maestra `DENTASOFT_S3_SSE_KEK`), subida por flujo con límite y SHA-256, y URL firmadas solo de descarga, de 5 minutos por defecto (15 como máximo), con el nombre y el tipo dentro de la firma. Ver el [ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md).
 - **Criterios de aceptación**:
-  - [ ] Cambiar de proveedor es solo cambiar variables de entorno
-  - [ ] Test de integración con un S3 compatible en Testcontainers (SeaweedFS, la misma imagen que en local)
+  - [x] Cambiar de proveedor es solo cambiar variables de entorno
+  - [x] Test de integración con un S3 compatible en Testcontainers (SeaweedFS, la misma imagen que en local)
 
 ### M05-T02 · Subida segura
 
