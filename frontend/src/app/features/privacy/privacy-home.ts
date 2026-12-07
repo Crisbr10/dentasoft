@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
+import { ConsentPurposes } from './consent-purposes';
 import { LegalTexts } from './legal-texts';
 
 /**
@@ -12,13 +13,16 @@ import { LegalTexts } from './legal-texts';
  */
 @Component({
   selector: 'app-privacy-home',
-  imports: [LegalTexts, TranslocoPipe],
+  imports: [ConsentPurposes, LegalTexts, TranslocoPipe],
   template: `
     <h2>{{ 'privacy.title' | transloco }}</h2>
     <p>{{ 'privacy.intro' | transloco }}</p>
 
     <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-texts-title'">
       <app-legal-texts />
+    </section>
+    <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-purposes-title'">
+      <app-consent-purposes />
     </section>
   `,
   styles: `

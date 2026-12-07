@@ -692,6 +692,7 @@
       "allowed": "Autorizado",
       "notAllowed": "No autorizado",
       "since": "Desde el {{date}} · {{via}}",
+      "notOffered": "La clínica no ofrece esta finalidad.",
       "noText": "Sin texto legal publicado",
       "viaLabel": "Cómo se ha obtenido",
       "granted": "Consentimiento registrado.",
@@ -870,9 +871,35 @@
     "title": "Privacidad y RGPD",
     "intro": "Textos legales de los consentimientos, finalidades que ofrece la clínica, plazo de conservación de la historia clínica y exportación de los datos de un paciente.",
     "purposes": {
-      "APPOINTMENT_REMINDERS": "Recordatorios de cita",
+      "APPOINTMENT_REMINDERS": "Recordatorios de citas",
       "SERVICE_NOTICES": "Avisos del servicio",
-      "MARKETING": "Publicidad"
+      "MARKETING": "Comunicaciones comerciales"
+    },
+    "offered": {
+      "title": "Finalidades que ofrece la clínica",
+      "intro": "La lista de finalidades es fija. La clínica elige cuáles ofrece: si deja de ofrecer una, no se pueden conceder consentimientos nuevos para ella y no se envía ningún mensaje de esa finalidad, aunque el paciente lo hubiera aceptado. Los consentimientos se conservan y se pueden seguir revocando.",
+      "caption": "Finalidades de consentimiento y si la clínica las ofrece",
+      "purpose": "Finalidad",
+      "status": "Estado",
+      "actions": "Acciones",
+      "yes": "Se ofrece",
+      "no": "No se ofrece",
+      "stop": "Dejar de ofrecer",
+      "offer": "Volver a ofrecer",
+      "stopDone": "La clínica ya no ofrece «{{purpose}}».",
+      "offerDone": "La clínica vuelve a ofrecer «{{purpose}}».",
+      "confirm": {
+        "stop": {
+          "title": "Dejar de ofrecer una finalidad",
+          "message": "Si dejas de ofrecer «{{purpose}}», no se podrán conceder consentimientos nuevos para ella y no se enviará ningún mensaje de esta finalidad, aunque el paciente lo hubiera aceptado. No se borra ningún consentimiento: si la vuelves a ofrecer, volverán a valer los que no se hayan revocado.",
+          "action": "Dejar de ofrecer"
+        },
+        "offer": {
+          "title": "Volver a ofrecer una finalidad",
+          "message": "Si vuelves a ofrecer «{{purpose}}», volverán a valer los consentimientos que los pacientes dieron y no revocaron, y se podrán enviar mensajes de esta finalidad a esos pacientes.",
+          "action": "Volver a ofrecer"
+        }
+      }
     },
     "texts": {
       "title": "Textos legales",

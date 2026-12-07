@@ -177,7 +177,7 @@ describe('LegalTexts', () => {
     button(root(), 'Publicar la versión 3')!.click();
     await dialogButton('.confirm-dialog__confirm');
     expect(document.querySelector('mat-dialog-content')?.textContent).toContain(
-      'Vas a publicar la versión 3 del texto de «Recordatorios de cita»',
+      'Vas a publicar la versión 3 del texto de «Recordatorios de citas»',
     );
     (await dialogButton('.confirm-dialog__confirm')).click();
 
@@ -195,7 +195,7 @@ describe('LegalTexts', () => {
     };
     publish.flush(created);
     (await expectRequest('GET', TEXTS)).flush([created, ...LEGAL_TEXTS]);
-    await shows('Publicada la versión 3 del texto de Recordatorios de cita.');
+    await shows('Publicada la versión 3 del texto de Recordatorios de citas.');
     // The list is read again once published: the new version is the current one.
     await vi.waitFor(async () => {
       await settle();

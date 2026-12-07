@@ -167,3 +167,51 @@
 .legal-text__version {
   margin-block-start: var(--ds-space-3);
 }
+
+// Tables of the section (DESIGN.md «Tablas»): header in surface-muted, rows split by border-subtle.
+.privacy-table {
+  inline-size: 100%;
+  max-inline-size: 48rem;
+  margin-block-end: var(--ds-space-2);
+  border-collapse: collapse;
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
+
+  th,
+  td {
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: var(--ds-color-surface-muted);
+    font: var(--ds-font-label);
+  }
+
+  tbody th {
+    font-weight: var(--ds-font-weight-medium);
+  }
+}
+
+.privacy-table__caption {
+  padding-block-end: var(--ds-space-2);
+  text-align: start;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+.privacy-table__actions {
+  text-align: end;
+}
+
+// The header of the actions column is for screen readers; the buttons explain themselves.
+.privacy-table__hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

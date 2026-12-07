@@ -31,6 +31,11 @@
                     | transloco
                 }}
               </span>
+              @if (consent.offered === false) {
+                <span class="consents__since">{{
+                  'patients.consents.notOffered' | transloco
+                }}</span>
+              }
               @if (consent.current; as current) {
                 <span class="consents__since">
                   {{
@@ -45,7 +50,7 @@
               }
             </td>
             <td class="consents__actions">
-              @if (consent.allowed) {
+              @if (canRevoke(consent)) {
                 <button
                   mat-button
                   type="button"
@@ -62,7 +67,7 @@
                 >
                   {{ 'patients.consents.revoke.action' | transloco }}
                 </button>
-              } @else if (canGrant()) {
+              } @else if (canGrant() && consent.offered !== false) {
                 @if (textFor(consent.purpose)) {
                   <button
                     mat-button

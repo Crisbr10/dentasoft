@@ -39,7 +39,8 @@ const OBTAINED_VIA: readonly ObtainedVia[] = ['IN_PERSON', 'PAPER', 'PHONE', 'TA
  * Whether the patient agrees to be contacted, for each purpose and channel. Recording a consent
  * shows the clinic's legal text for that purpose (in the patient's language when there is one) and
  * asks how it was obtained; any role may record a revocation, which counts at once. Minors under 14
- * need a guardian, which this screen cannot choose yet: the backend explains it.
+ * need a guardian, which this screen cannot choose yet: the backend explains it. A purpose the
+ * clinic does not offer is never granted, but a grant of it can still be revoked (ADR 0031).
  */
 @Component({
   selector: 'app-consents-tab',
@@ -91,6 +92,18 @@ export class ConsentsTab {
     } catch (error) {
       this.state.set(failedState(error));
     }
+  }
+
+  /**
+   * Whether the consent can be revoked: when it allows contacting the patient, and also when the
+   * clinic no longer offers its purpose but the last record is a grant, which would count again if
+   * the clinic offered the purpose again (ADR 0031). Withdrawing is always the patient's right.
+   */
+  protected canRevoke(consent: ConsentStatus): boolean {
+    return (
+      consent.allowed === true ||
+      (consent.offered === false && consent.current?.action === 'GRANTED')
+    );
   }
 
   /** The newest legal text of the purpose: in the patient's language, else in any. */
