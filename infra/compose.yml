@@ -146,6 +146,9 @@ services:
       # SeaweedFS creates its admin S3 identity from these variables.
       AWS_ACCESS_KEY_ID: ${DENTASOFT_S3_ACCESS_KEY:?set DENTASOFT_S3_ACCESS_KEY in .env}
       AWS_SECRET_ACCESS_KEY: ${DENTASOFT_S3_SECRET_KEY:?set DENTASOFT_S3_SECRET_KEY in .env}
+      # Master key of the encryption at rest (SSE-S3, ADR 0032): 64 hexadecimal digits. Without it SeaweedFS refuses
+      # every upload of the backend, and whoever loses it loses every document stored: it is in no backup.
+      WEED_S3_SSE_KEK: ${DENTASOFT_S3_SSE_KEK:?set DENTASOFT_S3_SSE_KEK in .env}
     volumes:
       - seaweedfs-data:/data
     healthcheck:

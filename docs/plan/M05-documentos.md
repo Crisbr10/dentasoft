@@ -13,24 +13,26 @@
 
 Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El bucket es privado y con versionado.
 
-**Copias**: las copias del entorno de pruebas (M03-T06, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)) no incluyen SeaweedFS, porque todavía no guarda nada. Cuando este módulo guarde documentos, hay que añadirlo a `infra/staging/copias.sh`.
+**Copias**: las copias del entorno de pruebas (M03-T06, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)) no incluyen SeaweedFS, porque todavía no guarda nada. Cuando este módulo guarde documentos, hay que añadirlo a `infra/staging/copias.sh`. Los documentos van cifrados con la clave maestra `DENTASOFT_S3_SSE_KEK` ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)), que no va en ninguna copia: restaurar SeaweedFS la exigirá, como `restaurar.sh` exige las claves `DENTASOFT_CRYPTO_*`.
 
 ## Tareas
 
 ### M05-T01 · Abstracción de almacenamiento S3
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M00-T03
-- **Descripción**: interfaz `DocumentStorage` con implementación AWS SDK v2 (`endpointOverride`) que funciona con SeaweedFS (local, ADR 0007), Hetzner, OVHcloud o AWS; subida, descarga, URL firmada y borrado lógico.
+- **Descripción**: interfaz `DocumentStorage` con implementación AWS SDK v2 (`endpointOverride`) que funciona con SeaweedFS (local, ADR 0007), Hetzner, OVHcloud o AWS; subida, descarga y URL firmada.
+- **Nota (M05-T01)**: `DocumentStorage` no borra nada. El borrado lógico pasa a M05-T02 y el borrado físico es otra operación, solo para M04-T08. Claves solo con identificadores, bucket privado con cifrado SSE-S3 (clave maestra `DENTASOFT_S3_SSE_KEK`), subida por flujo con límite y SHA-256, y URL firmadas solo de descarga, de 5 minutos por defecto (15 como máximo), con el nombre y el tipo dentro de la firma. Ver el [ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md).
 - **Criterios de aceptación**:
-  - [ ] Cambiar de proveedor es solo cambiar variables de entorno
-  - [ ] Test de integración con un S3 compatible en Testcontainers (SeaweedFS, la misma imagen que en local)
+  - [x] Cambiar de proveedor es solo cambiar variables de entorno
+  - [x] Test de integración con un S3 compatible en Testcontainers (SeaweedFS, la misma imagen que en local)
 
 ### M05-T02 · Subida segura
 
 - **Estado**: pendiente
 - **Depende de**: M05-T01, M04-T01
 - **Descripción**: subida con límite de tamaño, tipo real detectado con Apache Tika (lista blanca: imágenes, PDF, DICOM más adelante), huella SHA-256 y análisis con ClamAV; el documento no se puede descargar hasta estar `limpio`.
+- **Nota (de M05-T01)**: esta tarea crea la tabla `document` y también su borrado lógico (`deleted_at`): un documento dado de baja deja de listarse y de servirse, pero su contenido se queda en el almacenamiento, porque `DocumentStorage` no borra nada. Guarda en `sha256` el que devuelve `DocumentStorage.store`. La clave sale de `StorageKey.forDocument(patientId, documentId)` ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)).
 - **Criterios de aceptación**:
   - [ ] Un fichero renombrado (`.exe` como `.pdf`) se rechaza
   - [ ] Un fichero de prueba EICAR queda como `infectado` y no se sirve
@@ -41,6 +43,7 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 - **Estado**: pendiente
 - **Depende de**: M05-T02
 - **Descripción**: el backend comprueba permisos y devuelve una URL firmada de pocos minutos; cada descarga queda en `audit_log`.
+- **Nota (de M05-T01)**: el nombre de descarga es siempre neutro y generado, del tipo de documento y la fecha (`radiografia-2026-12-07.jpg`), nunca `original_name`: la URL firmada lo lleva dentro ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)). En el entorno de pruebas el navegador no llega a SeaweedFS, que está en una red interna: esta tarea decide cómo llega la descarga y fija `DENTASOFT_S3_PUBLIC_ENDPOINT`.
 - **Criterios de aceptación**:
   - [ ] Una URL caducada no funciona
   - [ ] Un usuario de otra clínica no obtiene URL

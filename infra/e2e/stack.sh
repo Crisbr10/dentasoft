@@ -89,7 +89,8 @@ write_env() {
         DENTASOFT_RATE_LIMIT_KEY:32 \
         DENTASOFT_CRYPTO_BLIND_INDEX_KEY:32 \
         DENTASOFT_S3_ACCESS_KEY:10 \
-        DENTASOFT_S3_SECRET_KEY:20; do
+        DENTASOFT_S3_SECRET_KEY:20 \
+        DENTASOFT_S3_SSE_KEK:32; do
         name=${entry%:*}
         value=$(secret "${entry#*:}") || die "could not generate $name."
         generated+="$name=$value"$'\n'

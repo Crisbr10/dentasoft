@@ -30,6 +30,11 @@ import org.springframework.test.context.TestPropertySource;
             "dentasoft.crypto.field-keys=" + WithTestEnvironment.CRYPTO_FIELD_KEYS,
             "dentasoft.crypto.active-field-key=" + WithTestEnvironment.CRYPTO_ACTIVE_FIELD_KEY,
             "dentasoft.crypto.blind-index-key=" + WithTestEnvironment.CRYPTO_BLIND_INDEX_KEY,
+            "dentasoft.s3.endpoint=" + WithTestEnvironment.S3_ENDPOINT,
+            "dentasoft.s3.region=" + WithTestEnvironment.S3_REGION,
+            "dentasoft.s3.bucket=" + WithTestEnvironment.S3_BUCKET,
+            "dentasoft.s3.access-key=" + WithTestEnvironment.S3_ACCESS_KEY,
+            "dentasoft.s3.secret-key=" + WithTestEnvironment.S3_SECRET_KEY,
             "dentasoft.keycloak-admin.client-secret=" + FakeKeycloak.CLIENT_SECRET
         })
 class RateLimitDisabledTests {

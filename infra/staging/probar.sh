@@ -12,6 +12,7 @@
 #     address and a file other users can read;
 #   - generar-env.sh adds the keys of the encrypted fields of patients to a file that lacks them, and only them, never
 #     replaces one, takes the newest version as the active one, and refuses a file that lost one of the two keys;
+#   - generar-env.sh adds the master key of SeaweedFS to a file that lacks it, and only it, and never replaces it;
 #   - the image of the proxy starts read-only, with no capabilities, and answers its health endpoint;
 #   - the Compose configuration publishes only the proxy (and Keycloak's console on 127.0.0.1), never port 9000,
 #     gives every service a memory limit and a restart policy, pins every image, keeps PostgreSQL, Redis and
@@ -225,7 +226,8 @@ desplegar() { run bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED_
 readonly SECRET_NAMES=(POSTGRES_PASSWORD DENTASOFT_DB_OWNER_PASSWORD DENTASOFT_DB_APP_PASSWORD
     DENTASOFT_DB_PLATFORM_PASSWORD KEYCLOAK_DB_PASSWORD KC_BOOTSTRAP_ADMIN_PASSWORD
     DENTASOFT_KC_BACKEND_CLIENT_SECRET DENTASOFT_REDIS_PASSWORD DENTASOFT_RATE_LIMIT_KEY DENTASOFT_S3_ACCESS_KEY
-    DENTASOFT_S3_SECRET_KEY DENTASOFT_CRYPTO_BLIND_INDEX_KEY DENTASOFT_CRYPTO_FIELD_KEYS DENTASOFT_KC_SMTP_PASSWORD)
+    DENTASOFT_S3_SECRET_KEY DENTASOFT_S3_SSE_KEK DENTASOFT_CRYPTO_BLIND_INDEX_KEY DENTASOFT_CRYPTO_FIELD_KEYS
+    DENTASOFT_KC_SMTP_PASSWORD)
 # no_secret_in_output <what>: the last output shows no value of a secret of the file.
 no_secret_in_output() {
     local name secret
@@ -393,6 +395,36 @@ pass "a file that lost one of the two keys is refused and left as it was"
 cp -p "$ENV_FILE.completo" "$ENV_FILE"
 rm -f "$ENV_FILE.completo"
 
+step "generar-env.sh adds the master key of SeaweedFS to an existing file without touching anything else"
+# The file of a server set up before M05-T01: every variable but the key (ADR 0032).
+cp -p "$ENV_FILE" "$ENV_FILE.completo"
+sed -i '/^DENTASOFT_S3_SSE_KEK=/d' "$ENV_FILE"
+BEFORE_LINES=$(cat "$ENV_FILE")
+run bash "$GENERAR" --dry-run
+expect_ok "--dry-run on a file without the master key"
+expect_output "--dry-run names the master key" "would add  DENTASOFT_S3_SSE_KEK"
+expect_output "--dry-run would add it and nothing else" "1 variable(s) would be added"
+[[ "$(cat "$ENV_FILE")" == "$BEFORE_LINES" ]] || fail "--dry-run changed the file"
+pass "--dry-run left the file as it was"
+run bash "$GENERAR"
+expect_ok "the master key is added"
+expect_output "exactly one variable is added" "1 variable(s) added"
+expect_output "it reminds that the master key is in no backup" "the master key of the documents in SeaweedFS, is in no backup"
+no_secret_in_output "the output shows no master key"
+[[ "$(sed '/^DENTASOFT_S3_SSE_KEK=/d' "$ENV_FILE")" == "$BEFORE_LINES" ]] || fail "adding the master key changed another line"
+pass "every other line is as it was, in the same order"
+[[ "$(value DENTASOFT_S3_SSE_KEK)" =~ ^[0-9a-f]{64}$ ]] || fail "the master key added is not 64 hexadecimal digits"
+[[ "$(value DENTASOFT_S3_SSE_KEK)" != "$(sed -n 's/^DENTASOFT_S3_SSE_KEK=//p' "$ENV_FILE.completo")" ]] ||
+    fail "the new master key repeats the one of another file"
+pass "the master key added is new and well formed"
+BEFORE=$(sha256sum "$ENV_FILE")
+run bash "$GENERAR"
+expect_output "with the master key in the file, nothing is added" "Nothing to add"
+[[ "$(sha256sum "$ENV_FILE")" == "$BEFORE" ]] || fail "a run with the master key in the file changed it"
+pass "the master key is never replaced"
+cp -p "$ENV_FILE.completo" "$ENV_FILE"
+rm -f "$ENV_FILE.completo"
+
 step "Compose configuration"
 compose_config() {
     DENTASOFT_BACKEND_IMAGE=$PINNED_APP DENTASOFT_FRONTEND_IMAGE=$PINNED_WEB \
@@ -431,6 +463,8 @@ has "PostgreSQL and Redis are only on the network data" \
     '(.services.postgres.networks | keys) == ["data"] and (.services.redis.networks | keys) == ["data"]'
 has "SeaweedFS and its setup are only on the network storage" \
     '(.services.seaweedfs.networks | keys) == ["storage"] and (.services["seaweedfs-init"].networks | keys) == ["storage"]'
+has "SeaweedFS receives the master key of its encryption at rest" \
+    '.services.seaweedfs.environment.WEED_S3_SSE_KEK | test("^[0-9a-f]{64}$")'
 has "only the backend reaches SeaweedFS" \
     '[.services | to_entries[] | select(.value.networks | has("storage")) | .key] | sort == ["app","seaweedfs","seaweedfs-init"]'
 has "Keycloak is on edge and data, the frontend and the proxy only on edge" \
@@ -535,6 +569,12 @@ cp -p "$ENV_FILE.copia" "$ENV_FILE"
 sed -i 's/^DENTASOFT_CRYPTO_BLIND_INDEX_KEY=.*/DENTASOFT_CRYPTO_BLIND_INDEX_KEY=abc/' "$ENV_FILE"
 desplegar --dry-run
 expect_refused "a malformed key of the blind index" "DENTASOFT_CRYPTO_BLIND_INDEX_KEY is not 64 hexadecimal digits"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+sed -i 's/^DENTASOFT_S3_SSE_KEK=.*/DENTASOFT_S3_SSE_KEK=clave-que-no-se-muestra/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "a malformed master key of SeaweedFS" "DENTASOFT_S3_SSE_KEK is not 64 hexadecimal digits"
+[[ "$OUTPUT" != *clave-que-no-se-muestra* ]] || fail "the output shows the malformed master key"
+pass "the malformed master key is not shown"
 cp -p "$ENV_FILE.copia" "$ENV_FILE"
 # Compose quotes the value of a line it cannot read: its message must never reach the output.
 REDIS_SECRET=$(value DENTASOFT_REDIS_PASSWORD)
