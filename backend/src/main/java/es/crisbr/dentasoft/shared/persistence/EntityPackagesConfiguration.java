@@ -13,5 +13,10 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 @EntityScan(
-        basePackages = {"es.crisbr.dentasoft.tenancy", "es.crisbr.dentasoft.identity", "es.crisbr.dentasoft.patients"})
+        basePackages = {
+            "es.crisbr.dentasoft.tenancy",
+            "es.crisbr.dentasoft.identity",
+            "es.crisbr.dentasoft.patients",
+            "es.crisbr.dentasoft.documents"
+        })
 class EntityPackagesConfiguration {}

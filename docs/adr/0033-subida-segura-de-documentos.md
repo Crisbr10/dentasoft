@@ -24,7 +24,7 @@ M05-T02 deja subir documentos del paciente: radiografías, fotos, informes, cons
 3. El cuerpo se lee como flujo, con el tamaño exacto anunciado: si llegan más o menos bytes, la subida se corta y no se guarda nada (`ExactLengthInputStream`, ADR 0032). Nunca se carga entero en memoria ni en disco.
 4. **El tipo se decide por el contenido**: Apache Tika (`tika-core`, solo la detección por firmas, sin parsers) lee los primeros bytes del flujo, que después vuelve al principio. No recibe ni el nombre ni el `Content-Type`.
 5. **Lista blanca cerrada**: `image/jpeg`, `image/png` y `application/pdf`. Cualquier otro tipo, `415`. SVG nunca: es XML y puede llevar código. DICOM queda para M05-T07.
-6. `DocumentStorage.store` guarda el contenido cifrado, con la clave `StorageKey.forDocument(patientId, documentId)`, y devuelve el SHA-256, que se guarda en `document.sha256`.
+6. `DocumentStorage.store` guarda el contenido cifrado, con la clave `StorageKey.forDocument(patientId, contentId)`, y devuelve el SHA-256, que se guarda en `document.sha256`.
 7. Se inserta la fila de `document` en estado `PENDING_SCAN`. La respuesta es `201` con el documento.
 
 Spring y el proxy aplican el mismo límite: `RequestSizeFilter` (1 MB para el resto de peticiones) deja pasar hasta `max-size` solo en la ruta de subida, y Caddy rechaza en el entorno de pruebas los cuerpos de más de 20 MB (`request_body`).
@@ -58,6 +58,8 @@ Spring y el proxy aplican el mismo límite: `RequestSizeFilter` (1 MB para el re
 ### Datos
 
 - Tabla `document` (V025) con `tenant_id`, índice que empieza por él, `enable_tenant_isolation`, `@AuditedEntity(DOCUMENT)` y `@Version`. Las listas cerradas (categoría, estado, motivo de baja) son `CHECK`.
+- **El último segmento de la clave es `content_id`, no el id del documento**: `{tenant_id}/patients/{patient_id}/{content_id}`. El contenido se guarda antes que la fila, y Hibernate genera el id de la entidad al guardarla, así que `content_id` (UUID v7) se genera antes de la subida y se guarda en la fila. Sigue siendo solo de identificadores (ADR 0032).
+- **Lo subido nunca cambia**: la base de datos solo deja a la aplicación actualizar las columnas del análisis y de la baja (`GRANT UPDATE` por columnas), y un estado final del análisis no se puede abandonar (disparador).
 - **El nombre original se guarda cifrado** (`FieldCipher` por `EncryptedStringConverter`, columna `document.original_name`, ADR 0026). Hasta 255 caracteres, sin separadores de ruta ni caracteres de control. Nunca va a la clave del almacenamiento ni a un log o mensaje de error.
 - **Baja lógica con motivo de una lista cerrada**: `ENTERED_IN_ERROR`, `WRONG_PATIENT`, `DUPLICATE` e `INFECTED`, con `deleted_at` y `deleted_by`. El contenido se queda en el almacenamiento.
 - **Objetos huérfanos**: si la fila no se puede guardar después de guardar el contenido, una transacción aparte (`REQUIRES_NEW`) anota la clave en `storage_orphan`, también con Row Level Security. Si eso también falla, la clave (solo identificadores) queda en el log. El borrado físico (M04-T08) parte de esa tabla.
