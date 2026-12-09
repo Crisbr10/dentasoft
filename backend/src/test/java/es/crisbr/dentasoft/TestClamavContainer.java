@@ -33,12 +33,13 @@ public final class TestClamavContainer {
     public static synchronized GenericContainer<?> container() {
         if (container == null) {
             byte[] eicar = TestEicar.file();
-            String database = md5(eicar) + ":" + eicar.length + ":Dentasoft.Test.EICAR\n";
+            // A SHA-256 hash signature (.hsb): CodeQL flags MD5, which an .hdb signature would need.
+            String database = sha256(eicar) + ":" + eicar.length + ":Dentasoft.Test.EICAR\n";
             GenericContainer<?> clamav = new GenericContainer<>(CLAMAV_IMAGE)
                     .withEnv("CLAMAV_NO_FRESHCLAMD", "true")
                     .withCopyToContainer(
                             Transferable.of(database.getBytes(StandardCharsets.US_ASCII), 0644),
-                            "/var/lib/clamav/dentasoft-test.hdb")
+                            "/var/lib/clamav/dentasoft-test.hsb")
                     .withExposedPorts(CLAMD_PORT)
                     .waitingFor(Wait.forLogMessage(".*clamd started.*", 1).withStartupTimeout(Duration.ofMinutes(3)));
             clamav.start();
@@ -57,9 +58,9 @@ public final class TestClamavContainer {
         return container().getMappedPort(CLAMD_PORT);
     }
 
-    private static String md5(byte[] content) {
+    private static String sha256(byte[] content) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(content));
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

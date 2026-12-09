@@ -583,9 +583,10 @@ has "clamd reads the signatures read-only and runs clamd alone, not the image's 
     '([.services.clamav.volumes[] | select(.target == "/var/lib/clamav") | .read_only] == [true]) and .services.clamav.entrypoint == ["/sbin/tini","--","clamd"]'
 has "the backend sends documents to clamd" \
     '.services.app.environment.DENTASOFT_CLAMAV_HOST == "clamav"'
-has "clamd and freshclam are read-only and keep only the capabilities to drop to their user" \
+has "clamd and freshclam are read-only: clamd keeps only the capabilities to drop to its user, freshclam runs as it" \
     '.services.clamav.read_only == true and .services.clamav.cap_drop == ["ALL"] and (.services.clamav.cap_add | sort) == ["SETGID","SETUID"]
-     and .services.freshclam.read_only == true and .services.freshclam.cap_drop == ["ALL"] and (.services.freshclam.cap_add | sort) == ["CHOWN","FOWNER","SETGID","SETUID"]'
+     and .services.freshclam.read_only == true and .services.freshclam.cap_drop == ["ALL"] and (.services.freshclam.cap_add // []) == []
+     and .services.freshclam.user == "clamav" and .services.freshclam.entrypoint == ["/sbin/tini","--"]'
 has "SeaweedFS receives the master key of its encryption at rest" \
     '.services.seaweedfs.environment.WEED_S3_SSE_KEK | test("^[0-9a-f]{64}$")'
 has "only the backend reaches SeaweedFS" \

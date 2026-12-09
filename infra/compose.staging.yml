@@ -263,9 +263,11 @@ services:
       - /tmp:size=64m
       - /run:size=1m
       - /var/log/clamav:size=8m
-    # The entrypoint gives the volume to the user clamav, and freshclam drops to it.
+    # Runs as the user clamav, who owns the volume (Docker fills a new volume from the image, with its owner), without
+    # the image's entrypoint and without capabilities. As root, without DAC_OVERRIDE, freshclam could not write to it.
+    user: clamav
+    entrypoint: ["/sbin/tini", "--"]
     cap_drop: [ALL]
-    cap_add: [CHOWN, FOWNER, SETUID, SETGID]
     security_opt:
       - no-new-privileges:true
     deploy:
