@@ -29,15 +29,15 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T02 · Subida segura
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M05-T01, M04-T01
 - **Descripción**: subida con límite de tamaño, tipo real detectado con Apache Tika (lista blanca: imágenes, PDF, DICOM más adelante), huella SHA-256 y análisis con ClamAV; el documento no se puede descargar hasta estar `limpio`.
 - **Nota (de M05-T01)**: esta tarea crea la tabla `document` y también su borrado lógico (`deleted_at`): un documento dado de baja deja de listarse y de servirse, pero su contenido se queda en el almacenamiento, porque `DocumentStorage` no borra nada. Guarda en `sha256` el que devuelve `DocumentStorage.store`. La clave sale de `StorageKey.forDocument(patientId, documentId)` ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)).
 - **Nota (M05-T02)**: subida con el contenido en bruto (sin multipart) y el nombre original cifrado; lista blanca JPEG, PNG y PDF (DICOM es M05-T07); estados `PENDING_SCAN`, `CLEAN`, `INFECTED` y `SCAN_FAILED`, con reintentos si ClamAV no responde; documentos clínicos solo para `ODONTOLOGO` e `HIGIENISTA`. Ver el [ADR 0033](../adr/0033-subida-segura-de-documentos.md).
 - **Criterios de aceptación**:
-  - [ ] Un fichero renombrado (`.exe` como `.pdf`) se rechaza
-  - [ ] Un fichero de prueba EICAR queda como `infectado` y no se sirve
-  - [ ] Test de aislamiento entre clínicas
+  - [x] Un fichero renombrado (`.exe` como `.pdf`) se rechaza
+  - [x] Un fichero de prueba EICAR queda como `infectado` y no se sirve
+  - [x] Test de aislamiento entre clínicas
 
 ### M05-T03 · Descarga con URL firmada y auditoría
 
