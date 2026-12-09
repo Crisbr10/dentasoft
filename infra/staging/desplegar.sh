@@ -35,6 +35,8 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 readonly HERE
 INFRA=$(cd "$HERE/.." && pwd)
 readonly INFRA
+# probar.sh rewrites this line, SIGNATURES_MINUTES and the list of Compose files in a copy of this script: keep them
+# on one line each.
 readonly PROJECT=dentasoft-staging
 readonly IMAGES_FILE="$HERE/imagenes.env"
 # An image of ours is pinned by the commit it was built from (40 hexadecimal digits) or by its digest.
@@ -158,7 +160,10 @@ download_signatures() {
     note "first download of the antivirus signatures (about 200 MB), up to $SIGNATURES_MINUTES minutes, before" \
         "anything starts"
     local log code=0
-    log=$(compose_within "${SIGNATURES_MINUTES}m" run --rm --no-deps -T freshclam freshclam --stdout 2>&1) || code=$?
+    # freshclam once, not its service: it downloads and ends. Its input is /dev/null: under timeout, docker compose
+    # runs outside the foreground of the terminal, and reading from it would stop it until the time limit.
+    log=$(compose_within "${SIGNATURES_MINUTES}m" run --rm --no-deps -T freshclam freshclam --stdout </dev/null 2>&1) ||
+        code=$?
     # A run cut by the time limit may leave its container behind: only this project's one-off containers.
     docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.oneoff=True" |
         xargs -r docker rm -f >/dev/null 2>&1 || true

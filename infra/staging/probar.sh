@@ -3,8 +3,9 @@
 #
 # Tests the scripts and the Compose file of the test environment (M03-T02) for real, in a disposable Ubuntu 24.04
 # container that talks to the Docker daemon of the machine. It never starts the environment: desplegar.sh only runs
-# with --dry-run, so no container, network or volume of the environment is created. What the test itself creates
-# (the container, one container that holds port 443 and one network) is removed at the end.
+# with --dry-run, except a copy of it that downloads the antivirus signatures into a project of its own, so no
+# container, network or volume of the environment is created. What the test itself creates (the container, one
+# container that holds port 443, one network and that project) is removed at the end.
 #
 # It checks that:
 #   - generar-env.sh writes the file with mode 600 and random secrets, never shows a value, changes nothing on a
@@ -19,6 +20,8 @@
 #   - the Compose configuration publishes only the proxy (and Keycloak's console on 127.0.0.1), never port 9000,
 #     gives every service a memory limit and a restart policy, pins every image, keeps PostgreSQL, Redis and
 #     SeaweedFS on internal networks, and runs the backend with `prod,staging` behind the proxy's fixed address;
+#   - desplegar.sh --firmas-antivirus, run from a terminal, downloads the signatures once, checks the three databases
+#     in the volume and ends on its own, well before its time limit;
 #   - desplegar.sh never runs for real while another deployment holds the lock of the environment, unless that
 #     deployment launched it, and a dry run takes no lock;
 #   - desplegar.sh --dry-run accepts a correct setup without creating anything or showing a secret, says that a real
@@ -98,6 +101,13 @@ if [[ "${1:-}" != --dentro && "${1:-}" != --dentro-usuario ]]; then
         docker ps -aq --filter "name=$RUN_ID" | xargs -r docker rm -f >/dev/null 2>&1 || true
         docker network rm "$RUN_ID-red" >/dev/null 2>&1 || true
         docker volume rm "$RUN_ID-firmas" >/dev/null 2>&1 || true
+        # What the download of the signatures creates, if the test stopped before removing it.
+        docker ps -aq --filter "label=com.docker.compose.project=$RUN_ID-descarga" | xargs -r docker rm -f >/dev/null 2>&1 || true
+        docker volume ls -q --filter "label=com.docker.compose.project=$RUN_ID-descarga" |
+            xargs -r docker volume rm >/dev/null 2>&1 || true
+        docker network ls -q --filter "label=com.docker.compose.project=$RUN_ID-descarga" |
+            xargs -r docker network rm >/dev/null 2>&1 || true
+        docker volume rm "$RUN_ID-freshclam-conf" >/dev/null 2>&1 || true
     }
     trap cleanup EXIT
 
@@ -345,6 +355,16 @@ no_secret_in_output() {
         [[ -z "$secret" || "$OUTPUT" != *"$secret"* ]] || fail "$1: the output shows the value of $name"
     done
     pass "$1"
+}
+# value_of_image <variable>: an image pinned in imagenes.env.
+value_of_image() { sed -n "s/^$1=//p" "$WORK/infra/staging/imagenes.env" | tail -n 1; }
+# Removes what the download of the signatures created: its project and the volume of freshclam's configuration.
+remove_signatures_project() {
+    local project="$RUN_ID-descarga"
+    docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f >/dev/null
+    docker volume ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker volume rm >/dev/null
+    docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm >/dev/null
+    docker volume rm "$RUN_ID-freshclam-conf" >/dev/null
 }
 environment_objects() {
     {
@@ -649,6 +669,52 @@ pass "it does not describe the start of the environment"
 no_secret_in_output "its output shows no secret either"
 [[ "$(environment_objects)" == "$OBJECTS_BEFORE" ]] || fail "--dry-run created a container, a network or a volume"
 pass "--dry-run created no container, network or volume"
+
+step "desplegar.sh --firmas-antivirus downloads them and ends on its own"
+# A real run, from a terminal as the administrator runs it, but of a copy of the script with a project of its own and
+# a time limit of 3 minutes: it never touches the signatures of the environment. freshclam's configuration comes from
+# a volume, since the daemon cannot see the files of this container: mounted on /etc/clamav, it starts with what the
+# image has there (the certificates freshclam checks the signatures with) and takes the environment's freshclam.conf.
+SIGNATURES_PROJECT="$RUN_ID-descarga"
+docker run --rm -i -v "$RUN_ID-freshclam-conf:/etc/clamav" --entrypoint sh "$(value_of_image CLAMAV_IMAGE)" \
+    -c 'cat >/etc/clamav/freshclam.conf' <"$WORK/infra/staging/clamav/freshclam.conf"
+cat >"$WORK/infra/compose.prueba-firmas.yml" <<EOF
+services:
+  freshclam:
+    volumes: !override
+      - clamav-data:/var/lib/clamav
+      - freshclam-conf:/etc/clamav:ro
+volumes:
+  freshclam-conf:
+    external: true
+    name: $RUN_ID-freshclam-conf
+EOF
+COPY="$WORK/infra/staging/desplegar-prueba-firmas.sh"
+sed -e "s/^readonly PROJECT=dentasoft-staging$/readonly PROJECT=$SIGNATURES_PROJECT/" \
+    -e 's/^readonly SIGNATURES_MINUTES=60$/readonly SIGNATURES_MINUTES=3/' \
+    -e 's#-f "\$INFRA/compose.staging.yml")#-f "$INFRA/compose.staging.yml" -f "$INFRA/compose.prueba-firmas.yml")#' \
+    "$DESPLEGAR" >"$COPY"
+[[ "$(grep -c -e "PROJECT=$SIGNATURES_PROJECT" -e 'SIGNATURES_MINUTES=3$' -e 'compose.prueba-firmas.yml' "$COPY")" -eq 3 ]] ||
+    fail "the copy of desplegar.sh for this test did not take its project, time limit and Compose file"
+STARTED=$SECONDS
+# script gives it a terminal. The outer limit only matters if the script's own limit fails.
+run timeout --kill-after 30s 6m script -qec \
+    "bash '$COPY' --backend '$PINNED_APP' --frontend '$PINNED_WEB' --firmas-antivirus" /dev/null
+OUTPUT=$(printf '%s' "$OUTPUT" | tr -d '\r')
+[[ "$CODE" -ne 124 && "$OUTPUT" != *"did not download in"* ]] ||
+    fail "the download of the signatures did not end on its own: it waited for its time limit"
+expect_ok "it ends on its own after $((SECONDS - STARTED)) s"
+expect_output "it checked the three databases in the volume" "the antivirus signatures are downloaded and checked"
+expect_output "it started nothing else" "nothing else was started or changed"
+docker run --rm --network none --read-only -v "${SIGNATURES_PROJECT}_clamav-data:/firmas:ro" --entrypoint sh \
+    "$(value_of_image CLAMAV_IMAGE)" -c \
+    'for f in main daily bytecode; do test -s "/firmas/$f.cvd" || test -s "/firmas/$f.cld" || exit 1; done' ||
+    fail "the volume does not hold main, daily and bytecode"
+pass "the volume holds main, daily and bytecode"
+[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$SIGNATURES_PROJECT")" ]] ||
+    fail "the download left a container behind"
+pass "it left no container behind"
+remove_signatures_project
 
 step "One deployment at a time"
 # The runs below name an image that is not pinned: whatever the lock does, the prechecks stop them, so this test
