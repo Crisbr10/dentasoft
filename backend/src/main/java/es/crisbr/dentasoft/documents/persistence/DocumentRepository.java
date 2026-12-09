@@ -32,6 +32,9 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
             """)
     List<Document> findListed(UUID patientId, Collection<DocumentCategory> categories);
 
+    /** Every document of the patient, oldest first, whatever its status: for the patient's data export. */
+    List<Document> findAllByPatientIdOrderByCreatedAtAscIdAsc(UUID patientId);
+
     /** The clinic's documents in quarantine (infected or not checked), newest first, deactivated ones too. */
     List<Document> findByScanStatusInOrderByCreatedAtDescIdDesc(Collection<DocumentScanStatus> statuses);
 

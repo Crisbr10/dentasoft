@@ -13,7 +13,9 @@ import es.crisbr.dentasoft.audit.AuditLogDatabase;
 import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
+import es.crisbr.dentasoft.patients.PatientDataExportSection;
 import es.crisbr.dentasoft.shared.ApiSecurity;
+import es.crisbr.dentasoft.tenancy.ClinicTransactions;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
@@ -37,6 +39,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The documents of a patient once uploaded (M05-T02, ADR 0033): the list each role sees, the deactivation with a
@@ -73,6 +76,15 @@ class DocumentRecordsApiTests {
 
     @Autowired
     private InMemoryDocumentStorage storage;
+
+    @Autowired
+    private List<PatientDataExportSection> exportSections;
+
+    @Autowired
+    private JsonMapper objectMapper;
+
+    @Autowired
+    private ClinicTransactions transactions;
 
     @BeforeEach
     void seed() throws SQLException {
@@ -332,6 +344,57 @@ class DocumentRecordsApiTests {
         };
 
         assertForbidden(get(user, CLINIC_A, QUARANTINE));
+    }
+
+    // The patient's data export
+
+    /**
+     * The right of access covers every document of the patient: clinical, quarantined and deactivated ones, with the
+     * original name decrypted, and nothing of another clinic. Field names pinned, as the export's format.
+     */
+    @Test
+    void thePatientsExportHasEveryDocument() throws Exception {
+        String patient = newPatient(CLINIC_A, DENTIST);
+        UUID radiograph = clean(upload(DENTIST, patient, "RADIOGRAPH", "radiografía_eulalia.pdf"));
+        UUID infected = scanned(upload(RECEPTIONIST, patient, "CONSENT", "consentimiento.pdf"), "INFECTED", "Eicar");
+        UUID removed = clean(upload(DENTIST, patient, "REPORT", "informe.pdf"));
+        assertThat(deactivate(DENTIST, patient, removed, "DUPLICATE")).hasStatus(HttpStatus.NO_CONTENT);
+        String otherClinicPatient = newPatient(CLINIC_B, DENTIST_B);
+        upload(DENTIST_B, CLINIC_B, otherClinicPatient, "REPORT", "otra.pdf");
+
+        // As the export calls it: in a read-only transaction of the active clinic.
+        List<?> exported =
+                transactions.call(CLINIC_A, () -> (List<?>) documentsSection().content(UUID.fromString(patient)));
+        String json = objectMapper.writeValueAsString(exported);
+
+        assertThat(JsonPath.<List<String>>read(json, "$[*].id"))
+                .containsExactly(radiograph.toString(), infected.toString(), removed.toString());
+        assertThat(JsonPath.<List<String>>read(json, "$[*].originalName"))
+                .containsExactly("radiografía_eulalia.pdf", "consentimiento.pdf", "informe.pdf");
+        assertThat(JsonPath.<List<String>>read(json, "$[*].scanStatus")).containsExactly("CLEAN", "INFECTED", "CLEAN");
+        assertThat(JsonPath.<List<String>>read(json, "$[*].deletionReason")).containsExactly(null, null, "DUPLICATE");
+        assertThat(JsonPath.<java.util.Map<String, Object>>read(json, "$[0]").keySet())
+                .containsExactly(
+                        "id",
+                        "category",
+                        "originalName",
+                        "mediaType",
+                        "sizeBytes",
+                        "scanStatus",
+                        "scannedAt",
+                        "createdAt",
+                        "createdBy",
+                        "deletedAt",
+                        "deletionReason");
+        assertThat(JsonPath.<String>read(json, "$[0].mediaType")).isEqualTo("application/pdf");
+        assertThat(exported.getFirst().toString()).doesNotContain("eulalia");
+    }
+
+    private PatientDataExportSection documentsSection() {
+        return exportSections.stream()
+                .filter(section -> section.name().equals("documents"))
+                .findFirst()
+                .orElseThrow();
     }
 
     // Helpers

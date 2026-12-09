@@ -448,7 +448,9 @@ class PatientExportApiTests {
                         "$.retention.lastCareDate",
                         "$.retention.lastCareSource",
                         "$.retention.retentionYears",
-                        "$.retention.eligibleFrom")));
+                        "$.retention.eligibleFrom",
+                        // The documents module pins the fields of each document (DocumentRecordsApiTests).
+                        "$.documents")));
         // The document opens with its version, as documented.
         assertThat(body(result)).startsWith("{\"formatVersion\":1,\"generatedAt\":");
     }
