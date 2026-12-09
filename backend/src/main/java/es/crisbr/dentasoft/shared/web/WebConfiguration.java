@@ -3,6 +3,7 @@ package es.crisbr.dentasoft.shared.web;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import es.crisbr.dentasoft.shared.DentasoftUrls;
 import es.crisbr.dentasoft.shared.Quotas;
+import es.crisbr.dentasoft.shared.RequestBodyLimit;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -12,6 +13,7 @@ import java.time.InstantSource;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -99,9 +101,13 @@ class WebConfiguration {
     @Bean
     FilterRegistrationBean<RequestSizeFilter> requestSizeFilter(
             HttpProperties properties,
+            ObjectProvider<RequestBodyLimit> limits,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
         return registration(
-                new RequestSizeFilter(properties.maxRequestBodySize().toBytes(), exceptionResolver),
+                new RequestSizeFilter(
+                        properties.maxRequestBodySize().toBytes(),
+                        limits.orderedStream().toList(),
+                        exceptionResolver),
                 Ordered.HIGHEST_PRECEDENCE + 5);
     }
 

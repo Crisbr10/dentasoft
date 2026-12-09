@@ -13,6 +13,11 @@ spring:
     fallback-to-system-locale: false
   web:
     locale: es
+  servlet:
+    multipart:
+      # No endpoint takes multipart: files are uploaded as the raw body (ADR 0033), so no upload is ever written to a
+      # temporary file. RequestSizeFilter limits every body.
+      enabled: false
   jackson:
     datatype:
       enum:
@@ -125,6 +130,12 @@ dentasoft:
     max-request-body-size: ${DENTASOFT_HTTP_MAX_REQUEST_BODY_SIZE:1MB}
     # Proxies allowed to set X-Forwarded-For and CF-Connecting-IP. Empty: the connection address is used.
     trusted-proxies: ${DENTASOFT_TRUSTED_PROXIES:}
+  documents:
+    # Largest uploaded document (M05-T02, ADR 0033). The upload route allows this body (RequestBodyLimit) and the
+    # proxy of the test environment the same (infra/staging/Caddyfile). At most dentasoft.s3.max-object-size.
+    max-size: ${DENTASOFT_DOCUMENTS_MAX_SIZE:20MB}
+    # Uploads per minute and user (Quotas): 429 past it.
+    uploads-per-minute: ${DENTASOFT_DOCUMENTS_UPLOADS_PER_MINUTE:20}
   rate-limit:
     enabled: ${DENTASOFT_RATE_LIMIT_ENABLED:true}
     anonymous-per-minute: ${DENTASOFT_RATE_LIMIT_ANONYMOUS_PER_MINUTE:120}
