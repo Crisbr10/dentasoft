@@ -252,8 +252,8 @@ services:
       - ./staging/clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
     networks: [antivirus-egress]
     healthcheck:
-      # The signatures are there, the first time they have been downloaded and checked.
-      test: ["CMD-SHELL", "test -s /var/lib/clamav/main.cvd || test -s /var/lib/clamav/main.cld"]
+      # The three signature files are there, once they have been downloaded and checked (as desplegar.sh checks).
+      test: ["CMD-SHELL", "for f in main daily bytecode; do test -s /var/lib/clamav/$$f.cvd || test -s /var/lib/clamav/$$f.cld || exit 1; done"]
       interval: 30s
       timeout: 5s
       retries: 3

@@ -104,19 +104,23 @@ value() {
 
 # The project and the files are fixed here: -p and -f win over COMPOSE_PROJECT_NAME and COMPOSE_FILE, wherever they
 # come from, so this script can never act on the containers or the volumes of another project.
-compose() {
-    DENTASOFT_BACKEND_IMAGE=$BACKEND DENTASOFT_FRONTEND_IMAGE=$FRONTEND \
-        docker compose -p "$PROJECT" --project-directory "$INFRA" --env-file "$IMAGES_FILE" --env-file "$ENV_FILE" \
-        -f "$INFRA/compose.yml" -f "$INFRA/compose.staging.yml" "$@"
+# compose_args: sets COMPOSE_ARGS to them, for the two ways of running docker compose below.
+compose_args() {
+    COMPOSE_ARGS=(-p "$PROJECT" --project-directory "$INFRA" --env-file "$IMAGES_FILE" --env-file "$ENV_FILE"
+        -f "$INFRA/compose.yml" -f "$INFRA/compose.staging.yml")
 }
-# compose_within <duration> <arguments…>: the same, ended after the duration. timeout runs a program, never a shell
-# function, so it runs docker compose itself, with the same project, files and images.
+compose() {
+    compose_args
+    DENTASOFT_BACKEND_IMAGE=$BACKEND DENTASOFT_FRONTEND_IMAGE=$FRONTEND docker compose "${COMPOSE_ARGS[@]}" "$@"
+}
+# compose_within <duration> <arguments…>: the same, ended after the duration (and killed a minute later if it does not
+# stop). timeout runs a program, never a shell function, so it runs docker compose itself.
 compose_within() {
     local duration=$1
     shift
-    DENTASOFT_BACKEND_IMAGE=$BACKEND DENTASOFT_FRONTEND_IMAGE=$FRONTEND timeout "$duration" \
-        docker compose -p "$PROJECT" --project-directory "$INFRA" --env-file "$IMAGES_FILE" --env-file "$ENV_FILE" \
-        -f "$INFRA/compose.yml" -f "$INFRA/compose.staging.yml" "$@"
+    compose_args
+    DENTASOFT_BACKEND_IMAGE=$BACKEND DENTASOFT_FRONTEND_IMAGE=$FRONTEND \
+        timeout --kill-after 1m "$duration" docker compose "${COMPOSE_ARGS[@]}" "$@"
 }
 
 # running_image <service>: the image of the container of this environment that runs the service, if any.
@@ -132,12 +136,14 @@ readonly SIGNATURES_VOLUME="${PROJECT}_clamav-data"
 # The first download is about 200 MB from the ClamAV mirrors, which may be slow or ask to wait.
 readonly SIGNATURES_MINUTES=60
 
-# has_signatures: whether the volume holds the main signature file. Reads the volume, never writes it.
+# has_signatures: whether the volume holds the three signature files freshclam downloads (main, daily and bytecode,
+# in that order): a first download cut after main is not taken for a complete one. Reads the volume, never writes it.
 has_signatures() {
     docker volume inspect "$SIGNATURES_VOLUME" >/dev/null 2>&1 || return 1
     docker run --rm --network none --read-only -v "$SIGNATURES_VOLUME:/firmas:ro" --entrypoint sh \
         "$(sed -n 's/^CLAMAV_IMAGE=//p' "$IMAGES_FILE" | tail -n 1)" \
-        -c 'test -s /firmas/main.cvd || test -s /firmas/main.cld' >/dev/null 2>&1
+        -c 'for f in main daily bytecode; do test -s "/firmas/$f.cvd" || test -s "/firmas/$f.cld" || exit 1; done' \
+        >/dev/null 2>&1
 }
 
 # download_signatures: the first download, apart from the start, with its own time limit. freshclam runs once, with
@@ -158,9 +164,14 @@ download_signatures() {
         xargs -r docker rm -f >/dev/null 2>&1 || true
     if [[ "$code" -ne 0 ]] || ! has_signatures; then
         printf '%s\n' "$log" | tail -n 15 | sed 's/^/    | /'
+        # 124: timeout ended it. 137: it was killed, by timeout a minute later or for lack of memory.
         if [[ "$code" -eq 124 ]]; then
             die "the antivirus signatures did not download in $SIGNATURES_MINUTES minutes. Nothing new was started." \
                 "Try again later with: bash desplegar.sh --firmas-antivirus"
+        elif [[ "$code" -eq 137 ]]; then
+            die "the download of the antivirus signatures was killed: it did not stop at the time limit, or it ran" \
+                "out of memory (see: docker events, dmesg). Nothing new was started. Try again later with: bash" \
+                "desplegar.sh --firmas-antivirus"
         fi
         die "the antivirus signatures could not be downloaded (freshclam's last lines above). Nothing new was" \
             "started. Try again later with: bash desplegar.sh --firmas-antivirus"
@@ -477,6 +488,16 @@ section "Summary"
 if [[ "$PROBLEMS" -gt 0 ]]; then
     echo "$PROBLEMS problem(s), $WARNINGS warning(s). Nothing was started."
     exit 1
+fi
+if [[ "$DRY_RUN" -eq 1 && "$SIGNATURES_ONLY" -eq 1 ]]; then
+    if has_signatures; then
+        echo "Dry run: the antivirus already has its signatures; a real run would do nothing."
+    else
+        echo "Dry run: a real run would download the antivirus signatures, up to $SIGNATURES_MINUTES minutes, and" \
+            "start nothing else."
+    fi
+    echo "Nothing was started or changed."
+    exit 0
 fi
 if [[ "$DRY_RUN" -eq 1 ]]; then
     if ! has_signatures; then

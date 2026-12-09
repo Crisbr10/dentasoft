@@ -186,7 +186,7 @@ EOF
     # Heuristics.Limits.Exceeded, which the backend would turn into SCAN_FAILED. And clamd must not run out of space:
     # when it does, it skips what it could not unpack and still answers OK (seen with 128 MiB), so its log is read too.
     step "clamd scans large documents with the limits of the Compose file"
-    CLAMAV=$(sed -n 's/^CLAMAV_IMAGE=//p' "$HERE/imagenes.env")
+    CLAMAV=$(sed -n 's/^CLAMAV_IMAGE=//p' "$HERE/imagenes.env" | tail -n 1)
     docker volume create "$RUN_ID-firmas" >/dev/null
     # The MD5 and size of the EICAR test file, not the file itself.
     docker run --rm -v "$RUN_ID-firmas:/firmas" --entrypoint sh "$CLAMAV" -c \
@@ -255,6 +255,8 @@ PY
     fi
     pass "four PDFs of $(printf '%s\n' "$SCANS" | head -n 1) bytes with compressed content, at once: all clean"
     CLAMD_LOG=$(docker logs "$RUN_ID-clamd" 2>&1)
+    # An empty log would prove nothing: clamd must be logging where this test reads.
+    [[ -n "$CLAMD_LOG" ]] || fail "clamd logs nothing to its output: its write errors could not be seen"
     if grep -q -i -e 'no space left' -e 'write error' -e 'temporary file' <<<"$CLAMD_LOG"; then
         OUTPUT=$(tail -n 20 <<<"$CLAMD_LOG")
         fail "clamd ran out of temporary space: it answered OK without unpacking everything"
@@ -614,10 +616,14 @@ has "Keycloak mounts the realm and no test users" \
 has "Redis has a password" '.services.redis.environment.DENTASOFT_REDIS_PASSWORD | length > 0'
 has "the proxy, the frontend and the backend are read-only and have no capabilities" \
     '[.services.proxy, .services.frontend, .services.app] | all(.read_only == true and .cap_drop == ["ALL"])'
-# The limits the proxy is started with at the top of this test.
-has "clamd's temporary space and memory limit are the ones it is tested with, and four scans run at once" \
+# The limits clamd is started with at the top of this test.
+has "clamd's temporary space and memory limit are the ones it is tested with" \
     '(.services.clamav.tmpfs | index("/tmp:size=512m")) != null and (.services.clamav.deploy.resources.limits.memory | tonumber) == 2147483648'
 grep -q -x 'MaxThreads 4' "$WORK/infra/staging/clamav/clamd.conf" || fail "clamd.conf does not run four scans at once"
+pass "clamd runs four scans at once, as it is tested with"
+# desplegar.sh looks for the signatures in this volume, by its name.
+has "the signatures volume is the one desplegar.sh checks" '.volumes["clamav-data"].name == "dentasoft-staging_clamav-data"'
+# The limits the proxy is started with at the top of this test.
 has "the proxy cannot gain privileges, and its memory limit is the one it is tested with" \
     '.services.proxy.security_opt == ["no-new-privileges:true"] and (.services.proxy.deploy.resources.limits.memory | tonumber) == 67108864'
 
@@ -630,7 +636,16 @@ expect_ok "a correct setup passes the prechecks"
 expect_output "it reports no problem" "Dry run: 0 problem(s)"
 expect_output "it says nothing was started" "Nothing was started or changed"
 expect_output "it says a real run downloads the antivirus signatures first" "a real run downloads them first"
+expect_output "it describes the start of the environment" "It would pull the images"
 no_secret_in_output "the output shows no secret"
+desplegar --dry-run --firmas-antivirus
+expect_ok "a dry run of the signatures alone passes"
+expect_output "it describes the download of the signatures alone" "would download the antivirus signatures"
+# The full dry run above says this, and the one of the signatures alone must not.
+[[ "$OUTPUT" != *"It would pull the images"* ]] ||
+    fail "a dry run of the signatures alone describes the start of the environment"
+pass "it does not describe the start of the environment"
+no_secret_in_output "its output shows no secret either"
 [[ "$(environment_objects)" == "$OBJECTS_BEFORE" ]] || fail "--dry-run created a container, a network or a volume"
 pass "--dry-run created no container, network or volume"
 

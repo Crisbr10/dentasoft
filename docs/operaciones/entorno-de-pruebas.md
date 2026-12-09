@@ -449,7 +449,7 @@ bash despliegue-automatico.sh reanudar
 ```
 
 - Solo crea el volumen de las firmas y la red de salida de `freshclam`, y arranca `freshclam` una vez. La versión en marcha sigue igual.
-- Si tarda más de 60 minutos o falla, dice por qué y no deja nada a medias. Vuelve a ejecutarlo más tarde: con las firmas ya en el volumen, termina enseguida.
+- Si tarda más de 60 minutos o falla, dice por qué y no arranca nada. Una descarga cortada no cuenta como completa: comprueba que estén las tres bases de firmas (`main`, `daily` y `bytecode`). Vuelve a ejecutarlo más tarde: con las firmas ya en el volumen, termina enseguida. Con `--dry-run` dice qué haría, sin descargar nada.
 - Fusiona el PR y, cuando el automático lo despliegue, comprueba `bash despliegue-automatico.sh estado` (ok, en el commit de la fusión) y `docker compose -p dentasoft-staging ps` (todo healthy, `clamav` y `freshclam` incluidos).
 - Si aun así el despliegue queda en `fallo` por las firmas, no ha arrancado nada nuevo: ejecuta `sudo -u dentasoft-deploy bash desplegar.sh --firmas-antivirus` con el commit de la fusión y termina con `bash despliegue-automatico.sh reanudar`, que reintenta ese mismo commit. Esta tarea no tiene migraciones de datos que deshacer: `V025` solo crea tablas nuevas.
 
