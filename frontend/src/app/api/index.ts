@@ -28,6 +28,8 @@ export type { ConsentTextRequest } from './models/consent-text-request';
 export type { CorrectFiscalDataRequest } from './models/correct-fiscal-data-request';
 export type { CreateClinicRequest } from './models/create-clinic-request';
 export type { DeactivationRequest } from './models/deactivation-request';
+export type { DocumentDeactivationRequest } from './models/document-deactivation-request';
+export type { DocumentDetails } from './models/document-details';
 export type { DuplicateCheckRequest } from './models/duplicate-check-request';
 export type { Effective } from './models/effective';
 export type { InvitationRequest } from './models/invitation-request';
@@ -69,6 +71,7 @@ export type { PractitionerRoleStatusChangeRequest } from './models/practitioner-
 export type { PreferencesDetails } from './models/preferences-details';
 export type { Profile } from './models/profile';
 export type { PurposeDetails } from './models/purpose-details';
+export type { QuarantinedDocument } from './models/quarantined-document';
 export type { ReplaceOpeningHoursRequest } from './models/replace-opening-hours-request';
 export type { ResetRetentionRequest } from './models/reset-retention-request';
 export type { RolesChangeRequest } from './models/roles-change-request';
@@ -196,6 +199,12 @@ export type { Resend$Params as Resend$Params } from './fn/first-admin-invitation
 export { resend as resend } from './fn/first-admin-invitation-controller/resend';
 export type { Cancel$Params as Cancel$Params } from './fn/first-admin-invitation-controller/cancel';
 export { cancel as cancel } from './fn/first-admin-invitation-controller/cancel';
+export type { ListDocuments$Params as ListDocuments$Params } from './fn/patient-documents-controller/list-documents';
+export { listDocuments as listDocuments } from './fn/patient-documents-controller/list-documents';
+export type { Upload$Params as Upload$Params } from './fn/patient-documents-controller/upload';
+export { upload as upload } from './fn/patient-documents-controller/upload';
+export type { DeactivateDocument$Params as DeactivateDocument$Params } from './fn/patient-documents-controller/deactivate-document';
+export { deactivateDocument as deactivateDocument } from './fn/patient-documents-controller/deactivate-document';
 export type { RevokeConsent$Params as RevokeConsent$Params } from './fn/patient-consents-controller/revoke-consent';
 export { revokeConsent as revokeConsent } from './fn/patient-consents-controller/revoke-consent';
 export type { GrantConsent$Params as GrantConsent$Params } from './fn/patient-consents-controller/grant-consent';
@@ -216,6 +225,8 @@ export type { GetPatientRetention$Params as GetPatientRetention$Params } from '.
 export { getPatientRetention as getPatientRetention } from './fn/patient-retention-controller/get-patient-retention';
 export type { ExportPatient$Params as ExportPatient$Params } from './fn/patient-export-controller/export-patient';
 export { exportPatient as exportPatient } from './fn/patient-export-controller/export-patient';
+export type { Quarantine$Params as Quarantine$Params } from './fn/document-quarantine-controller/quarantine';
+export { quarantine as quarantine } from './fn/document-quarantine-controller/quarantine';
 export type { List4$Params as List4$Params } from './fn/audit-log-controller/list-4';
 export { list4 as list4 } from './fn/audit-log-controller/list-4';
 export type { Export$Params as Export$Params } from './fn/audit-log-controller/export';

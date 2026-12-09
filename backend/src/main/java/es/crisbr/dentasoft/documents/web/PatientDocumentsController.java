@@ -2,16 +2,21 @@ package es.crisbr.dentasoft.documents.web;
 
 import es.crisbr.dentasoft.documents.DocumentCategory;
 import es.crisbr.dentasoft.documents.DocumentDetails;
+import es.crisbr.dentasoft.documents.internal.DocumentRecords;
 import es.crisbr.dentasoft.documents.internal.DocumentUploads;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,9 +33,28 @@ class PatientDocumentsController {
     static final String FILE_NAME_HEADER = "X-File-Name";
 
     private final DocumentUploads uploads;
+    private final DocumentRecords records;
 
-    PatientDocumentsController(DocumentUploads uploads) {
+    PatientDocumentsController(DocumentUploads uploads, DocumentRecords records) {
         this.uploads = uploads;
+        this.records = records;
+    }
+
+    /** The patient's documents the user may see: clean or pending their scan, newest first. */
+    // Named apart from other "list" operations, so the generated client keeps their names.
+    @GetMapping
+    List<DocumentDetails> listDocuments(@PathVariable UUID patientId) {
+        return records.listOfPatient(patientId);
+    }
+
+    /** Deactivates a document with its reason: it is never deleted. */
+    @PostMapping("/{documentId}/deactivation")
+    ResponseEntity<Void> deactivateDocument(
+            @PathVariable UUID patientId,
+            @PathVariable UUID documentId,
+            @Valid @RequestBody DocumentDeactivationRequest body) {
+        records.deactivate(patientId, documentId, body.reason());
+        return ResponseEntity.noContent().build();
     }
 
     /**
