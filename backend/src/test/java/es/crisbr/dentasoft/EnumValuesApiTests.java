@@ -167,6 +167,13 @@ class EnumValuesApiTests {
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/audit-log", "entityType", "LOCATION", true),
             new EnumInput(
                     HttpMethod.POST,
+                    "/api/v1/clinic/patients/" + UUID.randomUUID() + "/documents/" + UUID.randomUUID()
+                            + "/deactivation",
+                    "reason",
+                    "DUPLICATE",
+                    false),
+            new EnumInput(
+                    HttpMethod.POST,
                     "/api/v1/clinic/patients/" + UUID.randomUUID() + "/documents",
                     "category",
                     "CONSENT",
