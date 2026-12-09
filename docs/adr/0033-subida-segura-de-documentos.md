@@ -15,17 +15,18 @@ M05-T02 deja subir documentos del paciente: radiografías, fotos, informes, cons
 - `POST /api/v1/clinic/patients/{patientId}/documents?category=…` con el contenido **en bruto** en el cuerpo, no en `multipart/form-data`.
   - Tomcat guarda cada parte de un multipart en un fichero temporal antes de que la vea el controlador: serían datos de salud sin cifrar en el disco del contenedor. Por eso el multipart está desactivado (`spring.servlet.multipart.enabled: false`): ningún endpoint lo usa.
 - **El nombre original va en la cabecera `X-File-Name`**, codificado como en un URI (`encodeURIComponent`), nunca en la URL: la URL queda en los registros de acceso y en el historial.
-- La cabecera `Content-Type` que manda el navegador se ignora.
+- La cabecera `Content-Type` tiene que ser `application/octet-stream` (`415` si no): dice que el cuerpo es el fichero en bruto, y nunca se usa para decidir su tipo.
 
 ### Orden de las comprobaciones
 
 1. Permiso por categoría (`@PreAuthorize`) y límite de peticiones: 20 subidas por minuto y usuario (`dentasoft.documents.uploads-per-minute`, `Quotas`). Al pasarlo, `429`. Las dos van antes de leer el cuerpo.
-2. `Content-Length` obligatorio (`411` sin él). Si supera `dentasoft.documents.max-size` (20 MB), `413` sin leer nada. Un cuerpo vacío, `400`.
-3. El cuerpo se lee como flujo, con el tamaño exacto anunciado: si llegan más o menos bytes, la subida se corta y no se guarda nada (`ExactLengthInputStream`, ADR 0032). Nunca se carga entero en memoria ni en disco.
-4. **El tipo se decide por el contenido**: Apache Tika (`tika-core`, solo la detección por firmas, sin parsers) lee los primeros bytes del flujo, que después vuelve al principio. No recibe ni el nombre ni el `Content-Type`.
-5. **Lista blanca cerrada**: `image/jpeg`, `image/png` y `application/pdf`. Cualquier otro tipo, `415`. SVG nunca: es XML y puede llevar código. DICOM queda para M05-T07.
-6. `DocumentStorage.store` guarda el contenido cifrado, con la clave `StorageKey.forDocument(patientId, contentId)`, y devuelve el SHA-256, que se guarda en `document.sha256`.
-7. Se inserta la fila de `document` en estado `PENDING_SCAN`. La respuesta es `201` con el documento.
+2. El paciente existe en la clínica activa y no está dado de baja (`404` si no).
+3. `Content-Length` obligatorio (`411` sin él). Si supera `dentasoft.documents.max-size` (20 MB), `413` sin leer nada. Un cuerpo vacío, `400`. El nombre de `X-File-Name`, válido (`400` si falta o no lo es, sin repetirlo).
+4. El cuerpo se lee como flujo, con el tamaño exacto anunciado: si llegan más o menos bytes, la subida se corta y no se guarda nada (`ExactLengthInputStream`, ADR 0032). Nunca se carga entero en memoria ni en disco.
+5. **El tipo se decide por el contenido**: Apache Tika (`tika-core`, solo la detección por firmas, sin parsers) lee los primeros bytes del flujo, que después vuelve al principio. No recibe ni el nombre ni el `Content-Type`.
+6. **Lista blanca cerrada**: `image/jpeg`, `image/png` y `application/pdf`. Cualquier otro tipo, `415`. SVG nunca: es XML y puede llevar código. DICOM queda para M05-T07.
+7. `DocumentStorage.store` guarda el contenido cifrado, con la clave `StorageKey.forDocument(patientId, contentId)`, y devuelve el SHA-256, que se guarda en `document.sha256`.
+8. Se inserta la fila de `document` en estado `PENDING_SCAN`. La respuesta es `201` con el documento.
 
 Spring y el proxy aplican el mismo límite: `RequestSizeFilter` (1 MB para el resto de peticiones) deja pasar hasta `max-size` solo en la ruta de subida, y Caddy rechaza en el entorno de pruebas los cuerpos de más de 20 MB (`request_body`).
 
