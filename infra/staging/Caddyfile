@@ -23,6 +23,14 @@
 		# No HTTP/3: its UDP port is not published, and Alt-Svc would advertise it.
 		protocols h1 h2
 	}
+	# There are no access logs, but error logs (a backend that does not answer) carry the request's headers, and
+	# X-File-Name holds the original name of an uploaded document, which may hold the patient's name (M05-T02).
+	# The header names are canonical in the log, whatever case the client sent.
+	log default {
+		format filter {
+			request>headers>X-File-Name delete
+		}
+	}
 }
 
 # Applied when the response is written, so it also replaces what the service behind sent.
@@ -42,9 +50,13 @@
 	reverse_proxy frontend:8080
 }
 
-# API.
+# API. Bodies up to 20 MiB, the size of a document (dentasoft.documents.max-size): the backend limits each route
+# again, to 1 MB but for the upload of documents.
 {$DENTASOFT_URLS_API} {
 	import public_site
+	request_body {
+		max_size 20MiB
+	}
 	reverse_proxy app:8080
 }
 

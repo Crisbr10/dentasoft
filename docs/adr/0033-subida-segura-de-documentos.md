@@ -28,7 +28,7 @@ M05-T02 deja subir documentos del paciente: radiografías, fotos, informes, cons
 7. `DocumentStorage.store` guarda el contenido cifrado, con la clave `StorageKey.forDocument(patientId, contentId)`, y devuelve el SHA-256, que se guarda en `document.sha256`.
 8. Se inserta la fila de `document` en estado `PENDING_SCAN`. La respuesta es `201` con el documento.
 
-Spring y el proxy aplican el mismo límite: `RequestSizeFilter` (1 MB para el resto de peticiones) deja pasar hasta `max-size` solo en la ruta de subida, y Caddy rechaza en el entorno de pruebas los cuerpos de más de 20 MB (`request_body`).
+Spring y el proxy aplican el mismo límite: `RequestSizeFilter` (1 MB para el resto de peticiones) deja pasar hasta `max-size` solo en la ruta de subida, y Caddy rechaza en el entorno de pruebas los cuerpos de más de 20 MiB (`request_body max_size 20MiB`: en Caddy, `20MB` serían 20 000 000 bytes, menos que los 20 MB de Spring).
 
 ### Estados y análisis con ClamAV
 
@@ -70,15 +70,16 @@ Spring y el proxy aplican el mismo límite: `RequestSizeFilter` (1 MB para el re
 ClamAV usa unos 1,2 GiB solo para tener las firmas cargadas, y por defecto el doble durante la recarga diaria, porque construye el motor nuevo antes de soltar el viejo ([documentación de ClamAV](https://docs.clamav.net/manual/Installing/Docker.html#memory-ram-requirements)).
 
 - **Dos contenedores de la misma imagen**:
-  - `clamd`: solo analiza. Sin `freshclam` (`CLAMAV_NO_FRESHCLAMD`), con `ConcurrentDatabaseReload no` (no duplica la memoria; durante la recarga, de menos de un minuto, no analiza, y el reintento lo cubre) y límite de 2 GB. Lee las firmas de un volumen de solo lectura y las recarga cuando cambian (`SelfCheck`). Está solo en la red interna `scan`, que comparte únicamente con `app`: ni puerto publicado ni salida del servidor.
+  - `clamd` (servicio `clamav`): solo analiza. Arranca `clamd` directamente, sin el script de entrada de la imagen (que cambia el dueño de la base y la descarga si falta, y ninguna de las dos cosas puede hacerse en un volumen de solo lectura sin salida), con `ConcurrentDatabaseReload no` (no duplica la memoria; durante la recarga, de menos de un minuto, no analiza, y el reintento lo cubre) y límite de 2 GB. Lee las firmas de un volumen de solo lectura y las recarga cuando cambian (`SelfCheck`). Está solo en la red interna `scan`, que comparte únicamente con `app`: ni puerto publicado ni salida del servidor. Medido con las firmas completas: unos 950 MiB.
   - `freshclam`: solo actualiza las firmas, cada 2 horas, y comprueba cada base descargada antes de darla por buena (`TestDatabases yes`), con límite de 1,5 GB. Es el único con salida a internet, por una red propia en la que no hay nada más, y no publica nada.
 - El presupuesto de memoria del entorno pasa de unos 3,2 GB a unos 6,7 GB en el peor momento. El servidor tiene unos 16 GB.
-- En local sigue el contenedor único del perfil `antivirus`, con la misma configuración de `clamd`.
+- Los dos corren con el sistema de ficheros de solo lectura y sin capacidades, salvo las de pasar al usuario `clamav` (y, en `freshclam`, la de darle el volumen). Su configuración está en `infra/staging/clamav/`.
+- En local sigue el contenedor único del perfil `antivirus`, con la configuración de la imagen: analiza y actualiza.
 
 ### El nombre original no llega a ningún registro
 
 - El backend no escribe cabeceras en el log (`LoggedExceptionsTests`, `SqlLoggingConfigurationTests`).
-- Caddy no escribe registros de acceso en el entorno de pruebas, pero sus registros de errores incluyen la petición con sus cabeceras. El `Caddyfile` filtra `X-File-Name` en todos sus registros, y `probar.sh` lo comprueba.
+- Caddy no escribe registros de acceso en el entorno de pruebas, pero sus registros de errores incluyen la petición con sus cabeceras. Comprobado con la imagen del entorno: con el backend caído, el registro de errores incluía `X-File-Name`. El `Caddyfile` la quita de todos sus registros (`log default` con `format filter`), y `probar.sh` lo comprueba con una petición real al proxy.
 
 ## Consecuencias
 

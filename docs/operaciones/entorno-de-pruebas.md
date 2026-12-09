@@ -34,16 +34,20 @@ Después, una sola vez: [guardar los secretos](#secretos), [resolver los nombres
 | --- | --- | --- | --- |
 | `proxy` (Caddy) | `edge` | `443` en la dirección de la red de casa | 64 MB |
 | `frontend` (imagen propia) | `edge` | ninguno | 64 MB |
-| `app` (backend, perfiles `prod,staging`) | `edge`, `data`, `storage` | ninguno | 768 MB |
+| `app` (backend, perfiles `prod,staging`) | `edge`, `data`, `storage`, `scan` | ninguno | 768 MB |
 | `keycloak` (modo `start`) | `edge`, `data` | `8180` solo en `127.0.0.1` | 1 GB |
 | `postgres` | `data` | ninguno | 512 MB |
 | `redis` (con contraseña) | `data` | ninguno | 128 MB |
 | `seaweedfs` y `seaweedfs-init` | `storage` | ninguno | 512 MB y 128 MB |
+| `clamav` (`clamd`, el antivirus) | `scan` | ninguno | 2 GB |
+| `freshclam` (firmas del antivirus) | `antivirus-egress` | ninguno | 1,5 GB |
 
-En total, unos 3,2 GB como máximo. `desplegar.sh` compara esa suma con la memoria libre del servidor antes de arrancar.
+En total, unos 6,7 GB como máximo. `desplegar.sh` compara esa suma con la memoria libre del servidor antes de arrancar.
 
 - **Solo el proxy queda expuesto**, y solo en la dirección de la red de casa: nunca en `0.0.0.0`, así que no responde en la dirección de Tailscale del servidor. Desde fuera se llega a esa misma dirección de casa por una ruta de subred ([«Acceso desde fuera de casa»](#acceso-desde-fuera-de-casa-tailscale)). Docker publica los puertos por delante de `ufw` ([servidor-de-casa.md](servidor-de-casa.md#docker-se-salta-ufw)), por eso ningún otro servicio publica nada fuera de `127.0.0.1`.
 - **`data` y `storage` son redes internas**: PostgreSQL, Redis y SeaweedFS no tienen salida del servidor ni puerto publicado. Los puertos sin autenticación de SeaweedFS (ADR 0007) solo los alcanza el backend.
+- **El antivirus va en dos contenedores** (ADR 0033): `clamav` solo analiza, en la red interna `scan` que comparte únicamente con el backend, y lee las firmas de un volumen de solo lectura; `freshclam` solo las actualiza, cada 2 horas, y es el único con salida a internet, por su propia red `antivirus-egress`. `clamd` usa unos 950 MiB con las firmas cargadas, y `freshclam` casi lo mismo mientras comprueba una descarga. El primer arranque descarga todas las firmas (unos 200 MB) y `clamav` espera a que estén. Mientras el antivirus no responde, los documentos subidos se quedan en `PENDING_SCAN` y no se sirven.
+- **El proxy no registra el nombre de los documentos**: sus registros de errores incluyen las cabeceras de la petición, y el `Caddyfile` quita `X-File-Name`, que lleva el nombre original del fichero. También limita el cuerpo de las peticiones a la API a 20 MiB, el tamaño máximo de un documento.
 - **Ningún servicio publica el puerto 9000**, que en este servidor usan Portainer y MinIO.
 - **El proxy tiene una dirección fija** en `edge` (`172.31.250.2`). El backend y Keycloak solo se creen las cabeceras `X-Forwarded-*` que llegan de ella. Docker reparte el resto de direcciones de la mitad alta de la subred, para que ningún servicio ocupe la del proxy. Si otra red de Docker ya usa esa subred, cambia juntas `STAGING_EDGE_SUBNET`, `STAGING_EDGE_RANGE` y `STAGING_PROXY_ADDRESS` en `.env.staging`.
 - **Reinicio automático**: todos los servicios vuelven a arrancar con el servidor (`restart: unless-stopped`).

@@ -105,7 +105,7 @@ FROM docker:28-cli AS docker
 FROM ubuntu:24.04
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        openssl git jq iproute2 ca-certificates \
+        openssl git jq iproute2 ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
@@ -120,6 +120,7 @@ EOF
         --memory 64m --tmpfs /config:size=1m --tmpfs /data:size=8m \
         -e DENTASOFT_URLS_APP=https://app.dentasoft.test -e DENTASOFT_URLS_API=https://api.dentasoft.test \
         -e DENTASOFT_URLS_AUTH=https://auth.dentasoft.test --add-host auth.dentasoft.test:127.0.0.1 \
+        --add-host api.dentasoft.test:127.0.0.1 \
         -v "$REPO/infra/staging/Caddyfile:/etc/caddy/Caddyfile:ro" \
         "$(sed -n 's/^CADDY_IMAGE=//p' "$HERE/imagenes.env")" >/dev/null
     for _ in $(seq 1 30); do
@@ -154,6 +155,24 @@ EOF
         [[ "$(proxy_status "$path")" == 502 ]] || fail "the proxy does not forward $path to Keycloak"
     done
     pass "only /realms/ and /resources/ are forwarded to Keycloak"
+
+    # The API's site, without the backend behind it: a body the proxy lets through answers 502, and one it refuses
+    # 413. The name of a document travels in X-File-Name (M05-T02): Caddy's error logs carry the request's headers,
+    # and that one must never reach them.
+    # api_status <bytes>: the status code of a POST of that many bytes, sent from inside the proxy's network.
+    api_status() {
+        head -c "$1" /dev/zero | docker run --rm -i --network "container:$RUN_ID-proxy" "$IMAGE" \
+            curl -sk -o /dev/null -w '%{http_code}' --resolve api.dentasoft.test:8443:127.0.0.1 \
+            -H 'x-file-name: radiografia_Quelonia_Inventada.jpg' --data-binary @- \
+            https://api.dentasoft.test:8443/api/v1/clinic/patients/x/documents || true
+    }
+    [[ "$(api_status 20971520)" == 502 ]] || fail "the proxy does not let a body of 20 MiB through to the API"
+    [[ "$(api_status 20971521)" == 413 ]] || fail "the proxy lets a body of more than 20 MiB through to the API"
+    pass "the API takes bodies up to 20 MiB, the size of a document, and no more"
+    PROXY_LOG=$(docker logs "$RUN_ID-proxy" 2>&1)
+    [[ "$PROXY_LOG" == *http.log.error* ]] || fail "the proxy logged no error for a request the backend did not answer"
+    [[ "$PROXY_LOG" != *Quelonia* ]] || fail "the proxy logs the header X-File-Name, with the name of a document"
+    pass "the proxy's error logs leave out X-File-Name"
     docker rm -f "$RUN_ID-proxy" >/dev/null
 
     # Host network: the scripts look at the addresses and ports of the machine that runs Docker.
@@ -441,8 +460,9 @@ has() {
     pass "$1"
 }
 has "the project is dentasoft-staging, apart from a local stack" '.name == "dentasoft-staging"'
-has "the services are the eight of the environment, without Mailpit or ClamAV" \
-    '(.services | keys | sort) == ["app","frontend","keycloak","postgres","proxy","redis","seaweedfs","seaweedfs-init"]'
+has "the services are the ten of the environment, without Mailpit" \
+    '(.services | keys | sort) == ["app","clamav","freshclam","frontend","keycloak","postgres","proxy","redis","seaweedfs","seaweedfs-init"]'
+has "no service of the environment depends on a profile" '[.services[].profiles // [] | length] | all(. == 0)'
 has "only the proxy and Keycloak publish a port" \
     '[.services | to_entries[] | select(.value.ports != null) | .key] | sort == ["keycloak","proxy"]'
 has "the proxy publishes 443 on the address of the home network and nothing else" \
@@ -463,6 +483,19 @@ has "PostgreSQL and Redis are only on the network data" \
     '(.services.postgres.networks | keys) == ["data"] and (.services.redis.networks | keys) == ["data"]'
 has "SeaweedFS and its setup are only on the network storage" \
     '(.services.seaweedfs.networks | keys) == ["storage"] and (.services["seaweedfs-init"].networks | keys) == ["storage"]'
+has "the networks scan has no route out, and antivirus-egress has one" \
+    '.networks.scan.internal == true and (.networks["antivirus-egress"].internal // false) == false'
+has "clamd is only on the network scan, and only the backend reaches it" \
+    '(.services.clamav.networks | keys) == ["scan"] and ([.services | to_entries[] | select(.value.networks | has("scan")) | .key] | sort) == ["app","clamav"]'
+has "freshclam is alone on the network antivirus-egress" \
+    '(.services.freshclam.networks | keys) == ["antivirus-egress"] and ([.services | to_entries[] | select(.value.networks | has("antivirus-egress")) | .key]) == ["freshclam"]'
+has "clamd reads the signatures read-only and runs clamd alone, not the image's entrypoint" \
+    '([.services.clamav.volumes[] | select(.target == "/var/lib/clamav") | .read_only] == [true]) and .services.clamav.entrypoint == ["/sbin/tini","--","clamd"]'
+has "the backend sends documents to clamd" \
+    '.services.app.environment.DENTASOFT_CLAMAV_HOST == "clamav"'
+has "clamd and freshclam are read-only and keep only the capabilities to drop to their user" \
+    '.services.clamav.read_only == true and .services.clamav.cap_drop == ["ALL"] and (.services.clamav.cap_add | sort) == ["SETGID","SETUID"]
+     and .services.freshclam.read_only == true and .services.freshclam.cap_drop == ["ALL"] and (.services.freshclam.cap_add | sort) == ["CHOWN","FOWNER","SETGID","SETUID"]'
 has "SeaweedFS receives the master key of its encryption at rest" \
     '.services.seaweedfs.environment.WEED_S3_SSE_KEK | test("^[0-9a-f]{64}$")'
 has "only the backend reaches SeaweedFS" \
@@ -596,12 +629,12 @@ run env -C "$WORK" bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED
 expect_refused "a file Git tracks, given by a relative path" "is tracked by Git"
 git -C "$WORK" rm -q --cached infra/staging/seguido.env
 rm -f "$WORK/infra/staging/seguido.env"
+# No service of the environment has a profile (checked above), so COMPOSE_PROFILES could add none: it must only not
+# stop the deployment.
 run env COMPOSE_PROJECT_NAME=otro-proyecto COMPOSE_PROFILES=antivirus \
     bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED_WEB" --dry-run
 expect_ok "settings of Compose left in the shell do not stop it"
 expect_output "the project is still the environment's" "project $PROJECT:"
-[[ "$OUTPUT" != *clamav* ]] || fail "a profile left in the shell added a service to the environment"
-pass "a profile left in the shell adds no service"
 sed -i 's/^STAGING_KEYCLOAK_ADMIN_PORT=.*/STAGING_KEYCLOAK_ADMIN_PORT=9000/' "$ENV_FILE"
 desplegar --dry-run
 expect_refused "port 9000 for Keycloak's console" "cannot be 9000"
