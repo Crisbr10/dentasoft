@@ -388,6 +388,13 @@ class DocumentRecordsApiTests {
                         "deletionReason");
         assertThat(JsonPath.<String>read(json, "$[0].mediaType")).isEqualTo("application/pdf");
         assertThat(exported.getFirst().toString()).doesNotContain("eulalia");
+        // Clinic A never reaches the documents of clinic B's patient, even when asked by its id.
+        assertThat(transactions.call(
+                        CLINIC_A, () -> (List<?>) documentsSection().content(UUID.fromString(otherClinicPatient))))
+                .isEmpty();
+        assertThat(transactions.call(
+                        CLINIC_B, () -> (List<?>) documentsSection().content(UUID.fromString(otherClinicPatient))))
+                .hasSize(1);
     }
 
     private PatientDataExportSection documentsSection() {
