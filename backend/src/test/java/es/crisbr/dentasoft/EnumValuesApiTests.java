@@ -164,7 +164,13 @@ class EnumValuesApiTests {
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/practitioner-roles", "status", "ACTIVE", true),
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/locations", "status", "ACTIVE", true),
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/audit-log", "action", "READ", true),
-            new EnumInput(HttpMethod.GET, "/api/v1/clinic/audit-log", "entityType", "LOCATION", true));
+            new EnumInput(HttpMethod.GET, "/api/v1/clinic/audit-log", "entityType", "LOCATION", true),
+            new EnumInput(
+                    HttpMethod.POST,
+                    "/api/v1/clinic/patients/" + UUID.randomUUID() + "/documents",
+                    "category",
+                    "CONSENT",
+                    true));
 
     @Autowired
     private MockMvcTester mvc;
