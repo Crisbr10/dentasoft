@@ -4,8 +4,9 @@
 #
 #   1. Prechecks. If one fails, nothing is started: the run ends listing every problem it found.
 #   2. With --dry-run, it stops here: it shows what it would start and changes nothing.
-#   3. Pulls the images and runs `docker compose up -d --wait`.
-#   4. Checks that every service is healthy and that only the proxy is published outside the server.
+#   3. Pulls the images. The first time, downloads the antivirus signatures, on their own, before anything starts.
+#   4. Runs `docker compose up -d --wait`.
+#   5. Checks that every service is healthy and that only the proxy is published outside the server.
 #
 # It never stops or removes a container it did not create, and it never deletes a volume. When a container that is
 # not part of this environment holds a port the proxy needs, it names the container and stops: stopping it is the
@@ -20,6 +21,7 @@
 #   bash desplegar.sh --backend <image> --frontend <image> --dry-run    shows what it would do, changes nothing
 #   bash desplegar.sh --backend <image> --frontend <image>              starts or updates the environment
 #   bash desplegar.sh [--dry-run]                                       the same, with the images already running
+#   bash desplegar.sh --firmas-antivirus                                only the first download of the signatures
 #
 # Only one real run at a time: it holds a lock next to the secrets file (<file>.lock), shared with the automatic
 # deployment (despliegue-automatico.sh, ADR 0023). Pause that one before deploying by hand.
@@ -52,6 +54,7 @@ readonly REQUIRED=(
 
 ENV_FILE="$INFRA/.env.staging"
 DRY_RUN=0
+SIGNATURES_ONLY=0
 BACKEND=""
 FRONTEND=""
 BIND_ADDRESS=""
@@ -72,6 +75,8 @@ Usage, on the server, from the administration user, without sudo:
                        Without them, the images of the running environment are used again.
   --fichero-env <path> settings and secrets (default: infra/.env.staging). See generar-env.sh.
   --dry-run            runs the prechecks and shows what would be started. Changes nothing.
+  --firmas-antivirus   only downloads the antivirus signatures, if the environment has none yet, and starts nothing
+                       else. A normal run does it too, before it starts anything; this does it ahead of time.
 EOF
 }
 
@@ -104,6 +109,15 @@ compose() {
         docker compose -p "$PROJECT" --project-directory "$INFRA" --env-file "$IMAGES_FILE" --env-file "$ENV_FILE" \
         -f "$INFRA/compose.yml" -f "$INFRA/compose.staging.yml" "$@"
 }
+# compose_within <duration> <arguments…>: the same, ended after the duration. timeout runs a program, never a shell
+# function, so it runs docker compose itself, with the same project, files and images.
+compose_within() {
+    local duration=$1
+    shift
+    DENTASOFT_BACKEND_IMAGE=$BACKEND DENTASOFT_FRONTEND_IMAGE=$FRONTEND timeout "$duration" \
+        docker compose -p "$PROJECT" --project-directory "$INFRA" --env-file "$IMAGES_FILE" --env-file "$ENV_FILE" \
+        -f "$INFRA/compose.yml" -f "$INFRA/compose.staging.yml" "$@"
+}
 
 # running_image <service>: the image of the container of this environment that runs the service, if any.
 running_image() {
@@ -111,6 +125,47 @@ running_image() {
     id=$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" \
         --filter "label=com.docker.compose.service=$1" | head -n 1)
     [[ -z "$id" ]] || docker inspect --format '{{.Config.Image}}' "$id"
+}
+
+# The antivirus signatures (M05-T02, ADR 0033), in the volume freshclam writes and clamd reads.
+readonly SIGNATURES_VOLUME="${PROJECT}_clamav-data"
+# The first download is about 200 MB from the ClamAV mirrors, which may be slow or ask to wait.
+readonly SIGNATURES_MINUTES=60
+
+# has_signatures: whether the volume holds the main signature file. Reads the volume, never writes it.
+has_signatures() {
+    docker volume inspect "$SIGNATURES_VOLUME" >/dev/null 2>&1 || return 1
+    docker run --rm --network none --read-only -v "$SIGNATURES_VOLUME:/firmas:ro" --entrypoint sh \
+        "$(sed -n 's/^CLAMAV_IMAGE=//p' "$IMAGES_FILE" | tail -n 1)" \
+        -c 'test -s /firmas/main.cvd || test -s /firmas/main.cld' >/dev/null 2>&1
+}
+
+# download_signatures: the first download, apart from the start, with its own time limit. freshclam runs once, with
+# the settings of its service (its network out, read-only, its memory limit), and ends. Without signatures clamd does
+# not start, and every document would wait in PENDING_SCAN; nothing else of the environment depends on it.
+download_signatures() {
+    section "Antivirus signatures"
+    if has_signatures; then
+        ok "the antivirus has its signatures; freshclam keeps them up to date"
+        return 0
+    fi
+    note "first download of the antivirus signatures (about 200 MB), up to $SIGNATURES_MINUTES minutes, before" \
+        "anything starts"
+    local log code=0
+    log=$(compose_within "${SIGNATURES_MINUTES}m" run --rm --no-deps -T freshclam freshclam --stdout 2>&1) || code=$?
+    # A run cut by the time limit may leave its container behind: only this project's one-off containers.
+    docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.oneoff=True" |
+        xargs -r docker rm -f >/dev/null 2>&1 || true
+    if [[ "$code" -ne 0 ]] || ! has_signatures; then
+        printf '%s\n' "$log" | tail -n 15 | sed 's/^/    | /'
+        if [[ "$code" -eq 124 ]]; then
+            die "the antivirus signatures did not download in $SIGNATURES_MINUTES minutes. Nothing new was started." \
+                "Try again later with: bash desplegar.sh --firmas-antivirus"
+        fi
+        die "the antivirus signatures could not be downloaded (freshclam's last lines above). Nothing new was" \
+            "started. Try again later with: bash desplegar.sh --firmas-antivirus"
+    fi
+    ok "the antivirus signatures are downloaded and checked"
 }
 
 # holders <port>: "<container> <host address>" for each container of another project that publishes the port.
@@ -177,6 +232,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --dry-run)
             DRY_RUN=1
+            shift
+            ;;
+        --firmas-antivirus)
+            SIGNATURES_ONLY=1
             shift
             ;;
         -h | --help)
@@ -420,15 +479,28 @@ if [[ "$PROBLEMS" -gt 0 ]]; then
     exit 1
 fi
 if [[ "$DRY_RUN" -eq 1 ]]; then
+    if ! has_signatures; then
+        note "the antivirus has no signatures yet: a real run downloads them first, up to $SIGNATURES_MINUTES" \
+            "minutes, before it starts anything (or ahead of time: bash desplegar.sh --firmas-antivirus)."
+    fi
     echo "Dry run: 0 problem(s), $WARNINGS warning(s). It would pull the images and run:"
     echo "  docker compose up -d --wait    (project $PROJECT: $(compose config --services | sort | tr '\n' ' '))"
     echo "Nothing was started or changed."
     exit 0
 fi
 
+if [[ "$SIGNATURES_ONLY" -eq 1 ]]; then
+    compose pull --quiet freshclam ||
+        die "the image of freshclam could not be pulled. Nothing was started or changed: check the network."
+    download_signatures
+    echo "Only the antivirus signatures: nothing else was started or changed."
+    exit 0
+fi
+
 section "Start"
 compose pull --quiet ||
     die "the images could not be pulled. Nothing was started or changed: check the image names and the network."
+download_signatures
 if ! compose up -d --wait; then
     # Service, state and health only: nothing of the env file.
     compose ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' || true

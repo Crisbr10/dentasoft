@@ -14,12 +14,15 @@
 #     replaces one, takes the newest version as the active one, and refuses a file that lost one of the two keys;
 #   - generar-env.sh adds the master key of SeaweedFS to a file that lacks it, and only it, and never replaces it;
 #   - the image of the proxy starts read-only, with no capabilities, and answers its health endpoint;
+#   - clamd, with the limits of the Compose file and the clamd.conf of the environment, scans four PDFs of 20 MiB
+#     with compressed content at once, and finds every one clean, none left unchecked;
 #   - the Compose configuration publishes only the proxy (and Keycloak's console on 127.0.0.1), never port 9000,
 #     gives every service a memory limit and a restart policy, pins every image, keeps PostgreSQL, Redis and
 #     SeaweedFS on internal networks, and runs the backend with `prod,staging` behind the proxy's fixed address;
 #   - desplegar.sh never runs for real while another deployment holds the lock of the environment, unless that
 #     deployment launched it, and a dry run takes no lock;
-#   - desplegar.sh --dry-run accepts a correct setup without creating anything or showing a secret, and reports a
+#   - desplegar.sh --dry-run accepts a correct setup without creating anything or showing a secret, says that a real
+#     run downloads the antivirus signatures first when there are none, and reports a
 #     file with the wrong mode, an image that is not pinned, an address that is not the server's, a missing
 #     variable, a subnet in use and a container of another project holding port 443, which it never stops.
 #
@@ -94,6 +97,7 @@ if [[ "${1:-}" != --dentro && "${1:-}" != --dentro-usuario ]]; then
     cleanup() {
         docker ps -aq --filter "name=$RUN_ID" | xargs -r docker rm -f >/dev/null 2>&1 || true
         docker network rm "$RUN_ID-red" >/dev/null 2>&1 || true
+        docker volume rm "$RUN_ID-firmas" >/dev/null 2>&1 || true
     }
     trap cleanup EXIT
 
@@ -105,7 +109,7 @@ FROM docker:28-cli AS docker
 FROM ubuntu:24.04
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        openssl git jq iproute2 ca-certificates curl \
+        openssl git jq iproute2 ca-certificates curl python3 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
@@ -174,6 +178,90 @@ EOF
     [[ "$PROXY_LOG" != *Quelonia* ]] || fail "the proxy logs the header X-File-Name, with the name of a document"
     pass "the proxy's error logs leave out X-File-Name"
     docker rm -f "$RUN_ID-proxy" >/dev/null
+
+    # clamd keeps each document and what it unpacks from it in its tmpfs, which counts in its memory limit. This
+    # starts it as compose.staging.yml does, with the clamd.conf of the environment and a one-line signature file
+    # instead of the 200 MB of the mirrors: the signatures do not change how much it unpacks. Four scans at once, the
+    # MaxThreads of clamd.conf, of a PDF of 20 MiB whose content is compressed: each must answer OK, not an error or
+    # Heuristics.Limits.Exceeded, which the backend would turn into SCAN_FAILED. And clamd must not run out of space:
+    # when it does, it skips what it could not unpack and still answers OK (seen with 128 MiB), so its log is read too.
+    step "clamd scans large documents with the limits of the Compose file"
+    CLAMAV=$(sed -n 's/^CLAMAV_IMAGE=//p' "$HERE/imagenes.env")
+    docker volume create "$RUN_ID-firmas" >/dev/null
+    # The MD5 and size of the EICAR test file, not the file itself.
+    docker run --rm -v "$RUN_ID-firmas:/firmas" --entrypoint sh "$CLAMAV" -c \
+        'echo "44d88612fea8a8f36de82e1278abb02f:68:Dentasoft.Test.EICAR" >/firmas/prueba.hdb && chown -R clamav:clamav /firmas'
+    docker run -d --name "$RUN_ID-clamd" --read-only --cap-drop ALL --cap-add SETUID --cap-add SETGID \
+        --security-opt no-new-privileges:true --memory 2g --tmpfs /tmp:size=512m --tmpfs /run:size=1m \
+        -v "$RUN_ID-firmas:/var/lib/clamav:ro" -v "$REPO/infra/staging/clamav/clamd.conf:/etc/clamav/clamd.conf:ro" \
+        --entrypoint /sbin/tini "$CLAMAV" -- clamd >/dev/null
+    SCANS=$(docker run --rm -i --network "container:$RUN_ID-clamd" "$IMAGE" python3 - <<'PY' 2>&1
+import os, socket, struct, threading, time, zlib
+
+# A PDF of a little under 20 MiB whose content unpacks to 72 MB, as much as fits in MaxScanSize with the PDF itself:
+# three embedded files of 24 MB, one of random bytes and two that compress well.
+streams = [zlib.compress(os.urandom(19_400_000) + bytes(4_600_000), 6)] + [zlib.compress(bytes(24_000_000), 6)] * 2
+objects = [b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+           b"2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"]
+for number, data in enumerate(streams, start=3):
+    objects.append(str(number).encode() + b" 0 obj\n<< /Type /EmbeddedFile /Filter /FlateDecode /Length "
+                   + str(len(data)).encode() + b" >>\nstream\n" + data + b"\nendstream\nendobj\n")
+pdf = b"%PDF-1.7\n" + b"".join(objects) + b"trailer\n<< /Root 1 0 R >>\n%%EOF\n"
+assert len(pdf) <= 20 * 1024 * 1024, len(pdf)
+
+def talk(command, payload=None):
+    with socket.create_connection(("127.0.0.1", 3310), timeout=120) as s:
+        s.sendall(command)
+        if payload is not None:
+            for i in range(0, len(payload), 65536):
+                chunk = payload[i:i + 65536]
+                s.sendall(struct.pack(">I", len(chunk)) + chunk)
+            s.sendall(struct.pack(">I", 0))
+        reply = b""
+        while not reply.endswith(b"\0"):
+            part = s.recv(1024)
+            if not part:
+                break
+            reply += part
+        return reply.rstrip(b"\0").decode()
+
+for _ in range(120):
+    try:
+        if talk(b"zPING\0") == "PONG":
+            break
+    except OSError:
+        pass
+    time.sleep(1)
+else:
+    raise SystemExit("clamd did not start")
+
+replies = []
+def scan():
+    try:
+        replies.append(talk(b"zINSTREAM\0", pdf))
+    except OSError as error:
+        replies.append(type(error).__name__)
+threads = [threading.Thread(target=scan) for _ in range(4)]
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
+print(len(pdf), *replies, sep="\n")
+PY
+) || true
+    if [[ "$(printf '%s\n' "$SCANS" | grep -c -x 'stream: OK')" -ne 4 ]]; then
+        OUTPUT="$SCANS"$'\n'$(docker logs "$RUN_ID-clamd" 2>&1 | tail -n 20)
+        fail "clamd does not find four PDFs of 20 MiB clean at once with the limits of the Compose file"
+    fi
+    pass "four PDFs of $(printf '%s\n' "$SCANS" | head -n 1) bytes with compressed content, at once: all clean"
+    CLAMD_LOG=$(docker logs "$RUN_ID-clamd" 2>&1)
+    if grep -q -i -e 'no space left' -e 'write error' -e 'temporary file' <<<"$CLAMD_LOG"; then
+        OUTPUT=$(tail -n 20 <<<"$CLAMD_LOG")
+        fail "clamd ran out of temporary space: it answered OK without unpacking everything"
+    fi
+    pass "clamd unpacked all of it: no write error in its temporary space"
+    docker rm -f "$RUN_ID-clamd" >/dev/null
+    docker volume rm "$RUN_ID-firmas" >/dev/null
 
     # Host network: the scripts look at the addresses and ports of the machine that runs Docker.
     docker run --rm --name "$RUN_ID" --network host \
@@ -527,6 +615,9 @@ has "Redis has a password" '.services.redis.environment.DENTASOFT_REDIS_PASSWORD
 has "the proxy, the frontend and the backend are read-only and have no capabilities" \
     '[.services.proxy, .services.frontend, .services.app] | all(.read_only == true and .cap_drop == ["ALL"])'
 # The limits the proxy is started with at the top of this test.
+has "clamd's temporary space and memory limit are the ones it is tested with, and four scans run at once" \
+    '(.services.clamav.tmpfs | index("/tmp:size=512m")) != null and (.services.clamav.deploy.resources.limits.memory | tonumber) == 2147483648'
+grep -q -x 'MaxThreads 4' "$WORK/infra/staging/clamav/clamd.conf" || fail "clamd.conf does not run four scans at once"
 has "the proxy cannot gain privileges, and its memory limit is the one it is tested with" \
     '.services.proxy.security_opt == ["no-new-privileges:true"] and (.services.proxy.deploy.resources.limits.memory | tonumber) == 67108864'
 
@@ -538,6 +629,7 @@ desplegar --dry-run
 expect_ok "a correct setup passes the prechecks"
 expect_output "it reports no problem" "Dry run: 0 problem(s)"
 expect_output "it says nothing was started" "Nothing was started or changed"
+expect_output "it says a real run downloads the antivirus signatures first" "a real run downloads them first"
 no_secret_in_output "the output shows no secret"
 [[ "$(environment_objects)" == "$OBJECTS_BEFORE" ]] || fail "--dry-run created a container, a network or a volume"
 pass "--dry-run created no container, network or volume"

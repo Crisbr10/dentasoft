@@ -46,7 +46,7 @@ En total, unos 6,7 GB como máximo. `desplegar.sh` compara esa suma con la memor
 
 - **Solo el proxy queda expuesto**, y solo en la dirección de la red de casa: nunca en `0.0.0.0`, así que no responde en la dirección de Tailscale del servidor. Desde fuera se llega a esa misma dirección de casa por una ruta de subred ([«Acceso desde fuera de casa»](#acceso-desde-fuera-de-casa-tailscale)). Docker publica los puertos por delante de `ufw` ([servidor-de-casa.md](servidor-de-casa.md#docker-se-salta-ufw)), por eso ningún otro servicio publica nada fuera de `127.0.0.1`.
 - **`data` y `storage` son redes internas**: PostgreSQL, Redis y SeaweedFS no tienen salida del servidor ni puerto publicado. Los puertos sin autenticación de SeaweedFS (ADR 0007) solo los alcanza el backend.
-- **El antivirus va en dos contenedores** (ADR 0033): `clamav` solo analiza, en la red interna `scan` que comparte únicamente con el backend, y lee las firmas de un volumen de solo lectura; `freshclam` solo las actualiza, cada 2 horas, y es el único con salida a internet, por su propia red `antivirus-egress`. `clamd` usa unos 950 MiB con las firmas cargadas, y `freshclam` casi lo mismo mientras comprueba una descarga. El primer arranque descarga todas las firmas (unos 200 MB) y `clamav` espera a que estén. Mientras el antivirus no responde, los documentos subidos se quedan en `PENDING_SCAN` y no se sirven.
+- **El antivirus va en dos contenedores** (ADR 0033): `clamav` solo analiza, en la red interna `scan` que comparte únicamente con el backend, y lee las firmas de un volumen de solo lectura; `freshclam` solo las actualiza, cada 2 horas, y es el único con salida a internet, por su propia red `antivirus-egress`. `clamd` usa unos 950 MiB con las firmas cargadas, y `freshclam` casi lo mismo mientras comprueba una descarga. La primera vez, `desplegar.sh` descarga todas las firmas (unos 200 MB) antes de arrancar nada, con un límite de 60 minutos; `bash desplegar.sh --firmas-antivirus` lo hace por adelantado. `clamav` analiza como mucho cuatro documentos a la vez, con 512 MiB de espacio temporal ([ADR 0033](../adr/0033-subida-segura-de-documentos.md)). Mientras el antivirus no responde, los documentos subidos se quedan en `PENDING_SCAN` y no se sirven.
 - **El proxy no registra el nombre de los documentos**: sus registros de errores incluyen las cabeceras de la petición, y el `Caddyfile` quita `X-File-Name`, que lleva el nombre original del fichero. También limita el cuerpo de las peticiones a la API a 20 MiB, el tamaño máximo de un documento.
 - **Ningún servicio publica el puerto 9000**, que en este servidor usan Portainer y MinIO.
 - **El proxy tiene una dirección fija** en `edge` (`172.31.250.2`). El backend y Keycloak solo se creen las cabeceras `X-Forwarded-*` que llegan de ella. Docker reparte el resto de direcciones de la mitad alta de la subred, para que ningún servicio ocupe la del proxy. Si otra red de Docker ya usa esa subred, cambia juntas `STAGING_EDGE_SUBNET`, `STAGING_EDGE_RANGE` y `STAGING_PROXY_ADDRESS` en `.env.staging`.
@@ -427,6 +427,32 @@ bash despliegue-automatico.sh reanudar
 - Fusiona el PR y, cuando el automático lo despliegue, comprueba `bash despliegue-automatico.sh estado` (ok, en el commit de la fusión) y `docker compose -p dentasoft-staging ps` (todo healthy).
 - Si el despliegue falla en las comprobaciones, haz los pasos de [«Cuando un commit necesita una variable nueva»](#cuando-un-commit-necesita-una-variable-nueva) con el commit de la fusión, guarda la clave en el gestor y termina con `reanudar`. Esta tarea no tiene migraciones.
 
+### Antes de fusionar M05-T02: las firmas del antivirus
+
+M05-T02 añade el antivirus (`clamav` y `freshclam`, [ADR 0033](../adr/0033-subida-segura-de-documentos.md)) y no añade variables. La primera vez hay que descargar todas sus firmas, unos 200 MB. `desplegar.sh` lo hace antes de arrancar nada, pero si en ese momento los servidores de ClamAV van lentos o piden esperar, el despliegue automático se queda en `fallo` y no lo reintenta. Para que no dependa de eso, descárgalas antes de fusionar, en el servidor, con tu usuario (del grupo `dentasoft-deploy`):
+
+```bash
+cd /var/lib/dentasoft-deploy/repo/infra/staging
+bash despliegue-automatico.sh estado                     # anota el commit desplegado
+bash despliegue-automatico.sh pausar "firmas de M05-T02"
+
+# El desplegar.sh de la rama, que es el que conoce el antivirus.
+sudo -u dentasoft-deploy git fetch --no-tags origin feature/38-M05-T02-subida-segura
+sudo -u dentasoft-deploy git switch --detach FETCH_HEAD
+sudo -u dentasoft-deploy bash desplegar.sh --firmas-antivirus   # unos minutos; termina con «Only the antivirus
+                                                                 # signatures: nothing else was started or changed.»
+
+# El clon, como estaba: el automático rechaza un clon con cambios o en otro commit.
+sudo -u dentasoft-deploy git switch --detach <commit-desplegado>
+sudo -u dentasoft-deploy git status --porcelain          # no debe mostrar nada
+bash despliegue-automatico.sh reanudar
+```
+
+- Solo crea el volumen de las firmas y la red de salida de `freshclam`, y arranca `freshclam` una vez. La versión en marcha sigue igual.
+- Si tarda más de 60 minutos o falla, dice por qué y no deja nada a medias. Vuelve a ejecutarlo más tarde: con las firmas ya en el volumen, termina enseguida.
+- Fusiona el PR y, cuando el automático lo despliegue, comprueba `bash despliegue-automatico.sh estado` (ok, en el commit de la fusión) y `docker compose -p dentasoft-staging ps` (todo healthy, `clamav` y `freshclam` incluidos).
+- Si aun así el despliegue queda en `fallo` por las firmas, no ha arrancado nada nuevo: ejecuta `sudo -u dentasoft-deploy bash desplegar.sh --firmas-antivirus` con el commit de la fusión y termina con `bash despliegue-automatico.sh reanudar`, que reintenta ese mismo commit. Esta tarea no tiene migraciones de datos que deshacer: `V025` solo crea tablas nuevas.
+
 ### Desplegar a mano
 
 Con el despliegue automático instalado, un despliegue a mano se hace con su usuario y con el automático en pausa. Los dos comparten un bloqueo: nunca corren dos a la vez.
@@ -466,6 +492,8 @@ Antes de arrancar, y lo único que hace con `--dry-run`:
 - La subred del proxy no la usa otra red de Docker.
 - La configuración solo publica el proxy y la consola en `127.0.0.1`, y los límites de memoria caben en la memoria libre.
 - Avisa, sin detenerse, de los contenedores de otros proyectos publicados en todas las interfaces (issue #181) y de los nombres que el servidor no resuelve.
+
+Antes de arrancar, y ya sin `--dry-run`, descarga las firmas del antivirus si aún no están (la primera vez, hasta 60 minutos). Si no puede, se detiene sin arrancar nada nuevo.
 
 Después de arrancar comprueba que todos los servicios están sanos y qué puertos han quedado publicados de verdad.
 
