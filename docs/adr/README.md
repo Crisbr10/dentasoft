@@ -36,6 +36,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0030](0030-tipo-estable-en-los-conflictos.md) | Tipo estable en los conflictos (409) del ProblemDetail | Aceptada |
 | [0031](0031-finalidades-de-consentimiento-que-ofrece-la-clinica.md) | Finalidades de consentimiento que ofrece la clínica | Aceptada |
 | [0032](0032-almacenamiento-de-documentos-en-s3.md) | Almacenamiento de documentos en S3 | Aceptada |
+| [0033](0033-subida-segura-de-documentos.md) | Subida segura de documentos | Aceptada |
 
 ## Plantilla
 

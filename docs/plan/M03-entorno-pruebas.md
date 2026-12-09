@@ -118,3 +118,13 @@
   - [ ] Cada copia nocturna está también en el almacenamiento remoto, y un fallo de la réplica avisa
   - [ ] Con la credencial del servidor no se puede borrar ni sobrescribir una copia remota
   - [ ] Simulacro de restauración hecho desde una copia remota y anotado
+
+### M03-T10 · Copias de los documentos (SeaweedFS)
+
+- **Estado**: aplazado
+- **Depende de**: M03-T06, M05-T02
+- **Descripción**: las copias del entorno de pruebas (M03-T06, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)) incluyen los documentos guardados en SeaweedFS desde M05-T02: `copias.sh` los copia cifrados con `age` como el resto, y `restaurar.sh` los repone. Los objetos ya van cifrados con la clave maestra `DENTASOFT_S3_SSE_KEK`, que no va en ninguna copia: restaurar exige tenerla, como exige las claves `DENTASOFT_CRYPTO_*` ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)).
+- **Nota (aplazada, 2026-12-09)**: se hará junto a M13, con M03-T09, antes de cargar datos reales y nunca después. Hasta entonces el entorno de pruebas solo guarda documentos inventados. Para que no se quede atrás, M13-T07 «Puesta en marcha de la primera clínica» depende de esta tarea.
+- **Criterios de aceptación**:
+  - [ ] La copia nocturna incluye los documentos de SeaweedFS, cifrados con `age`
+  - [ ] Simulacro de restauración de un documento hecho y anotado, con la clave maestra del gestor de contraseñas
