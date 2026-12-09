@@ -6,9 +6,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 
-/** The upload of documents: its limits and the larger body its route accepts (M05-T02, ADR 0033). */
+/** The upload of documents: its limits, the larger body its route accepts and the antivirus (M05-T02, ADR 0033). */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(DocumentsProperties.class)
+@EnableConfigurationProperties({DocumentsProperties.class, ClamavProperties.class})
 class DocumentsConfiguration {
 
     /** The route of the upload. */
@@ -22,5 +22,10 @@ class DocumentsConfiguration {
                     + ") is larger than dentasoft.s3.max-object-size (" + storage.maxObjectSize() + ")");
         }
         return new RequestBodyLimit(HttpMethod.POST, UPLOAD_PATH, documents.maxSize());
+    }
+
+    @Bean
+    ClamdClient clamdClient(ClamavProperties properties) {
+        return new ClamdClient(properties);
     }
 }

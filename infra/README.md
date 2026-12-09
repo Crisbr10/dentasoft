@@ -52,7 +52,7 @@ docker compose -f compose.yml -f compose.local.yml down
 
 ### Antivirus (opcional)
 
-ClamAV va en el perfil `antivirus` porque consume entre 1,5 y 2 GB de RAM y no hace falta hasta M05-T02 (subida de documentos). Para levantarlo:
+ClamAV va en el perfil `antivirus` porque consume entre 1,5 y 2 GB de RAM. El backend lo busca en `localhost:3310` (`DENTASOFT_CLAMAV_HOST` y `DENTASOFT_CLAMAV_PORT`). Sin él, los documentos que se suben se quedan en `PENDING_SCAN`, no se pueden descargar y se reintentan cada poco; a las 24 horas pasan a `SCAN_FAILED` (ADR 0033). Para levantarlo:
 
 ```powershell
 docker compose -f compose.yml -f compose.local.yml --profile antivirus up -d --wait

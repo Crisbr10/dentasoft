@@ -136,6 +136,13 @@ dentasoft:
     max-size: ${DENTASOFT_DOCUMENTS_MAX_SIZE:20MB}
     # Uploads per minute and user (Quotas): 429 past it.
     uploads-per-minute: ${DENTASOFT_DOCUMENTS_UPLOADS_PER_MINUTE:20}
+  # Antivirus of the uploaded documents (M05-T02, ADR 0033): clamd over TCP. In the test environment it is only on the
+  # internal network `scan`, shared with the backend alone.
+  clamav:
+    host: ${DENTASOFT_CLAMAV_HOST:localhost}
+    port: ${DENTASOFT_CLAMAV_PORT:3310}
+    # A document still pending this long after its upload becomes SCAN_FAILED.
+    give-up-after: ${DENTASOFT_CLAMAV_GIVE_UP_AFTER:24h}
   rate-limit:
     enabled: ${DENTASOFT_RATE_LIMIT_ENABLED:true}
     anonymous-per-minute: ${DENTASOFT_RATE_LIMIT_ANONYMOUS_PER_MINUTE:120}
