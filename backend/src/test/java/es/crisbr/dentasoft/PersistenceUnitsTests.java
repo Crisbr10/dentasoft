@@ -28,13 +28,13 @@ import org.springframework.transaction.PlatformTransactionManager;
 @IntegrationTest
 class PersistenceUnitsTests {
 
-    private static final String PLATFORM_PACKAGE = "es.crisbr.dentasoft.platform.";
+    private static final String PLATFORM_PACKAGE = "app.dentasoft.platform.";
 
     private static final Set<String> PLATFORM_ENTITIES = Set.of(
-            "es.crisbr.dentasoft.platform.persistence.PlatformAdminMembership",
-            "es.crisbr.dentasoft.platform.persistence.PlatformAuditRecord",
-            "es.crisbr.dentasoft.platform.persistence.PlatformClinic",
-            "es.crisbr.dentasoft.platform.persistence.PlatformClinicSettings");
+            "app.dentasoft.platform.persistence.PlatformAdminMembership",
+            "app.dentasoft.platform.persistence.PlatformAuditRecord",
+            "app.dentasoft.platform.persistence.PlatformClinic",
+            "app.dentasoft.platform.persistence.PlatformClinicSettings");
 
     @Autowired
     private EntityManagerFactory mainUnit;

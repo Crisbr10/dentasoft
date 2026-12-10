@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
  */
 class PlatformDatabaseAccessTests {
 
-    private static final String PLATFORM_PACKAGE = "es.crisbr.dentasoft.platform..";
+    private static final String PLATFORM_PACKAGE = "app.dentasoft.platform..";
 
     private static final Set<String> PLATFORM_BEANS =
             Set.of("platformDataSource", "platformEntityManagerFactory", "platformTransactionManager");
@@ -50,8 +50,7 @@ class PlatformDatabaseAccessTests {
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .importPackages(DentasoftApplication.class.getPackageName());
 
-        assertThat(application.stream()
-                        .anyMatch(c -> c.getPackageName().equals("es.crisbr.dentasoft.platform.internal")))
+        assertThat(application.stream().anyMatch(c -> c.getPackageName().equals("app.dentasoft.platform.internal")))
                 .as("the platform module must be imported, or the rule checks nothing")
                 .isTrue();
         ONLY_THE_PLATFORM_MODULE.check(application);
