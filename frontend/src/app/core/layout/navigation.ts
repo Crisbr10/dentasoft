@@ -34,6 +34,7 @@ export interface VisibleNavGroup extends NavGroup {
   readonly items: readonly NavItem[];
 }
 
+/** The patients entry: the top bar shows the patient search to the same roles that see it. */
 export const PATIENTS_PATH = '/pacientes';
 
 export const NAVIGATION: readonly NavItem[] = [
