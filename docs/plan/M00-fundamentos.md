@@ -215,12 +215,12 @@
 - **Depende de**: M00-T02
 - **Descripción**: renombrar el paquete raíz `es.crisbr.dentasoft` a `app.dentasoft`, porque el dominio definitivo será `dentasoft.app`. En su propio PR y sin ningún otro cambio: paquetes Java, `groupId` de Maven, Spring Modulith, ArchUnit, configuración de logs, `AGENTS.md`, `CLAUDE.md`, skills y documentación. El dominio sigue saliendo solo de variables (ADR 0006): `dentasoft.app` no se escribe en el código.
 - **Criterios de aceptación**:
-  - [ ] Ningún resto de `es.crisbr` ni de `es/crisbr` (recursos, `META-INF/spring/*.imports`, `META-INF/services`, ubicaciones de Flyway o ArchUnit como texto), salvo el historial de `.gitleaksignore` y las menciones al nombre antiguo en el plan
-  - [ ] La clase principal de Spring Boot está en `app.dentasoft`
-  - [ ] La base de datos no guarda nombres completos de clases (eventos de Spring Modulith, columnas `jsonb` u otras tablas); si los guardara, se migran en una migración nueva, sin editar ninguna fusionada
-  - [ ] Redis: ninguna caché ni sesión guarda nombres de clase (`@class` de Jackson); si alguna lo hace, se documenta cómo se invalidan sus claves al desplegar o la lectura tolera el fallo
-  - [ ] Las claves de `messages.properties` de las validaciones propias siguen resolviéndose con el paquete nuevo
-  - [ ] Las referencias a `crisbr.es` como dominio temporal de la documentación indican que el definitivo será `dentasoft.app`
-  - [ ] `pnpm api:gen` no cambia el cliente generado
-  - [ ] `mvnw verify` en verde, incluidos `NoHardcodedUrlsTests`, `ModularityTests` y los de aislamiento, y el arranque local con `infra/e2e/stack.sh` pasa con el commit final
-  - [ ] El resultado de cada comprobación queda en la descripción del PR
+  - [x] Ningún resto de `es.crisbr` ni de `es/crisbr` (recursos, `META-INF/spring/*.imports`, `META-INF/services`, ubicaciones de Flyway o ArchUnit como texto), salvo el historial de `.gitleaksignore` y las menciones al nombre antiguo en el plan
+  - [x] La clase principal de Spring Boot está en `app.dentasoft`
+  - [x] La base de datos no guarda nombres completos de clases (eventos de Spring Modulith, columnas `jsonb` u otras tablas); si los guardara, se migran en una migración nueva, sin editar ninguna fusionada
+  - [x] Redis: ninguna caché ni sesión guarda nombres de clase (`@class` de Jackson); si alguna lo hace, se documenta cómo se invalidan sus claves al desplegar o la lectura tolera el fallo
+  - [x] Las claves de `messages.properties` de las validaciones propias siguen resolviéndose con el paquete nuevo
+  - [x] Las referencias a `crisbr.es` como dominio temporal de la documentación indican que el definitivo será `dentasoft.app`
+  - [x] `pnpm api:gen` no cambia el cliente generado
+  - [x] `mvnw verify` en verde, incluidos `NoHardcodedUrlsTests`, `ModularityTests` y los de aislamiento, y el arranque local con `infra/e2e/stack.sh` pasa con el commit final
+  - [x] El resultado de cada comprobación queda en la descripción del PR
