@@ -94,8 +94,8 @@ describe('App', () => {
 
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('app-shell')).not.toBeNull();
-    expect(page.querySelector('.shell__brand')?.textContent).toContain(translations.app.name);
-    expect(page.querySelector('.shell__clinic')?.textContent).toContain(CLINIC_NAME);
+    expect(page.querySelector('.topbar__brand')?.textContent).toContain(translations.app.name);
+    expect(page.querySelector('app-clinic-menu button')?.textContent).toContain(CLINIC_NAME);
     expect(page.querySelector('app-home h1')?.textContent).toContain(translations.home.title);
   });
 });

@@ -33,7 +33,9 @@ test('a clinic is created, and its owner dentist and a dentist join it by invita
     expect(first).toEqual(['password', first.includes('otp-setup') ? 'otp-setup' : 'otp']);
     await expect(page.getByRole('heading', { name: 'Clínicas', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    // «Cerrar sesión» is in the user menu of the top bar.
+    await page.getByRole('button', { name: /^Menú de usuario/ }).click();
+    await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
     await expect(page.locator('#username')).toBeVisible();
     const again = await passKeycloak(page, platform);
     expect(again).toEqual(['password', 'otp']);

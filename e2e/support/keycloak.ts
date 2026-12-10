@@ -41,9 +41,12 @@ const ANSWERED = 'data-e2e-answered';
 
 async function currentScreen(page: Page): Promise<Screen | null> {
   if (page.url().startsWith(`${environment.appUrl}/`)) {
-    // The application only shows its frame, with this button, to a person who is signed in:
-    // before that it is on its way to Keycloak, or coming back from it.
-    const signedIn = await page.getByRole('button', { name: 'Cerrar sesión' }).isVisible();
+    // The application only shows its frame, with the user menu in the top bar, to a person who is
+    // signed in: before that it is on its way to Keycloak, or coming back from it.
+    const signedIn = await page
+      .getByRole('banner')
+      .getByRole('button', { name: /^Menú de usuario/ })
+      .isVisible();
     return signedIn ? 'application' : null;
   }
   if (!page.url().startsWith(`${environment.authUrl}/`)) {
