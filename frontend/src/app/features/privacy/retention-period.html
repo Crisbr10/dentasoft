@@ -1,87 +1,88 @@
-<h3 id="privacy-retention-title">{{ 'privacy.retention.title' | transloco }}</h3>
-<p class="privacy-block__hint">{{ 'privacy.retention.intro' | transloco }}</p>
+<app-form-section [level]="3" [title]="'privacy.retention.title' | transloco">
+  <p class="privacy-block__hint">{{ 'privacy.retention.intro' | transloco }}</p>
 
-<!-- Always in sight, whatever the state of the block: the law of each community decides. -->
-<div class="privacy-notice privacy-notice--warning" data-retention-warning>
-  <mat-icon svgIcon="warning" aria-hidden="true" />
-  <div>
-    <p class="privacy-notice__title">{{ 'privacy.retention.warning.title' | transloco }}</p>
+  <!-- Always in sight, whatever the state of the block: the law of each community decides. -->
+  <app-alert
+    kind="warning"
+    data-retention-warning
+    [title]="'privacy.retention.warning.title' | transloco"
+  >
     <p>{{ 'privacy.retention.warning.law' | transloco }}</p>
     <p>{{ 'privacy.retention.warning.nothingDeleted' | transloco }}</p>
-  </div>
-</div>
+  </app-alert>
 
-<app-tab-state [state]="state()" (retry)="load()">
-  @if (details(); as details) {
-    <dl class="privacy-block__values">
-      <dt>{{ 'privacy.retention.applied' | transloco }}</dt>
-      <dd data-retention-applied>
-        {{ 'privacy.retention.years' | transloco: { years: details.effectiveRetentionYears } }}
-        @if (details.retentionYears === null || details.retentionYears === undefined) {
-          <span class="privacy-badge privacy-badge--muted">
-            {{ 'privacy.retention.isMinimum' | transloco }}
-          </span>
-        }
-      </dd>
-      <dt>{{ 'privacy.retention.minimum' | transloco }}</dt>
-      <dd>{{ 'privacy.retention.years' | transloco: { years: minimum() } }}</dd>
-    </dl>
-
-    <form
-      class="privacy-block__form"
-      [attr.aria-labelledby]="'privacy-retention-title'"
-      [formGroup]="form"
-    >
-      <mat-form-field [subscriptSizing]="'dynamic'">
-        <mat-label>{{ 'privacy.retention.field' | transloco }}</mat-label>
-        <input
-          matInput
-          type="number"
-          inputmode="numeric"
-          formControlName="years"
-          required
-          [min]="minimum()"
-          [max]="max"
-        />
-        <mat-hint>
-          {{ 'privacy.retention.fieldHint' | transloco: { min: minimum(), max: max } }}
-        </mat-hint>
-        <mat-error>
-          @if (outOfRange() || form.controls.years.hasError('pattern')) {
-            {{ 'privacy.retention.errors.range' | transloco: { min: minimum(), max: max } }}
-          } @else {
-            <app-control-error [control]="form.controls.years" />
+  <app-tab-state [state]="state()" (retry)="load()">
+    @if (details(); as details) {
+      <app-detail-grid>
+        <div app-detail-item [labelKey]="'privacy.retention.applied'" data-retention-applied>
+          {{ 'privacy.retention.years' | transloco: { years: details.effectiveRetentionYears } }}
+          @if (!ownPeriod()) {
+            <span class="privacy-badge privacy-badge--muted">
+              {{ 'privacy.retention.isMinimum' | transloco }}
+            </span>
           }
-        </mat-error>
-      </mat-form-field>
+        </div>
+        <div app-detail-item [labelKey]="'privacy.retention.minimum'">
+          {{ 'privacy.retention.years' | transloco: { years: minimum() } }}
+        </div>
+      </app-detail-grid>
 
-      <app-form-actions
-        [form]="form"
-        [saving]="saving()"
-        [failure]="failure()"
-        [saveKey]="'privacy.retention.save'"
-        (save)="save()"
-        (discard)="discard()"
-      />
-    </form>
+      <form [attr.aria-label]="'privacy.retention.title' | transloco" [formGroup]="form">
+        <app-form-grid>
+          <mat-form-field span="s" [subscriptSizing]="'dynamic'">
+            <mat-label>{{ 'privacy.retention.field' | transloco }}</mat-label>
+            <input
+              matInput
+              type="number"
+              inputmode="numeric"
+              formControlName="years"
+              required
+              [min]="minimum()"
+              [max]="max"
+            />
+            <mat-hint>
+              {{ 'privacy.retention.fieldHint' | transloco: { min: minimum(), max: max } }}
+            </mat-hint>
+            <mat-error>
+              @if (outOfRange() || form.controls.years.hasError('pattern')) {
+                {{ 'privacy.retention.errors.range' | transloco: { min: minimum(), max: max } }}
+              } @else {
+                <app-control-error [control]="form.controls.years" />
+              }
+            </mat-error>
+          </mat-form-field>
+        </app-form-grid>
 
-    <div class="privacy-block__actions privacy-block__actions--start">
-      @if (conflict()) {
-        <button mat-stroked-button type="button" (click)="load()">
-          <mat-icon svgIcon="refresh" />
-          {{ 'privacy.retention.reload' | transloco }}
-        </button>
+        <app-form-actions
+          [form]="form"
+          [saving]="saving()"
+          [failure]="failure()"
+          [saveKey]="'privacy.retention.save'"
+          (save)="save()"
+          (discard)="discard()"
+        />
+      </form>
+
+      @if (conflict() || ownPeriod()) {
+        <app-action-bar [sticky]="false">
+          @if (conflict()) {
+            <button mat-stroked-button type="button" (click)="load()">
+              <mat-icon svgIcon="refresh" />
+              {{ 'privacy.retention.reload' | transloco }}
+            </button>
+          }
+          @if (ownPeriod()) {
+            <button mat-stroked-button type="button" [disabled]="saving()" (click)="reset()">
+              {{ 'privacy.retention.reset' | transloco: { minimum: minimum() } }}
+            </button>
+          }
+        </app-action-bar>
       }
-      @if (details.retentionYears !== null && details.retentionYears !== undefined) {
-        <button mat-stroked-button type="button" [disabled]="saving()" (click)="reset()">
-          {{ 'privacy.retention.reset' | transloco: { minimum: minimum() } }}
-        </button>
-      }
-    </div>
-  }
-</app-tab-state>
-<p class="privacy-block__notice" role="status">
-  @if (outcome(); as outcome) {
-    {{ outcome.key | transloco: { years: outcome.years } }}
-  }
-</p>
+    }
+  </app-tab-state>
+  <app-alert kind="success">
+    @if (outcome(); as outcome) {
+      {{ outcome.key | transloco: { years: outcome.years } }}
+    }
+  </app-alert>
+</app-form-section>

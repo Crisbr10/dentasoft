@@ -32,36 +32,6 @@
       "reason": "M00-T18 configuration, clinic, privacy and preferences: time field width"
     },
     {
-      "file": "app/features/privacy/privacy-block.scss",
-      "selector": ".privacy-block__form",
-      "property": "max-inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: own content width (32rem), use the app-page width variant"
-    },
-    {
-      "file": "app/features/privacy/privacy-block.scss",
-      "selector": ".legal-text__body",
-      "property": "max-inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: own content width (48rem), use the app-page width variant"
-    },
-    {
-      "file": "app/features/privacy/privacy-block.scss",
-      "selector": ".legal-text__editor",
-      "property": "max-inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: own content width (48rem), use the app-page width variant"
-    },
-    {
-      "file": "app/features/privacy/privacy-block.scss",
-      "selector": ".privacy-table",
-      "property": "max-inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: own content width (48rem), use the app-page width variant"
-    },
-    {
-      "file": "app/features/privacy/privacy-block.scss",
-      "selector": ".privacy-table__hidden",
-      "property": "inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: visually hidden text, needs a shared utility"
-    },
-    {
       "file": "app/features/clinic-users/clinic-users-home.scss",
       "selector": ".clinic-users__role",
       "property": "inline-size",

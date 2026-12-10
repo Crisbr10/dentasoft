@@ -226,7 +226,7 @@ const LENGTH = /(?<![\w.])(\d*\.?\d+)([a-z]+)\b/gi;
 const FULL_WIDTH = /^\s*100%\s*(?:!important\s*)?$/i;
 // The number of entries of design-rules-widths.json. It may only decrease: lower it when an entry
 // is removed, never raise it. The test fails when the list has more or fewer entries than this.
-const MAX_WIDTH_EXCEPTIONS = 18;
+const MAX_WIDTH_EXCEPTIONS = 13;
 
 /** Whether a declaration sets a width of its own: a maximum width or a fixed length. */
 function setsWidth(property, value) {

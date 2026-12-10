@@ -10,6 +10,8 @@ import { PurposeDetails } from '../../api/models/purpose-details';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
+import { FormSection } from '../../shared/layout/form-section';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { TabState } from '../../shared/state/tab-state';
 import { ConsentPurpose } from './consent-purpose';
@@ -22,63 +24,64 @@ import { ConsentPurpose } from './consent-purpose';
  */
 @Component({
   selector: 'app-consent-purposes',
-  imports: [FailureMessage, MatButtonModule, TabState, TranslocoPipe],
+  imports: [Alert, FailureMessage, FormSection, MatButtonModule, TabState, TranslocoPipe],
   template: `
-    <h3 id="privacy-purposes-title">{{ 'privacy.offered.title' | transloco }}</h3>
-    <p class="privacy-block__hint">{{ 'privacy.offered.intro' | transloco }}</p>
+    <app-form-section [level]="3" [title]="'privacy.offered.title' | transloco">
+      <p class="privacy-block__hint">{{ 'privacy.offered.intro' | transloco }}</p>
 
-    <app-tab-state [state]="state()" (retry)="load()">
-      <table class="privacy-table">
-        <caption class="privacy-table__caption">
-          {{
-            'privacy.offered.caption' | transloco
-          }}
-        </caption>
-        <thead>
-          <tr>
-            <th [attr.scope]="'col'">{{ 'privacy.offered.purpose' | transloco }}</th>
-            <th [attr.scope]="'col'">{{ 'privacy.offered.status' | transloco }}</th>
-            <th [attr.scope]="'col'">
-              <span class="privacy-table__hidden">{{ 'privacy.offered.actions' | transloco }}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of purposes(); track item.purpose) {
-            <tr [attr.data-purpose]="item.purpose">
-              <th [attr.scope]="'row'">{{ 'privacy.purposes.' + item.purpose | transloco }}</th>
-              <td>
-                <span
-                  class="privacy-badge"
-                  [class.privacy-badge--success]="item.offered"
-                  [class.privacy-badge--muted]="!item.offered"
-                >
-                  {{ (item.offered ? 'privacy.offered.yes' : 'privacy.offered.no') | transloco }}
-                </span>
-              </td>
-              <td class="privacy-table__actions">
-                <button
-                  mat-stroked-button
-                  type="button"
-                  [disabled]="busy()"
-                  (click)="choose(item, !item.offered)"
-                >
-                  {{
-                    (item.offered ? 'privacy.offered.stop' : 'privacy.offered.offer') | transloco
-                  }}
-                </button>
-              </td>
+      <app-tab-state [state]="state()" (retry)="load()">
+        <table class="privacy-table">
+          <caption class="privacy-table__caption">
+            {{
+              'privacy.offered.caption' | transloco
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th [attr.scope]="'col'">{{ 'privacy.offered.purpose' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.offered.status' | transloco }}</th>
+              <th [attr.scope]="'col'">
+                <span class="cdk-visually-hidden">{{ 'privacy.offered.actions' | transloco }}</span>
+              </th>
             </tr>
-          }
-        </tbody>
-      </table>
-      <app-failure-message [failure]="failure()" />
-    </app-tab-state>
-    <p class="privacy-block__notice" role="status">
-      @if (outcome(); as outcome) {
-        {{ outcome.key | transloco: { purpose: outcome.purpose } }}
-      }
-    </p>
+          </thead>
+          <tbody>
+            @for (item of purposes(); track item.purpose) {
+              <tr [attr.data-purpose]="item.purpose">
+                <th [attr.scope]="'row'">{{ 'privacy.purposes.' + item.purpose | transloco }}</th>
+                <td>
+                  <span
+                    class="privacy-badge"
+                    [class.privacy-badge--success]="item.offered"
+                    [class.privacy-badge--muted]="!item.offered"
+                  >
+                    {{ (item.offered ? 'privacy.offered.yes' : 'privacy.offered.no') | transloco }}
+                  </span>
+                </td>
+                <td class="privacy-table__actions">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="choose(item, !item.offered)"
+                  >
+                    {{
+                      (item.offered ? 'privacy.offered.stop' : 'privacy.offered.offer') | transloco
+                    }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <app-failure-message [failure]="failure()" />
+      </app-tab-state>
+      <app-alert kind="success">
+        @if (outcome(); as outcome) {
+          {{ outcome.key | transloco: { purpose: outcome.purpose } }}
+        }
+      </app-alert>
+    </app-form-section>
   `,
   styleUrl: './privacy-block.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

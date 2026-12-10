@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -30,6 +31,13 @@ import {
   toActionFailure,
   toSaveFailure,
 } from '../../shared/forms/save-failure';
+import { ActionBar } from '../../shared/layout/action-bar';
+import { Alert } from '../../shared/layout/alert';
+import { DetailGrid } from '../../shared/layout/detail-grid';
+import { DetailItem } from '../../shared/layout/detail-item';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { TabState } from '../../shared/state/tab-state';
 
@@ -46,8 +54,15 @@ export const RETENTION_YEARS_MAX = 100;
 @Component({
   selector: 'app-retention-period',
   imports: [
+    ActionBar,
+    Alert,
     ControlError,
+    DetailGrid,
+    DetailItem,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -69,6 +84,11 @@ export class RetentionPeriod implements OnInit {
 
   protected readonly state = signal<LoadState>('loading');
   protected readonly details = signal<SettingsDetails | null>(null);
+  /** The clinic has a period of its own; otherwise it keeps the platform's minimum. */
+  protected readonly ownPeriod = computed(() => {
+    const years = this.details()?.retentionYears;
+    return years !== null && years !== undefined;
+  });
   protected readonly saving = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
   /** Someone else saved the settings since they were read: offer to read them again. */
@@ -111,10 +131,9 @@ export class RetentionPeriod implements OnInit {
   protected async save(): Promise<void> {
     const current = this.details();
     this.outcome.set(null);
-    this.form.markAllAsTouched();
-    if (!current || this.form.invalid || this.outOfRange()) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
+    // The save button is disabled while the period is invalid (out of range included, the field's
+    // min and max are validators), so this only guards what the button cannot.
+    if (!current || this.form.invalid) {
       return;
     }
     const years = this.form.controls.years.value!;
