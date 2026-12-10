@@ -407,4 +407,25 @@ describe('PatientsList', () => {
     expect(router.url).not.toMatch(/Prueba|ALL|page/);
     TestBed.inject(PatientSearchState).clear();
   });
+
+  it('shows the last search asked for, even when an earlier one answers after it', async () => {
+    roles.set(['ADMIN_CLINICA']);
+    await show();
+    type('query', 'Ana');
+    submit();
+    const earlier = await expectSearch();
+    await chooseStatus(es.patients.search.statuses.DEACTIVATED);
+    const later = http.match((req) => req.url === SEARCH && req !== earlier.request)[0];
+    expect(later.request.body).toEqual({ name: 'Ana', status: 'DEACTIVATED' });
+    expect(root().querySelector('mat-select-trigger')?.textContent?.trim()).toBe(
+      es.patients.search.statuses.DEACTIVATED,
+    );
+
+    later.flush(page([LUIS]));
+    earlier.flush(page([ANA]));
+    await settle();
+
+    expect(root().querySelector(`[data-patient="${LUIS.id}"]`)).not.toBeNull();
+    expect(root().querySelector(`[data-patient="${ANA.id}"]`)).toBeNull();
+  });
 });

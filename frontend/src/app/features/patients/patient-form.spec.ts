@@ -152,6 +152,11 @@ describe('PatientForm', () => {
     expect(root().querySelector('mat-select-trigger')?.textContent?.trim()).toBe(
       es.patients.form.clinicLanguage,
     );
+    fixture.componentInstance['form'].controls.preferredLanguage.setValue('en');
+    fixture.detectChanges();
+    expect(root().querySelector('mat-select-trigger')?.textContent?.trim()).toBe(
+      es.patients.languages.en,
+    );
   });
 
   it('asks for the names before sending anything, and moves the focus to the first one', async () => {

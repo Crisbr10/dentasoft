@@ -7,6 +7,14 @@ export type PatientQueryCriteria = Pick<
   'name' | 'nationalId' | 'phone' | 'recordNumber'
 >;
 
+/** The criteria of the backend a typed text can become, as PatientSearchRequest names them. */
+export const PATIENT_QUERY_CRITERIA: readonly (keyof PatientQueryCriteria)[] = [
+  'name',
+  'nationalId',
+  'phone',
+  'recordNumber',
+];
+
 /** The longest name the backend searches by (PatientSearchRequest.name). */
 export const PATIENT_QUERY_MAX_LENGTH = 100;
 

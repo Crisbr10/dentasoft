@@ -118,7 +118,8 @@ describe('MedicalHistoryForm', () => {
       await render(null);
       const status = () => root().querySelector('app-alert [role="status"]') as HTMLElement;
       expect(status()).not.toBeNull();
-      expect(status().textContent?.trim()).toBe('');
+      // Empty, so app-alert draws no box until there is something to confirm.
+      expect(status().matches(':empty')).toBe(true);
 
       type('conditions', 'Hipertensión');
       submit();

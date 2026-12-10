@@ -170,6 +170,8 @@ describe('PatientRecord', () => {
     await open(['RECEPCION']);
     (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
     await shows('Prueba Ejemplo, Ana');
+    // Until there is an outcome, its notice draws no box (app-alert collapses when empty).
+    expect(root().querySelector('.record__outcome [role="status"]')?.matches(':empty')).toBe(true);
 
     button(es.patients.deactivation.action)!.click();
     await dialogButton('.reason-dialog__confirm');
@@ -287,7 +289,7 @@ describe('PatientRecord', () => {
       return [...root().querySelectorAll('h1')].map((heading) => heading.textContent?.trim());
     }
 
-    it('has one h1 while it loads, once loaded and when the patient is not found', async () => {
+    it('has one h1 while it loads and once loaded', async () => {
       await open(['RECEPCION']);
       const request = await expectRequest('GET', URL_OF_ANA);
       await settle();

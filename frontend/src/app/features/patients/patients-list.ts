@@ -32,7 +32,11 @@ import { Page } from '../../shared/layout/page';
 import { PageHeader } from '../../shared/layout/page-header';
 import { ListToolbar } from '../../shared/layout/list-toolbar';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
-import { PATIENT_QUERY_MAX_LENGTH, classifyPatientQuery } from './patient-query';
+import {
+  PATIENT_QUERY_CRITERIA,
+  PATIENT_QUERY_MAX_LENGTH,
+  classifyPatientQuery,
+} from './patient-query';
 import { PATIENT_ADMINS, PATIENT_EDITORS } from './patient-roles';
 import {
   EMPTY_CRITERIA,
@@ -111,6 +115,8 @@ export class PatientsList implements OnInit {
   );
   /** The search the list shows, so the paginator pages that one and not what is being typed. */
   private shown: PatientSearchCriteria = EMPTY_CRITERIA;
+  /** How many searches were asked for: the number of the last one. */
+  private lastLoad = 0;
   /** The page asked for last, so a retry asks for the same one even after a failure. */
   private shownPage = 0;
 
@@ -146,6 +152,8 @@ export class PatientsList implements OnInit {
   }
 
   private async load(criteria: PatientSearchCriteria, pageIndex: number): Promise<void> {
+    // Only the last search asked for may change the list: an earlier one can answer after it.
+    const ticket = ++this.lastLoad;
     this.loading.set(true);
     this.failure.set(null);
     this.shown = criteria;
@@ -156,6 +164,9 @@ export class PatientsList implements OnInit {
         pageable: { page: pageIndex, size: PATIENTS_PAGE_SIZE },
         body: this.request(criteria),
       });
+      if (ticket !== this.lastLoad) {
+        return;
+      }
       const lastPage = (page.page?.totalPages ?? 0) - 1;
       if (page.content?.length === 0 && pageIndex > lastPage && lastPage >= 0) {
         // A remembered page can be past the end once patients leave the search: show the last one.
@@ -163,10 +174,14 @@ export class PatientsList implements OnInit {
       }
       this.page.set(page);
     } catch (error) {
-      this.page.set(null);
-      this.failure.set(this.failureOf(error));
+      if (ticket === this.lastLoad) {
+        this.page.set(null);
+        this.failure.set(this.failureOf(error));
+      }
     } finally {
-      this.loading.set(false);
+      if (ticket === this.lastLoad) {
+        this.loading.set(false);
+      }
     }
   }
 
@@ -184,19 +199,16 @@ export class PatientsList implements OnInit {
    * recordNumber); all of them come from the only field, so its message goes there.
    */
   private failureOf(error: unknown): SaveFailure {
-    const criteria = new FormGroup({
-      name: new FormControl(''),
-      nationalId: new FormControl(''),
-      phone: new FormControl(''),
-      recordNumber: new FormControl(''),
-    });
+    const criteria = new FormGroup(
+      Object.fromEntries(PATIENT_QUERY_CRITERIA.map((name) => [name, new FormControl('')])),
+    );
+    // `validation` only when every refused field is one of the criteria; anything else is shown as
+    // the ProblemDetail.
     const failure = toSaveFailure(criteria, error);
-    if (failure.kind === 'validation') {
-      const refused = Object.values(criteria.controls).find((control) =>
-        control.hasError('server'),
-      );
+    const refused = Object.values(criteria.controls).find((control) => control.hasError('server'));
+    if (failure.kind === 'validation' && refused) {
       const query = this.form.controls.query;
-      query.setErrors({ server: refused?.getError('server') });
+      query.setErrors({ server: refused.getError('server') });
       query.markAsTouched();
     }
     return failure;
