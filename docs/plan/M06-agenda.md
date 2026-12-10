@@ -9,12 +9,14 @@
 
 | Tabla | Campos principales |
 | --- | --- |
-| `appointment` | `tenant_id`, `patient_id`, `practitioner_role_id`, `treatment_room_id`, `starts_at`, `ends_at`, `status`, `reason`, `plan_item_id` (opcional), `notes` |
+| `appointment` | `tenant_id`, `patient_id`, `practitioner_role_id`, `treatment_room_id`, `starts_at`, `ends_at`, `status`, `visit_type`, `reason`, `plan_item_id` (opcional), `notes` |
 | `appointment_status_history` | `tenant_id`, `appointment_id`, `from_status`, `to_status`, `changed_at`, `changed_by` |
 | `availability` | `tenant_id`, `practitioner_role_id`, día de la semana, franjas, vigencia |
 | `schedule_block` | `tenant_id`, `practitioner_role_id` o `treatment_room_id`, intervalo, motivo (vacaciones, formación…) |
 
 `practitioner_role_id` apunta a la ficha del profesional en la clínica (`practitioner_role`, M02-T06, ADR 0017). Las citas nuevas solo se dan con profesionales activos (`ActivePractitioners` de `identity`); las ya dadas conservan el suyo aunque se desactive.
+
+Tipos de visita (`visit_type`): `primera_visita`, `revision`, `tratamiento`, `urgencia` y `otra`. Es un dato estructurado para filtrar y contar; `reason` sigue siendo texto libre.
 
 Estados: `programada` → `confirmada` → `en_sala` → `en_curso` → `finalizada`; además `no_presentada` y `cancelada`.
 
@@ -28,6 +30,7 @@ Estados: `programada` → `confirmada` → `en_sala` → `en_curso` → `finaliz
 - **Criterios de aceptación**:
   - [ ] Dos citas solapadas del mismo profesional fallan en la base de datos aunque la app no lo compruebe
   - [ ] Citas canceladas no bloquean el hueco
+  - [ ] Cada cita guarda su tipo de visita (`visit_type`), obligatorio
 
 ### M06-T02 · API de citas y estados
 
@@ -37,6 +40,8 @@ Estados: `programada` → `confirmada` → `en_sala` → `en_curso` → `finaliz
 - **Criterios de aceptación**:
   - [ ] Una transición no permitida devuelve 409 con `ProblemDetail`
   - [ ] Eventos publicados en el registro de eventos de Spring Modulith
+  - [ ] Listado de citas paginado y filtrable por intervalo de fechas, profesional, gabinete, paciente, estado y tipo de visita
+  - [ ] Recuentos de citas en un intervalo agrupados por tipo de visita y estado, sin datos personales (por ejemplo, primeras visitas de la semana)
 - **Nota (de M04-T05)**: una cita atendida pasa a ser la «última asistencia» del paciente para su plazo de conservación: `GET /api/v1/clinic/patients/{id}/retention` debe añadir la fuente `APPOINTMENT_ATTENDED` (ADR 0029).
 - **Nota**: es la primera tarea que publica eventos importantes. Hay que activar el registro de publicaciones de eventos de Spring Modulith (`spring-modulith-starter-jpa`): sin él, si un listener falla, el evento se pierde y no se reintenta (ADR 0013).
 
@@ -48,6 +53,8 @@ Estados: `programada` → `confirmada` → `en_sala` → `en_curso` → `finaliz
 - **Criterios de aceptación**:
   - [ ] Respeta el horario de la clínica, la zona horaria y los cambios de hora
   - [ ] Tests con casos de borde (citas que cruzan el cambio de hora)
+  - [ ] La búsqueda acepta un intervalo de días y una franja (mañana, tarde u horas concretas) y devuelve también el número total de huecos
+- **Nota**: los filtros, los recuentos y la búsqueda de huecos son también las operaciones que usará el asistente de IA posterior al MVP (ADR 0005); no hace falta nada más para él en este módulo.
 
 ### M06-T04 · Elección del componente de calendario
 
