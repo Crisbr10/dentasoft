@@ -2,6 +2,7 @@ package app.dentasoft.documents;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.tenancy.TenancyTestDatabase;
 import com.jayway.jsonpath.JsonPath;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
@@ -9,7 +10,6 @@ import es.crisbr.dentasoft.TestTokens;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.shared.ApiSecurity;
-import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.List;

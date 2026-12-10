@@ -2,8 +2,8 @@ package app.dentasoft.platform.internal;
 
 import app.dentasoft.platform.persistence.ClinicStatus;
 import app.dentasoft.platform.persistence.PlatformClinics;
-import es.crisbr.dentasoft.tenancy.ActiveClinicIds;
-import es.crisbr.dentasoft.tenancy.TenantContext;
+import app.dentasoft.tenancy.ActiveClinicIds;
+import app.dentasoft.tenancy.TenantContext;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Component;

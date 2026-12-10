@@ -1,7 +1,7 @@
 package app.dentasoft.documents.persistence;
 
+import app.dentasoft.tenancy.EncryptedStringConverter;
 import es.crisbr.dentasoft.shared.FieldCipher;
-import es.crisbr.dentasoft.tenancy.EncryptedStringConverter;
 
 /**
  * The encrypted columns of the documents module (V025, ADR 0026), one converter each: a value encrypted for one of

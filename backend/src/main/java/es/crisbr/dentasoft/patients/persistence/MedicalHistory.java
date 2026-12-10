@@ -2,7 +2,7 @@ package es.crisbr.dentasoft.patients.persistence;
 
 import app.dentasoft.audit.AuditEntityType;
 import app.dentasoft.audit.AuditedEntity;
-import es.crisbr.dentasoft.tenancy.TenantScopedEntity;
+import app.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;

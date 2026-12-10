@@ -1,5 +1,8 @@
 package es.crisbr.dentasoft.identity.internal;
 
+import app.dentasoft.tenancy.ClinicDirectory;
+import app.dentasoft.tenancy.ClinicDirectory.ClinicSummary;
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.internal.UserAccounts.ActiveMembership;
 import es.crisbr.dentasoft.identity.internal.UserAccounts.PendingInvitation;
@@ -8,9 +11,6 @@ import es.crisbr.dentasoft.identity.internal.keycloak.KeycloakAdminException;
 import es.crisbr.dentasoft.identity.internal.keycloak.KeycloakUnavailableException;
 import es.crisbr.dentasoft.shared.CurrentUser;
 import es.crisbr.dentasoft.shared.Logging;
-import es.crisbr.dentasoft.tenancy.ClinicDirectory;
-import es.crisbr.dentasoft.tenancy.ClinicDirectory.ClinicSummary;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;

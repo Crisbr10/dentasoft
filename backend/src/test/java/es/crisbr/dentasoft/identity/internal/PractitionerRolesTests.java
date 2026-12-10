@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.identity.ActivePractitioners;
 import es.crisbr.dentasoft.identity.ClinicRole;
@@ -15,7 +16,6 @@ import es.crisbr.dentasoft.identity.internal.PractitionerConflictException.Reaso
 import es.crisbr.dentasoft.identity.internal.PractitionerRoles.PractitionerData;
 import es.crisbr.dentasoft.identity.internal.PractitionerRoles.PractitionerDetails;
 import es.crisbr.dentasoft.identity.persistence.PractitionerRoleStatus;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;

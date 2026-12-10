@@ -3,11 +3,11 @@ package es.crisbr.dentasoft.patients.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import app.dentasoft.tenancy.NoActiveClinicException;
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.shared.EncryptionContext;
 import es.crisbr.dentasoft.shared.TestCrypto;
-import es.crisbr.dentasoft.tenancy.NoActiveClinicException;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 

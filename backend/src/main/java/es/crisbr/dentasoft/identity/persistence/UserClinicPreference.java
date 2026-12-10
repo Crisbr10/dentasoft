@@ -1,7 +1,7 @@
 package es.crisbr.dentasoft.identity.persistence;
 
+import app.dentasoft.tenancy.TenantScopedEntity;
 import es.crisbr.dentasoft.identity.AgendaView;
-import es.crisbr.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

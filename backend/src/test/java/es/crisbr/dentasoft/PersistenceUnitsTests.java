@@ -2,8 +2,8 @@ package es.crisbr.dentasoft;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.tenancy.TenantScopedEntity;
 import com.zaxxer.hikari.HikariDataSource;
-import es.crisbr.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.metamodel.EntityType;
@@ -68,7 +68,7 @@ class PersistenceUnitsTests {
     @Test
     void theMainUnitMapsNoPlatformEntity() {
         assertThat(names(mainUnit)).noneMatch(name -> name.startsWith(PLATFORM_PACKAGE));
-        assertThat(names(mainUnit)).contains("es.crisbr.dentasoft.tenancy.persistence.ClinicSettings");
+        assertThat(names(mainUnit)).contains("app.dentasoft.tenancy.persistence.ClinicSettings");
     }
 
     @Test

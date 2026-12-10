@@ -5,11 +5,11 @@ import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsPlatform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
-import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

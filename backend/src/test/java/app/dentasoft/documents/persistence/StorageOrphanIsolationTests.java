@@ -1,7 +1,7 @@
 package app.dentasoft.documents.persistence;
 
 import app.dentasoft.documents.StorageKey;
-import es.crisbr.dentasoft.tenancy.TenantIsolationTest;
+import app.dentasoft.tenancy.TenantIsolationTest;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.repository.JpaRepository;

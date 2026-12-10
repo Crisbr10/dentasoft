@@ -4,12 +4,12 @@ import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import app.dentasoft.tenancy.TenancyTestDatabase;
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.patients.AllergySeverity;
 import es.crisbr.dentasoft.shared.FieldDecryptionException;
-import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

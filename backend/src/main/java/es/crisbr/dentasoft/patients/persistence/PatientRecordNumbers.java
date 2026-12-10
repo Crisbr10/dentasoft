@@ -1,6 +1,6 @@
 package es.crisbr.dentasoft.patients.persistence;
 
-import es.crisbr.dentasoft.tenancy.TenantContext;
+import app.dentasoft.tenancy.TenantContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;

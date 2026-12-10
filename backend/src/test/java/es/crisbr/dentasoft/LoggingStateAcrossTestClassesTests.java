@@ -28,7 +28,7 @@ class LoggingStateAcrossTestClassesTests {
         Launcher launcher = LauncherFactory.create();
 
         for (String testClass : List.of(
-                "es.crisbr.dentasoft.tenancy.TenancyMigrationTests",
+                "app.dentasoft.tenancy.TenancyMigrationTests",
                 "es.crisbr.dentasoft.shared.web.RequestLoggingTests",
                 "es.crisbr.dentasoft.shared.SqlErrorLoggingTests")) {
             SummaryGeneratingListener listener = new SummaryGeneratingListener();

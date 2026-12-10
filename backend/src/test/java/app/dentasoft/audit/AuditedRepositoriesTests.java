@@ -2,14 +2,14 @@ package app.dentasoft.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.tenancy.persistence.HoursOfOperation;
+import app.dentasoft.tenancy.persistence.HoursOfOperationRepository;
 import com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaCodeUnitAccess;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import es.crisbr.dentasoft.tenancy.persistence.HoursOfOperation;
-import es.crisbr.dentasoft.tenancy.persistence.HoursOfOperationRepository;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;

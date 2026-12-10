@@ -1,5 +1,8 @@
 package es.crisbr.dentasoft.identity.internal;
 
+import app.dentasoft.tenancy.ActiveLocations;
+import app.dentasoft.tenancy.ClinicDirectory;
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.identity.ActivePractitioners;
 import es.crisbr.dentasoft.identity.AgendaView;
 import es.crisbr.dentasoft.identity.InterfaceLanguage;
@@ -9,9 +12,6 @@ import es.crisbr.dentasoft.identity.persistence.PractitionerRoleRepository;
 import es.crisbr.dentasoft.identity.persistence.UserClinicPreference;
 import es.crisbr.dentasoft.identity.persistence.UserClinicPreferenceRepository;
 import es.crisbr.dentasoft.shared.CurrentUser;
-import es.crisbr.dentasoft.tenancy.ActiveLocations;
-import es.crisbr.dentasoft.tenancy.ClinicDirectory;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -81,7 +81,7 @@ public class UserPreferences {
      * @param version the version the client read, or {@code null} if it read none (nothing saved yet)
      * @throws es.crisbr.dentasoft.identity.PractitionerUnavailableException if the clinic has no active practitioner
      *     with {@code data.defaultPractitionerId()}
-     * @throws es.crisbr.dentasoft.tenancy.LocationUnavailableException if the clinic has no active room with {@code
+     * @throws app.dentasoft.tenancy.LocationUnavailableException if the clinic has no active room with {@code
      *     data.defaultLocationId()}
      * @throws PreferencesVersionConflictException if they changed since the client read {@code version}
      */

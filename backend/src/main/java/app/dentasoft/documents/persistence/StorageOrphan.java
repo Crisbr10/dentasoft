@@ -1,7 +1,7 @@
 package app.dentasoft.documents.persistence;
 
 import app.dentasoft.documents.StorageKey;
-import es.crisbr.dentasoft.tenancy.TenantScopedEntity;
+import app.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

@@ -1,7 +1,7 @@
 package es.crisbr.dentasoft.patients.persistence;
 
+import app.dentasoft.tenancy.TenantIsolationTest;
 import es.crisbr.dentasoft.patients.PatientContactKind;
-import es.crisbr.dentasoft.tenancy.TenantIsolationTest;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;

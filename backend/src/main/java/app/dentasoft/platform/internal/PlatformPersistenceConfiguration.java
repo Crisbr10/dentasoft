@@ -1,7 +1,7 @@
 package app.dentasoft.platform.internal;
 
+import app.dentasoft.tenancy.TenancyPersistence;
 import com.zaxxer.hikari.HikariDataSource;
-import es.crisbr.dentasoft.tenancy.TenancyPersistence;
 import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;

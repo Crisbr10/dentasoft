@@ -3,8 +3,8 @@ package app.dentasoft.documents;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import es.crisbr.dentasoft.tenancy.NoActiveClinicException;
-import es.crisbr.dentasoft.tenancy.TenantContext;
+import app.dentasoft.tenancy.NoActiveClinicException;
+import app.dentasoft.tenancy.TenantContext;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 

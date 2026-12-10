@@ -1,6 +1,6 @@
 package es.crisbr.dentasoft.patients.persistence;
 
-import es.crisbr.dentasoft.tenancy.TenantIsolationTest;
+import app.dentasoft.tenancy.TenantIsolationTest;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.repository.JpaRepository;

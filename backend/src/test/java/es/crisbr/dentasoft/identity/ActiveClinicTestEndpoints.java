@@ -1,6 +1,6 @@
 package es.crisbr.dentasoft.identity;
 
-import es.crisbr.dentasoft.tenancy.TenantContext;
+import app.dentasoft.tenancy.TenantContext;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;

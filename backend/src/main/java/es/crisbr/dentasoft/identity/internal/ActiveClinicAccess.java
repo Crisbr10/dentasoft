@@ -1,7 +1,7 @@
 package es.crisbr.dentasoft.identity.internal;
 
+import app.dentasoft.tenancy.ClinicDirectory;
 import es.crisbr.dentasoft.identity.ClinicRole;
-import es.crisbr.dentasoft.tenancy.ClinicDirectory;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;

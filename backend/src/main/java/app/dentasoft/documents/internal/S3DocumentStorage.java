@@ -7,7 +7,7 @@ import app.dentasoft.documents.DownloadUrl;
 import app.dentasoft.documents.StorageKey;
 import app.dentasoft.documents.StoredObject;
 import app.dentasoft.documents.StoredObjectNotFoundException;
-import es.crisbr.dentasoft.tenancy.TenantContext;
+import app.dentasoft.tenancy.TenantContext;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URISyntaxException;

@@ -1,5 +1,6 @@
 package es.crisbr.dentasoft.identity.internal;
 
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.internal.keycloak.KeycloakAdmin;
 import es.crisbr.dentasoft.identity.internal.keycloak.KeycloakAdminException;
@@ -8,7 +9,6 @@ import es.crisbr.dentasoft.identity.internal.keycloak.KeycloakUser;
 import es.crisbr.dentasoft.identity.persistence.ClinicMembership;
 import es.crisbr.dentasoft.shared.Logging;
 import es.crisbr.dentasoft.shared.Quotas;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

@@ -3,6 +3,8 @@ package es.crisbr.dentasoft.patients;
 import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.tenancy.TenancyTestDatabase;
+import app.dentasoft.tenancy.TenantContext;
 import com.jayway.jsonpath.JsonPath;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
@@ -12,8 +14,6 @@ import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.patients.persistence.PatientContact;
 import es.crisbr.dentasoft.patients.persistence.PatientContactRepository;
 import es.crisbr.dentasoft.shared.ApiSecurity;
-import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.LocalDate;

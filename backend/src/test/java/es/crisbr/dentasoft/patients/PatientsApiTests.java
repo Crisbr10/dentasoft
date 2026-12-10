@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.tenancy.TenancyTestDatabase;
+import app.dentasoft.tenancy.TenantContext;
 import com.jayway.jsonpath.JsonPath;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
@@ -17,8 +19,6 @@ import es.crisbr.dentasoft.patients.persistence.ClinicalChange;
 import es.crisbr.dentasoft.patients.persistence.ClinicalHistoryRecorder;
 import es.crisbr.dentasoft.patients.persistence.MedicalHistory;
 import es.crisbr.dentasoft.shared.ApiSecurity;
-import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;

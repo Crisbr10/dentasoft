@@ -1,9 +1,9 @@
 package es.crisbr.dentasoft.identity.internal;
 
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import es.crisbr.dentasoft.shared.CurrentUser;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

@@ -6,6 +6,8 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.tenancy.TenancyTestDatabase;
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.WithJwtUser;
@@ -16,8 +18,6 @@ import es.crisbr.dentasoft.patients.persistence.ClinicalHistoryRecorder;
 import es.crisbr.dentasoft.patients.persistence.MedicalHistory;
 import es.crisbr.dentasoft.patients.persistence.Patient;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;
-import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.lang.reflect.RecordComponent;
 import java.sql.SQLException;
 import java.time.Instant;

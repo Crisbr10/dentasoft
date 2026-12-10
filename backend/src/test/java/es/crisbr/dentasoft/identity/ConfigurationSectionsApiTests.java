@@ -3,11 +3,11 @@ package es.crisbr.dentasoft.identity;
 import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestTokens;
 import es.crisbr.dentasoft.shared.ApiSecurity;
-import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;

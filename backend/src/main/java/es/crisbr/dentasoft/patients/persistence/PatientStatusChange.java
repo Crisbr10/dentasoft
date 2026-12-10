@@ -2,10 +2,10 @@ package es.crisbr.dentasoft.patients.persistence;
 
 import app.dentasoft.audit.AuditEntityType;
 import app.dentasoft.audit.AuditedEntity;
+import app.dentasoft.tenancy.TenantScopedEntity;
 import es.crisbr.dentasoft.patients.PatientDeactivationReason;
 import es.crisbr.dentasoft.patients.PatientReactivationReason;
 import es.crisbr.dentasoft.patients.PatientStatusAction;
-import es.crisbr.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

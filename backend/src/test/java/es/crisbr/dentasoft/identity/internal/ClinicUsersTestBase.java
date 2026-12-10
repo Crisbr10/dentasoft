@@ -1,12 +1,12 @@
 package es.crisbr.dentasoft.identity.internal;
 
+import app.dentasoft.tenancy.TenancyTestDatabase;
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.FakeKeycloak;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestSecurityContext;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
-import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;

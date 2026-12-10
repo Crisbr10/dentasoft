@@ -1,7 +1,7 @@
 package es.crisbr.dentasoft.patients.web;
 
-import es.crisbr.dentasoft.tenancy.ClinicDirectory;
-import es.crisbr.dentasoft.tenancy.TenantContext;
+import app.dentasoft.tenancy.ClinicDirectory;
+import app.dentasoft.tenancy.TenantContext;
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;

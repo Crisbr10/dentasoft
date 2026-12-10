@@ -1,6 +1,6 @@
 package app.dentasoft.documents;
 
-import es.crisbr.dentasoft.tenancy.TenantContext;
+import app.dentasoft.tenancy.TenantContext;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -27,7 +27,7 @@ public final class StorageKey {
     /**
      * The key of a document of a patient of the active clinic.
      *
-     * @throws es.crisbr.dentasoft.tenancy.NoActiveClinicException if no clinic is active
+     * @throws app.dentasoft.tenancy.NoActiveClinicException if no clinic is active
      */
     public static StorageKey forDocument(UUID patientId, UUID documentId) {
         Objects.requireNonNull(patientId, "patientId");

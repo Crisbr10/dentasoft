@@ -10,9 +10,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import app.dentasoft.tenancy.TenantContext;
 import es.crisbr.dentasoft.TestSecurityContext;
 import es.crisbr.dentasoft.identity.ClinicRole;
-import es.crisbr.dentasoft.tenancy.TenantContext;
 import jakarta.servlet.FilterChain;
 import java.util.List;
 import java.util.Optional;
