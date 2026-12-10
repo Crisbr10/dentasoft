@@ -10,14 +10,42 @@
       "patients": "Pacientes",
       "configuration": "Configuración"
     },
+    "groups": {
+      "clinic": "Clínica",
+      "management": "Gestión",
+      "administration": "Administración"
+    },
     "clinic": {
-      "change": "Cambiar de clínica"
+      "switch": "Clínica activa: {{ name }}. Cambiar de clínica",
+      "open": "Clínica activa: {{ name }}. Ver mis clínicas",
+      "choose": "Elegir clínica",
+      "menu": "Cambiar de clínica",
+      "list": "Clínicas e invitaciones"
+    },
+    "user": {
+      "menu": "Menú de usuario: {{ name }}",
+      "account": "Mi cuenta",
+      "preferences": "Preferencias"
     },
     "logout": "Cerrar sesión",
+    "search": {
+      "region": "Búsqueda rápida de pacientes",
+      "label": "Buscar paciente por nombre",
+      "placeholder": "Buscar paciente…",
+      "hint": "Escribe al menos 3 letras del nombre. Atajo: {{ shortcut }}.",
+      "shortcutCtrl": "Ctrl+K",
+      "shortcutMeta": "⌘K",
+      "tooShort": "Escribe al menos 3 letras.",
+      "loading": "Buscando pacientes…",
+      "empty": "Ningún paciente coincide.",
+      "error": "No se ha podido buscar. Inténtalo de nuevo.",
+      "more": "Hay más pacientes. Escribe más del nombre para afinar.",
+      "patient": "{{ family }}, {{ given }}",
+      "record": "Historia n.º {{ number }}"
+    },
     "page": {
       "breadcrumbs": "Migas de pan",
       "actions": "Acciones",
-      "more": "Más",
       "results": "{{ count }} resultados",
       "resultsOne": "1 resultado",
       "search": "Buscar y filtrar",

@@ -1,0 +1,76 @@
+:host {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  min-inline-size: 0;
+}
+
+.patient-search {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  block-size: var(--ds-space-8);
+  padding-inline: var(--ds-space-3);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text-secondary);
+}
+
+.patient-search:focus-within {
+  border-color: var(--ds-color-focus);
+  outline: var(--ds-focus-ring-width) solid var(--ds-color-focus);
+  outline-offset: var(--ds-focus-ring-offset);
+}
+
+.patient-search__input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ds-color-text);
+  font: var(--ds-font-body);
+}
+
+.patient-search__input::placeholder {
+  color: var(--ds-color-text-secondary);
+}
+
+// The shortcut is a hint for the mouse; the narrow bar has no room for it.
+.patient-search__shortcut {
+  flex: none;
+  padding: 0 var(--ds-space-1);
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface-muted);
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-caption);
+}
+
+@container (inline-size < 48rem) {
+  .patient-search__shortcut {
+    display: none;
+  }
+}
+
+// The same text, for assistive technology only.
+.patient-search__hint {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  block-size: 1px;
+  inline-size: 1px;
+  white-space: nowrap;
+}
+
+.patient-search__name {
+  font: var(--ds-font-body);
+}
+
+.patient-search__record {
+  margin-inline-start: var(--ds-space-2);
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-caption);
+}
