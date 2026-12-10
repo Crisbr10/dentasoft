@@ -1,6 +1,6 @@
 # Cambio de dominio
 
-Procedimiento para pasar Dentasoft del dominio temporal (`crisbr.es`) a uno definitivo, o para cambiar cualquier hostname. No requiere cambios de código (ver [ADR 0006](../adr/0006-dominio-intercambiable.md)). Hazlo primero en **pruebas** y, cuando funcione, repítelo en producción.
+Procedimiento para pasar Dentasoft del dominio temporal (`crisbr.es`) al definitivo (`dentasoft.app`), o para cambiar cualquier hostname. No requiere cambios de código (ver [ADR 0006](../adr/0006-dominio-intercambiable.md)). Hazlo primero en **pruebas** y, cuando funcione, repítelo en producción.
 
 ## Hostnames actuales
 
@@ -11,7 +11,7 @@ Procedimiento para pasar Dentasoft del dominio temporal (`crisbr.es`) a uno defi
 | Keycloak | `dentasoft-auth-staging.crisbr.es` | por definir |
 | Envío de emails | `dentasoft-mail.crisbr.es` | por definir |
 
-Con un dominio propio (por ejemplo `dentasoft.es`) se recomiendan subdominios de un nivel: `app.`, `api.`, `auth.` y `mail.`.
+Con el dominio definitivo, `dentasoft.app`, se recomiendan subdominios de un nivel: `app.`, `api.`, `auth.` y `mail.`. Los hostnames concretos se deciden al hacer el cambio, y solo se escriben en las variables, nunca en el código.
 
 ## Pasos
 

@@ -32,7 +32,7 @@ import javax.crypto.spec.SecretKeySpec;
  * decrypts (and every blind index matches), 3 when one does not, 2 when the input is not valid. Any other status (1 is
  * what the JVM returns when it cannot compile or run this file) means the check itself failed, not the keys.
  *
- * <p>The format is the one of {@code es.crisbr.dentasoft.shared.FieldCipher} and {@code BlindIndex}, written again
+ * <p>The format is the one of {@code app.dentasoft.shared.FieldCipher} and {@code BlindIndex}, written again
  * here so the drill needs nothing but a JDK: {@code RestoreDrillCheckTests} in the backend runs this file against
  * them. Run it with the source launcher: {@code java CheckEncryptedFields.java < input}.
  */

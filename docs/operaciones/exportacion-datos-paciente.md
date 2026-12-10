@@ -99,6 +99,6 @@ Solo es el registro: los ficheros no van en el JSON, ni tampoco la clave de alma
 
 ## Módulos nuevos
 
-Cada módulo que guarde datos de un paciente aporta su sección implementando `es.crisbr.dentasoft.patients.PatientDataExportSection`, con las tablas que cubre. `PatientExportCoverageTests` busca en el esquema las tablas con `patient_id`, y las que dependen de ellas, y falla si alguna no está cubierta.
+Cada módulo que guarde datos de un paciente aporta su sección implementando `app.dentasoft.patients.PatientDataExportSection`, con las tablas que cubre. `PatientExportCoverageTests` busca en el esquema las tablas con `patient_id`, y las que dependen de ellas, y falla si alguna no está cubierta.
 
 Al añadir una sección, actualiza este documento.

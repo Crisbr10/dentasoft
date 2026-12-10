@@ -30,7 +30,7 @@ SaaS multi-clínica de gestión para clínicas dentales: pacientes, agenda, odon
 ## Estructura del repositorio
 
 ```text
-backend/    Spring Boot (paquete raíz es.crisbr.dentasoft)
+backend/    Spring Boot (paquete raíz app.dentasoft)
 frontend/   Angular (src/app/core, shared, api, features)
 mobile/     App Expo de firma en tablet
 e2e/        Tests de extremo a extremo con Playwright (ver e2e/README.md)
@@ -112,7 +112,7 @@ bash infra/e2e/stack.sh up; bash infra/e2e/stack.sh test; bash infra/e2e/stack.s
 
 ### Backend
 
-- Un paquete por módulo bajo `es.crisbr.dentasoft` (`tenancy`, `platform`, `audit`, `identity`, `patients`, `documents`, `scheduling`, `notifications`, `treatments`, `clinical`, `quotes`, `signatures`, `shared`). Solo es público lo que está en la raíz del paquete; lo demás va en subpaquetes `internal`, `web`, `persistence`.
+- Un paquete por módulo bajo `app.dentasoft` (`tenancy`, `platform`, `audit`, `identity`, `patients`, `documents`, `scheduling`, `notifications`, `treatments`, `clinical`, `quotes`, `signatures`, `shared`). Solo es público lo que está en la raíz del paquete; lo demás va en subpaquetes `internal`, `web`, `persistence`.
 - Los módulos se comunican por **eventos** (`ApplicationEventPublisher` + `@ApplicationModuleListener`) o por la API pública del otro módulo, nunca por sus clases internas. `ModularityTests` lo verifica.
 - DTO como `record`; conversión con MapStruct; controladores finos, lógica en servicios.
 - API REST bajo `/api/v1/...`, documentada con springdoc (OpenAPI). Paginación con `page`, `size`, `sort`.

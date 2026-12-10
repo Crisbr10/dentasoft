@@ -4,7 +4,7 @@ Fecha: 2026-11-23 · Estado: aceptada
 
 ## Contexto
 
-El dominio actual (`crisbr.es`, con subdominios `dentasoft-*`) es temporal. Cuando Dentasoft tenga dominio propio, el cambio no debe exigir tocar código ni recompilar con cambios manuales.
+El dominio actual (`crisbr.es`, con subdominios `dentasoft-*`) es temporal; el definitivo será `dentasoft.app` (decidido el 2026-12-10, sin fecha de cambio). Cuando Dentasoft pase a su dominio propio, el cambio no debe exigir tocar código ni recompilar con cambios manuales.
 
 ## Decisión
 

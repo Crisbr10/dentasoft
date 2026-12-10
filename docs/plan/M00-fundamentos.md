@@ -35,7 +35,7 @@
 
 - **Estado**: hecho
 - **Depende de**: M00-T01
-- **Descripción**: generar el proyecto Spring Boot 4 con Java 25 (dependencias de la guía), paquete raíz `es.crisbr.dentasoft`, Spring Modulith con `ModularityTests`, Actuator, configuración por variables de entorno con valores locales por defecto, hilos virtuales y apagado ordenado.
+- **Descripción**: generar el proyecto Spring Boot 4 con Java 25 (dependencias de la guía), paquete raíz `app.dentasoft` (hasta M00-T15, `es.crisbr.dentasoft`), Spring Modulith con `ModularityTests`, Actuator, configuración por variables de entorno con valores locales por defecto, hilos virtuales y apagado ordenado.
 - **Criterios de aceptación**:
   - [x] `.\mvnw.cmd verify` en verde
   - [x] `ModularityTests` verifica los módulos y genera su documentación
@@ -45,7 +45,7 @@
   - [x] Ningún dominio ni URL pública en el código ni en `application*.yml` fuera del perfil `local`; un test falla si encuentra `crisbr.es` o una URL `https://` fija en `backend/src/main`
   - [x] `dentasoft.urls` (`app`, `api`, `auth`) como record validado; valores por defecto solo en `local` y obligatorias por variables de entorno en el resto: sin ellas la app no arranca y el error dice cuál falta
   - [x] `dentasoft.cors.allowed-origins` preparada para M00-T08, por defecto `dentasoft.urls.app`; la URL del servidor en OpenAPI sale de `dentasoft.urls.api`
-- **URLs públicas** (requisito añadido el 2026-11-23: el dominio actual, `crisbr.es`, es temporal y cambiará):
+- **URLs públicas** (requisito añadido el 2026-11-23: el dominio actual, `crisbr.es`, es temporal y cambiará; el definitivo será `dentasoft.app`):
 
   | Variable | Propiedad | Valor en `local` |
   | --- | --- | --- |
@@ -215,7 +215,7 @@
 - **Depende de**: M00-T02
 - **Descripción**: renombrar el paquete raíz `es.crisbr.dentasoft` a `app.dentasoft`, porque el dominio definitivo será `dentasoft.app`. En su propio PR y sin ningún otro cambio: paquetes Java, `groupId` de Maven, Spring Modulith, ArchUnit, configuración de logs, `AGENTS.md`, `CLAUDE.md`, skills y documentación. El dominio sigue saliendo solo de variables (ADR 0006): `dentasoft.app` no se escribe en el código.
 - **Criterios de aceptación**:
-  - [ ] Ningún resto de `es.crisbr` ni de `es/crisbr` (recursos, `META-INF/spring/*.imports`, `META-INF/services`, ubicaciones de Flyway o ArchUnit como texto), salvo el historial de `.gitleaksignore`
+  - [ ] Ningún resto de `es.crisbr` ni de `es/crisbr` (recursos, `META-INF/spring/*.imports`, `META-INF/services`, ubicaciones de Flyway o ArchUnit como texto), salvo el historial de `.gitleaksignore` y las menciones al nombre antiguo en el plan
   - [ ] La clase principal de Spring Boot está en `app.dentasoft`
   - [ ] La base de datos no guarda nombres completos de clases (eventos de Spring Modulith, columnas `jsonb` u otras tablas); si los guardara, se migran en una migración nueva, sin editar ninguna fusionada
   - [ ] Redis: ninguna caché ni sesión guarda nombres de clase (`@class` de Jackson); si alguna lo hace, se documenta cómo se invalidan sus claves al desplegar o la lectura tolera el fallo

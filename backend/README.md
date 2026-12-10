@@ -1,6 +1,6 @@
 # Backend de Dentasoft
 
-Spring Boot 4 sobre Java 25, monolito modular con Spring Modulith. Paquete raíz `es.crisbr.dentasoft`.
+Spring Boot 4 sobre Java 25, monolito modular con Spring Modulith. Paquete raíz `app.dentasoft`.
 
 ## Comandos
 
