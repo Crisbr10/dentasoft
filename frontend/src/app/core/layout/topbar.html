@@ -1,0 +1,28 @@
+<header class="topbar">
+  <div class="topbar__start">
+    <button
+      mat-icon-button
+      type="button"
+      class="topbar__toggle"
+      [attr.aria-controls]="sidenavId"
+      [attr.aria-label]="'layout.toggleMenu' | transloco"
+      [attr.aria-expanded]="menuExpanded()"
+      [matTooltip]="'layout.toggleMenu' | transloco"
+      (click)="menuToggle.emit()"
+    >
+      <mat-icon svgIcon="menu" />
+    </button>
+    <span class="topbar__brand">{{ 'app.name' | transloco }}</span>
+    <app-clinic-menu />
+  </div>
+
+  <div class="topbar__center">
+    @if (canSearchPatients()) {
+      <app-patient-search />
+    }
+  </div>
+
+  <div class="topbar__end">
+    <app-user-menu />
+  </div>
+</header>

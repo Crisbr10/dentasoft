@@ -1,0 +1,112 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { Router, RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
+
+import { CLINIC_SELECTOR_ROUTE } from '../auth/routes';
+import { ActiveClinic } from '../clinic/active-clinic';
+
+/**
+ * The clinic selector of the top bar (DESIGN.md «Maquetación», «Marco»): a button with the name of
+ * the active clinic. With several clinics it opens a menu to work in another one; with a single
+ * one it leads to /clinica, where invitations are accepted too. A user with no clinic and no
+ * invitation (a platform administrator) has nothing to choose, so it shows nothing.
+ *
+ * It never decides which clinic is valid: ActiveClinic.select only takes one of the user's own
+ * clinics, and the backend checks X-Clinic-Id against the membership on every request.
+ */
+@Component({
+  selector: 'app-clinic-menu',
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, RouterLink, TranslocoPipe],
+  template: `
+    @if (visible()) {
+      @if (several()) {
+        <button
+          mat-button
+          type="button"
+          class="clinic-menu__button"
+          [matMenuTriggerFor]="menu"
+          [attr.aria-label]="name() ? ('layout.clinic.switch' | transloco: { name: name() }) : null"
+        >
+          <mat-icon svgIcon="business" />
+          <span class="clinic-menu__name">{{
+            name() ?? ('layout.clinic.choose' | transloco)
+          }}</span>
+        </button>
+        <mat-menu #menu="matMenu" [aria-label]="'layout.clinic.menu' | transloco">
+          @for (option of clinic.selectable(); track option.clinicId) {
+            <button
+              mat-menu-item
+              type="button"
+              role="menuitemradio"
+              [attr.aria-checked]="option.clinicId === clinic.id()"
+              (click)="choose(option.clinicId)"
+            >
+              <mat-icon
+                svgIcon="check-circle"
+                [class.clinic-menu__check--off]="option.clinicId !== clinic.id()"
+              />
+              <span>{{ option.name }}</span>
+            </button>
+          }
+          <a mat-menu-item [routerLink]="selectorRoute">
+            <mat-icon svgIcon="swap" />
+            <span>{{ 'layout.clinic.list' | transloco }}</span>
+          </a>
+        </mat-menu>
+      } @else {
+        <button
+          mat-button
+          type="button"
+          class="clinic-menu__button"
+          [attr.aria-label]="name() ? ('layout.clinic.open' | transloco: { name: name() }) : null"
+          (click)="openClinics()"
+        >
+          <mat-icon svgIcon="business" />
+          <span class="clinic-menu__name">{{
+            name() ?? ('layout.clinic.choose' | transloco)
+          }}</span>
+        </button>
+      }
+    }
+  `,
+  styles: `
+    .clinic-menu__check--off {
+      visibility: hidden;
+    }
+
+    .clinic-menu__name {
+      display: inline-block;
+      max-inline-size: 14rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ClinicMenu {
+  protected readonly clinic = inject(ActiveClinic);
+  private readonly router = inject(Router);
+  protected readonly selectorRoute = CLINIC_SELECTOR_ROUTE;
+
+  protected readonly visible = computed(
+    () => this.clinic.clinics().length > 0 || this.clinic.invitations().length > 0,
+  );
+  protected readonly several = computed(() => this.clinic.clinics().length > 1);
+  protected readonly name = computed(() => this.clinic.current()?.name ?? null);
+
+  /** Works in another clinic, starting again from the home page so no page keeps the old data. */
+  protected async choose(clinicId: string | undefined): Promise<void> {
+    if (clinicId && clinicId !== this.clinic.id() && this.clinic.select(clinicId)) {
+      await this.router.navigateByUrl('/');
+    }
+  }
+
+  protected async openClinics(): Promise<void> {
+    await this.router.navigateByUrl(CLINIC_SELECTOR_ROUTE);
+  }
+}
