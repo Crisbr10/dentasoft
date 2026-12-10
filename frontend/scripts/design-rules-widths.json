@@ -2,36 +2,6 @@
   "about": "Width declarations of src/app/features/ that predate the layout system (DESIGN.md, Maquetación). Each task named in a reason removes its entries when it redoes those screens. The list only shrinks: see MAX_WIDTH_EXCEPTIONS in design-rules.test.mjs.",
   "exceptions": [
     {
-      "file": "app/features/clinic/clinic-block.scss",
-      "selector": ".clinic-block__form",
-      "property": "max-inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: own content width (32rem), use the app-page width variant"
-    },
-    {
-      "file": "app/features/clinic/clinic-block.scss",
-      "selector": ".clinic-block__color input[type='color']",
-      "property": "inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: colour input width"
-    },
-    {
-      "file": "app/features/clinic/clinic-block.scss",
-      "selector": ".clinic-block__swatch",
-      "property": "inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: colour swatch size"
-    },
-    {
-      "file": "app/features/clinic/clinic-block.scss",
-      "selector": ".clinic-hours",
-      "property": "max-inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: own content width (40rem), use the app-page width variant"
-    },
-    {
-      "file": "app/features/clinic/clinic-block.scss",
-      "selector": ".clinic-hours__slot mat-form-field",
-      "property": "inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: time field width"
-    },
-    {
       "file": "app/features/clinic-users/clinic-users-home.scss",
       "selector": ".clinic-users__role",
       "property": "inline-size",

@@ -34,6 +34,9 @@ import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import { LOCATION_NAME_MAX, plainText, roomColor } from './clinic-rules';
 
 /** The colour a new room starts with; the native picker always has one. */
@@ -56,6 +59,9 @@ export interface SavedLocation {
   imports: [
     ControlError,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -63,58 +69,58 @@ export interface SavedLocation {
     TranslocoPipe,
   ],
   template: `
-    <h4 id="location-form-title">
-      @if (location(); as editing) {
-        {{ 'clinic.locations.form.editTitle' | transloco: { name: editing.name } }}
-      } @else {
-        {{ 'clinic.locations.form.newTitle' | transloco }}
-      }
-    </h4>
-    <form
-      class="clinic-block__form"
-      [attr.aria-labelledby]="'location-form-title'"
-      [formGroup]="form"
-      (ngSubmit)="save()"
+    @let editing = location();
+    <app-form-section
+      [level]="4"
+      [title]="
+        editing
+          ? ('clinic.locations.form.editTitle' | transloco: { name: editing.name })
+          : ('clinic.locations.form.newTitle' | transloco)
+      "
     >
-      <mat-form-field>
-        <mat-label>{{ 'clinic.locations.form.name' | transloco }}</mat-label>
-        <input matInput formControlName="name" autocomplete="off" required />
-        <mat-error>
-          @if (nameInvalid()) {
-            {{ 'clinic.errors.plainText' | transloco }}
-          } @else {
-            <app-control-error [control]="form.controls.name" />
-          }
-        </mat-error>
-      </mat-form-field>
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <app-form-grid>
+          <mat-form-field span="m">
+            <mat-label>{{ 'clinic.locations.form.name' | transloco }}</mat-label>
+            <input matInput formControlName="name" autocomplete="off" required />
+            <mat-error>
+              @if (nameInvalid()) {
+                {{ 'clinic.errors.plainText' | transloco }}
+              } @else {
+                <app-control-error [control]="form.controls.name" />
+              }
+            </mat-error>
+          </mat-form-field>
 
-      <div class="clinic-block__color">
-        <label for="location-color">{{ 'clinic.locations.form.color' | transloco }}</label>
-        <input
-          id="location-color"
-          type="color"
-          formControlName="color"
-          [attr.aria-describedby]="'location-color-value'"
+          <div class="clinic-block__color-field" span="m">
+            <label for="location-color">{{ 'clinic.locations.form.color' | transloco }}</label>
+            <input
+              id="location-color"
+              type="color"
+              formControlName="color"
+              [attr.aria-describedby]="'location-color-value'"
+            />
+            <span id="location-color-value" class="clinic-block__color-value">{{ color() }}</span>
+          </div>
+        </app-form-grid>
+
+        <app-form-actions
+          [form]="form"
+          [saving]="saving()"
+          [failure]="failure()"
+          [saveKey]="location() ? 'forms.save' : 'clinic.locations.form.create'"
+          (save)="save()"
+          (discard)="discard()"
         />
-        <span id="location-color-value" class="clinic-block__color-value">{{ color() }}</span>
-      </div>
-
-      <app-form-actions
-        [form]="form"
-        [saving]="saving()"
-        [failure]="failure()"
-        [saveKey]="location() ? 'forms.save' : 'clinic.locations.form.create'"
-        (save)="save()"
-        (discard)="discard()"
-      />
-      @if (location()) {
-        <div class="clinic-block__cancel">
-          <button mat-button type="button" (click)="cancelled.emit()">
-            {{ 'clinic.locations.form.cancelEdit' | transloco }}
-          </button>
-        </div>
-      }
-    </form>
+        @if (location()) {
+          <div class="clinic-block__cancel">
+            <button mat-button type="button" (click)="cancelled.emit()">
+              {{ 'clinic.locations.form.cancelEdit' | transloco }}
+            </button>
+          </div>
+        }
+      </form>
+    </app-form-section>
   `,
   styleUrl: './clinic-block.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

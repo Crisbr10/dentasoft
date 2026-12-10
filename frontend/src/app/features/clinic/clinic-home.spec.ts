@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconTestingModule } from '@angular/material/icon/testing';
 
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
@@ -14,6 +15,7 @@ import { LocationDetails } from '../../api/models/location-details';
 import { SettingsDetails } from '../../api/models/settings-details';
 import { Slot } from '../../api/models/slot';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
+import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
 import { ConfigurationSections, SectionAccess } from '../configuration/configuration-sections';
 import { ClinicHome } from './clinic-home';
 
@@ -82,10 +84,11 @@ describe('ClinicHome', () => {
     access = 'EDIT';
     vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(ZONES);
     TestBed.configureTestingModule({
-      imports: [ClinicHome, translocoTesting()],
+      imports: [ClinicHome, MatIconTestingModule, translocoTesting()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        UnsavedChanges,
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
         { provide: ConfigurationSections, useValue: { accessTo: () => access } },
       ],
@@ -131,8 +134,15 @@ describe('ClinicHome', () => {
     (await expectRequest('GET', LOCATIONS)).flush(page(rooms));
     await vi.waitFor(async () => {
       await settle();
-      expect(root().querySelector('mat-spinner')).toBeNull();
+      expect(loadingNotices()).toEqual([]);
     });
+  }
+
+  /** What the loading notices say right now: empty ones say nothing. */
+  function loadingNotices(): string[] {
+    return [...root().querySelectorAll('.alert--info')]
+      .map((notice) => notice.textContent?.trim() ?? '')
+      .filter((text) => text !== '');
   }
 
   function block(selector: string): HTMLElement {
@@ -174,6 +184,25 @@ describe('ClinicHome', () => {
     await settle();
   }
 
+  function saveButton(scope: HTMLElement): HTMLButtonElement {
+    return scope.querySelector('.form-actions__save') as HTMLButtonElement;
+  }
+
+  async function discard(scope: HTMLElement): Promise<void> {
+    (scope.querySelector('.form-actions__discard') as HTMLButtonElement).click();
+    await settle();
+  }
+
+  /** The confirmation a block shows after saving; empty until it has something to confirm. */
+  function confirmation(scope: HTMLElement): string {
+    return scope.querySelector('.alert--success')?.textContent?.trim() ?? '';
+  }
+
+  /** The blocks of the page that have changes neither saved nor discarded. */
+  function unsaved(): boolean {
+    return TestBed.inject(UnsavedChanges).pending();
+  }
+
   function errorsOf(scope: HTMLElement): string {
     return [...scope.querySelectorAll('mat-error, .clinic-block__error')]
       .map((error) => error.textContent?.trim())
@@ -198,7 +227,7 @@ describe('ClinicHome', () => {
       await show();
 
       expect(field(data(), 'name').value).toBe('Clínica Prueba Norte');
-      const fiscal = data().querySelector('.clinic-block__fiscal') as HTMLElement;
+      const fiscal = data().querySelector('app-detail-grid') as HTMLElement;
       expect(fiscal.textContent).toContain('Clínica Prueba Norte S.L.');
       expect(fiscal.textContent).toContain('B00000000');
       expect(data().textContent).toContain(es.clinic.data.fiscalHint);
@@ -210,6 +239,9 @@ describe('ClinicHome', () => {
     it('saves the name and time zone with the version it read', async () => {
       await show();
       const renamed = vi.spyOn(TestBed.inject(ActiveClinic), 'renamed');
+      // The notice is in the page, empty, so that a screen reader announces it once it has text.
+      expect(data().querySelector('.alert--success')?.getAttribute('role')).toBe('status');
+      expect(confirmation(data())).toBe('');
 
       await type(field(data(), 'name'), '  Clínica Prueba Centro ');
       await save(data());
@@ -223,9 +255,7 @@ describe('ClinicHome', () => {
       request.flush({ ...DETAILS, name: 'Clínica Prueba Centro', version: 3 });
       await vi.waitFor(async () => {
         await settle();
-        expect(data().querySelector('[role="status"]')?.textContent).toContain(
-          es.clinic.data.saved,
-        );
+        expect(confirmation(data())).toBe(es.clinic.data.saved);
       });
       expect(field(data(), 'name').value).toBe('Clínica Prueba Centro');
       // The header shows the new name at once.
@@ -365,9 +395,7 @@ describe('ClinicHome', () => {
       request.flush({ ...OPTIONS, defaultAppointmentMinutes: 45, contactPhone: undefined });
       await vi.waitFor(async () => {
         await settle();
-        expect(settingsBlock().querySelector('[role="status"]')?.textContent).toContain(
-          es.clinic.settings.saved,
-        );
+        expect(confirmation(settingsBlock())).toBe(es.clinic.settings.saved);
       });
     });
 
@@ -425,9 +453,7 @@ describe('ClinicHome', () => {
       ]);
       await vi.waitFor(async () => {
         await settle();
-        expect(hours().querySelector('[role="status"]')?.textContent).toContain(
-          es.clinic.hours.saved,
-        );
+        expect(confirmation(hours())).toBe(es.clinic.hours.saved);
       });
     });
 
@@ -536,9 +562,7 @@ describe('ClinicHome', () => {
       );
       await vi.waitFor(async () => {
         await settle();
-        expect(rooms().querySelector('.clinic-locations__outcome')?.textContent).toContain(
-          'Gabinete 3 se ha añadido a los gabinetes.',
-        );
+        expect(confirmation(rooms())).toBe('Gabinete 3 se ha añadido a los gabinetes.');
       });
       expect(field(form, 'name').value).toBe('');
     });
@@ -654,9 +678,7 @@ describe('ClinicHome', () => {
       activation.flush({ ...ROOM_1, status: 'ACTIVE', version: 2 });
       await vi.waitFor(async () => {
         await settle();
-        expect(rooms().querySelector('.clinic-locations__outcome')?.textContent).toContain(
-          'Gabinete 1 vuelve a ofrecerse para citas nuevas.',
-        );
+        expect(confirmation(rooms())).toBe('Gabinete 1 vuelve a ofrecerse para citas nuevas.');
       });
     });
 
@@ -701,6 +723,281 @@ describe('ClinicHome', () => {
     });
   });
 
+  describe('layout', () => {
+    it('titles the section with an h2, each block with an h3 and the room form with an h4', async () => {
+      await show();
+
+      expect(root().querySelectorAll('h1')).toHaveLength(0);
+      expect(root().querySelector('h2')?.textContent?.trim()).toBe(es.clinic.title);
+      expect([...root().querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual([
+        es.clinic.data.title,
+        es.clinic.settings.title,
+        es.clinic.hours.title,
+        es.clinic.locations.title,
+      ]);
+      expect([...rooms().querySelectorAll('h4')].map((h) => h.textContent?.trim())).toEqual([
+        es.clinic.locations.form.newTitle,
+      ]);
+      // Each one is a region named by its own title.
+      for (const heading of root().querySelectorAll('h3, h4')) {
+        expect(heading.closest('section')?.getAttribute('aria-labelledby')).toBe(heading.id);
+      }
+    });
+
+    it('puts the fields in a form grid, sized by what they hold', async () => {
+      await show();
+
+      const size = (scope: HTMLElement, name: string) =>
+        field(scope, name).closest('[data-span]')?.getAttribute('data-span');
+      expect(field(data(), 'name').closest('app-form-grid')).not.toBeNull();
+      expect(size(data(), 'name')).toBe('m');
+      expect(size(data(), 'timezone')).toBe('m');
+      expect(size(settingsBlock(), 'defaultAppointmentMinutes')).toBe('s');
+      expect(size(settingsBlock(), 'contactEmail')).toBe('m');
+      expect(size(settingsBlock(), 'contactPhone')).toBe('m');
+
+      // The times and the button that removes the slot, for the two slots of Monday.
+      const monday = hours().querySelector('[data-day="MONDAY"]') as HTMLElement;
+      expect(monday.querySelectorAll('input[type="time"]')).toHaveLength(4);
+      for (const input of monday.querySelectorAll('input[type="time"]')) {
+        expect(input.closest('app-form-grid')).not.toBeNull();
+      }
+      expect(
+        [...monday.querySelectorAll('[data-span]')].map((span) => span.getAttribute('data-span')),
+      ).toEqual(['s', 's', 's', 's', 's', 's']);
+
+      const form = rooms().querySelector('app-location-form') as HTMLElement;
+      expect(size(form, 'name')).toBe('m');
+      expect(form.querySelector('.clinic-block__color-field')?.getAttribute('data-span')).toBe('m');
+    });
+
+    it("draws no notice of its own: every live region is the design system's", async () => {
+      await show();
+
+      // Angular Material's own regions (a field's errors, the range of the paginator) are not
+      // notices of the screen.
+      const regions = [...root().querySelectorAll('[role="status"], [role="alert"]')].filter(
+        (region) => !region.closest('mat-error, mat-paginator'),
+      );
+      expect(regions.length).toBeGreaterThan(0);
+      for (const region of regions) {
+        expect(
+          region.closest('app-alert, app-empty-state, app-failure-message'),
+          region.outerHTML,
+        ).not.toBeNull();
+      }
+      expect(root().querySelectorAll('mat-spinner')).toHaveLength(0);
+    });
+
+    it('says in a status that each block is loading', async () => {
+      fixture = TestBed.createComponent(ClinicHome);
+      fixture.detectChanges();
+      await settle();
+
+      expect(loadingNotices()).toEqual([
+        es.clinic.data.loading,
+        es.clinic.settings.loading,
+        es.clinic.hours.loading,
+        es.clinic.locations.list.loading,
+      ]);
+      expect(root().querySelector('.alert--info')?.getAttribute('role')).toBe('status');
+
+      (await expectRequest('GET', CLINIC)).flush(DETAILS);
+      (await expectRequest('GET', SETTINGS)).flush(OPTIONS);
+      (await expectRequest('GET', HOURS)).flush(WEEK);
+      (await expectRequest('GET', LOCATIONS)).flush(page([ROOM_1]));
+    });
+
+    it("shows a block that is empty with the design system's empty state", async () => {
+      await show([]);
+
+      expect(rooms().querySelector('app-empty-state')?.textContent).toContain(
+        es.clinic.locations.list.empty,
+      );
+    });
+  });
+
+  describe('saving only what changed and is valid', () => {
+    it('keeps the save of the clinic data off until a valid change', async () => {
+      await show();
+
+      expect(saveButton(data()).disabled).toBe(true);
+      await type(field(data(), 'name'), 'Clínica Prueba Centro');
+      expect(saveButton(data()).disabled).toBe(false);
+      await type(field(data(), 'name'), '');
+      expect(saveButton(data()).disabled).toBe(true);
+    });
+
+    it('keeps the save of the settings off until a valid change', async () => {
+      await show();
+
+      expect(saveButton(settingsBlock()).disabled).toBe(true);
+      await type(field(settingsBlock(), 'defaultAppointmentMinutes'), '45');
+      expect(saveButton(settingsBlock()).disabled).toBe(false);
+      await type(field(settingsBlock(), 'defaultAppointmentMinutes'), '481');
+      expect(saveButton(settingsBlock()).disabled).toBe(true);
+    });
+
+    it('keeps the save of the hours off until a valid change', async () => {
+      await show();
+
+      expect(saveButton(hours()).disabled).toBe(true);
+      const friday = hours().querySelector('[data-day="FRIDAY"]') as HTMLElement;
+      click(friday, es.clinic.hours.addSlot);
+      await settle();
+      // A new slot has no times yet.
+      expect(saveButton(hours()).disabled).toBe(true);
+      const [opening, closing] = [...friday.querySelectorAll('input')];
+      await type(opening, '10:00');
+      await type(closing, '13:30');
+      expect(saveButton(hours()).disabled).toBe(false);
+    });
+
+    it('keeps the save of a room off while there is no valid name, a new room or an edit', async () => {
+      await show();
+      const form = rooms().querySelector('app-location-form') as HTMLElement;
+
+      expect(saveButton(form).disabled).toBe(true);
+      await type(field(form, 'name'), 'Gabinete\u0007');
+      expect(saveButton(form).disabled).toBe(true);
+      await type(field(form, 'name'), 'Gabinete 3');
+      expect(saveButton(form).disabled).toBe(false);
+      await type(field(form, 'name'), '');
+      expect(saveButton(form).disabled).toBe(true);
+      expect(matching('POST', LOCATIONS)).toEqual([]);
+
+      click(row('l-2'), es.clinic.locations.actions.edit);
+      await settle();
+      expect(saveButton(form).disabled).toBe(true);
+      await type(field(form, 'name'), '   ');
+      expect(saveButton(form).disabled).toBe(true);
+      await type(field(form, 'name'), 'Gabinete Sur');
+      expect(saveButton(form).disabled).toBe(false);
+    });
+  });
+
+  describe('changes not saved yet', () => {
+    it('counts the clinic data as unsaved while edited, and not once saved or discarded', async () => {
+      await show();
+      expect(unsaved()).toBe(false);
+
+      await type(field(data(), 'name'), 'Clínica Prueba Centro');
+      expect(unsaved()).toBe(true);
+      await discard(data());
+      expect(unsaved()).toBe(false);
+      expect(field(data(), 'name').value).toBe('Clínica Prueba Norte');
+
+      await type(field(data(), 'name'), 'Clínica Prueba Centro');
+      expect(unsaved()).toBe(true);
+      await save(data());
+      (await expectRequest('PUT', CLINIC)).flush({ ...DETAILS, name: 'Clínica Prueba Centro' });
+      await vi.waitFor(() => expect(unsaved()).toBe(false));
+    });
+
+    it('counts the settings as unsaved while edited, and not once saved or discarded', async () => {
+      await show();
+      expect(unsaved()).toBe(false);
+
+      await type(field(settingsBlock(), 'defaultAppointmentMinutes'), '45');
+      expect(unsaved()).toBe(true);
+      await discard(settingsBlock());
+      expect(unsaved()).toBe(false);
+      expect(field(settingsBlock(), 'defaultAppointmentMinutes').value).toBe('30');
+
+      await type(field(settingsBlock(), 'defaultAppointmentMinutes'), '45');
+      expect(unsaved()).toBe(true);
+      await save(settingsBlock());
+      (await expectRequest('PUT', SETTINGS)).flush({ ...OPTIONS, defaultAppointmentMinutes: 45 });
+      await vi.waitFor(() => expect(unsaved()).toBe(false));
+    });
+
+    it('counts the hours as unsaved while edited, and not once saved or discarded', async () => {
+      await show();
+      expect(unsaved()).toBe(false);
+
+      const tuesday = hours().querySelector('[data-day="TUESDAY"]') as HTMLElement;
+      click(tuesday, es.clinic.hours.removeSlot);
+      await settle();
+      expect(unsaved()).toBe(true);
+      await discard(hours());
+      expect(unsaved()).toBe(false);
+      expect(tuesday.querySelectorAll('input')).toHaveLength(2);
+
+      click(tuesday, es.clinic.hours.removeSlot);
+      await settle();
+      expect(unsaved()).toBe(true);
+      await save(hours());
+      (await expectRequest('PUT', HOURS)).flush(WEEK.slice(0, 2));
+      await vi.waitFor(() => expect(unsaved()).toBe(false));
+    });
+
+    it('counts a room as unsaved while typed, and not once added', async () => {
+      await show();
+      const form = rooms().querySelector('app-location-form') as HTMLElement;
+      expect(unsaved()).toBe(false);
+
+      await type(field(form, 'name'), 'Gabinete 3');
+      expect(unsaved()).toBe(true);
+      await discard(form);
+      expect(unsaved()).toBe(false);
+      expect(field(form, 'name').value).toBe('');
+
+      await type(field(form, 'name'), 'Gabinete 3');
+      expect(unsaved()).toBe(true);
+      await save(form);
+      (await expectRequest('POST', LOCATIONS)).flush({
+        id: 'l-3',
+        name: 'Gabinete 3',
+        color: '#1E88E5',
+        status: 'ACTIVE',
+      });
+      (await expectRequest('GET', LOCATIONS)).flush(page([ROOM_1, ROOM_2]));
+      await vi.waitFor(() => expect(unsaved()).toBe(false));
+    });
+
+    it('counts a room as unsaved while edited, and not once saved or the edit is cancelled', async () => {
+      await show();
+      const form = rooms().querySelector('app-location-form') as HTMLElement;
+
+      click(row('l-2'), es.clinic.locations.actions.edit);
+      await settle();
+      expect(unsaved()).toBe(false);
+      await type(field(form, 'name'), 'Gabinete Sur');
+      expect(unsaved()).toBe(true);
+      click(form, es.clinic.locations.form.cancelEdit);
+      await settle();
+      expect(unsaved()).toBe(false);
+
+      click(row('l-2'), es.clinic.locations.actions.edit);
+      await settle();
+      await type(field(form, 'name'), 'Gabinete Sur');
+      expect(unsaved()).toBe(true);
+      await discard(form);
+      expect(unsaved()).toBe(false);
+      expect(field(form, 'name').value).toBe('Gabinete 2');
+
+      await type(field(form, 'name'), 'Gabinete Sur');
+      await save(form);
+      (await expectRequest('PUT', `${LOCATIONS}/l-2`)).flush({
+        ...ROOM_2,
+        name: 'Gabinete Sur',
+        color: '#1E88E5',
+        version: 4,
+      });
+      await vi.waitFor(() => expect(unsaved()).toBe(false));
+    });
+
+    it('stops counting the blocks of a page that is left', async () => {
+      await show();
+      await type(field(data(), 'name'), 'Clínica Prueba Centro');
+      expect(unsaved()).toBe(true);
+
+      fixture.destroy();
+
+      expect(unsaved()).toBe(false);
+    });
+  });
+
   describe('for the roles that only see the section', () => {
     beforeEach(() => {
       access = 'VIEW';
@@ -712,6 +1009,12 @@ describe('ClinicHome', () => {
       expect(
         root().querySelectorAll('form, input, app-form-actions, app-location-form'),
       ).toHaveLength(0);
+      // The values are read-only data of the layout system, not hand-made lists.
+      expect(data().querySelectorAll('app-detail-grid dl > div[app-detail-item]')).toHaveLength(4);
+      expect(
+        settingsBlock().querySelectorAll('app-detail-grid dl > div[app-detail-item]'),
+      ).toHaveLength(3);
+      expect(root().querySelectorAll('dl')).toHaveLength(2);
       expect(data().textContent).toContain('Clínica Prueba Norte S.L.');
       expect(data().textContent).toContain('Europe/Madrid');
       expect(settingsBlock().textContent).toContain('30 minutos');
@@ -754,10 +1057,13 @@ describe('ClinicHome', () => {
     (await expectRequest('GET', LOCATIONS)).flush(page([ROOM_1]));
     await vi.waitFor(async () => {
       await settle();
-      expect(data().querySelector('[role="alert"]')?.textContent).toContain(
+      expect(data().querySelector('.alert--error')?.textContent).toContain(
         es.clinic.data.loadError,
       );
     });
+    const failed = data().querySelector('.alert--error') as HTMLElement;
+    expect(failed.getAttribute('role')).toBe('alert');
+    expect(button(failed, es.clinic.retry)).toBeTruthy();
     expect(field(settingsBlock(), 'defaultAppointmentMinutes').value).toBe('30');
 
     click(data(), es.clinic.retry);

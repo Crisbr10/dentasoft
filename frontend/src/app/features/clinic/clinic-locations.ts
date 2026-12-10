@@ -14,7 +14,6 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
@@ -27,6 +26,9 @@ import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
+import { Alert } from '../../shared/layout/alert';
+import { EmptyState } from '../../shared/layout/empty-state';
+import { FormSection } from '../../shared/layout/form-section';
 import { LocationStatus } from './clinic-rules';
 import { LocationForm, SavedLocation } from './location-form';
 
@@ -51,171 +53,174 @@ interface Notice {
 @Component({
   selector: 'app-clinic-locations',
   imports: [
+    Alert,
+    EmptyState,
     FailureMessage,
+    FormSection,
     LocationForm,
     MatButtonModule,
     MatButtonToggleModule,
     MatIconModule,
     MatPaginatorModule,
-    MatProgressSpinnerModule,
     TranslocoPipe,
   ],
   providers: [providePaginatorIntl()],
   template: `
-    <h3 id="clinic-locations-title">{{ 'clinic.locations.title' | transloco }}</h3>
-    <p class="clinic-block__hint">{{ 'clinic.locations.intro' | transloco }}</p>
+    <app-form-section [title]="'clinic.locations.title' | transloco" [level]="3">
+      <p class="clinic-block__hint">{{ 'clinic.locations.intro' | transloco }}</p>
 
-    <mat-button-toggle-group
-      class="clinic-locations__filter"
-      [attr.aria-label]="'clinic.locations.filter.label' | transloco"
-      [hideSingleSelectionIndicator]="true"
-      [value]="status()"
-      [disabled]="loading()"
-      (change)="filter($event.value)"
-    >
-      @for (option of statuses; track option) {
-        <mat-button-toggle [value]="option">{{
-          'clinic.locations.filter.' + option | transloco
-        }}</mat-button-toggle>
-      }
-    </mat-button-toggle-group>
+      <mat-button-toggle-group
+        class="clinic-locations__filter"
+        [attr.aria-label]="'clinic.locations.filter.label' | transloco"
+        [hideSingleSelectionIndicator]="true"
+        [value]="status()"
+        [disabled]="loading()"
+        (change)="filter($event.value)"
+      >
+        @for (option of statuses; track option) {
+          <mat-button-toggle [value]="option">{{
+            'clinic.locations.filter.' + option | transloco
+          }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
 
-    @if (loading()) {
-      <p class="clinic-block__loading" role="status">
-        <mat-spinner diameter="20" aria-hidden="true" />
-        <span>{{ 'clinic.locations.list.loading' | transloco }}</span>
-      </p>
-    } @else if (loadFailed()) {
-      <p role="alert">{{ 'clinic.locations.list.loadError' | transloco }}</p>
-      <button mat-stroked-button type="button" (click)="load(pageIndex())">
-        <mat-icon svgIcon="refresh" />
-        {{ 'clinic.retry' | transloco }}
-      </button>
-    }
+      <app-alert>
+        @if (loading()) {
+          {{ 'clinic.locations.list.loading' | transloco }}
+        }
+      </app-alert>
+      <app-alert kind="error">
+        @if (loadFailed()) {
+          <p class="clinic-block__alert-text">
+            {{ 'clinic.locations.list.loadError' | transloco }}
+          </p>
+          <button mat-stroked-button type="button" (click)="load(pageIndex())">
+            <mat-icon svgIcon="refresh" />
+            {{ 'clinic.retry' | transloco }}
+          </button>
+        }
+      </app-alert>
 
-    @if (page(); as page) {
-      @if (page.content.length > 0) {
-        <div
-          class="clinic-locations__table-wrapper"
-          tabindex="0"
-          role="region"
-          [attr.aria-labelledby]="'clinic-locations-caption'"
-        >
-          <table class="clinic-locations__table">
-            <caption id="clinic-locations-caption">
-              {{
-                'clinic.locations.list.caption' | transloco
-              }}
-            </caption>
-            <thead>
-              <tr>
-                <th [attr.scope]="'col'">{{ 'clinic.locations.list.name' | transloco }}</th>
-                <th [attr.scope]="'col'">{{ 'clinic.locations.list.color' | transloco }}</th>
-                <th [attr.scope]="'col'">{{ 'clinic.locations.list.status' | transloco }}</th>
-                @if (canEdit()) {
-                  <th [attr.scope]="'col'">{{ 'clinic.locations.list.actions' | transloco }}</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (location of page.content; track location.id) {
-                <tr [attr.data-location]="location.id">
-                  <th [attr.scope]="'row'" tabindex="-1">{{ location.name }}</th>
-                  <td [attr.data-label]="'clinic.locations.list.color' | transloco">
-                    @if (location.color) {
-                      <span class="clinic-block__color">
-                        <span
-                          class="clinic-block__swatch"
-                          aria-hidden="true"
-                          [style.background-color]="location.color"
-                        ></span>
-                        <span class="clinic-block__color-value">{{ location.color }}</span>
-                      </span>
-                    } @else {
-                      {{ 'clinic.locations.list.noColor' | transloco }}
-                    }
-                  </td>
-                  <td [attr.data-label]="'clinic.locations.list.status' | transloco">
-                    <span class="clinic-locations__status" [attr.data-status]="location.status">
-                      {{ 'clinic.locations.status.' + location.status | transloco }}
-                    </span>
-                  </td>
+      @if (page(); as page) {
+        @if (page.content.length > 0) {
+          <div
+            class="clinic-locations__table-wrapper"
+            tabindex="0"
+            role="region"
+            [attr.aria-labelledby]="'clinic-locations-caption'"
+          >
+            <table class="clinic-locations__table">
+              <caption id="clinic-locations-caption">
+                {{
+                  'clinic.locations.list.caption' | transloco
+                }}
+              </caption>
+              <thead>
+                <tr>
+                  <th [attr.scope]="'col'">{{ 'clinic.locations.list.name' | transloco }}</th>
+                  <th [attr.scope]="'col'">{{ 'clinic.locations.list.color' | transloco }}</th>
+                  <th [attr.scope]="'col'">{{ 'clinic.locations.list.status' | transloco }}</th>
                   @if (canEdit()) {
-                    <td>
-                      <div
-                        class="clinic-locations__actions"
-                        role="group"
-                        [attr.aria-label]="
-                          'clinic.locations.actions.group' | transloco: { name: location.name }
-                        "
-                      >
-                        <button
-                          mat-stroked-button
-                          type="button"
-                          [disabled]="busy() !== null"
-                          (click)="edit(location)"
-                        >
-                          {{ 'clinic.locations.actions.edit' | transloco }}
-                        </button>
-                        @if (location.status === 'ACTIVE') {
-                          <button
-                            mat-button
-                            type="button"
-                            [disabled]="busy() !== null"
-                            (click)="deactivateOne(location)"
-                          >
-                            {{ 'clinic.locations.actions.deactivate' | transloco }}
-                          </button>
-                        } @else {
-                          <button
-                            mat-button
-                            type="button"
-                            [disabled]="busy() !== null"
-                            (click)="activateOne(location)"
-                          >
-                            {{ 'clinic.locations.actions.activate' | transloco }}
-                          </button>
-                        }
-                      </div>
-                    </td>
+                    <th [attr.scope]="'col'">{{ 'clinic.locations.list.actions' | transloco }}</th>
                   }
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <mat-paginator
-          [attr.aria-label]="'clinic.locations.list.paginator' | transloco"
-          [length]="page.page.totalElements"
-          [pageIndex]="page.page.number"
-          [pageSize]="pageSize"
-          [hidePageSize]="true"
-          [disabled]="loading()"
-          (page)="changePage($event)"
-        />
-      } @else {
-        <p class="clinic-locations__empty" role="status">
-          {{ 'clinic.locations.list.empty' | transloco }}
-        </p>
+              </thead>
+              <tbody>
+                @for (location of page.content; track location.id) {
+                  <tr [attr.data-location]="location.id">
+                    <th [attr.scope]="'row'" tabindex="-1">{{ location.name }}</th>
+                    <td [attr.data-label]="'clinic.locations.list.color' | transloco">
+                      @if (location.color) {
+                        <span class="clinic-block__color">
+                          <span
+                            class="clinic-block__swatch"
+                            aria-hidden="true"
+                            [style.background-color]="location.color"
+                          ></span>
+                          <span class="clinic-block__color-value">{{ location.color }}</span>
+                        </span>
+                      } @else {
+                        {{ 'clinic.locations.list.noColor' | transloco }}
+                      }
+                    </td>
+                    <td [attr.data-label]="'clinic.locations.list.status' | transloco">
+                      <span class="clinic-locations__status" [attr.data-status]="location.status">
+                        {{ 'clinic.locations.status.' + location.status | transloco }}
+                      </span>
+                    </td>
+                    @if (canEdit()) {
+                      <td>
+                        <div
+                          class="clinic-locations__actions"
+                          role="group"
+                          [attr.aria-label]="
+                            'clinic.locations.actions.group' | transloco: { name: location.name }
+                          "
+                        >
+                          <button
+                            mat-stroked-button
+                            type="button"
+                            [disabled]="busy() !== null"
+                            (click)="edit(location)"
+                          >
+                            {{ 'clinic.locations.actions.edit' | transloco }}
+                          </button>
+                          @if (location.status === 'ACTIVE') {
+                            <button
+                              mat-button
+                              type="button"
+                              [disabled]="busy() !== null"
+                              (click)="deactivateOne(location)"
+                            >
+                              {{ 'clinic.locations.actions.deactivate' | transloco }}
+                            </button>
+                          } @else {
+                            <button
+                              mat-button
+                              type="button"
+                              [disabled]="busy() !== null"
+                              (click)="activateOne(location)"
+                            >
+                              {{ 'clinic.locations.actions.activate' | transloco }}
+                            </button>
+                          }
+                        </div>
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <mat-paginator
+            [attr.aria-label]="'clinic.locations.list.paginator' | transloco"
+            [length]="page.page.totalElements"
+            [pageIndex]="page.page.number"
+            [pageSize]="pageSize"
+            [hidePageSize]="true"
+            [disabled]="loading()"
+            (page)="changePage($event)"
+          />
+        } @else {
+          <app-empty-state [messageKey]="'clinic.locations.list.empty'" />
+        }
       }
-    }
 
-    <div class="clinic-locations__outcome">
       <app-failure-message [failure]="failure()" />
-      <p class="clinic-block__notice" role="status">
+      <app-alert kind="success">
         @if (notice(); as notice) {
           {{ 'clinic.locations.notices.' + notice.key | transloco: { name: notice.name } }}
         }
-      </p>
-    </div>
+      </app-alert>
 
-    @if (canEdit()) {
-      <app-location-form
-        [location]="editing()"
-        (saved)="saved($event)"
-        (cancelled)="cancelEdit()"
-      />
-    }
+      @if (canEdit()) {
+        <app-location-form
+          [location]="editing()"
+          (saved)="saved($event)"
+          (cancelled)="cancelEdit()"
+        />
+      }
+    </app-form-section>
   `,
   styleUrl: './clinic-block.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
