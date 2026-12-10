@@ -211,7 +211,7 @@
 
 ### M00-T15 · Paquete raíz app.dentasoft
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M00-T02
 - **Descripción**: renombrar el paquete raíz `es.crisbr.dentasoft` a `app.dentasoft`, porque el dominio definitivo será `dentasoft.app`. En su propio PR y sin ningún otro cambio: paquetes Java, `groupId` de Maven, Spring Modulith, ArchUnit, configuración de logs, `AGENTS.md`, `CLAUDE.md`, skills y documentación. El dominio sigue saliendo solo de variables (ADR 0006): `dentasoft.app` no se escribe en el código.
 - **Criterios de aceptación**:
