@@ -38,18 +38,6 @@
       "reason": "M00-T17 patients: own content width (720px), use the app-page width variant"
     },
     {
-      "file": "app/features/patients/patients-list.scss",
-      "selector": ".patients__form",
-      "property": "max-inline-size",
-      "reason": "M00-T17 patients: own content width (1280px), use the app-page width variant"
-    },
-    {
-      "file": "app/features/patients/patients-list.scss",
-      "selector": ".patients__table-wrapper",
-      "property": "max-inline-size",
-      "reason": "M00-T17 patients: own content width (1280px), use the app-page width variant"
-    },
-    {
       "file": "app/features/clinic/clinic-block.scss",
       "selector": ".clinic-block__form",
       "property": "max-inline-size",

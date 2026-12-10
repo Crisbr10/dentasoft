@@ -511,11 +511,8 @@
     },
     "search": {
       "label": "Buscar pacientes",
-      "name": "Nombre o apellidos",
-      "nationalId": "DNI o NIE",
-      "phone": "Teléfono",
-      "recordNumber": "Nº de historia",
-      "recordNumberInvalid": "Escribe un número entero mayor que cero.",
+      "query": "Buscar paciente",
+      "hint": "Nombre, DNI o NIE, teléfono o n.º de historia",
       "status": "Estado",
       "statuses": {
         "ACTIVE": "Activos",

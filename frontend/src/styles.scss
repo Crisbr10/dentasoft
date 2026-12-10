@@ -2,6 +2,7 @@
 // square corners, no pill shapes, density -1 and the colours of the tokens. The values come from
 // the --ds-* variables of styles/_tokens.scss. The ripple and the Material animations are turned
 // off in core/theme/theme.ts.
+@use '@angular/cdk' as cdk;
 @use '@angular/material' as mat;
 @use './styles/theme-colors' as colors;
 @use './styles/tokens';
@@ -159,3 +160,7 @@ body {
   color: var(--mat-sys-on-surface);
   background: var(--mat-sys-background);
 }
+
+// .cdk-visually-hidden: text for screen readers only, such as the caption of a table whose header
+// already shows the count. Screens use this class instead of hiding text with sizes of their own.
+@include cdk.a11y-visually-hidden;

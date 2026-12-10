@@ -85,7 +85,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       open: '/pacientes',
       ready: (page) => [
         heading(page, 'Pacientes', 1),
-        page.getByRole('search').getByRole('form', { name: 'Buscar pacientes' }),
+        page.getByRole('search', { name: 'Buscar pacientes' }),
       ],
     },
     {
@@ -93,8 +93,8 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       // A search is part of the screen's state, not of its address: it is made here.
       open: async (page) => {
         await page.goto('/pacientes');
-        const search = page.getByRole('search').getByRole('form', { name: 'Buscar pacientes' });
-        await search.locator('[formcontrolname=nationalId]').fill(patient.nationalId);
+        const search = page.getByRole('search', { name: 'Buscar pacientes' });
+        await search.getByRole('searchbox', { name: 'Buscar paciente' }).fill(patient.nationalId);
         await search.getByRole('button', { name: 'Buscar' }).click();
       },
       ready: (page) => [heading(page, 'Pacientes', 1), page.getByRole('link', { name: fullName })],

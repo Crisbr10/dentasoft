@@ -1,179 +1,149 @@
-<div class="patients__header">
-  <h1>{{ 'patients.list.title' | transloco }}</h1>
-  @if (canCreate()) {
-    <a mat-flat-button routerLink="/pacientes/nuevo">
-      <mat-icon svgIcon="add" />
-      {{ 'patients.list.create' | transloco }}
-    </a>
-  }
-</div>
+<app-page>
+  <app-page-header [title]="'patients.list.title' | transloco" [count]="count()">
+    @if (canCreate()) {
+      <a pageActions mat-flat-button routerLink="/pacientes/nuevo">
+        <mat-icon svgIcon="add" />
+        {{ 'patients.list.create' | transloco }}
+      </a>
+    }
+  </app-page-header>
 
-<search class="patients__search">
-  <form
-    class="patients__form"
-    [attr.aria-label]="'patients.search.label' | transloco"
-    [formGroup]="form"
-    (ngSubmit)="search()"
-  >
-    <div class="patients__fields">
-      <mat-form-field>
-        <mat-label>{{ 'patients.search.name' | transloco }}</mat-label>
+  <form [formGroup]="form" (ngSubmit)="search()">
+    <app-list-toolbar [labelKey]="'patients.search.label'">
+      <mat-form-field toolbarSearch class="patients__query">
+        <mat-label>{{ 'patients.search.query' | transloco }}</mat-label>
+        <mat-icon matPrefix svgIcon="search" />
         <input
+          #queryField
           matInput
-          formControlName="name"
+          formControlName="query"
           type="search"
           autocomplete="off"
           autocorrect="off"
           spellcheck="false"
+          [maxlength]="queryMaxLength"
         />
-        <mat-error><app-control-error [control]="form.controls.name" /></mat-error>
+        <mat-hint>{{ 'patients.search.hint' | transloco }}</mat-hint>
+        <mat-error><app-control-error [control]="form.controls.query" /></mat-error>
       </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'patients.search.nationalId' | transloco }}</mat-label>
-        <input
-          matInput
-          formControlName="nationalId"
-          autocomplete="off"
-          autocapitalize="characters"
-          autocorrect="off"
-          spellcheck="false"
-        />
-        <mat-error><app-control-error [control]="form.controls.nationalId" /></mat-error>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'patients.search.phone' | transloco }}</mat-label>
-        <input matInput formControlName="phone" type="tel" inputmode="tel" autocomplete="off" />
-        <mat-error><app-control-error [control]="form.controls.phone" /></mat-error>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'patients.search.recordNumber' | transloco }}</mat-label>
-        <input matInput formControlName="recordNumber" inputmode="numeric" autocomplete="off" />
-        <mat-error>
-          @if (form.controls.recordNumber.hasError('pattern')) {
-            {{ 'patients.search.recordNumberInvalid' | transloco }}
-          } @else {
-            <app-control-error [control]="form.controls.recordNumber" />
-          }
-        </mat-error>
-      </mat-form-field>
-    </div>
 
-    @if (canFilterStatus()) {
-      <fieldset class="patients__status">
-        <legend>{{ 'patients.search.status' | transloco }}</legend>
-        <mat-radio-group formControlName="status">
-          @for (option of statuses; track option) {
-            <mat-radio-button [value]="option">{{
-              'patients.search.statuses.' + option | transloco
-            }}</mat-radio-button>
-          }
-        </mat-radio-group>
-      </fieldset>
-    }
-
-    <div class="patients__search-actions">
-      <button mat-stroked-button type="button" [disabled]="loading()" (click)="clearSearch()">
-        {{ 'patients.search.clear' | transloco }}
-      </button>
-      <button mat-flat-button type="submit" [disabled]="loading()">
-        <mat-icon svgIcon="search" />
-        {{ 'patients.search.submit' | transloco }}
-      </button>
-    </div>
-  </form>
-</search>
-
-<section class="patients__results" [attr.aria-label]="'patients.list.results' | transloco">
-  @if (loading()) {
-    <p class="patients__loading" role="status">
-      <mat-spinner diameter="20" aria-hidden="true" />
-      <span>{{ 'patients.list.loading' | transloco }}</span>
-    </p>
-  } @else if (failure(); as failure) {
-    <app-failure-message [failure]="failure" />
-    @if (failure.kind !== 'validation') {
-      <button mat-stroked-button type="button" (click)="retry()">
-        <mat-icon svgIcon="refresh" />
-        {{ 'patients.list.retry' | transloco }}
-      </button>
-    }
-  } @else if (page(); as page) {
-    @if (page.content.length > 0) {
-      <div
-        class="patients__table-wrapper"
-        tabindex="0"
-        role="region"
-        [attr.aria-labelledby]="'patients-caption'"
-      >
-        <table class="patients__table">
-          <caption id="patients-caption">
-            {{
-              'patients.list.caption' | transloco: { total: page.page?.totalElements ?? 0 }
-            }}
-          </caption>
-          <thead>
-            <tr>
-              <th [attr.scope]="'col'">{{ 'patients.list.patient' | transloco }}</th>
-              <th [attr.scope]="'col'" class="patients__number">
-                {{ 'patients.list.recordNumber' | transloco }}
-              </th>
-              <th [attr.scope]="'col'">{{ 'patients.list.birthDate' | transloco }}</th>
-              <th [attr.scope]="'col'">{{ 'patients.list.phone' | transloco }}</th>
-              <th [attr.scope]="'col'">{{ 'patients.list.status' | transloco }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (patient of page.content; track patient.id) {
-              <tr [attr.data-patient]="patient.id">
-                <th [attr.scope]="'row'">
-                  <a [routerLink]="['/pacientes', patient.id]">
-                    {{
-                      'patients.list.name'
-                        | transloco: { family: patient.familyName, given: patient.givenName }
-                    }}
-                  </a>
-                </th>
-                <td
-                  class="patients__number"
-                  [attr.data-label]="'patients.list.recordNumber' | transloco"
-                >
-                  {{ patient.recordNumber }}
-                </td>
-                <td [attr.data-label]="'patients.list.birthDate' | transloco">
-                  @if (patient.birthDate) {
-                    {{ patient.birthDate | date: 'dd/MM/yyyy' }}
-                  } @else {
-                    {{ 'patients.list.none' | transloco }}
-                  }
-                </td>
-                <td [attr.data-label]="'patients.list.phone' | transloco">
-                  {{ patient.phone ?? ('patients.list.none' | transloco) }}
-                </td>
-                <td [attr.data-label]="'patients.list.status' | transloco">
-                  @if (patient.deactivatedAt) {
-                    <span class="patients__badge">{{
-                      'patients.status.DEACTIVATED' | transloco
-                    }}</span>
-                  } @else {
-                    {{ 'patients.status.ACTIVE' | transloco }}
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+      <div toolbarFilters class="patients__filters">
+        @if (canFilterStatus()) {
+          <mat-form-field class="patients__status">
+            <mat-label>{{ 'patients.search.status' | transloco }}</mat-label>
+            <mat-select formControlName="status" (selectionChange)="search()">
+              @for (option of statuses; track option) {
+                <mat-option [value]="option">{{
+                  'patients.search.statuses.' + option | transloco
+                }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+        <button mat-flat-button type="submit" [disabled]="loading()">
+          {{ 'patients.search.submit' | transloco }}
+        </button>
+        <button mat-stroked-button type="button" [disabled]="loading()" (click)="clearSearch()">
+          {{ 'patients.search.clear' | transloco }}
+        </button>
       </div>
-      <mat-paginator
-        [attr.aria-label]="'patients.list.paginator' | transloco"
-        [length]="page.page?.totalElements ?? 0"
-        [pageIndex]="page.page?.number ?? 0"
-        [pageSize]="pageSize"
-        [hidePageSize]="true"
-        [disabled]="loading()"
-        (page)="changePage($event)"
-      />
-    } @else {
-      <p class="patients__empty" role="status">{{ 'patients.list.empty' | transloco }}</p>
+    </app-list-toolbar>
+  </form>
+
+  <section class="patients__results" [attr.aria-label]="'patients.list.results' | transloco">
+    @if (loading()) {
+      <p class="patients__loading" role="status">
+        <mat-spinner diameter="20" aria-hidden="true" />
+        <span>{{ 'patients.list.loading' | transloco }}</span>
+      </p>
+    } @else if (failure(); as failure) {
+      <app-failure-message [failure]="failure" />
+      @if (failure.kind !== 'validation') {
+        <button mat-stroked-button type="button" (click)="retry()">
+          <mat-icon svgIcon="refresh" />
+          {{ 'patients.list.retry' | transloco }}
+        </button>
+      }
+    } @else if (page(); as page) {
+      @if (page.content.length > 0) {
+        <div
+          class="patients__table-wrapper"
+          tabindex="0"
+          role="region"
+          [attr.aria-labelledby]="'patients-caption'"
+        >
+          <table class="patients__table">
+            <caption id="patients-caption" class="cdk-visually-hidden">
+              {{
+                'patients.list.caption' | transloco: { total: page.page?.totalElements ?? 0 }
+              }}
+            </caption>
+            <thead>
+              <tr>
+                <th [attr.scope]="'col'">{{ 'patients.list.patient' | transloco }}</th>
+                <th [attr.scope]="'col'" class="patients__number">
+                  {{ 'patients.list.recordNumber' | transloco }}
+                </th>
+                <th [attr.scope]="'col'">{{ 'patients.list.birthDate' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'patients.list.phone' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'patients.list.status' | transloco }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (patient of page.content; track patient.id) {
+                <tr [attr.data-patient]="patient.id">
+                  <th [attr.scope]="'row'">
+                    <!-- The link covers the whole row (patients-list.scss), and stays the only stop of
+                         the row for the keyboard, so Ctrl+click opens the record in a new tab. -->
+                    <a class="patients__row-link" [routerLink]="['/pacientes', patient.id]">
+                      {{
+                        'patients.list.name'
+                          | transloco: { family: patient.familyName, given: patient.givenName }
+                      }}
+                    </a>
+                  </th>
+                  <td
+                    class="patients__number"
+                    [attr.data-label]="'patients.list.recordNumber' | transloco"
+                  >
+                    {{ patient.recordNumber }}
+                  </td>
+                  <td [attr.data-label]="'patients.list.birthDate' | transloco">
+                    @if (patient.birthDate) {
+                      {{ patient.birthDate | date: 'dd/MM/yyyy' }}
+                    } @else {
+                      {{ 'patients.list.none' | transloco }}
+                    }
+                  </td>
+                  <td [attr.data-label]="'patients.list.phone' | transloco">
+                    {{ patient.phone ?? ('patients.list.none' | transloco) }}
+                  </td>
+                  <td [attr.data-label]="'patients.list.status' | transloco">
+                    @if (patient.deactivatedAt) {
+                      <span class="patients__badge">{{
+                        'patients.status.DEACTIVATED' | transloco
+                      }}</span>
+                    } @else {
+                      {{ 'patients.status.ACTIVE' | transloco }}
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <mat-paginator
+          [attr.aria-label]="'patients.list.paginator' | transloco"
+          [length]="page.page?.totalElements ?? 0"
+          [pageIndex]="page.page?.number ?? 0"
+          [pageSize]="pageSize"
+          [hidePageSize]="true"
+          [disabled]="loading()"
+          (page)="changePage($event)"
+        />
+      } @else {
+        <p class="patients__empty" role="status">{{ 'patients.list.empty' | transloco }}</p>
+      }
     }
-  }
-</section>
+  </section>
+</app-page>

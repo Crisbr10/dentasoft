@@ -31,11 +31,11 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
     await joinClinic(dentist, owner, clinic.name, ['Administración de la clínica', 'Odontología']);
   });
 
-  const search = dentist.getByRole('search').getByRole('form', { name: 'Buscar pacientes' });
+  const search = dentist.getByRole('search', { name: 'Buscar pacientes' });
   await test.step('searches the patient, who is not there yet', async () => {
     await dentist.getByRole('link', { name: 'Pacientes', exact: true }).click();
     await expect(dentist.getByRole('heading', { name: 'Pacientes', exact: true })).toBeVisible();
-    await search.locator('[formcontrolname=name]').fill(patient.family);
+    await search.getByRole('searchbox', { name: 'Buscar paciente' }).fill(patient.family);
     await search.getByRole('button', { name: 'Buscar' }).click();
     await expect(dentist.getByText('No hay pacientes que coincidan con la búsqueda.')).toBeVisible();
     // The terms travel in the body of the request, never in the address.
@@ -76,7 +76,7 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
 
   await test.step('finds the patient and opens the record again, with the alert', async () => {
     await dentist.getByRole('link', { name: 'Volver a pacientes' }).click();
-    await search.locator('[formcontrolname=nationalId]').fill(patient.nationalId);
+    await search.getByRole('searchbox', { name: 'Buscar paciente' }).fill(patient.nationalId);
     await search.getByRole('button', { name: 'Buscar' }).click();
     await dentist.getByRole('link', { name: fullName }).click();
 

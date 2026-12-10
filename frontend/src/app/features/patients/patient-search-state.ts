@@ -5,22 +5,13 @@ import { ActiveClinic } from '../../core/clinic/active-clinic';
 
 export type PatientStatusFilter = NonNullable<PatientSearchRequest['status']>;
 
-/** What the user typed in the search form, as typed. */
+/** What the user typed in the only search field, as typed, and the status chosen. */
 export interface PatientSearchCriteria {
-  readonly name: string;
-  readonly nationalId: string;
-  readonly phone: string;
-  readonly recordNumber: string;
+  readonly query: string;
   readonly status: PatientStatusFilter;
 }
 
-export const EMPTY_CRITERIA: PatientSearchCriteria = {
-  name: '',
-  nationalId: '',
-  phone: '',
-  recordNumber: '',
-  status: 'ACTIVE',
-};
+export const EMPTY_CRITERIA: PatientSearchCriteria = { query: '', status: 'ACTIVE' };
 
 interface SavedSearch {
   readonly clinicId: string;
