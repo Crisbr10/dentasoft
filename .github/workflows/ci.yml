@@ -348,6 +348,18 @@ jobs:
       - name: Logs of the stack
         if: failure()
         run: bash infra/e2e/stack.sh logs
+      # The screenshot of every screen at 1440x900 and 1366x768, and its axe findings
+      # (e2e/tests/screens.spec.ts), so a layout change is reviewed by looking at it. Whether the
+      # tests passed or not, but never from anywhere else than this stack: everything on them is
+      # invented data.
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: e2e/test-results/screens/
+          retention-days: 7
+          if-no-files-found: warn
       # Only when something failed: the HTML report, and the trace and the screenshot of each
       # failed attempt. They only hold invented data and passwords of a stack that no longer exists.
       - name: Keep the report and the traces
@@ -358,6 +370,7 @@ jobs:
           path: |
             e2e/playwright-report/
             e2e/test-results/
+            !e2e/test-results/screens/**
           retention-days: 7
           if-no-files-found: ignore
       - name: Remove the stack

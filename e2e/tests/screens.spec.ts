@@ -1,0 +1,206 @@
+import { expect, Page, test } from '@playwright/test';
+
+import { createClinic, inventedClinic, inviteOwner, joinClinic, platformAccount } from '../support/clinic.ts';
+import { passKeycloak } from '../support/keycloak.ts';
+import { attemptId, inventedAccount, inventedTaxId } from '../support/people.ts';
+import {
+  blocking,
+  captureScreen,
+  checkAccessibility,
+  openScreen,
+  Screen,
+  VIEWPORTS,
+} from '../support/screens.ts';
+
+// Screenshots of every screen of the application at the two resolutions of the design (M00-T16),
+// each one checked with axe. They only come from this stack, so everything on them is invented:
+// the clinic, its people and the patient. Run only this file with
+//   bash infra/e2e/stack.sh test --grep @screens
+// The screenshots and the axe findings land in e2e/test-results/screens/<resolution>/.
+// Texts are the ones of frontend/src/assets/i18n/es.json.
+
+const heading = (page: Page, name: string, level?: number) =>
+  page.getByRole('heading', { name, exact: true, level });
+
+test('every screen at 1440×900 and 1366×768, with its accessibility check', { tag: '@screens' }, async ({
+  page,
+  browser,
+}, testInfo) => {
+  // Two people sign up with OTP, the platform administrator signs in with one, and then every
+  // screen is opened twice.
+  test.setTimeout(480_000);
+  const attempt = attemptId();
+  const clinic = inventedClinic(attempt);
+  const owner = inventedAccount('administradora', attempt);
+  const patient = { given: 'Lucía', family: `Inventada ${attempt}`, nationalId: inventedTaxId() };
+  const fullName = `${patient.family}, ${patient.given}`;
+
+  await test.step('the platform creates a clinic and invites its owner', async () => {
+    await page.goto('/');
+    await passKeycloak(page, platformAccount());
+    await expect(heading(page, 'Clínicas')).toBeVisible();
+    await createClinic(page, clinic);
+    await inviteOwner(page, clinic, owner);
+  });
+
+  const context = await browser.newContext();
+  const dentist = await context.newPage();
+  await test.step('the owner joins the clinic', async () => {
+    await joinClinic(dentist, owner, clinic.name, ['Administración de la clínica', 'Odontología']);
+  });
+
+  await test.step('the owner registers an invented patient', async () => {
+    await dentist.goto('/pacientes/nuevo');
+    const form = dentist.getByRole('form', { name: 'Datos del nuevo paciente' });
+    await form.locator('[formcontrolname=givenName]').fill(patient.given);
+    await form.locator('[formcontrolname=familyName]').fill(patient.family);
+    await form.locator('[formcontrolname=birthDate]').fill('1990-05-06');
+    await form.locator('[formcontrolname=nationalId]').fill(patient.nationalId);
+    await form.locator('[formcontrolname=phone]').fill('600 000 002');
+    await form.getByRole('button', { name: 'Dar de alta' }).click();
+    await expect(heading(dentist, fullName)).toBeVisible();
+    await expect(dentist).toHaveURL(/\/pacientes\/[0-9a-f-]{36}$/);
+  });
+  const recordPath = new URL(dentist.url()).pathname;
+
+  /** The heading of a section of «Configuración», which has its own h1. */
+  const section = (title: string) => (page: Page) => [
+    heading(page, 'Configuración', 1),
+    heading(page, title, 2),
+  ];
+
+  const ownerScreens: Screen[] = [
+    {
+      name: 'inicio',
+      open: '/',
+      ready: (page) => [heading(page, 'Inicio', 1), page.locator('[data-status=up]')],
+    },
+    {
+      name: 'clinica-selector',
+      open: '/clinica',
+      ready: (page) => [heading(page, 'Elige una clínica', 1), page.locator('[data-clinic]')],
+    },
+    {
+      name: 'pacientes',
+      open: '/pacientes',
+      ready: (page) => [
+        heading(page, 'Pacientes', 1),
+        page.getByRole('search').getByRole('form', { name: 'Buscar pacientes' }),
+      ],
+    },
+    {
+      name: 'pacientes-resultados',
+      // A search is part of the screen's state, not of its address: it is made here.
+      open: async (page) => {
+        await page.goto('/pacientes');
+        const search = page.getByRole('search').getByRole('form', { name: 'Buscar pacientes' });
+        await search.locator('[formcontrolname=nationalId]').fill(patient.nationalId);
+        await search.getByRole('button', { name: 'Buscar' }).click();
+      },
+      ready: (page) => [heading(page, 'Pacientes', 1), page.getByRole('link', { name: fullName })],
+    },
+    {
+      name: 'pacientes-nuevo',
+      open: '/pacientes/nuevo',
+      ready: (page) => [
+        heading(page, 'Nuevo paciente', 1),
+        page.getByRole('form', { name: 'Datos del nuevo paciente' }),
+      ],
+    },
+    {
+      name: 'paciente-ficha',
+      open: recordPath,
+      ready: (page) => [
+        heading(page, fullName, 1),
+        page.getByRole('region', { name: 'Aviso de alergias' }),
+      ],
+    },
+    { name: 'configuracion-clinica', open: '/configuracion/clinica', ready: section('Clínica') },
+    {
+      name: 'configuracion-usuarios',
+      open: '/configuracion/usuarios',
+      ready: section('Usuarios y roles'),
+    },
+    {
+      name: 'configuracion-profesionales',
+      open: '/configuracion/profesionales',
+      ready: section('Profesionales'),
+    },
+    {
+      name: 'configuracion-privacidad',
+      open: '/configuracion/privacidad',
+      ready: section('Privacidad y RGPD'),
+    },
+    {
+      name: 'configuracion-seguridad',
+      open: '/configuracion/seguridad',
+      ready: section('Registro de auditoría'),
+    },
+    {
+      name: 'configuracion-preferencias',
+      open: '/configuracion/preferencias',
+      ready: section('Preferencias'),
+    },
+  ];
+  // Only the platform administrator sees this section, and the clinics the platform has created.
+  const platformScreens: Screen[] = [
+    {
+      name: 'configuracion-plataforma',
+      open: '/configuracion/plataforma',
+      ready: (page) => [
+        heading(page, 'Configuración', 1),
+        heading(page, 'Clínicas', 2),
+        page.locator('tr[data-clinic]').filter({ hasText: clinic.name }),
+      ],
+    },
+  ];
+
+  try {
+    // Every screen is looked at before the test fails, so one finding never hides the others: a
+    // screen that never gets ready is a soft failure too, and the loop goes on with the next one.
+    for (const viewport of VIEWPORTS) {
+      await test.step(`screens at ${viewport.name}`, async () => {
+        await dentist.setViewportSize(viewport);
+        await page.setViewportSize(viewport);
+        const visits: [Page, Screen][] = [
+          ...ownerScreens.map((screen): [Page, Screen] => [dentist, screen]),
+          ...platformScreens.map((screen): [Page, Screen] => [page, screen]),
+        ];
+        for (const [visitor, screen] of visits) {
+          await test.step(screen.name, async () => {
+            try {
+              await openScreen(visitor, screen);
+            } catch (error) {
+              expect
+                .soft(String(error), `${screen.name} at ${viewport.name} never got ready`)
+                .toBe('');
+              // What it looked like instead, to see why.
+              await captureScreen(visitor, testInfo, viewport, screen).catch(() => undefined);
+              return;
+            }
+            // At the resolution itself; the screenshot may grow the viewport to show it whole.
+            const violations = await checkAccessibility(visitor, testInfo, viewport, screen);
+            await captureScreen(visitor, testInfo, viewport, screen);
+            if (violations.length > 0) {
+              testInfo.annotations.push({
+                type: `axe ${viewport.name} ${screen.name}`,
+                description: violations
+                  .map((v) => `${v.id} (${v.impact}, ${v.nodes}): ${v.example}`)
+                  .join('; '),
+              });
+            }
+            expect
+              .soft(
+                blocking(violations),
+                `${screen.name} at ${viewport.name}: critical or serious accessibility violations`,
+              )
+              .toEqual([]);
+          });
+        }
+      });
+    }
+
+  } finally {
+    await context.close();
+  }
+});

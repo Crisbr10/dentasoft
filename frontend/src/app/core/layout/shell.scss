@@ -1,35 +1,93 @@
 .shell {
-  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+}
+
+.shell__body {
+  flex: 1 1 0;
+  min-block-size: 0;
 }
 
 .shell__sidenav {
-  width: var(--ds-sidebar-width);
+  inline-size: var(--ds-sidebar-width);
   padding-block: var(--ds-space-2);
+  border-inline-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
 }
 
-.shell__header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  gap: var(--ds-space-2);
-}
-
-.shell__brand {
-  font-weight: var(--ds-font-weight-semibold);
+.shell__sidenav--collapsed {
+  inline-size: var(--ds-sidebar-collapsed-width);
 }
 
 .shell__content {
+  display: block;
   padding: var(--ds-space-4);
 }
 
-.shell__spacer {
-  flex: 1 1 auto;
+// A group is a title and its entries. The bar of icons keeps the title for assistive technology
+// and marks the groups with a line instead.
+.shell__group-title {
+  margin: 0;
+  padding: var(--ds-space-2) var(--ds-space-4);
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-label);
 }
 
-.shell__clinic {
-  font-weight: var(--ds-font-weight-medium);
+.shell__sidenav--collapsed .shell__group + .shell__group {
+  margin-block-start: var(--ds-space-2);
+  padding-block-start: var(--ds-space-2);
+  border-block-start: var(--ds-border-width) solid var(--ds-color-border-subtle);
 }
 
-.shell__user {
-  font: var(--ds-font-body);
+.shell__sidenav--collapsed .shell__group-title {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  block-size: 1px;
+  inline-size: 1px;
+  white-space: nowrap;
+}
+
+.shell__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shell__link {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  min-block-size: var(--ds-space-8);
+  padding: var(--ds-space-2) var(--ds-space-4);
+  border-inline-start: 3px solid transparent;
+  color: var(--ds-color-text);
+  font: var(--ds-font-label);
+  text-decoration: none;
+}
+
+.shell__link:hover {
+  background: var(--ds-color-surface-muted);
+}
+
+.shell__link:focus-visible {
+  outline: var(--ds-focus-ring-width) solid var(--ds-color-focus);
+  outline-offset: calc(-1 * var(--ds-focus-ring-width));
+}
+
+// The current entry: primary-subtle background and a 3px strip in primary (DESIGN.md «Components»).
+.shell__link--active {
+  border-inline-start-color: var(--ds-color-primary);
+  background: var(--ds-color-primary-subtle);
+  color: var(--ds-color-primary);
+}
+
+.shell__sidenav--collapsed .shell__link {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.shell__sidenav--collapsed .shell__link-text {
+  display: none;
 }

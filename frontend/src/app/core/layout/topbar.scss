@@ -1,0 +1,43 @@
+:host {
+  display: block;
+}
+
+.topbar {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  block-size: var(--ds-topbar-height);
+  padding-inline: var(--ds-space-3);
+  border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text);
+}
+
+.topbar__start,
+.topbar__end {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-inline-size: 0;
+}
+
+.topbar__center {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: center;
+  min-inline-size: 0;
+}
+
+.topbar__brand {
+  font: var(--ds-font-section-title);
+}
+
+// On a narrow screen the brand gives way to the search. The name of the user is not hidden: the
+// user menu shortens it instead.
+@container (inline-size < 48rem) {
+  .topbar__brand {
+    display: none;
+  }
+}

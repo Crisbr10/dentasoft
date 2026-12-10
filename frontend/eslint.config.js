@@ -69,6 +69,12 @@ module.exports = defineConfig([
             'autocapitalize',
             'autocorrect',
             'inputmode',
+            // Variants of the shared/layout components (DESIGN.md «Maquetación»), never text.
+            'width',
+            'span',
+            'kind',
+            'level',
+            'columns',
           ],
         },
       ],

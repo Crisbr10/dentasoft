@@ -1,69 +1,56 @@
-<mat-sidenav-container class="shell">
-  <mat-sidenav
-    #sidenav
-    class="shell__sidenav"
-    [mode]="isHandset() ? 'over' : 'side'"
-    [opened]="!isHandset()"
-  >
-    <nav [attr.aria-label]="'layout.mainNavigation' | transloco">
-      <mat-nav-list>
-        @for (item of navigation(); track item.path) {
-          <a
-            mat-list-item
-            [routerLink]="item.path"
-            routerLinkActive
-            ariaCurrentWhenActive="page"
-            #link="routerLinkActive"
-            [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-            [activated]="link.isActive"
-            (click)="closeOnHandset(sidenav)"
-          >
-            <mat-icon matListItemIcon [svgIcon]="item.icon" />
-            <span matListItemTitle>{{ item.labelKey | transloco }}</span>
-          </a>
+<div class="shell">
+  <app-topbar
+    [menuExpanded]="isHandset() ? sidenav.opened : !rail()"
+    (menuToggle)="toggleMenu(sidenav)"
+  />
+
+  <mat-sidenav-container class="shell__body">
+    <mat-sidenav
+      #sidenav
+      [id]="sidenavId"
+      class="shell__sidenav"
+      [class.shell__sidenav--collapsed]="rail()"
+      [mode]="isHandset() ? 'over' : 'side'"
+      [opened]="!isHandset()"
+    >
+      <nav class="shell__nav" [attr.aria-label]="'layout.mainNavigation' | transloco">
+        @for (group of groups(); track group.id) {
+          <div class="shell__group" role="group" [attr.aria-labelledby]="'shell-group-' + group.id">
+            <p class="shell__group-title" [id]="'shell-group-' + group.id">
+              {{ group.labelKey | transloco }}
+            </p>
+            <ul class="shell__list" role="list">
+              @for (item of group.items; track item.path) {
+                <li>
+                  <a
+                    class="shell__link"
+                    [routerLink]="item.path"
+                    routerLinkActive="shell__link--active"
+                    ariaCurrentWhenActive="page"
+                    [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                    [attr.aria-label]="rail() ? (item.labelKey | transloco) : null"
+                    [matTooltip]="item.labelKey | transloco"
+                    [matTooltipDisabled]="!rail()"
+                    [matTooltipPosition]="'right'"
+                    (click)="closeOnHandset(sidenav)"
+                  >
+                    <mat-icon [svgIcon]="item.icon" />
+                    <span class="shell__link-text">{{ item.labelKey | transloco }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
         }
-      </mat-nav-list>
-    </nav>
-  </mat-sidenav>
+      </nav>
+    </mat-sidenav>
 
-  <mat-sidenav-content class="shell__main">
-    <mat-toolbar class="shell__header">
-      <button
-        mat-icon-button
-        type="button"
-        class="shell__toggle"
-        [attr.aria-label]="'layout.toggleMenu' | transloco"
-        [attr.aria-expanded]="sidenav.opened"
-        (click)="sidenav.toggle()"
-      >
-        <mat-icon svgIcon="menu" />
-      </button>
-      <span class="shell__brand">{{ 'app.name' | transloco }}</span>
-
-      <span class="shell__spacer"></span>
-
-      @if (clinic.current(); as current) {
-        <span class="shell__clinic">{{ current.name }}</span>
-      }
-      @if (clinic.clinics().length > 1 || clinic.invitations().length > 0) {
-        <a mat-button class="shell__change-clinic" [routerLink]="selectorRoute">
-          <mat-icon svgIcon="swap" />
-          {{ 'layout.clinic.change' | transloco }}
-        </a>
-      }
-      @if (session.userName(); as name) {
-        <span class="shell__user">{{ name }}</span>
-      }
-      <button mat-button type="button" class="shell__logout" (click)="logout()">
-        <mat-icon svgIcon="logout" />
-        {{ 'layout.logout' | transloco }}
-      </button>
-    </mat-toolbar>
-
-    <main class="shell__content">
-      @for (key of contentKey(); track key) {
-        <router-outlet />
-      }
-    </main>
-  </mat-sidenav-content>
-</mat-sidenav-container>
+    <mat-sidenav-content class="shell__main">
+      <main class="shell__content">
+        @for (key of contentKey(); track key) {
+          <router-outlet />
+        }
+      </main>
+    </mat-sidenav-content>
+  </mat-sidenav-container>
+</div>

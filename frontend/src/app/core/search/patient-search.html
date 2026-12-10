@@ -1,0 +1,63 @@
+@let shortcut = shortcutKey | transloco;
+@let current = state();
+<search class="patient-search" [attr.aria-label]="'layout.search.region' | transloco">
+  <mat-icon class="patient-search__icon" svgIcon="search" />
+  <input
+    #field
+    class="patient-search__input"
+    type="search"
+    autocomplete="off"
+    autocorrect="off"
+    spellcheck="false"
+    [attr.maxlength]="maxLength"
+    [formControl]="control"
+    [matAutocomplete]="results"
+    [attr.aria-label]="'layout.search.label' | transloco"
+    [attr.aria-describedby]="hintId"
+    [attr.aria-keyshortcuts]="shortcutKeys"
+    [placeholder]="'layout.search.placeholder' | transloco"
+  />
+  <kbd class="patient-search__shortcut" aria-hidden="true">{{ shortcut }}</kbd>
+  <span class="patient-search__hint" [id]="hintId">
+    {{ 'layout.search.hint' | transloco: { shortcut } }}
+  </span>
+  <mat-autocomplete
+    #results="matAutocomplete"
+    autoActiveFirstOption
+    [aria-label]="'layout.search.label' | transloco"
+    [displayWith]="displayNothing"
+    (optionSelected)="open($event)"
+  >
+    @switch (current.kind) {
+      @case ('short') {
+        <mat-option disabled>{{ 'layout.search.tooShort' | transloco }}</mat-option>
+      }
+      @case ('loading') {
+        <mat-option disabled>{{ 'layout.search.loading' | transloco }}</mat-option>
+      }
+      @case ('error') {
+        <mat-option disabled>{{ 'layout.search.error' | transloco }}</mat-option>
+      }
+      @case ('results') {
+        @for (patient of current.patients; track patient.id) {
+          <mat-option class="patient-search__option" [value]="patient">
+            <span class="patient-search__name">
+              {{
+                'layout.search.patient'
+                  | transloco: { family: patient.familyName, given: patient.givenName }
+              }}
+            </span>
+            <span class="patient-search__record">
+              {{ 'layout.search.record' | transloco: { number: patient.recordNumber } }}
+            </span>
+          </mat-option>
+        } @empty {
+          <mat-option disabled>{{ 'layout.search.empty' | transloco }}</mat-option>
+        }
+        @if (current.more && current.patients.length > 0) {
+          <mat-option disabled>{{ 'layout.search.more' | transloco }}</mat-option>
+        }
+      }
+    }
+  </mat-autocomplete>
+</search>

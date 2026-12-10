@@ -1,0 +1,83 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+export type AlertKind = 'success' | 'info' | 'warning' | 'error';
+
+/**
+ * The notice of a screen (M00-T16), in place of the `X__notice` paragraphs and `.privacy-notice`
+ * boxes each screen drew by itself. The screen projects the text, and may give a `title`. The
+ * colours are the state's `-subtle` background and its strong colour for the text (DESIGN.md,
+ * `alert-*`); the state is always said in words as well.
+ *
+ * Notices are `role="status"` and errors `role="alert"`. The live region is always rendered, so a
+ * message that appears later is announced; while it has nothing to say it collapses and shows no
+ * box, so the screen does not have to wrap it in an `@if`.
+ */
+@Component({
+  selector: 'app-alert',
+  template: `
+    <div
+      class="alert"
+      [class]="'alert--' + kind()"
+      [attr.role]="kind() === 'error' ? 'alert' : 'status'"
+    >
+      @if (title(); as heading) {
+        <p class="alert__title">{{ heading }}</p>
+      }
+      <ng-content />
+    </div>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+
+    .alert {
+      margin-block-end: var(--ds-space-4);
+      padding: var(--ds-space-3) var(--ds-space-4);
+      border-radius: var(--ds-radius-sm);
+      font: var(--ds-font-body);
+    }
+
+    :host(:last-child) .alert {
+      margin-block-end: 0;
+    }
+
+    .alert--success {
+      background: var(--ds-color-success-subtle);
+      color: var(--ds-color-success);
+    }
+
+    .alert--info {
+      background: var(--ds-color-info-subtle);
+      color: var(--ds-color-info);
+    }
+
+    .alert--warning {
+      background: var(--ds-color-warning-subtle);
+      color: var(--ds-color-warning);
+    }
+
+    .alert--error {
+      background: var(--ds-color-error-subtle);
+      color: var(--ds-color-error);
+    }
+
+    .alert__title {
+      margin: 0;
+      font-weight: var(--ds-font-weight-semibold);
+    }
+
+    // Nothing to say: no box and no room, but the live region stays in the page.
+    .alert:empty {
+      margin: 0;
+      padding: 0;
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Alert {
+  /** `info` unless the notice confirms (`success`), warns (`warning`) or reports a failure (`error`). */
+  readonly kind = input<AlertKind>('info');
+  /** An optional title, already translated, above the text. */
+  readonly title = input<string | undefined>(undefined);
+}

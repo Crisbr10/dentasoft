@@ -49,7 +49,9 @@ Usage:
 
 up     without --backend or --frontend, builds that image from the working tree.
 test   builds the image of the tests unless E2E_TESTS_IMAGE names one, and leaves the report in
-       e2e/playwright-report and the traces of the failed tests in e2e/test-results.
+       e2e/playwright-report and the traces of the failed tests in e2e/test-results. The
+       screenshots of tests/screens.spec.ts (`test --grep @screens` runs only that one) and their
+       axe findings are in e2e/test-results/screens, which is copied out like the rest of it.
 EOF
 }
 
@@ -179,6 +181,7 @@ run_tests() {
     local status=0
     compose --profile tests run --name "$TESTS_CONTAINER" --no-deps tests "$@" || status=$?
     # The report marks the tests that only passed on the retry, so it is copied out on success too.
+    # So are the screenshots, which are in test-results/screens: that is what the CI keeps.
     docker cp "$TESTS_CONTAINER:/e2e/playwright-report" "$REPORT" >/dev/null 2>&1 || true
     docker cp "$TESTS_CONTAINER:/e2e/test-results" "$RESULTS" >/dev/null 2>&1 || true
     docker rm --force "$TESTS_CONTAINER" >/dev/null
