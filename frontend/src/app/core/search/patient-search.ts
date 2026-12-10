@@ -106,7 +106,9 @@ export class PatientSearch {
     this.control.valueChanges
       .pipe(
         map((value) => (typeof value === 'string' ? value.trim() : '')),
-        distinctUntilChanged(),
+        // The same text is not asked for twice, unless the last attempt failed: the list then says
+        // «Inténtalo de nuevo», and typing it again has to try again.
+        distinctUntilChanged((previous, text) => previous === text && this.state() !== ERROR),
         // A new text drops both the wait and the request of the previous one.
         switchMap((text): Observable<SearchState> => {
           if (text.length === 0) {
@@ -114,6 +116,10 @@ export class PatientSearch {
           }
           if (text.length < MIN_SEARCH_CHARS) {
             return of(SHORT);
+          }
+          // Without an active clinic there is no list to search (a platform administrator).
+          if (this.clinic.id() === null) {
+            return of(IDLE);
           }
           return timer(SEARCH_DEBOUNCE_MS).pipe(
             switchMap(() => this.search(text)),

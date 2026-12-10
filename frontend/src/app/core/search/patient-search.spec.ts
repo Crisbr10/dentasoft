@@ -271,6 +271,16 @@ describe('PatientSearch', () => {
       }
     });
 
+    it('is not sent while no clinic is active', async () => {
+      clinicId.set(null);
+      await fixture.whenStable();
+
+      await type('ana');
+      await wait(300);
+
+      expect(searches()).toEqual([]);
+    });
+
     it('is forgotten when the active clinic changes', async () => {
       await searchFor('ana', [ANA]);
       expect(options()).toHaveLength(1);
@@ -363,6 +373,20 @@ describe('PatientSearch', () => {
       await searchFor('anab', [ANA]);
 
       expect(options()).toHaveLength(1);
+    });
+
+    it('searches the same text again after a failure, so «Inténtalo de nuevo» is possible', async () => {
+      await type('ana');
+      await wait(300);
+      searches()[0].flush('nope', { status: 500, statusText: 'Server Error' });
+      await fixture.whenStable();
+
+      await type('ana ');
+      await wait(300);
+
+      const retried = searches();
+      expect(retried).toHaveLength(1);
+      retried[0].flush(page([ANA]));
     });
 
     it('does not offer the disabled lines as choices', async () => {
