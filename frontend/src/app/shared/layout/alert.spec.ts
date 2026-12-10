@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatIconTestingModule } from '@angular/material/icon/testing';
 
 import { Alert, AlertKind } from './alert';
 
@@ -31,12 +32,17 @@ describe('Alert', () => {
   let fixture: ComponentFixture<Host>;
 
   beforeEach(async () => {
+    TestBed.configureTestingModule({ imports: [MatIconTestingModule] });
     fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
   });
 
   function alert(): HTMLElement {
     return (fixture.nativeElement as HTMLElement).querySelector('.alert') as HTMLElement;
+  }
+
+  function icon(): HTMLElement {
+    return (fixture.nativeElement as HTMLElement).querySelector('mat-icon') as HTMLElement;
   }
 
   async function show(kind: AlertKind): Promise<void> {
@@ -96,5 +102,31 @@ describe('Alert', () => {
 
     expect(alert()).toBe(region);
     expect(region.textContent?.trim()).toBe('Gabinete guardado');
+  });
+
+  it.each<[AlertKind, string]>([
+    ['info', 'info'],
+    ['warning', 'warning'],
+    ['error', 'error'],
+    ['success', 'check-circle'],
+  ])(
+    'shows the %s icon, hidden from screen readers and outside the live region',
+    async (kind, name) => {
+      await show(kind);
+
+      expect(icon().getAttribute('data-mat-icon-name')).toBe(name);
+      expect(icon().getAttribute('aria-hidden')).toBe('true');
+      expect(alert().contains(icon())).toBe(false);
+      expect(alert().textContent?.trim()).toBe('Cambios guardados');
+    },
+  );
+
+  it('hides its icon while it has nothing to say', async () => {
+    expect(getComputedStyle(icon()).display).not.toBe('none');
+
+    fixture.componentInstance.text.set('');
+    await fixture.whenStable();
+
+    expect(getComputedStyle(icon()).display).toBe('none');
   });
 });

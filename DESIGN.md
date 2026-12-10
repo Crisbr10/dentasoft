@@ -306,7 +306,7 @@ Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no
 | `app-detail-grid` | Los datos de lectura de una ficha, en 2 o 3 columnas |
 | `app-split-layout` | Las dos columnas de una ficha (2/3 y 1/3, desde 1280 px) |
 | `app-empty-state` | Una lista o sección sin datos |
-| `app-alert` | Avisos y errores: `role="status"` para los avisos y `role="alert"` para los errores, con el fondo `-subtle` de su estado |
+| `app-alert` | Avisos y errores: `role="status"` para los avisos y `role="alert"` para los errores, con el fondo `-subtle` de su estado y su icono decorativo (`info`, `warning`, `error` y `check-circle` para el éxito), fuera de la región que se anuncia |
 
 ### Espaciado y pantallas estrechas
 
