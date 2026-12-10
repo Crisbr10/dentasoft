@@ -35,7 +35,7 @@
 
 - **Estado**: hecho
 - **Depende de**: M00-T01
-- **Descripción**: generar el proyecto Spring Boot 4 con Java 25 (dependencias de la guía), paquete raíz `es.crisbr.dentasoft`, Spring Modulith con `ModularityTests`, Actuator, configuración por variables de entorno con valores locales por defecto, hilos virtuales y apagado ordenado.
+- **Descripción**: generar el proyecto Spring Boot 4 con Java 25 (dependencias de la guía), paquete raíz `app.dentasoft` (hasta M00-T15, `es.crisbr.dentasoft`), Spring Modulith con `ModularityTests`, Actuator, configuración por variables de entorno con valores locales por defecto, hilos virtuales y apagado ordenado.
 - **Criterios de aceptación**:
   - [x] `.\mvnw.cmd verify` en verde
   - [x] `ModularityTests` verifica los módulos y genera su documentación
@@ -45,7 +45,7 @@
   - [x] Ningún dominio ni URL pública en el código ni en `application*.yml` fuera del perfil `local`; un test falla si encuentra `crisbr.es` o una URL `https://` fija en `backend/src/main`
   - [x] `dentasoft.urls` (`app`, `api`, `auth`) como record validado; valores por defecto solo en `local` y obligatorias por variables de entorno en el resto: sin ellas la app no arranca y el error dice cuál falta
   - [x] `dentasoft.cors.allowed-origins` preparada para M00-T08, por defecto `dentasoft.urls.app`; la URL del servidor en OpenAPI sale de `dentasoft.urls.api`
-- **URLs públicas** (requisito añadido el 2026-11-23: el dominio actual, `crisbr.es`, es temporal y cambiará):
+- **URLs públicas** (requisito añadido el 2026-11-23: el dominio actual, `crisbr.es`, es temporal y cambiará; el definitivo será `dentasoft.app`):
 
   | Variable | Propiedad | Valor en `local` |
   | --- | --- | --- |
@@ -208,3 +208,19 @@
   - [x] Las pantallas existentes usan las variables en lugar de colores, tamaños o radios escritos a mano
   - [x] Un script con test, como `no-hardcoded-urls`, falla si un `.scss` del proyecto tiene un `border-radius` mayor de 6 px, en forma de píldora (`999px`, `50vh`…) o `50%` fuera de avatares y puntos, o una `transition`/`animation` de movimiento
   - [x] Pantallas existentes revisadas a mano en Chrome, con capturas en el PR
+
+### M00-T15 · Paquete raíz app.dentasoft
+
+- **Estado**: hecho
+- **Depende de**: M00-T02
+- **Descripción**: renombrar el paquete raíz `es.crisbr.dentasoft` a `app.dentasoft`, porque el dominio definitivo será `dentasoft.app`. En su propio PR y sin ningún otro cambio: paquetes Java, `groupId` de Maven, Spring Modulith, ArchUnit, configuración de logs, `AGENTS.md`, `CLAUDE.md`, skills y documentación. El dominio sigue saliendo solo de variables (ADR 0006): `dentasoft.app` no se escribe en el código.
+- **Criterios de aceptación**:
+  - [x] Ningún resto de `es.crisbr` ni de `es/crisbr` (recursos, `META-INF/spring/*.imports`, `META-INF/services`, ubicaciones de Flyway o ArchUnit como texto), salvo el historial de `.gitleaksignore` y el nombre antiguo citado en las descripciones de M00-T02 y de esta tarea
+  - [x] La clase principal de Spring Boot está en `app.dentasoft`
+  - [x] La base de datos no guarda nombres completos de clases (eventos de Spring Modulith, columnas `jsonb` u otras tablas); si los guardara, se migran en una migración nueva, sin editar ninguna fusionada
+  - [x] Redis: ninguna caché ni sesión guarda nombres de clase (`@class` de Jackson); si alguna lo hace, se documenta cómo se invalidan sus claves al desplegar o la lectura tolera el fallo
+  - [x] Las claves de `messages.properties` de las validaciones propias siguen resolviéndose con el paquete nuevo
+  - [x] Las referencias a `crisbr.es` como dominio temporal de la documentación indican que el definitivo será `dentasoft.app`
+  - [x] `pnpm api:gen` no cambia el cliente generado
+  - [x] `mvnw verify` en verde, incluidos `NoHardcodedUrlsTests`, `ModularityTests` y los de aislamiento, y el arranque local con `infra/e2e/stack.sh` pasa con el commit final
+  - [x] El resultado de cada comprobación queda en la descripción del PR

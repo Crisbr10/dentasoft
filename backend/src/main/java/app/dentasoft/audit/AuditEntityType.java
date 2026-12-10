@@ -1,0 +1,59 @@
+package app.dentasoft.audit;
+
+/**
+ * What kind of record an entry is about, as FHIR {@code AuditEvent.entity.what}. Stored by name in {@code
+ * audit_log.entity_type}, which accepts only upper-case codes: each module adds its own entities here.
+ */
+public enum AuditEntityType {
+    CLINIC,
+    CLINIC_SETTINGS,
+    LOCATION,
+    HOURS_OF_OPERATION,
+    CLINIC_MEMBERSHIP,
+    PRACTITIONER_ROLE,
+    PATIENT,
+    PATIENT_CONTACT,
+    /** A deactivation or reactivation of a patient, with its reason (M04-T05). */
+    PATIENT_STATUS_CHANGE,
+    MEDICAL_HISTORY,
+    ALLERGY,
+    /**
+     * The clinical data of a patient (their medical history and allergies), read together (M04-T02): the entry's id is
+     * the patient's.
+     */
+    PATIENT_CLINICAL,
+    /**
+     * The history of changes of a patient's medical history and allergies (M04-T03): the entry's id is the patient's.
+     */
+    PATIENT_CLINICAL_HISTORY,
+    /**
+     * The allergy alert of a patient, as other modules get it ({@code patients.AllergyAlerts}, M04-T03): the entry's id
+     * is the patient's.
+     */
+    ALLERGY_ALERT,
+    /** A version of a clinic's legal text for a consent purpose (M04-T04). */
+    CONSENT_TEXT,
+    /** A grant or revocation of a patient's consent to be contacted (M04-T04). */
+    CONSENT_RECORD,
+    /** Whether a clinic offers a consent purpose (M04-T07, ADR 0031). */
+    CONSENT_PURPOSE,
+    /** The consents of a patient, their current state or their history (M04-T04): the entry's id is the patient's. */
+    PATIENT_CONSENTS,
+    /**
+     * The retention period of a patient: their last care and the date from which their records could be deleted
+     * (M04-T05). The entry's id is the patient's.
+     */
+    PATIENT_RETENTION,
+    /** A patient's data exported for their right of access (M04-T05): the entry's id is the patient's. */
+    PATIENT_EXPORT,
+    /** A document of a patient: its upload, scan result and deactivation (M05-T02, ADR 0033). */
+    DOCUMENT,
+    /** The documents of a patient, listed (M05-T02): the entry's id is the patient's. */
+    PATIENT_DOCUMENTS,
+    /** The clinic's documents in quarantine, listed (M05-T02): the entry's id is the clinic's. */
+    DOCUMENT_QUARANTINE,
+    /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
+    AUDIT_LOG,
+    /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */
+    AUDIT_LOG_EXPORT
+}

@@ -19,7 +19,7 @@ Además, `clinic_settings` es un dato de la clínica y acabará cerca de credenc
   - Las políticas de `tenant_isolation` no cambian. Como las nuevas solo alcanzan a `dentasoft_platform`, para `dentasoft_app` todo sigue igual.
 - **Su propia unidad de persistencia, solo en el módulo `platform`:**
   - un DataSource con un pool de 2 conexiones;
-  - un `EntityManagerFactory` que mapea solo `es.crisbr.dentasoft.platform.persistence` (`PlatformClinic` y `PlatformClinicSettings`, ninguna `TenantScopedEntity`);
+  - un `EntityManagerFactory` que mapea solo `app.dentasoft.platform.persistence` (`PlatformClinic` y `PlatformClinicSettings`, ninguna `TenantScopedEntity`);
   - un `JpaTransactionManager`.
   
   Todos son `@Bean(defaultCandidate = false)`: Spring Boot sigue creando los principales y nada recibe estos por tipo. La unidad principal fija sus paquetes con `@EntityScan` (`EntityPackagesConfiguration`), así que tampoco ve las entidades de plataforma.

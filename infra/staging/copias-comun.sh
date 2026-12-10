@@ -21,7 +21,7 @@ readonly PROJECT
 readonly RESTORE_PREFIX=dentasoft-restauracion
 RESTORE_PROJECT=${DENTASOFT_RESTORE_PROJECT:-$RESTORE_PREFIX}
 readonly RESTORE_PROJECT
-readonly DISPOSABLE_LABEL=es.crisbr.dentasoft.desechable
+readonly DISPOSABLE_LABEL=app.dentasoft.desechable
 # Uptime Kuma (compose.monitor.yml). DENTASOFT_MONITOR_PROJECT is a test hook.
 MONITOR_PROJECT=${DENTASOFT_MONITOR_PROJECT:-dentasoft-monitor}
 readonly MONITOR_PROJECT
