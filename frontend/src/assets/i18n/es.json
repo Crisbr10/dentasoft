@@ -13,7 +13,17 @@
     "clinic": {
       "change": "Cambiar de clínica"
     },
-    "logout": "Cerrar sesión"
+    "logout": "Cerrar sesión",
+    "page": {
+      "breadcrumbs": "Migas de pan",
+      "actions": "Acciones",
+      "more": "Más",
+      "results": "{{ count }} resultados",
+      "resultsOne": "1 resultado",
+      "search": "Buscar y filtrar",
+      "actionBar": "Acciones del formulario",
+      "summary": "Resumen"
+    }
   },
   "roles": {
     "ADMIN_CLINICA": "Administración de la clínica",
