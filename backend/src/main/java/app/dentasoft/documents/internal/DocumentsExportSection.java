@@ -5,7 +5,7 @@ import app.dentasoft.documents.DocumentDeletionReason;
 import app.dentasoft.documents.DocumentScanStatus;
 import app.dentasoft.documents.persistence.Document;
 import app.dentasoft.documents.persistence.DocumentRepository;
-import es.crisbr.dentasoft.patients.PatientDataExportSection;
+import app.dentasoft.patients.PatientDataExportSection;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;

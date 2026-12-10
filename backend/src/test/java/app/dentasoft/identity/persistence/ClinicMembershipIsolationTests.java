@@ -1,8 +1,8 @@
 package app.dentasoft.identity.persistence;
 
-import app.dentasoft.tenancy.TenantIsolationTest;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.tenancy.TenantIsolationTest;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;

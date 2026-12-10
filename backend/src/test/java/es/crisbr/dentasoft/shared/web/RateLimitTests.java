@@ -6,10 +6,10 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import app.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.TestJwks;
 import es.crisbr.dentasoft.TestTokens;
 import es.crisbr.dentasoft.WithTestEnvironment;
-import app.dentasoft.identity.IdentityTestDatabase;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;

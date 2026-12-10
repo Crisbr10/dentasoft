@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.dentasoft.audit.AuditLogDatabase;
-import app.dentasoft.tenancy.TenantContext;
-import es.crisbr.dentasoft.IntegrationTest;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.identity.internal.keycloak.KeycloakAdmin;
+import app.dentasoft.tenancy.TenantContext;
+import es.crisbr.dentasoft.IntegrationTest;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;

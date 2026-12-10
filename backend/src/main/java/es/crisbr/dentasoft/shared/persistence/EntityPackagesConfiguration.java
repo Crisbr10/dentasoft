@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Configuration;
         basePackages = {
             "app.dentasoft.tenancy",
             "app.dentasoft.identity",
-            "es.crisbr.dentasoft.patients",
+            "app.dentasoft.patients",
             "app.dentasoft.documents"
         })
 class EntityPackagesConfiguration {}

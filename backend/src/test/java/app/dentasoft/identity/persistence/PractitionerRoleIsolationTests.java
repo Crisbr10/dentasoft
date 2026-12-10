@@ -1,7 +1,7 @@
 package app.dentasoft.identity.persistence;
 
-import app.dentasoft.tenancy.TenantIsolationTest;
 import app.dentasoft.identity.PractitionerSpecialty;
+import app.dentasoft.tenancy.TenantIsolationTest;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.jpa.repository.JpaRepository;

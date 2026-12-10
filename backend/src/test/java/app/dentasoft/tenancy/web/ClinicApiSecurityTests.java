@@ -4,6 +4,8 @@ import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
 import static es.crisbr.dentasoft.SecurityResponses.assertUnauthenticated;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import app.dentasoft.tenancy.TenantContext;
 import app.dentasoft.tenancy.persistence.ClinicSettings;
@@ -14,8 +16,6 @@ import com.jayway.jsonpath.JsonPath;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestTokens;
-import app.dentasoft.identity.ClinicRole;
-import app.dentasoft.identity.IdentityTestDatabase;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.ArrayList;

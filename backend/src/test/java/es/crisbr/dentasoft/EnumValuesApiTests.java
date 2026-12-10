@@ -2,9 +2,9 @@ package es.crisbr.dentasoft;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import app.dentasoft.tenancy.TenancyTestDatabase;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;

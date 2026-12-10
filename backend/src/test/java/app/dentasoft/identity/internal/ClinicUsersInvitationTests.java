@@ -5,14 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.identity.internal.keycloak.KeycloakAdmin;
 import es.crisbr.dentasoft.FakeKeycloak;
 import es.crisbr.dentasoft.FakeKeycloak.ActionsEmail;
 import es.crisbr.dentasoft.FakeKeycloak.User;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.WithTestEnvironment;
-import app.dentasoft.identity.ClinicRole;
-import app.dentasoft.identity.IdentityTestDatabase;
-import app.dentasoft.identity.internal.keycloak.KeycloakAdmin;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;

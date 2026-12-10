@@ -5,10 +5,10 @@ import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import app.dentasoft.identity.persistence.UserClinicPreference;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
-import app.dentasoft.identity.persistence.UserClinicPreference;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

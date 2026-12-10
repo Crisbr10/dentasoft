@@ -6,12 +6,12 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestSecurityContext;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.identity.internal.MyClinics.MyClinic;
 import app.dentasoft.identity.internal.MyClinics.MyInvitation;
+import es.crisbr.dentasoft.IntegrationTest;
+import es.crisbr.dentasoft.TestSecurityContext;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;

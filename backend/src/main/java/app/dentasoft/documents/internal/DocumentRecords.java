@@ -11,7 +11,7 @@ import app.dentasoft.documents.DocumentScanStatus;
 import app.dentasoft.documents.QuarantinedDocument;
 import app.dentasoft.documents.persistence.Document;
 import app.dentasoft.documents.persistence.DocumentRepository;
-import es.crisbr.dentasoft.patients.PatientsInUse;
+import app.dentasoft.patients.PatientsInUse;
 import es.crisbr.dentasoft.shared.CurrentUser;
 import java.time.Clock;
 import java.time.Instant;

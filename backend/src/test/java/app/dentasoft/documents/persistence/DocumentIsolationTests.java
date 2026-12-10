@@ -2,9 +2,9 @@ package app.dentasoft.documents.persistence;
 
 import app.dentasoft.documents.DocumentCategory;
 import app.dentasoft.documents.DocumentMediaType;
+import app.dentasoft.patients.persistence.Patient;
+import app.dentasoft.patients.persistence.PatientRepository;
 import app.dentasoft.tenancy.TenantIsolationTest;
-import es.crisbr.dentasoft.patients.persistence.Patient;
-import es.crisbr.dentasoft.patients.persistence.PatientRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;

@@ -3,12 +3,12 @@ package app.dentasoft.identity.web;
 import static es.crisbr.dentasoft.SecurityResponses.assertUnauthenticated;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestTokens;
-import app.dentasoft.identity.ClinicRole;
-import app.dentasoft.identity.IdentityTestDatabase;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
