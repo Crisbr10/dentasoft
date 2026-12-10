@@ -60,6 +60,7 @@ import { CLINIC_NAME_MAX } from './new-clinic-form';
         <mat-error><app-control-error [control]="form.controls.taxId" /></mat-error>
       </mat-form-field>
       <app-form-actions
+        [validateOnSave]="true"
         [form]="form"
         [saving]="saving()"
         [failure]="failure()"

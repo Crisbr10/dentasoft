@@ -88,6 +88,7 @@ const PERSON_NAME_MAX = 100;
         </p>
       </fieldset>
       <app-form-actions
+        [validateOnSave]="true"
         [form]="form"
         [saving]="saving()"
         [failure]="failure()"

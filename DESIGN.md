@@ -291,7 +291,11 @@ Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no
     - ancho, 12/12: dirección, notas.
   - Secciones con título.
   - Barra de acciones fija abajo, con Cancelar y Guardar a la derecha.
-- **Ajustes:** subnavegación de secciones a la izquierda y contenido a la derecha.
+- **Ajustes:**
+  - Subnavegación de secciones a la izquierda y contenido a la derecha (`app-settings-layout`, dentro de `app-page width="wide"`).
+  - Cada sección tiene varios bloques independientes, cada uno con su Guardar: la barra de acciones de cada bloque no es fija (`app-form-actions`, con `app-action-bar [sticky]="false"`).
+  - El Guardar de un bloque está desactivado mientras el bloque no tiene cambios o no es válido.
+  - Si algún bloque tiene cambios sin guardar, salir de la página o cambiar de sección pide confirmación.
 
 ### Componentes
 
@@ -302,8 +306,9 @@ Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no
 | `app-list-toolbar` | El buscador y los filtros de un listado |
 | `app-form-grid` | La rejilla de 12 columnas; cada campo, con `[span]="s|m|l|full"` (3, 6, 9 y 12 de 12) |
 | `app-form-section` | Una sección con título dentro de un formulario |
-| `app-action-bar` | La barra de acciones fija abajo, con Cancelar y Guardar a la derecha |
+| `app-action-bar` | La barra de acciones fija abajo, con Cancelar y Guardar a la derecha; en los bloques de una página de ajustes, no fija (`[sticky]="false"`) |
 | `app-detail-grid` | Los datos de lectura de una ficha, en 2 o 3 columnas |
+| `app-settings-layout` | Las dos columnas de una página de ajustes: el menú de secciones y la sección abierta |
 | `app-split-layout` | Las dos columnas de una ficha (2/3 y 1/3, desde 1280 px) |
 | `app-empty-state` | Una lista o sección sin datos |
 | `app-alert` | Avisos y errores: `role="status"` para los avisos y `role="alert"` para los errores, con el fondo `-subtle` de su estado y su icono decorativo (`info`, `warning`, `error` y `check-circle` para el éxito), fuera de la región que se anuncia |

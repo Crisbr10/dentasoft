@@ -65,6 +65,7 @@ export const CLINIC_NAME_MAX = 200;
         <mat-error><app-control-error [control]="form.controls.taxId" /></mat-error>
       </mat-form-field>
       <app-form-actions
+        [validateOnSave]="true"
         [form]="form"
         [saving]="saving()"
         [failure]="failure()"

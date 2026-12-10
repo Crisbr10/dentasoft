@@ -8,6 +8,10 @@ import { TranslocoPipe } from '@jsverse/transloco';
  *
  * It sticks to the bottom of the nearest scrolling ancestor, so it goes at the end of the form and
  * no ancestor between them may clip its overflow.
+ *
+ * A settings page has several blocks, each with its own save, so there the bar is not sticky
+ * (`[sticky]="false"`, M00-T18): it stays at the end of its block and is no landmark, as the page
+ * would otherwise have several regions with the same name.
  */
 @Component({
   selector: 'app-action-bar',
@@ -15,8 +19,8 @@ import { TranslocoPipe } from '@jsverse/transloco';
   template: `
     <div
       class="action-bar"
-      role="region"
-      [attr.aria-label]="labelKey() ?? 'layout.page.actionBar' | transloco"
+      [attr.role]="sticky() ? 'region' : null"
+      [attr.aria-label]="sticky() ? (labelKey() ?? 'layout.page.actionBar' | transloco) : null"
     >
       <ng-content />
     </div>
@@ -30,6 +34,11 @@ import { TranslocoPipe } from '@jsverse/transloco';
       margin-block-start: var(--ds-space-6);
     }
 
+    :host([data-sticky='false']) {
+      position: static;
+      margin-block-start: var(--ds-space-4);
+    }
+
     .action-bar {
       display: flex;
       flex-wrap: wrap;
@@ -40,9 +49,12 @@ import { TranslocoPipe } from '@jsverse/transloco';
       background: var(--ds-color-surface);
     }
   `,
+  host: { '[attr.data-sticky]': 'sticky()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ActionBar {
+  /** Fixed to the bottom of the screen, unless it ends one of several blocks of a settings page. */
+  readonly sticky = input(true);
   /** The name of the region, as a translation key; «Acciones del formulario» by default. */
   readonly labelKey = input<string | undefined>('layout.page.actionBar');
 }

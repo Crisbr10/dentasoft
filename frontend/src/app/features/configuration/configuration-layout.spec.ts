@@ -3,7 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { es, translocoTesting } from '../../../testing/i18n';
+import { FormControl } from '@angular/forms';
+
+import { UnsavedChanges, unsavedChangesGuard } from '../../shared/forms/unsaved-changes';
 import { ConfigurationLayout } from './configuration-layout';
+import { CONFIGURATION_ROUTES } from './configuration.routes';
 import { ConfigurationIndex, NoAccess } from './configuration-pages';
 import { ConfigurationSections, SECTIONS, VisibleEntry } from './configuration-sections';
 
@@ -21,6 +25,7 @@ describe('configuration area', () => {
       imports: [translocoTesting()],
       providers: [
         provideRouter([]),
+        UnsavedChanges,
         {
           provide: ConfigurationSections,
           useValue: { visible: computed(() => visible()), ensureLoaded },
@@ -54,6 +59,50 @@ describe('configuration area', () => {
     });
   });
 
+  describe('ConfigurationLayout as a settings page', () => {
+    it('is a wide page with the area as its only h1, the menu on the left and the section on the right', async () => {
+      const page = root(await render(ConfigurationLayout));
+
+      expect(page.querySelector('app-page')?.getAttribute('data-width')).toBe('wide');
+      const titles = page.querySelectorAll('h1');
+      expect(titles).toHaveLength(1);
+      expect(titles[0].closest('app-page-header')).not.toBeNull();
+      expect(titles[0].textContent?.trim()).toBe(es.configuration.title);
+      expect(page.querySelector('app-settings-layout .settings__menu nav')).not.toBeNull();
+      expect(
+        page.querySelector('app-settings-layout .settings__content router-outlet'),
+      ).not.toBeNull();
+    });
+
+    it('keeps the browser from closing the page while a block has unsaved changes', async () => {
+      await render(ConfigurationLayout);
+      const changed = new FormControl('Clínica Norte');
+      TestBed.inject(UnsavedChanges).track(changed);
+      const leave = () => {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+
+      expect(leave()).toBe(false);
+      changed.markAsDirty();
+      expect(leave()).toBe(true);
+    });
+  });
+
+  describe('routes', () => {
+    it('ask before leaving any section with unsaved changes, sharing one record of them', () => {
+      const [area] = CONFIGURATION_ROUTES;
+      const sections = area.children!.filter((route) => route.data?.['section']);
+
+      expect(area.providers).toContain(UnsavedChanges);
+      expect(sections.length).toBeGreaterThan(0);
+      for (const section of sections) {
+        expect(section.canDeactivate).toEqual([unsavedChangesGuard]);
+      }
+    });
+  });
+
   describe('NoAccess', () => {
     it('says the user may not see the section and leads back to the area', async () => {
       const page = root(await render(NoAccess));
@@ -68,7 +117,9 @@ describe('configuration area', () => {
     it('says the sections could not be read and opens the first one when they can', async () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       const page = root(await render(ConfigurationIndex));
-      expect(page.textContent).toContain(es.configuration.loadError);
+      expect(page.querySelector('app-alert [role="alert"]')?.textContent).toContain(
+        es.configuration.loadError,
+      );
 
       (page.querySelector('button') as HTMLButtonElement).click();
 

@@ -274,11 +274,12 @@ describe('ClinicHome', () => {
       await show();
 
       await type(field(data(), 'timezone'), 'Mars/Olympus');
-      await save(data());
 
+      expect((data().querySelector('.form-actions__save') as HTMLButtonElement).disabled).toBe(
+        true,
+      );
       expect(matching('PUT', CLINIC)).toEqual([]);
       expect(errorsOf(data())).toContain(es.clinic.errors.timeZone);
-      expect(document.activeElement).toBe(field(data(), 'timezone'));
     });
 
     it('keeps the clinic zone even if this browser does not list it', async () => {
@@ -453,12 +454,13 @@ describe('ClinicHome', () => {
       await type(inputs[2], '13:00');
       const tuesday = hours().querySelector('[data-day="TUESDAY"]') as HTMLElement;
       await type(tuesday.querySelectorAll('input')[1], '08:00');
-      await save(hours());
 
+      expect((hours().querySelector('.form-actions__save') as HTMLButtonElement).disabled).toBe(
+        true,
+      );
       expect(matching('PUT', HOURS)).toEqual([]);
       expect(monday.textContent).toContain(es.clinic.hours.errors.overlapping);
       expect(tuesday.textContent).toContain(es.clinic.hours.errors.closesBeforeOpening);
-      expect(document.activeElement).toBe(inputs[0]);
     });
 
     it('lets a slot open when the previous one closes', async () => {

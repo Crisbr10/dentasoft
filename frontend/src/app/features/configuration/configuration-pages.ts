@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { CONFIGURATION_ROUTE, NO_ACCESS_ROUTE } from '../../core/auth/routes';
+import { Alert } from '../../shared/layout/alert';
 import { ConfigurationSections } from './configuration-sections';
 
 /**
@@ -13,9 +14,9 @@ import { ConfigurationSections } from './configuration-sections';
  */
 @Component({
   selector: 'app-configuration-index',
-  imports: [MatButtonModule, MatIconModule, TranslocoPipe],
+  imports: [Alert, MatButtonModule, MatIconModule, TranslocoPipe],
   template: `
-    <p role="alert">{{ 'configuration.loadError' | transloco }}</p>
+    <app-alert kind="error">{{ 'configuration.loadError' | transloco }}</app-alert>
     <button mat-stroked-button type="button" [disabled]="retrying()" (click)="retry()">
       <mat-icon svgIcon="refresh" />
       {{ 'configuration.retry' | transloco }}
@@ -44,30 +45,13 @@ export class ConfigurationIndex {
   }
 }
 
-/**
- * A section whose screens come with a later task (M01-T10, M02-T08): its title and a notice.
- * The route's data.labelKey names the section.
- */
-@Component({
-  selector: 'app-section-placeholder',
-  imports: [TranslocoPipe],
-  template: `
-    <h2>{{ labelKey | transloco }}</h2>
-    <p>{{ 'configuration.placeholder' | transloco }}</p>
-  `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-export class SectionPlaceholder {
-  protected readonly labelKey = inject(ActivatedRoute).snapshot.data['labelKey'] as string;
-}
-
 /** Where sectionGuard sends a user who opens, by URL, a section they do not see. */
 @Component({
   selector: 'app-no-access',
-  imports: [MatButtonModule, MatIconModule, RouterLink, TranslocoPipe],
+  imports: [Alert, MatButtonModule, RouterLink, TranslocoPipe],
   template: `
-    <h2><mat-icon svgIcon="lock" /> {{ 'configuration.noAccess.title' | transloco }}</h2>
-    <p>{{ 'configuration.noAccess.text' | transloco }}</p>
+    <h2>{{ 'configuration.noAccess.title' | transloco }}</h2>
+    <app-alert kind="warning">{{ 'configuration.noAccess.text' | transloco }}</app-alert>
     <a mat-stroked-button [routerLink]="home">{{ 'configuration.noAccess.back' | transloco }}</a>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

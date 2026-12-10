@@ -1,0 +1,96 @@
+import { TestBed } from '@angular/core/testing';
+import { FormControl } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
+import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { of } from 'rxjs';
+
+import { UnsavedChanges, unsavedChangesGuard } from './unsaved-changes';
+
+describe('UnsavedChanges', () => {
+  let open: ReturnType<typeof vi.fn>;
+  let answer: boolean | undefined;
+
+  beforeEach(() => {
+    answer = undefined;
+    open = vi.fn(() => ({ afterClosed: () => of(answer) }));
+    TestBed.configureTestingModule({
+      providers: [UnsavedChanges, { provide: MatDialog, useValue: { open } }],
+    });
+  });
+
+  function track(form: FormControl): () => void {
+    return TestBed.inject(UnsavedChanges).track(form);
+  }
+
+  async function leave(): Promise<boolean> {
+    const result = TestBed.runInInjectionContext(() =>
+      unsavedChangesGuard(
+        null,
+        {} as ActivatedRouteSnapshot,
+        {} as RouterStateSnapshot,
+        {} as RouterStateSnapshot,
+      ),
+    );
+    return (await result) as boolean;
+  }
+
+  it('lets the user leave without asking while no block has changes', async () => {
+    track(new FormControl('Clínica Norte'));
+
+    expect(await leave()).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('asks before leaving when any block has unsaved changes, and stays unless confirmed', async () => {
+    const clean = new FormControl('Clínica Norte');
+    const changed = new FormControl('Clínica Norte');
+    track(clean);
+    track(changed);
+    changed.markAsDirty();
+
+    expect(await leave()).toBe(false);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open.mock.calls[0][1]).toMatchObject({
+      role: 'alertdialog',
+      data: { titleKey: 'forms.unsaved.title', confirmKey: 'forms.unsaved.leave' },
+    });
+
+    answer = true;
+    expect(await leave()).toBe(true);
+  });
+
+  it('forgets a block once it stops tracking it', async () => {
+    const changed = new FormControl('Clínica Norte');
+    const stop = track(changed);
+    changed.markAsDirty();
+
+    stop();
+
+    expect(TestBed.inject(UnsavedChanges).pending()).toBe(false);
+    expect(await leave()).toBe(true);
+  });
+
+  it('keeps the browser from closing the page while there are changes', () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    const changed = new FormControl('Clínica Norte');
+    track(changed);
+    const event = () => new Event('beforeunload', { cancelable: true });
+
+    const clean = event();
+    changes.warnBeforeUnload(clean);
+    expect(clean.defaultPrevented).toBe(false);
+
+    changed.markAsDirty();
+    const dirty = event();
+    changes.warnBeforeUnload(dirty);
+    expect(dirty.defaultPrevented).toBe(true);
+  });
+
+  it('is not needed outside a settings page: the guard lets the user leave', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: MatDialog, useValue: { open } }] });
+
+    expect(await leave()).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+  });
+});

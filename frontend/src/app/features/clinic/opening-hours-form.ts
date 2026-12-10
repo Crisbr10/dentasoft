@@ -144,14 +144,14 @@ function slotForm(opening = '', closing = ''): SlotForm {
                   <button mat-button type="button" (click)="removeSlot(day, index)">
                     {{ 'clinic.hours.removeSlot' | transloco }}
                   </button>
-                  @if (errorsShown() && slot.hasError('closesBeforeOpening')) {
+                  @if ((errorsShown() || slot.touched) && slot.hasError('closesBeforeOpening')) {
                     <p class="clinic-block__error">
                       {{ 'clinic.hours.errors.closesBeforeOpening' | transloco }}
                     </p>
                   }
                 </div>
               }
-              @if (errorsShown() && slots.hasError('overlapping')) {
+              @if ((errorsShown() || slots.touched) && slots.hasError('overlapping')) {
                 <p class="clinic-block__error">
                   {{ 'clinic.hours.errors.overlapping' | transloco }}
                 </p>
@@ -244,7 +244,7 @@ export class OpeningHoursForm implements OnInit {
   protected readonly saving = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
   protected readonly saved = signal(false);
-  /** The rules of the week show once the user tried to save it. */
+  /** The rules of a day show once the user left one of its times, or tried to save the week. */
   protected readonly errorsShown = signal(false);
 
   protected readonly form: WeekForm = new FormGroup(
