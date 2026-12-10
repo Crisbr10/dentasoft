@@ -7,6 +7,7 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,7 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatRadioModule } from '@angular/material/radio';
+import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -26,9 +27,16 @@ import { PatientSearchRequest } from '../../api/models/patient-search-request';
 import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
-import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { Page } from '../../shared/layout/page';
+import { PageHeader } from '../../shared/layout/page-header';
+import { ListToolbar } from '../../shared/layout/list-toolbar';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
+import {
+  PATIENT_QUERY_CRITERIA,
+  PATIENT_QUERY_MAX_LENGTH,
+  classifyPatientQuery,
+} from './patient-query';
 import { PATIENT_ADMINS, PATIENT_EDITORS } from './patient-roles';
 import {
   EMPTY_CRITERIA,
@@ -43,10 +51,12 @@ export const PATIENTS_PAGE_SIZE = 20;
 const STATUSES: readonly PatientStatusFilter[] = ['ACTIVE', 'DEACTIVATED', 'ALL'];
 
 /**
- * «Pacientes» (M04-T06): the active clinic's patients, searched by name, document, telephone or
- * record number. The terms travel only in the body of POST /patients/search, never in the URL,
- * and the last search is kept in memory (PatientSearchState). Only ADMIN_CLINICA chooses to see
- * deactivated patients; for anyone else the backend answers 403.
+ * «Pacientes» (M04-T06), a list page of DESIGN.md «Maquetación» (M00-T17): the active clinic's
+ * patients, searched from one field. What is typed is read as a document, a telephone, a record
+ * number or a name (classifyPatientQuery) and sent as that criterion of POST /patients/search,
+ * never in the URL; the last search, its status and its page are kept in memory
+ * (PatientSearchState). Only ADMIN_CLINICA chooses to see deactivated patients; for anyone else
+ * the backend answers 403.
  */
 @Component({
   selector: 'app-patients-list',
@@ -60,7 +70,10 @@ const STATUSES: readonly PatientStatusFilter[] = ['ACTIVE', 'DEACTIVATED', 'ALL'
     MatInputModule,
     MatPaginatorModule,
     MatProgressSpinnerModule,
-    MatRadioModule,
+    MatSelectModule,
+    ListToolbar,
+    Page,
+    PageHeader,
     ReactiveFormsModule,
     RouterLink,
     TranslocoPipe,
@@ -74,9 +87,9 @@ export class PatientsList implements OnInit {
   private readonly api = inject(Api);
   private readonly clinic = inject(ActiveClinic);
   private readonly state = inject(PatientSearchState);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly pageSize = PATIENTS_PAGE_SIZE;
+  protected readonly queryMaxLength = PATIENT_QUERY_MAX_LENGTH;
   protected readonly statuses = STATUSES;
   protected readonly canCreate = computed(() => hasAnyRole(this.clinic.roles(), PATIENT_EDITORS));
   protected readonly canFilterStatus = computed(() =>
@@ -84,21 +97,26 @@ export class PatientsList implements OnInit {
   );
 
   protected readonly form = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(100)] }),
-    nationalId: new FormControl('', { nonNullable: true }),
-    phone: new FormControl('', { nonNullable: true }),
-    recordNumber: new FormControl('', {
+    query: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.pattern(/^\s*[1-9]\d*\s*$/)],
+      validators: [Validators.maxLength(PATIENT_QUERY_MAX_LENGTH)],
     }),
     status: new FormControl<PatientStatusFilter>('ACTIVE', { nonNullable: true }),
   });
 
+  private readonly queryField = viewChild.required<ElementRef<HTMLInputElement>>('queryField');
+
   protected readonly page = signal<PagedModelPatientSummary | null>(null);
   protected readonly loading = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
+  /** The number of patients found, for the header; none while searching or after a failure. */
+  protected readonly count = computed(() =>
+    this.loading() ? null : (this.page()?.page?.totalElements ?? null),
+  );
   /** The search the list shows, so the paginator pages that one and not what is being typed. */
   private shown: PatientSearchCriteria = EMPTY_CRITERIA;
+  /** How many searches were asked for: the number of the last one. */
+  private lastLoad = 0;
   /** The page asked for last, so a retry asks for the same one even after a failure. */
   private shownPage = 0;
 
@@ -114,7 +132,7 @@ export class PatientsList implements OnInit {
   protected search(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      focusFirstInvalid(this.form, this.host.nativeElement);
+      this.queryField().nativeElement.focus();
       return Promise.resolve();
     }
     return this.load(this.form.getRawValue(), 0);
@@ -134,6 +152,8 @@ export class PatientsList implements OnInit {
   }
 
   private async load(criteria: PatientSearchCriteria, pageIndex: number): Promise<void> {
+    // Only the last search asked for may change the list: an earlier one can answer after it.
+    const ticket = ++this.lastLoad;
     this.loading.set(true);
     this.failure.set(null);
     this.shown = criteria;
@@ -144,6 +164,9 @@ export class PatientsList implements OnInit {
         pageable: { page: pageIndex, size: PATIENTS_PAGE_SIZE },
         body: this.request(criteria),
       });
+      if (ticket !== this.lastLoad) {
+        return;
+      }
       const lastPage = (page.page?.totalPages ?? 0) - 1;
       if (page.content?.length === 0 && pageIndex > lastPage && lastPage >= 0) {
         // A remembered page can be past the end once patients leave the search: show the last one.
@@ -151,35 +174,43 @@ export class PatientsList implements OnInit {
       }
       this.page.set(page);
     } catch (error) {
-      this.page.set(null);
-      this.failure.set(toSaveFailure(this.form, error));
+      if (ticket === this.lastLoad) {
+        this.page.set(null);
+        this.failure.set(this.failureOf(error));
+      }
     } finally {
-      this.loading.set(false);
+      if (ticket === this.lastLoad) {
+        this.loading.set(false);
+      }
     }
   }
 
-  /** Only the criteria given: an empty one would filter by an empty value. */
+  /** The criterion the text is read as, and the status for those who may choose it. */
   private request(criteria: PatientSearchCriteria): PatientSearchRequest {
-    const request: PatientSearchRequest = {};
-    const name = criteria.name.trim();
-    const nationalId = criteria.nationalId.trim();
-    const phone = criteria.phone.trim();
-    const recordNumber = criteria.recordNumber.trim();
-    if (name) {
-      request.name = name;
-    }
-    if (nationalId) {
-      request.nationalId = nationalId;
-    }
-    if (phone) {
-      request.phone = phone;
-    }
-    if (recordNumber) {
-      request.recordNumber = Number(recordNumber);
-    }
+    const request: PatientSearchRequest = classifyPatientQuery(criteria.query);
     if (this.canFilterStatus()) {
       request.status = criteria.status;
     }
     return request;
+  }
+
+  /**
+   * A refused search. The backend names the criterion it refused (name, nationalId, phone or
+   * recordNumber); all of them come from the only field, so its message goes there.
+   */
+  private failureOf(error: unknown): SaveFailure {
+    const criteria = new FormGroup(
+      Object.fromEntries(PATIENT_QUERY_CRITERIA.map((name) => [name, new FormControl('')])),
+    );
+    // `validation` only when every refused field is one of the criteria; anything else is shown as
+    // the ProblemDetail.
+    const failure = toSaveFailure(criteria, error);
+    const refused = Object.values(criteria.controls).find((control) => control.hasError('server'));
+    if (failure.kind === 'validation' && refused) {
+      const query = this.form.controls.query;
+      query.setErrors({ server: refused.getError('server') });
+      query.markAsTouched();
+    }
+    return failure;
   }
 }

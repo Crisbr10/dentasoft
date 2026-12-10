@@ -3,7 +3,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--ds-space-3);
-  max-inline-size: 960px;
 
   h2 {
     margin: 0;
@@ -56,16 +55,6 @@
   text-align: start;
   color: var(--ds-color-text-secondary);
   font: var(--ds-font-body-small);
-}
-
-// The header of the actions column is for screen readers; the buttons explain themselves.
-.allergy-list__actions-head {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .allergy-list__row-actions {

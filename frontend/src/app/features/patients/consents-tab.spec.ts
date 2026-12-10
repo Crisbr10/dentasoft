@@ -285,4 +285,14 @@ describe('ConsentsTab', () => {
       es.patients.consents.notOffered,
     );
   });
+
+  it('hides the header of the actions column with the shared visually-hidden class', async () => {
+    await render(['RECEPCION']);
+
+    const headers = [...root().querySelectorAll('section table thead th')].slice(0, 4);
+    const hidden = headers.at(-1)!.querySelector('span')!;
+    expect(hidden.classList.contains('cdk-visually-hidden')).toBe(true);
+    expect(hidden.textContent?.trim()).toBe(es.patients.consents.actions);
+    expect(root().querySelector('.consents__hidden')).toBeNull();
+  });
 });

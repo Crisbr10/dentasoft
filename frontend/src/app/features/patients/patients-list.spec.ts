@@ -5,6 +5,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { WritableSignal, signal } from '@angular/core';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
@@ -35,13 +36,7 @@ const LUIS: PatientSummary = {
   deactivatedAt: '2026-11-30T10:00:00Z',
 };
 
-const ANA_SEARCH = {
-  name: 'Ana',
-  nationalId: '',
-  phone: '',
-  recordNumber: '',
-  status: 'ACTIVE',
-} as const;
+const ANA_SEARCH = { query: 'Ana', status: 'ACTIVE' } as const;
 
 function page(content: PatientSummary[], number = 0, totalElements = content.length) {
   return { content, page: { number, size: 20, totalElements, totalPages: 1 } };
@@ -118,6 +113,40 @@ describe('PatientsList', () => {
     (root().querySelector('button[type="submit"]') as HTMLButtonElement).click();
   }
 
+  /** Chooses a status in the compact filter, as a person does: opening it and picking one. */
+  async function chooseStatus(label: string): Promise<void> {
+    (root().querySelector('mat-select') as HTMLElement).click();
+    await fixture.whenStable();
+    const options = TestBed.inject(OverlayContainer)
+      .getContainerElement()
+      .querySelectorAll('mat-option');
+    ([...options].find((option) => option.textContent?.trim() === label) as HTMLElement).click();
+    await fixture.whenStable();
+  }
+
+  /** Searches for a text and answers with no patients. */
+  async function searchFor(text: string): Promise<TestRequest> {
+    type('query', text);
+    submit();
+    const request = await expectSearch();
+    request.flush(page([]));
+    await settle();
+    return request;
+  }
+
+  it('is a list page: one h1 with the number found, one search field and the table', async () => {
+    await show([ANA, LUIS]);
+
+    expect(root().querySelectorAll('h1')).toHaveLength(1);
+    expect(root().querySelector('app-page-header')?.textContent).toContain(
+      es.layout.page.results.replace('{{ count }}', '2'),
+    );
+    const toolbar = root().querySelector('[role="search"]');
+    expect(toolbar?.getAttribute('aria-label')).toBe(es.patients.search.label);
+    expect(toolbar?.querySelectorAll('input')).toHaveLength(1);
+    expect(toolbar?.textContent).toContain(es.patients.search.hint);
+  });
+
   it('lists the active patients first, each one linked to its record by id only', async () => {
     const request = await show([ANA, LUIS]);
 
@@ -140,31 +169,32 @@ describe('PatientsList', () => {
     await show();
     const urlBefore = router.url;
 
-    type('name', ' Ana Prueba ');
-    type('nationalId', '12345678Z');
-    type('phone', '600 000 001');
-    type('recordNumber', '12');
+    type('query', ' Ana Prueba ');
     submit();
     const request = await expectSearch();
 
-    expect(request.request.body).toEqual({
-      name: 'Ana Prueba',
-      nationalId: '12345678Z',
-      phone: '600 000 001',
-      recordNumber: 12,
-    });
-    expect(request.request.urlWithParams).not.toMatch(/Ana|12345678Z|600/);
+    expect(request.request.body).toEqual({ name: 'Ana Prueba' });
+    expect(request.request.urlWithParams).not.toMatch(/Ana/);
     request.flush(page([ANA]));
     await settle();
     expect(router.url).toBe(urlBefore);
     expect(setItem).not.toHaveBeenCalled();
   });
 
+  it('sends what is typed as the criterion it is: document, telephone, record number or name', async () => {
+    await show();
+
+    expect((await searchFor('1234-5678 z')).request.body).toEqual({ nationalId: '12345678Z' });
+    expect((await searchFor('+34 600 000 001')).request.body).toEqual({ phone: '+34600000001' });
+    expect((await searchFor('12')).request.body).toEqual({ recordNumber: 12 });
+    expect((await searchFor('García 12')).request.body).toEqual({ name: 'García 12' });
+  });
+
   it('does not offer the status filter to roles that cannot see deactivated patients', async () => {
     roles.set(['RECEPCION', 'ODONTOLOGO']);
     const request = await show();
 
-    expect(root().querySelector('mat-radio-group')).toBeNull();
+    expect(root().querySelector('mat-select')).toBeNull();
     expect(request.request.body).toEqual({});
   });
 
@@ -172,18 +202,16 @@ describe('PatientsList', () => {
     roles.set(['ADMIN_CLINICA']);
     const first = await show();
     expect(first.request.body).toEqual({ status: 'ACTIVE' });
-
-    const deactivated = [...root().querySelectorAll('mat-radio-button')].find(
-      (radio) => radio.textContent?.trim() === es.patients.search.statuses.DEACTIVATED,
+    expect(root().querySelector('mat-select-trigger')?.textContent?.trim()).toBe(
+      es.patients.search.statuses.ACTIVE,
     );
-    (deactivated?.querySelector('input') as HTMLInputElement).click();
-    // Choosing a status does not search on its own: the user submits.
-    await fixture.whenStable();
-    expect(http.match((req) => req.url === SEARCH)).toEqual([]);
-    submit();
+
+    type('query', 'Luis');
+    // The status is a compact filter: choosing one searches at once, with the text typed.
+    await chooseStatus(es.patients.search.statuses.DEACTIVATED);
 
     const request = await expectSearch();
-    expect(request.request.body).toEqual({ status: 'DEACTIVATED' });
+    expect(request.request.body).toEqual({ name: 'Luis', status: 'DEACTIVATED' });
     request.flush(page([LUIS]));
     await settle();
   });
@@ -201,16 +229,34 @@ describe('PatientsList', () => {
     );
   });
 
-  it('refuses a record number that is not a positive integer, and moves the focus to it', async () => {
+  it('refuses a text longer than the backend searches, and moves the focus to the field', async () => {
     await show();
 
-    type('recordNumber', '12a');
+    type('query', 'a'.repeat(101));
     submit();
     await fixture.whenStable();
 
     expect(http.match((req) => req.url === SEARCH)).toEqual([]);
-    expect(root().textContent).toContain(es.patients.search.recordNumberInvalid);
-    expect(document.activeElement).toBe(input('recordNumber'));
+    expect(root().querySelector('mat-error')?.textContent?.trim()).not.toBe('');
+    expect(document.activeElement).toBe(input('query'));
+  });
+
+  it('makes the whole row a real link to the record, the only stop of the row', async () => {
+    await show([ANA]);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const row = root().querySelector(`[data-patient="${ANA.id}"]`) as HTMLElement;
+    const link = row.querySelector('a') as HTMLAnchorElement;
+
+    expect(row.querySelectorAll('a, button, input, [tabindex]')).toHaveLength(1);
+    expect(link.classList).toContain('patients__row-link');
+
+    // Ctrl+click is left to the browser, which opens the record in a new tab.
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+    expect(navigate).not.toHaveBeenCalled();
+
+    link.click();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(String(navigate.mock.calls[0][0])).toBe(`/pacientes/${ANA.id}`);
   });
 
   it('says when nothing matches', async () => {
@@ -278,7 +324,7 @@ describe('PatientsList', () => {
 
   it('puts the server message on the field the backend refused', async () => {
     await show();
-    type('nationalId', '1234');
+    type('query', '12345678Z');
     submit();
     (await expectSearch()).flush(
       {
@@ -296,19 +342,19 @@ describe('PatientsList', () => {
 
   it('remembers the last search in memory for the same clinic only', async () => {
     await show();
-    type('name', 'Ana');
+    type('query', 'Ana');
     submit();
     (await expectSearch()).flush(page([ANA], 0, 1));
     await settle();
     fixture.destroy();
 
     await show();
-    expect(input('name').value).toBe('Ana');
+    expect(input('query').value).toBe('Ana');
 
     fixture.destroy();
     clinicId.set('clinic-2');
     const request = await show();
-    expect(input('name').value).toBe('');
+    expect(input('query').value).toBe('');
     expect(request.request.body).toEqual({});
     TestBed.inject(PatientSearchState).clear();
   });
@@ -319,7 +365,7 @@ describe('PatientsList', () => {
     (await expectSearch()).flush(page([ANA], 0, 45));
     await settle();
 
-    type('name', 'sin enviar');
+    type('query', 'sin enviar');
     const next = root().querySelector('.mat-mdc-paginator-navigation-next') as HTMLButtonElement;
     next.click();
 
@@ -328,5 +374,58 @@ describe('PatientsList', () => {
     expect(request.request.body).toEqual({});
     request.flush(page([LUIS], 1, 45));
     await settle();
+  });
+
+  it('comes back from a record with the same text, status and page, none of them in the URL', async () => {
+    roles.set(['ADMIN_CLINICA']);
+    const router = TestBed.inject(Router);
+    fixture = TestBed.createComponent(PatientsList);
+    fixture.detectChanges();
+    (await expectSearch()).flush(page([ANA], 0, 45));
+    await settle();
+    type('query', 'Prueba');
+    await chooseStatus(es.patients.search.statuses.ALL);
+    (await expectSearch()).flush(page([ANA], 0, 45));
+    await settle();
+    (root().querySelector('.mat-mdc-paginator-navigation-next') as HTMLButtonElement).click();
+    (await expectSearch()).flush(page([LUIS], 1, 45));
+    await settle();
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(PatientsList);
+    fixture.detectChanges();
+    const back = await expectSearch();
+
+    expect(back.request.body).toEqual({ name: 'Prueba', status: 'ALL' });
+    expect(back.request.params.get('page')).toBe('1');
+    back.flush(page([LUIS], 1, 45));
+    await settle();
+    expect(input('query').value).toBe('Prueba');
+    expect(root().querySelector('mat-select')?.textContent).toContain(
+      es.patients.search.statuses.ALL,
+    );
+    expect(router.url).not.toMatch(/Prueba|ALL|page/);
+    TestBed.inject(PatientSearchState).clear();
+  });
+
+  it('shows the last search asked for, even when an earlier one answers after it', async () => {
+    roles.set(['ADMIN_CLINICA']);
+    await show();
+    type('query', 'Ana');
+    submit();
+    const earlier = await expectSearch();
+    await chooseStatus(es.patients.search.statuses.DEACTIVATED);
+    const later = http.match((req) => req.url === SEARCH && req !== earlier.request)[0];
+    expect(later.request.body).toEqual({ name: 'Ana', status: 'DEACTIVATED' });
+    expect(root().querySelector('mat-select-trigger')?.textContent?.trim()).toBe(
+      es.patients.search.statuses.DEACTIVATED,
+    );
+
+    later.flush(page([LUIS]));
+    earlier.flush(page([ANA]));
+    await settle();
+
+    expect(root().querySelector(`[data-patient="${LUIS.id}"]`)).not.toBeNull();
+    expect(root().querySelector(`[data-patient="${ANA.id}"]`)).toBeNull();
   });
 });

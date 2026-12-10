@@ -2,54 +2,6 @@
   "about": "Width declarations of src/app/features/ that predate the layout system (DESIGN.md, Maquetación). Each task named in a reason removes its entries when it redoes those screens. The list only shrinks: see MAX_WIDTH_EXCEPTIONS in design-rules.test.mjs.",
   "exceptions": [
     {
-      "file": "app/features/patients/allergy-list.scss",
-      "selector": ".allergy-list",
-      "property": "max-inline-size",
-      "reason": "M00-T17 patients: own content width (960px), use the app-page width variant"
-    },
-    {
-      "file": "app/features/patients/allergy-list.scss",
-      "selector": ".allergy-list__actions-head",
-      "property": "inline-size",
-      "reason": "M00-T17 patients: visually hidden text, needs a shared utility"
-    },
-    {
-      "file": "app/features/patients/consents-tab.scss",
-      "selector": ".consents",
-      "property": "max-inline-size",
-      "reason": "M00-T17 patients: own content width (960px), use the app-page width variant"
-    },
-    {
-      "file": "app/features/patients/consents-tab.scss",
-      "selector": ".consents__hidden",
-      "property": "inline-size",
-      "reason": "M00-T17 patients: visually hidden text, needs a shared utility"
-    },
-    {
-      "file": "app/features/patients/medical-history-form.ts",
-      "selector": ".medical-history",
-      "property": "max-inline-size",
-      "reason": "M00-T17 patients: own content width (720px), use the app-page width variant"
-    },
-    {
-      "file": "app/features/patients/patient-form.scss",
-      "selector": ".patient-form",
-      "property": "max-inline-size",
-      "reason": "M00-T17 patients: own content width (720px), use the app-page width variant"
-    },
-    {
-      "file": "app/features/patients/patients-list.scss",
-      "selector": ".patients__form",
-      "property": "max-inline-size",
-      "reason": "M00-T17 patients: own content width (1280px), use the app-page width variant"
-    },
-    {
-      "file": "app/features/patients/patients-list.scss",
-      "selector": ".patients__table-wrapper",
-      "property": "max-inline-size",
-      "reason": "M00-T17 patients: own content width (1280px), use the app-page width variant"
-    },
-    {
       "file": "app/features/clinic/clinic-block.scss",
       "selector": ".clinic-block__form",
       "property": "max-inline-size",
@@ -78,12 +30,6 @@
       "selector": ".clinic-hours__slot mat-form-field",
       "property": "inline-size",
       "reason": "M00-T18 configuration, clinic, privacy and preferences: time field width"
-    },
-    {
-      "file": "app/features/clinic/clinic-block.scss",
-      "selector": ".clinic-locations__table-wrapper",
-      "property": "max-inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: table wrapper clamp, goes with the listado page type"
     },
     {
       "file": "app/features/preferences/own-agenda-color-form.ts",
@@ -128,18 +74,6 @@
       "reason": "M00-T18 configuration, clinic, privacy and preferences: visually hidden text, needs a shared utility"
     },
     {
-      "file": "app/features/audit-log/audit-log-home.scss",
-      "selector": ".audit-log__table-wrapper",
-      "property": "max-inline-size",
-      "reason": "M00-T19 clinic users, practitioners and audit log: table wrapper clamp, goes with the listado page type"
-    },
-    {
-      "file": "app/features/clinic-users/clinic-users-home.scss",
-      "selector": ".clinic-users__table-wrapper",
-      "property": "max-inline-size",
-      "reason": "M00-T19 clinic users, practitioners and audit log: table wrapper clamp, goes with the listado page type"
-    },
-    {
       "file": "app/features/clinic-users/clinic-users-home.scss",
       "selector": ".clinic-users__role",
       "property": "inline-size",
@@ -165,12 +99,6 @@
     },
     {
       "file": "app/features/practitioners/practitioners-home.scss",
-      "selector": ".practitioners__table-wrapper",
-      "property": "max-inline-size",
-      "reason": "M00-T19 clinic users, practitioners and audit log: table wrapper clamp, goes with the listado page type"
-    },
-    {
-      "file": "app/features/practitioners/practitioners-home.scss",
       "selector": ".practitioners__swatch",
       "property": "inline-size",
       "reason": "M00-T19 clinic users, practitioners and audit log: colour swatch size"
@@ -192,12 +120,6 @@
       "selector": ".platform-form",
       "property": "max-inline-size",
       "reason": "M00-T20 home, clinic selector and platform: own content width (32rem), use the app-page width variant"
-    },
-    {
-      "file": "app/features/platform/platform-home.scss",
-      "selector": ".platform__table-wrapper",
-      "property": "max-inline-size",
-      "reason": "M00-T20 home, clinic selector and platform: table wrapper clamp, goes with the listado page type"
     }
   ]
 }

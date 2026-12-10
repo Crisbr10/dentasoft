@@ -239,3 +239,17 @@
   - [x] `frontend/scripts/design-rules.test.mjs` falla si un fichero de `features/` usa `max-width`, `max-inline-size` o un ancho fijo, salvo una lista de excepciones que solo puede encoger: el test falla si se añade una entrada y si una entrada ya no hace falta
   - [x] Capturas automáticas con Playwright de cada pantalla a 1440×900 y 1366×768, solo desde la pila e2e con datos inventados, como artefacto de la CI con `retention-days: 7`
   - [x] Comprobaciones de accesibilidad con `@axe-core/playwright` (solo en tests), justificadas en el PR
+
+### M00-T17 · Pantallas de pacientes con el sistema de maquetación
+
+- **Estado**: hecho
+- **Depende de**: M00-T16
+- **Descripción**: rehacer el listado, la ficha y los formularios de pacientes con los componentes de `shared/layout` y los tipos de página de la sección «Maquetación» de `DESIGN.md`, sin cambiar el backend. El listado pasa a un solo cuadro de búsqueda.
+- **Criterios de aceptación**:
+  - [x] La regla de anchos acepta `max-width: 100%` y `max-inline-size: 100%` (no son anchos fijos) y la lista de excepciones pierde las 5 entradas de contenedores de tabla que ya no hacen falta
+  - [x] Listado: un solo cuadro de búsqueda en lugar de los cuatro campos, sin tocar el backend. El frontend clasifica lo escrito y lo envía al parámetro existente: DNI/NIE válido → DNI; teléfono español (9 dígitos, con o sin +34) → teléfono; otro número → n.º de historia; el resto → nombre. El estado queda como filtro compacto en la misma barra. Tests unitarios de la clasificación, incluidos los casos ambiguos
+  - [x] La fila pulsable es un enlace real (`<a routerLink>` en el nombre, extendido a toda la fila), para que Ctrl+clic abra la ficha en otra pestaña
+  - [x] Al volver de la ficha, el listado conserva búsqueda, estado y página, sin poner el texto buscado en la URL
+  - [x] Formularios de paciente y antecedentes con `app-page width="form"`, `app-form-grid`, `app-form-section` y `app-action-bar`
+  - [x] Ficha con migas de pan, cabecera con datos clave, estado y acciones, y la alerta de alergias en la franja de avisos
+  - [x] Sin excepciones de anchos de pacientes en `design-rules-widths.json`; la e2e y las comprobaciones de axe siguen en verde

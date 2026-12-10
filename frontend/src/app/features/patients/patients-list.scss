@@ -1,40 +1,22 @@
-.patients__header {
+// The toolbar is the last child of the form, so it loses its own space below: the form keeps it.
+.patients__search {
+  margin-block-end: var(--ds-space-4);
+}
+
+.patients__query {
+  inline-size: 100%;
+}
+
+.patients__filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-space-4);
-}
-
-.patients__form {
-  max-inline-size: 1280px;
-}
-
-.patients__fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  column-gap: var(--ds-space-4);
-}
-
-.patients__status {
-  margin: 0 0 var(--ds-space-4);
-  padding: 0;
-  border: 0;
-
-  legend {
-    padding: 0;
-    font: var(--mat-sys-label-large);
-  }
-}
-
-.patients__search-actions {
-  display: flex;
-  justify-content: flex-end;
+  align-items: flex-start;
   gap: var(--ds-space-2);
-}
 
-.patients__results {
-  margin-block-start: var(--ds-space-6);
+  // The buttons line up with the fields, whose label sits on their top border.
+  > button {
+    margin-block-start: var(--ds-space-2);
+  }
 }
 
 .patients__loading {
@@ -44,10 +26,9 @@
 }
 
 // Responsive table, as in the configuration lists: the wrapper scrolls, can be reached with the
-// keyboard and adapts to its own width; the patient's name stays visible as row header.
+// keyboard and adapts to its own width.
 .patients__table-wrapper {
   overflow: auto;
-  max-inline-size: 1280px;
   border: var(--ds-border-width) solid var(--ds-color-border-subtle);
   background: var(--ds-color-surface);
   container-type: inline-size;
@@ -82,10 +63,33 @@
   }
 
   tbody th {
-    position: sticky;
-    inset-inline-start: 0;
-    background: var(--ds-color-surface);
     font-weight: var(--ds-font-weight-medium);
+  }
+
+  // The whole row opens the record: the link of the name stretches over it. It is still a link,
+  // so Ctrl+click and the middle button open the record in a new tab, and the row has a single
+  // stop for the keyboard. No cell may be positioned, or the link would cover only that cell.
+  tbody tr {
+    position: relative;
+  }
+
+  tbody tr:hover > * {
+    background: var(--ds-color-surface-muted);
+  }
+
+  .patients__row-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .patients__row-link:focus-visible {
+    outline: none;
+  }
+
+  .patients__row-link:focus-visible::after {
+    outline: var(--ds-focus-ring-width) solid var(--ds-color-focus);
+    outline-offset: calc(-1 * var(--ds-focus-ring-width));
   }
 
   .patients__number {
@@ -127,10 +131,6 @@
     th,
     td {
       white-space: normal;
-    }
-
-    tbody th {
-      position: static;
     }
 
     .patients__number {

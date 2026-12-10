@@ -43,4 +43,38 @@ describe('PatientCreate', () => {
     form.cancelled.emit();
     expect(navigate).toHaveBeenLastCalledWith(['/pacientes']);
   });
+
+  it('is a form page: one h1 from the page header, and the form inside the form-width page', async () => {
+    const fixture = TestBed.createComponent(PatientCreate);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const headings = root.querySelectorAll('h1');
+    expect(headings).toHaveLength(1);
+    expect(headings[0].closest('app-page-header')).not.toBeNull();
+    expect(headings[0].textContent?.trim()).toBe(es.patients.form.createTitle);
+
+    const page = root.querySelector('app-page') as HTMLElement;
+    expect(page.getAttribute('data-width')).toBe('form');
+    expect(page.contains(root.querySelector('app-patient-form'))).toBe(true);
+    expect(page.contains(headings[0])).toBe(true);
+  });
+
+  it('has the breadcrumbs of the header: the list, then this page', async () => {
+    const fixture = TestBed.createComponent(PatientCreate);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const nav = root.querySelector('app-page-header nav') as HTMLElement;
+    expect(nav.getAttribute('aria-label')).toBe(es.layout.page.breadcrumbs);
+    const [list, current] = [
+      ...nav.querySelectorAll('ol.page-breadcrumbs a'),
+    ] as HTMLAnchorElement[];
+    expect(list.textContent?.trim()).toBe(es.patients.list.title);
+    expect(list.getAttribute('href')).toBe('/pacientes');
+    expect(current.textContent?.trim()).toBe(es.patients.form.createTitle);
+    expect(current.getAttribute('aria-current')).toBe('page');
+  });
 });

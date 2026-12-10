@@ -141,6 +141,24 @@ describe('PatientForm', () => {
     );
   });
 
+  it('shows the language chosen in its field, the clinic’s one when none is', async () => {
+    await render();
+    // MatSelect picks the option of the value a microtask after its options exist.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root().querySelector('mat-select-trigger')).not.toBeNull();
+    });
+
+    expect(root().querySelector('mat-select-trigger')?.textContent?.trim()).toBe(
+      es.patients.form.clinicLanguage,
+    );
+    fixture.componentInstance['form'].controls.preferredLanguage.setValue('en');
+    fixture.detectChanges();
+    expect(root().querySelector('mat-select-trigger')?.textContent?.trim()).toBe(
+      es.patients.languages.en,
+    );
+  });
+
   it('asks for the names before sending anything, and moves the focus to the first one', async () => {
     await render();
 
@@ -196,7 +214,8 @@ describe('PatientForm', () => {
       },
     ]);
     const warning = await find('.patient-form__duplicates');
-    expect(warning.getAttribute('role')).toBe('alert');
+    // A warning that blocks nothing: a notice (role="status") in a region that was already there.
+    expect(warning.closest('[role]')?.getAttribute('role')).toBe('status');
     expect(warning.querySelector('a')?.getAttribute('href')).toBe(`/pacientes/${ANA.id}`);
     expect(warning.textContent).toContain(es.patients.duplicates.reasons.NATIONAL_ID);
     expect(warning.textContent).toContain(es.patients.duplicates.reasons.NAME_AND_BIRTH_DATE);
@@ -248,7 +267,7 @@ describe('PatientForm', () => {
       { status: 409, statusText: 'Conflict' },
     );
     const blocked = await find('.patient-form__blocked');
-    expect(blocked.getAttribute('role')).toBe('alert');
+    expect(blocked.querySelector('[role]')?.getAttribute('role')).toBe('alert');
     expect(blocked.textContent).toContain(es.patients.deactivatedExists.title);
     expect(blocked.textContent).toContain(expected);
     expect(input('givenName').value).toBe(' Lucía ');
@@ -285,6 +304,7 @@ describe('PatientForm', () => {
     expect(notice.querySelector('[role="alert"]')?.textContent).toContain(
       es.patients.conflict.title,
     );
+    expect(notice.querySelector('[role="status"]')).toBeNull();
     expect(input('phone').value).toBe('600 000 009');
 
     const reload = () =>
@@ -326,6 +346,97 @@ describe('PatientForm', () => {
     const error = await find('mat-error');
     expect(error.textContent).toContain('No es un teléfono válido.');
     expect(document.activeElement).toBe(input('phone'));
+  });
+
+  describe('layout', () => {
+    const SPANS = {
+      givenName: 'm',
+      familyName: 'm',
+      birthDate: 's',
+      nationalId: 'm',
+      phone: 'm',
+      email: 'm',
+      preferredLanguage: 'm',
+      addressLine: 'full',
+      postalCode: 's',
+      city: 'm',
+      province: 'm',
+      countryCode: 's',
+    };
+
+    function field(name: string): Element | null {
+      return root().querySelector(`[formcontrolname="${name}"]`);
+    }
+
+    function spanOf(element: Element | null): string | null | undefined {
+      return element?.closest('[data-span]')?.getAttribute('data-span');
+    }
+
+    it('gives each field the span of its content in the 12-column grid', async () => {
+      await render();
+
+      const spans = Object.fromEntries(
+        Object.keys(SPANS).map((name) => [name, spanOf(field(name))]),
+      );
+      expect(spans).toEqual(SPANS);
+      expect(spanOf(root().querySelector('mat-radio-group'))).toBe('full');
+      for (const name of Object.keys(SPANS)) {
+        expect(field(name)?.closest('app-form-grid'), name).not.toBeNull();
+      }
+    });
+
+    it('groups the fields in titled sections of the page, with no heading of its own', async () => {
+      await render();
+
+      const sections = [...root().querySelectorAll('app-form-section')];
+      expect(sections.map((section) => section.querySelector('h2')?.textContent?.trim())).toEqual([
+        es.patients.form.identity,
+        es.patients.form.contact,
+        es.patients.form.address,
+      ]);
+      expect(sections[0].contains(input('givenName'))).toBe(true);
+      expect(sections[1].contains(input('phone'))).toBe(true);
+      expect(sections[2].contains(input('postalCode'))).toBe(true);
+      expect(root().querySelector('h1')).toBeNull();
+      expect(root().querySelector('fieldset')).toBeNull();
+    });
+
+    it('is a named form that ends with the action bar: Cancel, then Save', async () => {
+      await render();
+
+      const form = root().querySelector('form') as HTMLFormElement;
+      expect(form.getAttribute('aria-label')).toBe(es.patients.form.createLabel);
+      const bar = form.lastElementChild as HTMLElement;
+      expect(bar.tagName.toLowerCase()).toBe('app-action-bar');
+      expect(bar.querySelector('[role="region"]')?.getAttribute('aria-label')).toBe(
+        es.layout.page.actionBar,
+      );
+      const buttons = [...bar.querySelectorAll('button')];
+      expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+        es.dialogs.cancel,
+        es.patients.form.create,
+      ]);
+      expect(buttons.map((button) => button.type)).toEqual(['button', 'submit']);
+    });
+
+    it('cancels from the action bar without sending anything', async () => {
+      await render();
+      let cancelled = 0;
+      fixture.componentInstance.cancelled.subscribe(() => cancelled++);
+
+      (root().querySelector('app-action-bar button') as HTMLButtonElement).click();
+
+      expect(cancelled).toBe(1);
+      expect(http.match(() => true)).toEqual([]);
+    });
+
+    it('has the live region of the duplicates warning in the page before anything happens', async () => {
+      await render();
+
+      expect(root().querySelectorAll('app-alert [role="status"]').length).toBeGreaterThan(0);
+      expect(root().querySelector('.patient-form__duplicates')).toBeNull();
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+    });
   });
 
   async function dialogButton(selector: string): Promise<void> {
