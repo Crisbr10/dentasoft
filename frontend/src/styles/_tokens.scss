@@ -46,8 +46,13 @@
   --ds-focus-ring-width: 2px;
   --ds-focus-ring-offset: 2px;
 
-  // Layout (DESIGN.md «Layout» and the sidebar component).
+  // Layout (DESIGN.md «Maquetación»): the frame and the only three content widths. Full width needs
+  // no token. Only shared/layout uses the page widths: features never set a width of their own.
   --ds-sidebar-width: 16rem;
+  --ds-sidebar-collapsed-width: 3.5rem;
+  --ds-topbar-height: 3rem;
+  --ds-page-width-wide: 80rem;
+  --ds-page-width-form: 60rem;
 
   // Motion (DESIGN.md «Motion & Micro-interaction»): only colour, background or opacity changes.
   --ds-motion-standard: 150ms ease-out;

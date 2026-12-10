@@ -181,6 +181,18 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     width: 256px
+  sidebar-collapsed:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    width: 56px
+  topbar:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    height: 48px
+  page-wide:
+    width: 1280px
+  page-form:
+    width: 960px
   nav-item-active:
     backgroundColor: "{colors.primary-subtle}"
     textColor: "{colors.primary}"
@@ -229,12 +241,83 @@ Principios:
 ## Layout
 
 - **Retícula de 4 px**: todo margen y espaciado sale de la escala `spacing` (4, 8, 12, 16, 24, 32 px), a través de las variables `--ds-space-*`.
-- **Estructura de la app:** barra lateral fija a la izquierda (`sidebar`, 256 px) con la navegación, cabecera con la clínica activa y el usuario, y contenido sobre `background`.
-- **Contenido:** ancho máximo de 1280 px en pantallas de listado; los formularios largos, 720 px como máximo y en una o dos columnas.
+- **Estructura de la app y anchos de contenido:** los fija la sección «Maquetación», que es obligatoria.
 - **Espaciado típico:** 24 px de relleno en paneles, 16 px entre campos, 8 px entre botones, 32 px entre secciones.
 - **Formularios:** etiquetas visibles siempre (no solo marcadores de posición), un campo por fila en pantallas estrechas y acciones al final, alineadas a la derecha, con la acción principal la última.
 - **Tablas:** el patrón principal para listar datos. Columnas alineadas a la izquierda salvo números, que van a la derecha. En pantallas estrechas, cada fila pasa a mostrar sus celdas con etiqueta, sin desplazamiento horizontal oculto.
 - **Diseño adaptable:** escritorio primero; debe funcionar en tablet (iPad en horizontal) y seguir siendo usable en móvil.
+
+## Maquetación
+
+**Obligatoria.** Toda pantalla se monta con los componentes de `frontend/src/app/shared/layout` y es de uno de los cuatro tipos de página de abajo. Una pantalla no define anchos, cabeceras, barras de acciones ni avisos propios. Esta sección solo fija la distribución y la estructura: colores, tipografía y formas siguen siendo los del resto de este fichero.
+
+### Marco
+
+- **Barra superior** (`topbar`, 48 px):
+  - A la izquierda, la marca y el selector de clínica: un botón con su nombre. Si el usuario tiene varias clínicas, el botón permite cambiar de clínica; si solo tiene una, lleva a `/clinica`.
+  - En el centro, un buscador global de pacientes, con el atajo Ctrl+K. Busca desde 3 caracteres, tras unos 300 ms sin escribir, y cancela la petición anterior. El texto buscado nunca va en la URL de la pantalla, y cada búsqueda queda en la auditoría.
+  - A la derecha, un menú de usuario con su nombre, preferencias y salir.
+- **Menú lateral** (`sidebar`, 256 px): las entradas se agrupan en «Clínica», «Gestión» y «Administración», y un grupo sin entradas visibles no se muestra. Se pliega a una barra de iconos (`sidebar-collapsed`, 56 px), con el nombre de cada entrada en su tooltip y en su `aria-label`.
+
+### Anchos de contenido
+
+Solo hay tres, siempre centrados. Ninguno más:
+
+| Ancho | Valor | Para |
+| --- | --- | --- |
+| Completo | todo el ancho disponible | listados y agenda |
+| Amplio | 1280 px (`page-wide`) | fichas |
+| Formulario | 960 px (`page-form`) | formularios |
+
+Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no escriben `max-width`, `max-inline-size` ni anchos fijos: `frontend/scripts/design-rules.test.mjs` lo comprueba.
+
+### Tipos de página
+
+- **Listado:**
+  - Cabecera: título, número de resultados y acción principal a la derecha.
+  - Barra con un solo buscador y filtros compactos en línea.
+  - Tabla a todo el ancho, con la fila entera pulsable, cabecera fija y paginación.
+- **Ficha:**
+  - Migas de pan.
+  - Cabecera: título, datos clave en una línea, etiquetas de estado, acción principal y menú «Más».
+  - Franja de alertas.
+  - Pestañas.
+  - Contenido en dos columnas desde 1280 px: la principal ocupa 2/3 y el resumen 1/3.
+  - Los datos de lectura van en una rejilla de 2 o 3 columnas.
+- **Formulario:**
+  - Rejilla de 12 columnas, con cada campo según su contenido:
+    - pequeño, 3/12: código postal, fechas, números;
+    - mediano, 6/12: nombre, teléfono, email;
+    - ancho, 12/12: dirección, notas.
+  - Secciones con título.
+  - Barra de acciones fija abajo, con Cancelar y Guardar a la derecha.
+- **Ajustes:** subnavegación de secciones a la izquierda y contenido a la derecha.
+
+### Componentes
+
+| Componente | Uso |
+| --- | --- |
+| `app-page` | Contenedor de la pantalla, con su variante de ancho (`full`, `wide`, `form`) |
+| `app-page-header` | El h1 de la página, sus datos clave, etiquetas y acciones |
+| `app-list-toolbar` | El buscador y los filtros de un listado |
+| `app-form-grid` | La rejilla de 12 columnas; cada campo, con `[span]="s|m|l|full"` (3, 6, 9 y 12 de 12) |
+| `app-form-section` | Una sección con título dentro de un formulario |
+| `app-action-bar` | La barra de acciones fija abajo, con Cancelar y Guardar a la derecha |
+| `app-detail-grid` | Los datos de lectura de una ficha, en 2 o 3 columnas |
+| `app-split-layout` | Las dos columnas de una ficha (2/3 y 1/3, desde 1280 px) |
+| `app-empty-state` | Una lista o sección sin datos |
+| `app-alert` | Avisos y errores: `role="status"` para los avisos y `role="alert"` para los errores, con el fondo `-subtle` de su estado |
+
+### Espaciado y pantallas estrechas
+
+- El espaciado sale solo de los tokens que ya existen (`--ds-space-*`).
+- En pantallas estrechas, la rejilla pasa de 12 a 6 columnas, y después a 1, y el menú lateral se oculta.
+
+### Accesibilidad
+
+- Un h1 por página, que pone `app-page-header`, y encabezados en orden lógico, sin saltos.
+- Regiones con nombre: navegación, buscador, contenido principal y barras de acciones.
+- Todo se puede usar con el teclado, con el foco siempre visible.
 
 ## Elevation & Depth
 
