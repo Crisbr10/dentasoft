@@ -40,6 +40,11 @@ import {
   problemType,
   toSaveFailure,
 } from '../../shared/forms/save-failure';
+import { ActionBar } from '../../shared/layout/action-bar';
+import { Alert } from '../../shared/layout/alert';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import { PATIENT_ADMINS } from './patient-roles';
 import { VersionConflictNotice } from './version-conflict-notice';
 
@@ -66,8 +71,13 @@ type Blocked = 'versionConflict' | 'deactivatedExists' | null;
 @Component({
   selector: 'app-patient-form',
   imports: [
+    ActionBar,
+    Alert,
     ControlError,
     FailureMessage,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,

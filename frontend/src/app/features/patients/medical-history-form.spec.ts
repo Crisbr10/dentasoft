@@ -87,6 +87,65 @@ describe('MedicalHistoryForm', () => {
     });
   }
 
+  describe('layout', () => {
+    it('gives each text the whole row of the 12-column grid, without a page of its own', async () => {
+      await render(null);
+
+      for (const name of ['conditions', 'medications', 'notes']) {
+        expect(field(name).closest('[data-span]')?.getAttribute('data-span'), name).toBe('full');
+        expect(field(name).closest('app-form-grid'), name).not.toBeNull();
+      }
+      // Its width is the one of the page it is embedded in.
+      expect(root().querySelector('app-page')).toBeNull();
+    });
+
+    it('is named by its title and ends with the action bar holding only Save', async () => {
+      await render(null);
+
+      const form = root().querySelector('form') as HTMLFormElement;
+      const title = root().querySelector(`#${form.getAttribute('aria-labelledby')}`);
+      expect(title?.textContent?.trim()).toBe(es.patients.clinical.history.title);
+      const bar = form.lastElementChild as HTMLElement;
+      expect(bar.tagName.toLowerCase()).toBe('app-action-bar');
+      const buttons = [...bar.querySelectorAll('button')];
+      expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+        es.patients.clinical.history.save,
+      ]);
+      expect(buttons[0].type).toBe('submit');
+    });
+
+    it('confirms the save in a status region that is in the page from the start', async () => {
+      await render(null);
+      const status = () => root().querySelector('app-alert [role="status"]') as HTMLElement;
+      expect(status()).not.toBeNull();
+      expect(status().textContent?.trim()).toBe('');
+
+      type('conditions', 'Hipertensión');
+      submit();
+      (await expectRequest()).flush({ conditions: 'Hipertensión', version: 0 });
+
+      await shows(es.patients.clinical.history.saved);
+      expect(status().textContent).toContain(es.patients.clinical.history.saved);
+    });
+
+    it('shows a version conflict as an alert, announced at once', async () => {
+      await render({ conditions: 'Diabetes', version: 4 });
+      type('notes', 'Nota nueva');
+      submit();
+      (await expectRequest()).flush(
+        { type: VERSION_CONFLICT, title: 'Datos modificados por otra persona', status: 409 },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await shows(es.patients.conflict.title);
+
+      const notice = root().querySelector('app-version-conflict-notice') as HTMLElement;
+      expect(notice.querySelector('[role="alert"]')?.textContent).toContain(
+        es.patients.conflict.title,
+      );
+      expect(notice.querySelector('[role="status"]')).toBeNull();
+    });
+  });
+
   it('labels every text and saves the first history without a version', async () => {
     await render(null);
     for (const name of ['conditions', 'medications', 'notes']) {

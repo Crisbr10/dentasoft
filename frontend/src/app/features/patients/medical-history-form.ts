@@ -29,6 +29,10 @@ import {
   problemType,
   toSaveFailure,
 } from '../../shared/forms/save-failure';
+import { ActionBar } from '../../shared/layout/action-bar';
+import { Alert } from '../../shared/layout/alert';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSpan } from '../../shared/layout/form-span';
 import { VersionConflictNotice } from './version-conflict-notice';
 
 /** The backend's limit for each text of the medical history. */
@@ -43,8 +47,12 @@ const MAX_TEXT = 4000;
 @Component({
   selector: 'app-medical-history-form',
   imports: [
+    ActionBar,
+    Alert,
     ControlError,
     FailureMessage,
+    FormGrid,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -61,78 +69,72 @@ const MAX_TEXT = 4000;
       (ngSubmit)="submit()"
     >
       <h2 id="medical-history-title">{{ 'patients.clinical.history.title' | transloco }}</h2>
-      <mat-form-field>
-        <mat-label>{{ 'patients.clinical.history.conditions' | transloco }}</mat-label>
-        <textarea
-          matInput
-          rows="3"
-          formControlName="conditions"
-          autocomplete="off"
-          [maxlength]="maxText"
-        ></textarea>
-        <mat-error><app-control-error [control]="form.controls.conditions" /></mat-error>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'patients.clinical.history.medications' | transloco }}</mat-label>
-        <textarea
-          matInput
-          rows="3"
-          formControlName="medications"
-          autocomplete="off"
-          [maxlength]="maxText"
-        ></textarea>
-        <mat-error><app-control-error [control]="form.controls.medications" /></mat-error>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'patients.clinical.history.notes' | transloco }}</mat-label>
-        <textarea
-          matInput
-          rows="3"
-          formControlName="notes"
-          autocomplete="off"
-          [maxlength]="maxText"
-        ></textarea>
-        <mat-error><app-control-error [control]="form.controls.notes" /></mat-error>
-      </mat-form-field>
+      <app-form-grid>
+        <mat-form-field span="full">
+          <mat-label>{{ 'patients.clinical.history.conditions' | transloco }}</mat-label>
+          <textarea
+            matInput
+            rows="3"
+            formControlName="conditions"
+            autocomplete="off"
+            [maxlength]="maxText"
+          ></textarea>
+          <mat-error><app-control-error [control]="form.controls.conditions" /></mat-error>
+        </mat-form-field>
+        <mat-form-field span="full">
+          <mat-label>{{ 'patients.clinical.history.medications' | transloco }}</mat-label>
+          <textarea
+            matInput
+            rows="3"
+            formControlName="medications"
+            autocomplete="off"
+            [maxlength]="maxText"
+          ></textarea>
+          <mat-error><app-control-error [control]="form.controls.medications" /></mat-error>
+        </mat-form-field>
+        <mat-form-field span="full">
+          <mat-label>{{ 'patients.clinical.history.notes' | transloco }}</mat-label>
+          <textarea
+            matInput
+            rows="3"
+            formControlName="notes"
+            autocomplete="off"
+            [maxlength]="maxText"
+          ></textarea>
+          <mat-error><app-control-error [control]="form.controls.notes" /></mat-error>
+        </mat-form-field>
+      </app-form-grid>
       @if (conflict()) {
         <app-version-conflict-notice [reloading]="reloading()" (reload)="reload()" />
       }
       <app-failure-message [failure]="failure()" />
-      <p class="medical-history__saved" role="status">
+      <!-- The confirmation is a notice whose live region is always in the page, empty until the
+           history is saved, so that the screen readers announce it. -->
+      <app-alert kind="success">
         @if (savedNow()) {
           {{ 'patients.clinical.history.saved' | transloco }}
         }
-      </p>
-      <div class="medical-history__actions">
+      </app-alert>
+      <app-action-bar>
         <button mat-flat-button type="submit" [disabled]="saving() || reloading()">
           {{ (saving() ? 'forms.saving' : 'patients.clinical.history.save') | transloco }}
         </button>
-      </div>
+      </app-action-bar>
     </form>
   `,
   styles: `
-    .medical-history {
-      display: flex;
-      flex-direction: column;
-      max-inline-size: 720px;
-
-      h2 {
-        margin: 0 0 var(--ds-space-3);
-        font: var(--ds-font-section-title);
-      }
+    :host {
+      display: block;
     }
 
-    .medical-history__saved {
-      margin: 0;
-
-      &:empty {
-        display: none;
-      }
+    .medical-history h2 {
+      margin: 0 0 var(--ds-space-4);
+      font: var(--ds-font-section-title);
     }
 
-    .medical-history__actions {
-      display: flex;
-      justify-content: flex-end;
+    // The fields, then the notices that follow them.
+    .medical-history app-form-grid {
+      margin-block-end: var(--ds-space-4);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
