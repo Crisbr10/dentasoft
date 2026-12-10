@@ -202,6 +202,9 @@ describe('PatientsList', () => {
     roles.set(['ADMIN_CLINICA']);
     const first = await show();
     expect(first.request.body).toEqual({ status: 'ACTIVE' });
+    expect(root().querySelector('mat-select-trigger')?.textContent?.trim()).toBe(
+      es.patients.search.statuses.ACTIVE,
+    );
 
     type('query', 'Luis');
     // The status is a compact filter: choosing one searches at once, with the text typed.

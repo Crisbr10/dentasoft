@@ -98,6 +98,12 @@
       <mat-form-field span="m">
         <mat-label>{{ 'patients.form.preferredLanguage' | transloco }}</mat-label>
         <mat-select formControlName="preferredLanguage">
+          <!-- The trigger is drawn here, so its text follows the translations once they load. -->
+          <mat-select-trigger>{{
+            form.controls.preferredLanguage.value
+              ? ('patients.languages.' + form.controls.preferredLanguage.value | transloco)
+              : ('patients.form.clinicLanguage' | transloco)
+          }}</mat-select-trigger>
           <mat-option value="">{{ 'patients.form.clinicLanguage' | transloco }}</mat-option>
           @for (language of languages; track language) {
             <mat-option [value]="language">{{

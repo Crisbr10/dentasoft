@@ -8,7 +8,7 @@
     }
   </app-page-header>
 
-  <form [formGroup]="form" (ngSubmit)="search()">
+  <form class="patients__search" [formGroup]="form" (ngSubmit)="search()">
     <app-list-toolbar [labelKey]="'patients.search.label'">
       <mat-form-field toolbarSearch class="patients__query">
         <mat-label>{{ 'patients.search.query' | transloco }}</mat-label>
@@ -32,6 +32,10 @@
           <mat-form-field class="patients__status">
             <mat-label>{{ 'patients.search.status' | transloco }}</mat-label>
             <mat-select formControlName="status" (selectionChange)="search()">
+              <!-- The trigger is drawn here, so its text follows the translations once they load. -->
+              <mat-select-trigger>{{
+                'patients.search.statuses.' + form.controls.status.value | transloco
+              }}</mat-select-trigger>
               @for (option of statuses; track option) {
                 <mat-option [value]="option">{{
                   'patients.search.statuses.' + option | transloco

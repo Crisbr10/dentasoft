@@ -141,6 +141,19 @@ describe('PatientForm', () => {
     );
   });
 
+  it('shows the language chosen in its field, the clinic’s one when none is', async () => {
+    await render();
+    // MatSelect picks the option of the value a microtask after its options exist.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root().querySelector('mat-select-trigger')).not.toBeNull();
+    });
+
+    expect(root().querySelector('mat-select-trigger')?.textContent?.trim()).toBe(
+      es.patients.form.clinicLanguage,
+    );
+  });
+
   it('asks for the names before sending anything, and moves the focus to the first one', async () => {
     await render();
 

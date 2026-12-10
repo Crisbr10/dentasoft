@@ -1,3 +1,8 @@
+// The toolbar is the last child of the form, so it loses its own space below: the form keeps it.
+.patients__search {
+  margin-block-end: var(--ds-space-4);
+}
+
 .patients__query {
   inline-size: 100%;
 }
