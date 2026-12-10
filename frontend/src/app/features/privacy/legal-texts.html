@@ -1,156 +1,162 @@
-<h3 id="privacy-texts-title">{{ 'privacy.texts.title' | transloco }}</h3>
-<p class="privacy-block__hint">{{ 'privacy.texts.intro' | transloco }}</p>
+<app-form-section [level]="3" [title]="'privacy.texts.title' | transloco">
+  <p class="privacy-block__hint">{{ 'privacy.texts.intro' | transloco }}</p>
 
-<p class="privacy-block__notice" role="status">
-  @if (published(); as published) {
-    {{
-      'privacy.texts.published'
-        | transloco
-          : {
-              purpose: ('privacy.purposes.' + published.purpose | transloco),
-              version: published.version,
-            }
-    }}
-  }
-</p>
+  <app-alert kind="success">
+    @if (published(); as published) {
+      {{
+        'privacy.texts.published'
+          | transloco
+            : {
+                purpose: ('privacy.purposes.' + published.purpose | transloco),
+                version: published.version,
+              }
+      }}
+    }
+  </app-alert>
 
-<app-tab-state [state]="state()" (retry)="load()">
-  @for (group of groups(); track group.purpose) {
-    <article class="legal-text" [attr.aria-labelledby]="'legal-text-' + group.purpose">
-      <header class="legal-text__header">
-        <h4 [id]="'legal-text-' + group.purpose">
-          {{ 'privacy.purposes.' + group.purpose | transloco }}
-        </h4>
+  <app-tab-state [state]="state()" (retry)="load()">
+    @for (group of groups(); track group.purpose) {
+      <article class="legal-text" [attr.aria-labelledby]="'legal-text-' + group.purpose">
+        <header class="legal-text__header">
+          <h4 [id]="'legal-text-' + group.purpose">
+            {{ 'privacy.purposes.' + group.purpose | transloco }}
+          </h4>
+          @if (group.current; as current) {
+            <span class="privacy-badge privacy-badge--success">
+              {{ 'privacy.texts.current' | transloco: { version: current.version } }}
+            </span>
+          }
+        </header>
+
         @if (group.current; as current) {
-          <span class="privacy-badge privacy-badge--success">
-            {{ 'privacy.texts.current' | transloco: { version: current.version } }}
-          </span>
-        }
-      </header>
-
-      @if (group.current; as current) {
-        <p class="privacy-block__hint">
-          {{
-            'privacy.texts.publishedAt'
-              | transloco: { date: (current.publishedAt | date: 'dd/MM/yyyy HH:mm') }
-          }}
-        </p>
-        <div class="legal-text__body">{{ current.body }}</div>
-      } @else {
-        <p class="privacy-block__hint">{{ 'privacy.texts.none' | transloco }}</p>
-      }
-
-      @if (editing() === group.purpose) {
-        <form
-          class="legal-text__editor"
-          [attr.aria-label]="
-            'privacy.texts.editorLabel'
-              | transloco
-                : {
-                    purpose: ('privacy.purposes.' + group.purpose | transloco),
-                    version: nextVersion(group),
-                  }
-          "
-          [formGroup]="form"
-        >
-          @if (step() === 'edit') {
-            <mat-form-field [subscriptSizing]="'dynamic'">
-              <mat-label>
-                {{ 'privacy.texts.body' | transloco: { version: nextVersion(group) } }}
-              </mat-label>
-              <textarea
-                matInput
-                rows="10"
-                formControlName="body"
-                autocomplete="off"
-                required
-                [maxlength]="maxLength"
-              ></textarea>
-              <mat-hint>{{ 'privacy.texts.bodyHint' | transloco }}</mat-hint>
-              <mat-error><app-control-error [control]="form.controls.body" /></mat-error>
-            </mat-form-field>
-            <app-failure-message [failure]="failure()" />
-            <div class="privacy-block__actions">
-              <button mat-stroked-button type="button" (click)="cancel()">
-                {{ 'privacy.texts.cancel' | transloco }}
-              </button>
-              <button mat-flat-button type="button" (click)="showPreview()">
-                {{ 'privacy.texts.preview' | transloco }}
-              </button>
-            </div>
-          } @else {
-            <h5 class="legal-text__preview-title">
-              {{ 'privacy.texts.previewTitle' | transloco: { version: nextVersion(group) } }}
-            </h5>
-            <div class="legal-text__body legal-text__body--preview">{{ previewText() }}</div>
-            <p class="privacy-notice privacy-notice--info">
-              {{ 'privacy.texts.previewNotice' | transloco }}
-            </p>
-            <app-failure-message [failure]="failure()" />
-            <div class="privacy-block__actions">
-              <button
-                mat-stroked-button
-                type="button"
-                [disabled]="publishing()"
-                (click)="backToEditing()"
-              >
-                {{ 'privacy.texts.backToEditing' | transloco }}
-              </button>
-              <button
-                mat-flat-button
-                type="button"
-                [disabled]="publishing()"
-                (click)="publish(group)"
-              >
-                {{
-                  (publishing() ? 'privacy.texts.publishing' : 'privacy.texts.publish')
-                    | transloco: { version: nextVersion(group) }
-                }}
-              </button>
-            </div>
-          }
-        </form>
-      } @else {
-        <div class="privacy-block__actions privacy-block__actions--start">
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="editing() !== null"
-            (click)="startEditing(group)"
-          >
+          <p class="privacy-block__hint">
             {{
-              (group.current ? 'privacy.texts.correct' : 'privacy.texts.write')
-                | transloco: { version: nextVersion(group) }
+              'privacy.texts.publishedAt'
+                | transloco: { date: (current.publishedAt | date: 'dd/MM/yyyy HH:mm') }
             }}
-          </button>
-        </div>
-      }
+          </p>
+          <div class="legal-text__body">{{ current.body }}</div>
+        } @else {
+          <p class="privacy-block__hint">{{ 'privacy.texts.none' | transloco }}</p>
+        }
 
-      @if (group.previous.length > 0) {
-        <details class="legal-text__history">
-          <summary>
-            {{ 'privacy.texts.previous' | transloco: { count: group.previous.length } }}
-          </summary>
-          @for (text of group.previous; track text.id) {
-            <section
-              class="legal-text__version"
-              [attr.aria-label]="'privacy.texts.version' | transloco: { version: text.version }"
+        @if (editing() === group.purpose) {
+          <form
+            class="legal-text__editor"
+            [attr.aria-label]="
+              'privacy.texts.editorLabel'
+                | transloco
+                  : {
+                      purpose: ('privacy.purposes.' + group.purpose | transloco),
+                      version: nextVersion(group),
+                    }
+            "
+            [formGroup]="form"
+          >
+            @if (step() === 'edit') {
+              <app-form-grid>
+                <mat-form-field span="full" [subscriptSizing]="'dynamic'">
+                  <mat-label>
+                    {{ 'privacy.texts.body' | transloco: { version: nextVersion(group) } }}
+                  </mat-label>
+                  <textarea
+                    matInput
+                    rows="10"
+                    formControlName="body"
+                    autocomplete="off"
+                    required
+                    [maxlength]="maxLength"
+                  ></textarea>
+                  <mat-hint>{{ 'privacy.texts.bodyHint' | transloco }}</mat-hint>
+                  <mat-error><app-control-error [control]="form.controls.body" /></mat-error>
+                </mat-form-field>
+              </app-form-grid>
+              <app-failure-message [failure]="failure()" />
+              <app-action-bar [sticky]="false">
+                <button mat-stroked-button type="button" (click)="cancel()">
+                  {{ 'privacy.texts.cancel' | transloco }}
+                </button>
+                <button
+                  mat-flat-button
+                  type="button"
+                  [disabled]="form.pristine || form.invalid"
+                  (click)="showPreview()"
+                >
+                  {{ 'privacy.texts.preview' | transloco }}
+                </button>
+              </app-action-bar>
+            } @else {
+              <h5 class="legal-text__preview-title">
+                {{ 'privacy.texts.previewTitle' | transloco: { version: nextVersion(group) } }}
+              </h5>
+              <div class="legal-text__body legal-text__body--preview">{{ previewText() }}</div>
+              <app-alert kind="info">{{ 'privacy.texts.previewNotice' | transloco }}</app-alert>
+              <app-failure-message [failure]="failure()" />
+              <app-action-bar [sticky]="false">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="publishing()"
+                  (click)="backToEditing()"
+                >
+                  {{ 'privacy.texts.backToEditing' | transloco }}
+                </button>
+                <button
+                  mat-flat-button
+                  type="button"
+                  [disabled]="publishing()"
+                  (click)="publish(group)"
+                >
+                  {{
+                    (publishing() ? 'privacy.texts.publishing' : 'privacy.texts.publish')
+                      | transloco: { version: nextVersion(group) }
+                  }}
+                </button>
+              </app-action-bar>
+            }
+          </form>
+        } @else {
+          <app-action-bar [sticky]="false">
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="editing() !== null"
+              (click)="startEditing(group)"
             >
-              <p class="privacy-block__hint">
-                {{
-                  'privacy.texts.versionPublishedAt'
-                    | transloco
-                      : {
-                          version: text.version,
-                          date: (text.publishedAt | date: 'dd/MM/yyyy HH:mm'),
-                        }
-                }}
-              </p>
-              <div class="legal-text__body">{{ text.body }}</div>
-            </section>
-          }
-        </details>
-      }
-    </article>
-  }
-</app-tab-state>
+              {{
+                (group.current ? 'privacy.texts.correct' : 'privacy.texts.write')
+                  | transloco: { version: nextVersion(group) }
+              }}
+            </button>
+          </app-action-bar>
+        }
+
+        @if (group.previous.length > 0) {
+          <details class="legal-text__history">
+            <summary>
+              {{ 'privacy.texts.previous' | transloco: { count: group.previous.length } }}
+            </summary>
+            @for (text of group.previous; track text.id) {
+              <section
+                class="legal-text__version"
+                [attr.aria-label]="'privacy.texts.version' | transloco: { version: text.version }"
+              >
+                <p class="privacy-block__hint">
+                  {{
+                    'privacy.texts.versionPublishedAt'
+                      | transloco
+                        : {
+                            version: text.version,
+                            date: (text.publishedAt | date: 'dd/MM/yyyy HH:mm'),
+                          }
+                  }}
+                </p>
+                <div class="legal-text__body">{{ text.body }}</div>
+              </section>
+            }
+          </details>
+        }
+      </article>
+    }
+  </app-tab-state>
+</app-form-section>

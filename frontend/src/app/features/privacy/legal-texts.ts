@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
+  DestroyRef,
   OnInit,
   computed,
   inject,
@@ -19,7 +19,6 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
@@ -30,8 +29,13 @@ import { ConsentTextDetails } from '../../api/models/consent-text-details';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
-import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
+import { ActionBar } from '../../shared/layout/action-bar';
+import { Alert } from '../../shared/layout/alert';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { TabState } from '../../shared/state/tab-state';
 import { CONSENT_PURPOSES, ConsentPurpose } from './consent-purpose';
@@ -65,12 +69,16 @@ function notBlank(control: AbstractControl<string>): ValidationErrors | null {
 @Component({
   selector: 'app-legal-texts',
   imports: [
+    ActionBar,
+    Alert,
     ControlError,
     DatePipe,
     FailureMessage,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
     ReactiveFormsModule,
     TabState,
@@ -84,7 +92,6 @@ export class LegalTexts implements OnInit {
   private readonly api = inject(Api);
   private readonly dialog = inject(MatDialog);
   private readonly transloco = inject(TranslocoService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly maxLength = LEGAL_TEXT_MAX;
 
@@ -114,6 +121,15 @@ export class LegalTexts implements OnInit {
       validators: [notBlank, Validators.maxLength(LEGAL_TEXT_MAX)],
     }),
   });
+
+  constructor() {
+    // Text being written is a change not saved yet: leaving the page asks, until it is published
+    // or cancelled (both leave the form pristine).
+    const release = inject(UnsavedChanges, { optional: true })?.track(this.form);
+    if (release) {
+      inject(DestroyRef).onDestroy(release);
+    }
+  }
 
   ngOnInit(): void {
     void this.load();
@@ -149,15 +165,13 @@ export class LegalTexts implements OnInit {
   }
 
   protected cancel(): void {
-    this.editing.set(null);
+    this.close();
     this.failure.set(null);
   }
 
+  /** Only a text that changed and is not blank gets a preview: the button is disabled otherwise. */
   protected showPreview(): void {
-    this.form.markAllAsTouched();
     if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
       return;
     }
     this.failure.set(null);
@@ -187,7 +201,7 @@ export class LegalTexts implements OnInit {
       const created = await this.api.invoke(publishConsentText, {
         body: { purpose: group.purpose, language: LANGUAGE, body: this.form.controls.body.value },
       });
-      this.editing.set(null);
+      this.close();
       this.published.set({ purpose: group.purpose, version: created.version ?? 0 });
       await this.read().catch((error: unknown) => this.state.set(failedState(error)));
     } catch (error) {
@@ -199,6 +213,12 @@ export class LegalTexts implements OnInit {
     } finally {
       this.publishing.set(false);
     }
+  }
+
+  /** Closes the editor and drops what was written: nothing is left pending. */
+  private close(): void {
+    this.editing.set(null);
+    this.form.reset({ body: '' });
   }
 
   private async read(): Promise<void> {

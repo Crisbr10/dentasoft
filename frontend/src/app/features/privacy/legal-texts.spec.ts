@@ -10,6 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ConsentTextDetails } from '../../api/models/consent-text-details';
+import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
 import { LegalTexts } from './legal-texts';
 
 const API = 'https://api.dentasoft.test';
@@ -58,6 +59,7 @@ describe('LegalTexts', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
+        UnsavedChanges,
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -130,6 +132,10 @@ describe('LegalTexts', () => {
     await settle();
   }
 
+  function previewButton(): HTMLButtonElement {
+    return button(root(), es.privacy.texts.preview)!;
+  }
+
   async function openPreviewOfReminders(text: string): Promise<void> {
     button(purpose('APPOINTMENT_REMINDERS'), 'Corregir')!.click();
     await settle();
@@ -137,6 +143,24 @@ describe('LegalTexts', () => {
     button(root(), es.privacy.texts.preview)!.click();
     await settle();
   }
+
+  it('is a block titled by its own heading, with an article named by each purpose', async () => {
+    await render();
+
+    const section = root().querySelector('section[aria-labelledby]') as HTMLElement;
+    const heading = section.querySelector('h3') as HTMLElement;
+    expect(heading.id).toBe(section.getAttribute('aria-labelledby'));
+    expect(heading.textContent?.trim()).toBe(es.privacy.texts.title);
+    const articles = [...root().querySelectorAll('article')];
+    expect(articles.map((a) => a.querySelector('h4')?.textContent?.trim())).toEqual([
+      es.privacy.purposes.APPOINTMENT_REMINDERS,
+      es.privacy.purposes.SERVICE_NOTICES,
+      es.privacy.purposes.MARKETING,
+    ]);
+    for (const article of articles) {
+      expect(article.getAttribute('aria-labelledby')).toBe(article.querySelector('h4')?.id);
+    }
+  });
 
   it('marks the current version of each purpose and keeps the earlier ones apart', async () => {
     await render();
@@ -196,6 +220,9 @@ describe('LegalTexts', () => {
     publish.flush(created);
     (await expectRequest('GET', TEXTS)).flush([created, ...LEGAL_TEXTS]);
     await shows('Publicada la versión 3 del texto de Recordatorios de citas.');
+    expect(root().querySelector('[role="status"]')?.textContent).toContain(
+      'Publicada la versión 3 del texto de Recordatorios de citas.',
+    );
     // The list is read again once published: the new version is the current one.
     await vi.waitFor(async () => {
       await settle();
@@ -236,12 +263,111 @@ describe('LegalTexts', () => {
     button(purpose('SERVICE_NOTICES'), es.privacy.texts.write)!.click();
     await settle();
     expect((root().querySelector('textarea') as HTMLTextAreaElement).value).toBe('');
+    expect(previewButton().disabled).toBe(true);
     await type('   ');
-    button(root(), es.privacy.texts.preview)!.click();
-    await settle();
 
+    expect(previewButton().disabled).toBe(true);
+    previewButton().click();
+    await settle();
     expect(root().querySelector('.legal-text__body--preview')).toBeNull();
     expect(root().querySelector('mat-error')?.textContent).toContain(es.forms.errors.required);
+  });
+
+  it('previews a text only once it has changed and is not blank', async () => {
+    await render();
+
+    button(purpose('APPOINTMENT_REMINDERS'), 'Corregir')!.click();
+    await settle();
+    expect(previewButton().disabled).toBe(true);
+
+    await type('Recordatorios, tercera versión.');
+    expect(previewButton().disabled).toBe(false);
+    await type('');
+    expect(previewButton().disabled).toBe(true);
+  });
+
+  it('blocks going back and publishing while the version is being published', async () => {
+    await render();
+
+    await openPreviewOfReminders('Recordatorios, tercera versión.');
+    button(root(), 'Publicar la versión 3')!.click();
+    (await dialogButton('.confirm-dialog__confirm')).click();
+    await expectRequest('POST', TEXTS);
+    await settle();
+
+    expect(button(root(), es.privacy.texts.backToEditing)!.disabled).toBe(true);
+    expect(button(root(), es.privacy.texts.publishing)!.disabled).toBe(true);
+  });
+
+  it('asks before leaving with a text being written, and not once it is cancelled', async () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    await render();
+    expect(changes.pending()).toBe(false);
+
+    button(purpose('APPOINTMENT_REMINDERS'), 'Corregir')!.click();
+    await settle();
+    expect(changes.pending()).toBe(false);
+    await type('Recordatorios, tercera versión.');
+    expect(changes.pending()).toBe(true);
+
+    button(root(), es.privacy.texts.cancel)!.click();
+    await settle();
+    expect(root().querySelector('textarea')).toBeNull();
+    expect(changes.pending()).toBe(false);
+
+    // Writing another purpose's text starts clean, not from what was cancelled.
+    button(purpose('SERVICE_NOTICES'), es.privacy.texts.write)!.click();
+    await settle();
+    expect((root().querySelector('textarea') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('keeps asking while the preview waits, and stops asking once published', async () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    await render();
+
+    await openPreviewOfReminders('Recordatorios, tercera versión.');
+    expect(changes.pending()).toBe(true);
+    button(root(), 'Publicar la versión 3')!.click();
+    (await dialogButton('.confirm-dialog__confirm')).click();
+    const publish = await expectRequest('POST', TEXTS);
+    expect(changes.pending()).toBe(true);
+    publish.flush({
+      ...LEGAL_TEXTS[0],
+      id: 'r3',
+      version: 3,
+      body: 'Recordatorios, tercera versión.',
+    });
+    (await expectRequest('GET', TEXTS)).flush(LEGAL_TEXTS);
+    await shows('Publicada la versión 3 del texto de Recordatorios de citas.');
+
+    expect(changes.pending()).toBe(false);
+  });
+
+  it('keeps asking when publishing failed', async () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    await render();
+
+    await openPreviewOfReminders('Recordatorios, tercera versión.');
+    button(root(), 'Publicar la versión 3')!.click();
+    (await dialogButton('.confirm-dialog__confirm')).click();
+    (await expectRequest('POST', TEXTS)).flush(null, { status: 500, statusText: 'Error' });
+    await shows(es.forms.unexpected);
+
+    expect(changes.pending()).toBe(true);
+  });
+
+  it('stops tracking its text when the block goes away', async () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    await render();
+
+    button(purpose('APPOINTMENT_REMINDERS'), 'Corregir')!.click();
+    await settle();
+    await type('Recordatorios, tercera versión.');
+    expect(changes.pending()).toBe(true);
+
+    fixture.destroy();
+
+    expect(changes.pending()).toBe(false);
   });
 
   it('explains a version published at the same time and stays on the preview', async () => {
