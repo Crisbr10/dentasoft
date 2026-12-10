@@ -155,39 +155,52 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
     },
   ];
 
-  // Every screen is looked at before the test fails, so one finding never hides the others.
-  for (const viewport of VIEWPORTS) {
-    await test.step(`screens at ${viewport.name}`, async () => {
-      await dentist.setViewportSize(viewport);
-      await page.setViewportSize(viewport);
-      const visits: [Page, Screen][] = [
-        ...ownerScreens.map((screen): [Page, Screen] => [dentist, screen]),
-        ...platformScreens.map((screen): [Page, Screen] => [page, screen]),
-      ];
-      for (const [visitor, screen] of visits) {
-        await test.step(screen.name, async () => {
-          await openScreen(visitor, screen);
-          // At the resolution itself; the screenshot may grow the viewport to show it whole.
-          const violations = await checkAccessibility(visitor, testInfo, viewport, screen);
-          await captureScreen(visitor, testInfo, viewport, screen);
-          if (violations.length > 0) {
-            testInfo.annotations.push({
-              type: `axe ${viewport.name} ${screen.name}`,
-              description: violations
-                .map((v) => `${v.id} (${v.impact}, ${v.nodes}): ${v.example}`)
-                .join('; '),
-            });
-          }
-          expect
-            .soft(
-              blocking(violations),
-              `${screen.name} at ${viewport.name}: critical or serious accessibility violations`,
-            )
-            .toEqual([]);
-        });
-      }
-    });
-  }
+  try {
+    // Every screen is looked at before the test fails, so one finding never hides the others: a
+    // screen that never gets ready is a soft failure too, and the loop goes on with the next one.
+    for (const viewport of VIEWPORTS) {
+      await test.step(`screens at ${viewport.name}`, async () => {
+        await dentist.setViewportSize(viewport);
+        await page.setViewportSize(viewport);
+        const visits: [Page, Screen][] = [
+          ...ownerScreens.map((screen): [Page, Screen] => [dentist, screen]),
+          ...platformScreens.map((screen): [Page, Screen] => [page, screen]),
+        ];
+        for (const [visitor, screen] of visits) {
+          await test.step(screen.name, async () => {
+            try {
+              await openScreen(visitor, screen);
+            } catch (error) {
+              expect
+                .soft(String(error), `${screen.name} at ${viewport.name} never got ready`)
+                .toBe('');
+              // What it looked like instead, to see why.
+              await captureScreen(visitor, testInfo, viewport, screen).catch(() => undefined);
+              return;
+            }
+            // At the resolution itself; the screenshot may grow the viewport to show it whole.
+            const violations = await checkAccessibility(visitor, testInfo, viewport, screen);
+            await captureScreen(visitor, testInfo, viewport, screen);
+            if (violations.length > 0) {
+              testInfo.annotations.push({
+                type: `axe ${viewport.name} ${screen.name}`,
+                description: violations
+                  .map((v) => `${v.id} (${v.impact}, ${v.nodes}): ${v.example}`)
+                  .join('; '),
+              });
+            }
+            expect
+              .soft(
+                blocking(violations),
+                `${screen.name} at ${viewport.name}: critical or serious accessibility violations`,
+              )
+              .toEqual([]);
+          });
+        }
+      });
+    }
 
-  await context.close();
+  } finally {
+    await context.close();
+  }
 });

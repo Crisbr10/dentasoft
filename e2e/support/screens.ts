@@ -70,8 +70,8 @@ function hiddenHeight(page: Page): Promise<number> {
   });
 }
 
-/** A screenshot taller than this would be cut anyway (Chromium's limit is 16384 px). */
-const MAX_HEIGHT = 8000;
+/** Chromium cannot take a taller screenshot: a longer screen is cut at this height. */
+const MAX_HEIGHT = 16384;
 
 /**
  * Screenshot of the whole screen in `<outputDir>/screens/<viewport>/<screen>.png`. A screen that

@@ -16,7 +16,7 @@ class Bare {}
   imports: [DetailGrid, DetailItem],
   template: `
     <app-detail-grid [columns]="columns()">
-      <div app-detail-item [labelKey]="'platform.fields.taxId'">{{ phone }}</div>
+      <div app-detail-item [labelKey]="'platform.fields.taxId'">{{ taxId }}</div>
       <div app-detail-item [labelKey]="'platform.fields.email'">
         <a href="mailto:ana@example.test">{{ email }}</a>
       </div>
@@ -26,7 +26,7 @@ class Bare {}
 })
 class Host {
   readonly columns = signal<DetailGridColumns>(2);
-  readonly phone = '612 345 678';
+  readonly taxId = 'B12345674';
   readonly email = 'ana@example.test';
 }
 
@@ -57,7 +57,7 @@ describe('DetailGrid', () => {
     const [first, second] = Array.from(list().children);
 
     expect(first.querySelector('dt')?.textContent?.trim()).toBe(es.platform.fields.taxId);
-    expect(first.querySelector('dd')?.textContent?.trim()).toBe('612 345 678');
+    expect(first.querySelector('dd')?.textContent?.trim()).toBe('B12345674');
     expect(second.querySelector('dt')?.textContent?.trim()).toBe(es.platform.fields.email);
     expect(second.querySelector('dd a')?.textContent?.trim()).toBe('ana@example.test');
   });
