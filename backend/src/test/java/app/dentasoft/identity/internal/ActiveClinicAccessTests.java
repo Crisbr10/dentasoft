@@ -2,14 +2,14 @@ package app.dentasoft.identity.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
+import app.dentasoft.TestPostgresConfiguration;
+import app.dentasoft.TestSecurityContext;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.tenancy.ClinicDirectory;
 import app.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
-import es.crisbr.dentasoft.TestPostgresConfiguration;
-import es.crisbr.dentasoft.TestSecurityContext;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;

@@ -1,6 +1,6 @@
 package app.dentasoft.tenancy.internal;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 
 import jakarta.persistence.EntityManager;
 import java.sql.Connection;

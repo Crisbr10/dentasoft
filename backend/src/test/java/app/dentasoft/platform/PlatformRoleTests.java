@@ -1,14 +1,14 @@
 package app.dentasoft.platform;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.APP_USER;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.PLATFORM_USER;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsApplication;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsPlatform;
+import static app.dentasoft.TestPostgresConfiguration.APP_USER;
+import static app.dentasoft.TestPostgresConfiguration.PLATFORM_USER;
+import static app.dentasoft.TestPostgresConfiguration.connectAsApplication;
+import static app.dentasoft.TestPostgresConfiguration.connectAsPlatform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestPostgresConfiguration;
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestPostgresConfiguration;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

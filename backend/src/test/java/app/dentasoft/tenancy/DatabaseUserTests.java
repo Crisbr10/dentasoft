@@ -2,10 +2,10 @@ package app.dentasoft.tenancy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
+import app.dentasoft.TestTokens;
 import app.dentasoft.identity.IdentityTestDatabase;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
-import es.crisbr.dentasoft.TestTokens;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;

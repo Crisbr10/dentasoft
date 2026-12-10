@@ -2,9 +2,9 @@ package app.dentasoft.tenancy.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.TestData;
 import app.dentasoft.tenancy.internal.ClinicConfigurationTestBase;
 import com.jayway.jsonpath.JsonPath;
-import es.crisbr.dentasoft.TestData;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

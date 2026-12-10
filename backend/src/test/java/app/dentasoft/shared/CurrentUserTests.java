@@ -3,7 +3,7 @@ package app.dentasoft.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import es.crisbr.dentasoft.TestSecurityContext;
+import app.dentasoft.TestSecurityContext;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;

@@ -1,10 +1,10 @@
 package app.dentasoft.shared.web;
 
-import static es.crisbr.dentasoft.SecurityResponses.assertUnauthenticated;
+import static app.dentasoft.SecurityResponses.assertUnauthenticated;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestTokens;
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestTokens;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

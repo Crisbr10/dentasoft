@@ -1,10 +1,10 @@
 package app.dentasoft.identity;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
-import es.crisbr.dentasoft.IntegrationTest;
+import app.dentasoft.IntegrationTest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

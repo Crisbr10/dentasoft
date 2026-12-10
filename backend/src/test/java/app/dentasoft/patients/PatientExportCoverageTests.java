@@ -2,8 +2,8 @@ package app.dentasoft.patients;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestPostgresConfiguration;
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestPostgresConfiguration;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

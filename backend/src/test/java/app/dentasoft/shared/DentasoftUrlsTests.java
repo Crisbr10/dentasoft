@@ -2,7 +2,7 @@ package app.dentasoft.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.WithTestEnvironment;
+import app.dentasoft.WithTestEnvironment;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

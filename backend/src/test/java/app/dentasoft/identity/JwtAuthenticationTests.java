@@ -1,11 +1,11 @@
 package app.dentasoft.identity;
 
-import static es.crisbr.dentasoft.SecurityResponses.assertUnauthenticated;
+import static app.dentasoft.SecurityResponses.assertUnauthenticated;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestJwks;
-import es.crisbr.dentasoft.TestTokens;
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestJwks;
+import app.dentasoft.TestTokens;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;

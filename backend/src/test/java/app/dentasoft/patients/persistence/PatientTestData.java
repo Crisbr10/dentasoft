@@ -1,6 +1,6 @@
 package app.dentasoft.patients.persistence;
 
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.TestData;
 import java.time.LocalDate;
 
 /** Invented patients for the tests of this module: never a real person's data, not even a real document. */

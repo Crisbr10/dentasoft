@@ -2,9 +2,9 @@ package app.dentasoft.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.TestTokens;
+import app.dentasoft.WithTestEnvironment;
 import app.dentasoft.shared.RequestBodyLimit;
-import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.WithTestEnvironment;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;

@@ -1,15 +1,15 @@
 package app.dentasoft.tenancy;
 
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static app.dentasoft.tenancy.TenantIsolationInspector.expectedExpression;
 import static app.dentasoft.tenancy.TenantIsolationInspector.expectedUserExpression;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
+import app.dentasoft.IntegrationTest;
 import app.dentasoft.tenancy.TenantIsolationInspector.AllowedPolicy;
 import app.dentasoft.tenancy.TenantIsolationInspector.ApplicationInsertPolicy;
 import app.dentasoft.tenancy.TenantIsolationInspector.ApplicationReadPolicy;
-import es.crisbr.dentasoft.IntegrationTest;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;

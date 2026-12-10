@@ -3,10 +3,10 @@ package app.dentasoft.patients.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import app.dentasoft.tenancy.TenantContext;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;

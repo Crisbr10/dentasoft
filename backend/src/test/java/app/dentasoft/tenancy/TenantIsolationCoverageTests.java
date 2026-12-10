@@ -2,7 +2,7 @@ package app.dentasoft.tenancy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.DentasoftApplication;
+import app.dentasoft.DentasoftApplication;
 import jakarta.persistence.Entity;
 import java.util.Collection;
 import java.util.Comparator;

@@ -1,13 +1,13 @@
 package app.dentasoft.platform.internal;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsPlatform;
+import static app.dentasoft.TestPostgresConfiguration.connectAsPlatform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.WithJwtUser;
 import app.dentasoft.platform.internal.ClinicAdministration.FiscalDataCorrection;
 import app.dentasoft.platform.internal.ClinicAdministration.NewClinic;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.WithJwtUser;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;

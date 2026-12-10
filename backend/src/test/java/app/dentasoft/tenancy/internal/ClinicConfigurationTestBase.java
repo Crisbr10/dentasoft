@@ -1,12 +1,12 @@
 package app.dentasoft.tenancy.internal;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
+import app.dentasoft.WithJwtUser;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import app.dentasoft.tenancy.TenantContext;
 import app.dentasoft.tenancy.persistence.ClinicSettings;
 import app.dentasoft.tenancy.persistence.ClinicSettingsRepository;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
-import es.crisbr.dentasoft.WithJwtUser;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;

@@ -1,6 +1,6 @@
 package app.dentasoft.identity;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

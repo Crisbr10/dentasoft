@@ -1,7 +1,7 @@
 package app.dentasoft.audit;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.APP_USER;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.TestPostgresConfiguration.APP_USER;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

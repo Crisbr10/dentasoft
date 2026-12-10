@@ -2,8 +2,8 @@ package app.dentasoft.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.WithTestEnvironment;
+import app.dentasoft.TestTokens;
+import app.dentasoft.WithTestEnvironment;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.net.http.HttpClient;

@@ -2,7 +2,7 @@ package app.dentasoft.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.TestData;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 

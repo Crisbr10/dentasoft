@@ -1,8 +1,9 @@
 package app.dentasoft.identity.internal;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.IntegrationTest;
 import app.dentasoft.identity.ActivePractitioners;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
@@ -12,7 +13,6 @@ import app.dentasoft.identity.internal.PractitionerConflictException.Reason;
 import app.dentasoft.identity.internal.PractitionerRoles.PractitionerData;
 import app.dentasoft.identity.internal.PractitionerRoles.PractitionerDetails;
 import app.dentasoft.identity.persistence.PractitionerRoleStatus;
-import es.crisbr.dentasoft.IntegrationTest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

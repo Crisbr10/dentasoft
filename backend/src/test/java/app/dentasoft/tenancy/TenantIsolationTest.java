@@ -1,7 +1,7 @@
 package app.dentasoft.tenancy;
 
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
 import jakarta.persistence.EntityManager;
 import java.sql.SQLException;
 import java.util.List;

@@ -9,8 +9,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import app.dentasoft.TestData;
 import app.dentasoft.tenancy.TenantContext;
-import es.crisbr.dentasoft.TestData;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 import java.util.UUID;

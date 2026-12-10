@@ -3,8 +3,8 @@ package app.dentasoft.documents.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import es.crisbr.dentasoft.TestClamavContainer;
-import es.crisbr.dentasoft.TestEicar;
+import app.dentasoft.TestClamavContainer;
+import app.dentasoft.TestEicar;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;

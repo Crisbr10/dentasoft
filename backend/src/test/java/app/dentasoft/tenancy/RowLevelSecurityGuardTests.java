@@ -1,14 +1,14 @@
 package app.dentasoft.tenancy;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.APP_USER;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.PLATFORM_USER;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsApplication;
+import static app.dentasoft.TestPostgresConfiguration.APP_USER;
+import static app.dentasoft.TestPostgresConfiguration.PLATFORM_USER;
+import static app.dentasoft.TestPostgresConfiguration.connectAsApplication;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.IntegrationTest;
 import app.dentasoft.tenancy.TenantIsolationInspector.AllowedPolicy;
 import app.dentasoft.tenancy.TenantIsolationInspector.ApplicationInsertPolicy;
 import app.dentasoft.tenancy.TenantIsolationInspector.ApplicationReadPolicy;
-import es.crisbr.dentasoft.IntegrationTest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

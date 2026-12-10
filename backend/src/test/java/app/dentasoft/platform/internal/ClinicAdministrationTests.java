@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.WithJwtUser;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import app.dentasoft.platform.ClinicCreated;
@@ -19,8 +21,6 @@ import app.dentasoft.shared.UnsupportedSortException;
 import app.dentasoft.tenancy.TenantContext;
 import app.dentasoft.tenancy.persistence.ClinicSettings;
 import app.dentasoft.tenancy.persistence.ClinicSettingsRepository;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.WithJwtUser;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.sql.SQLException;

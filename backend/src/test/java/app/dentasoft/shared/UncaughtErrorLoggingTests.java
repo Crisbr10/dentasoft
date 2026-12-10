@@ -3,7 +3,7 @@ package app.dentasoft.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import es.crisbr.dentasoft.IntegrationTest;
+import app.dentasoft.IntegrationTest;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

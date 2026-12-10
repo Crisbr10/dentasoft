@@ -1,17 +1,17 @@
 package app.dentasoft.patients.persistence;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsApplication;
+import static app.dentasoft.TestPostgresConfiguration.connectAsApplication;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
 import app.dentasoft.patients.ConsentMethod;
 import app.dentasoft.patients.ContactChannel;
 import app.dentasoft.patients.ContactPurpose;
 import app.dentasoft.patients.PatientContactKind;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import app.dentasoft.tenancy.TenantContext;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

@@ -47,7 +47,7 @@ class AuditedRepositoriesTests {
 
     private static final JavaClasses APPLICATION = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages("es.crisbr.dentasoft");
+            .importPackages("app.dentasoft");
 
     @Test
     void noRepositoryOfAnAuditedEntityWritesInBulk() {

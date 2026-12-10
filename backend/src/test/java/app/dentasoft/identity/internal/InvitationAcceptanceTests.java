@@ -4,14 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestSecurityContext;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.identity.internal.MyClinics.MyClinic;
 import app.dentasoft.identity.internal.MyClinics.MyInvitation;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestSecurityContext;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;

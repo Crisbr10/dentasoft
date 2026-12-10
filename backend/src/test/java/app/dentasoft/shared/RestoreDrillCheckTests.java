@@ -2,8 +2,8 @@ package app.dentasoft.shared;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.TestData;
-import es.crisbr.dentasoft.WithTestEnvironment;
+import app.dentasoft.TestData;
+import app.dentasoft.WithTestEnvironment;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;

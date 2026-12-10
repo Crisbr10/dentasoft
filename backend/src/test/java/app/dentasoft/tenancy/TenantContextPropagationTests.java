@@ -2,11 +2,11 @@ package app.dentasoft.tenancy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
 import app.dentasoft.tenancy.ClinicProbe.NonTransactionalProbeEvent;
 import app.dentasoft.tenancy.ClinicProbe.Observation;
 import app.dentasoft.tenancy.ClinicProbe.ProbeEvent;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;

@@ -1,6 +1,6 @@
 package app.dentasoft.shared;
 
-import es.crisbr.dentasoft.WithTestEnvironment;
+import app.dentasoft.WithTestEnvironment;
 
 /**
  * The cipher and the blind index of the tests, with the test-only keys of {@link WithTestEnvironment}: the same ones

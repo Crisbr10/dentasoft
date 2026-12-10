@@ -1,6 +1,6 @@
 package app.dentasoft.tenancy;
 
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.TestData;
 import java.sql.SQLException;
 import java.util.UUID;
 import java.util.function.Supplier;

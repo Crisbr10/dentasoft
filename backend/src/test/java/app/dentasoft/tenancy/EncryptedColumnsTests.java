@@ -2,9 +2,9 @@ package app.dentasoft.tenancy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.DentasoftApplication;
 import app.dentasoft.shared.FieldCipher;
 import app.dentasoft.shared.TestCrypto;
-import es.crisbr.dentasoft.DentasoftApplication;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;

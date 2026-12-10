@@ -2,7 +2,7 @@ package app.dentasoft.audit.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.IntegrationTest;
+import app.dentasoft.IntegrationTest;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
 import java.util.stream.StreamSupport;

@@ -1,13 +1,13 @@
 package app.dentasoft.identity;
 
-import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
+import static app.dentasoft.SecurityResponses.assertForbidden;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
+import app.dentasoft.TestTokens;
 import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
-import es.crisbr.dentasoft.TestTokens;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;

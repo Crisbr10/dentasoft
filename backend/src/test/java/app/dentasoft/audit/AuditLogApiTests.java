@@ -1,17 +1,17 @@
 package app.dentasoft.audit;
 
-import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
-import static es.crisbr.dentasoft.SecurityResponses.assertUnauthenticated;
+import static app.dentasoft.SecurityResponses.assertForbidden;
+import static app.dentasoft.SecurityResponses.assertUnauthenticated;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.FakeKeycloak;
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
+import app.dentasoft.TestTokens;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.FakeKeycloak;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
-import es.crisbr.dentasoft.TestTokens;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Instant;

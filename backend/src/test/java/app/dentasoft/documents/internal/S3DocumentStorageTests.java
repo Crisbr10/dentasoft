@@ -3,6 +3,7 @@ package app.dentasoft.documents.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.dentasoft.TestSeaweedFsContainer;
 import app.dentasoft.documents.DocumentStorage;
 import app.dentasoft.documents.DocumentStorageException;
 import app.dentasoft.documents.DocumentTooLargeException;
@@ -11,7 +12,6 @@ import app.dentasoft.documents.StorageKey;
 import app.dentasoft.documents.StoredObject;
 import app.dentasoft.documents.StoredObjectNotFoundException;
 import app.dentasoft.tenancy.TenantContext;
-import es.crisbr.dentasoft.TestSeaweedFsContainer;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;

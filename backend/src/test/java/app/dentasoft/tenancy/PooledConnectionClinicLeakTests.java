@@ -2,9 +2,9 @@ package app.dentasoft.tenancy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
 import com.zaxxer.hikari.HikariDataSource;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;

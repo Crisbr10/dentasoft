@@ -2,9 +2,9 @@ package app.dentasoft.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.ContextLoggingExtension;
-import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.WithTestEnvironment;
+import app.dentasoft.ContextLoggingExtension;
+import app.dentasoft.TestTokens;
+import app.dentasoft.WithTestEnvironment;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

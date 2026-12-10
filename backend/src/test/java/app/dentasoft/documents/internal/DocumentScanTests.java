@@ -3,11 +3,11 @@ package app.dentasoft.documents.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestClamavContainer;
+import app.dentasoft.TestEicar;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.documents.InMemoryDocumentStorage;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestClamavContainer;
-import es.crisbr.dentasoft.TestEicar;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Duration;

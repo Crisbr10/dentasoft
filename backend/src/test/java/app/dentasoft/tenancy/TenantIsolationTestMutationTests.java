@@ -1,15 +1,15 @@
 package app.dentasoft.tenancy;
 
+import static app.dentasoft.TestPostgresConfiguration.APP_USER;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static app.dentasoft.tenancy.IsolationFixture.CLINIC_A;
 import static app.dentasoft.tenancy.IsolationFixture.CLINIC_B;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.APP_USER;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
 import jakarta.persistence.EntityManager;
 import java.sql.Connection;
 import java.sql.PreparedStatement;

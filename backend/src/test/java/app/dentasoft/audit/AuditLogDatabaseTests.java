@@ -1,14 +1,14 @@
 package app.dentasoft.audit;
 
+import static app.dentasoft.TestPostgresConfiguration.APP_USER;
+import static app.dentasoft.TestPostgresConfiguration.connectAsApplication;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.TestPostgresConfiguration.connectAsPlatform;
 import static app.dentasoft.audit.AuditLogDatabase.setSessionClinic;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.APP_USER;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsApplication;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsPlatform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import es.crisbr.dentasoft.IntegrationTest;
+import app.dentasoft.IntegrationTest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

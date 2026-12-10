@@ -1,12 +1,12 @@
 package app.dentasoft.identity;
 
-import static es.crisbr.dentasoft.SecurityResponses.assertUnauthenticated;
+import static app.dentasoft.SecurityResponses.assertUnauthenticated;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.ContextLoggingExtension;
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestTokens;
 import app.dentasoft.shared.RequestId;
-import es.crisbr.dentasoft.ContextLoggingExtension;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestTokens;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;

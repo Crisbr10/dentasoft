@@ -1,8 +1,8 @@
 package app.dentasoft.tenancy;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.TestData;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

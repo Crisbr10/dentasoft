@@ -3,7 +3,7 @@ package app.dentasoft.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.TestData;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.UUID;

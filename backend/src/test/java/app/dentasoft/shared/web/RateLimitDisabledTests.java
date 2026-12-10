@@ -2,10 +2,10 @@ package app.dentasoft.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.FakeKeycloak;
+import app.dentasoft.TestPostgresConfiguration;
+import app.dentasoft.WithTestEnvironment;
 import app.dentasoft.shared.Quotas;
-import es.crisbr.dentasoft.FakeKeycloak;
-import es.crisbr.dentasoft.TestPostgresConfiguration;
-import es.crisbr.dentasoft.WithTestEnvironment;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

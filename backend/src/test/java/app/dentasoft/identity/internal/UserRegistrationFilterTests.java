@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.mock;
 
-import es.crisbr.dentasoft.TestSecurityContext;
+import app.dentasoft.TestSecurityContext;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;

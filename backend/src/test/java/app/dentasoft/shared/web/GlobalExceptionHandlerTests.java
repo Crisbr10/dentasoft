@@ -2,7 +2,7 @@ package app.dentasoft.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.WithJwtUser;
+import app.dentasoft.WithJwtUser;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
@@ -59,7 +59,7 @@ class GlobalExceptionHandlerTests {
                 .satisfies(result -> assertThat(result.getResponse().getContentAsString())
                         .doesNotContain(INTERNAL_MESSAGE)
                         .doesNotContain("IllegalStateException")
-                        .doesNotContain("at es.crisbr"))
+                        .doesNotContain("at app.dentasoft"))
                 .bodyJson()
                 .satisfies(json -> {
                     assertThat(json).extractingPath("$.status").isEqualTo(500);

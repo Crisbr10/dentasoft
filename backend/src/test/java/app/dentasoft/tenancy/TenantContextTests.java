@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.TestData;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;

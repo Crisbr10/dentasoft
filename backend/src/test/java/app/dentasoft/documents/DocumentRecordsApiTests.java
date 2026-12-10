@@ -1,10 +1,13 @@
 package app.dentasoft.documents;
 
-import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.SecurityResponses.assertForbidden;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
+import app.dentasoft.TestTokens;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import app.dentasoft.identity.ClinicRole;
@@ -14,9 +17,6 @@ import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.ClinicTransactions;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import com.jayway.jsonpath.JsonPath;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
-import es.crisbr.dentasoft.TestTokens;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;

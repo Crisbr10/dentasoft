@@ -2,9 +2,9 @@ package app.dentasoft.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.ContextLoggingExtension;
-import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.WithTestEnvironment;
+import app.dentasoft.ContextLoggingExtension;
+import app.dentasoft.TestTokens;
+import app.dentasoft.WithTestEnvironment;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import jakarta.servlet.Filter;

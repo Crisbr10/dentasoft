@@ -1,6 +1,6 @@
 package app.dentasoft.tenancy;
 
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.TestData;
 import java.util.concurrent.CompletableFuture;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.scheduling.annotation.Async;

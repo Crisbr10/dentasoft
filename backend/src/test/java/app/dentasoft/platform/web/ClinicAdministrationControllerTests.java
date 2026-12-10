@@ -2,10 +2,10 @@ package app.dentasoft.platform.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.WithJwtUser;
 import app.dentasoft.platform.PlatformTestDatabase;
 import com.jayway.jsonpath.JsonPath;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.WithJwtUser;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;

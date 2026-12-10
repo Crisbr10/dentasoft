@@ -2,7 +2,7 @@ package app.dentasoft.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.TestPostgresConfiguration;
+import app.dentasoft.TestPostgresConfiguration;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;

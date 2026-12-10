@@ -1,17 +1,17 @@
 package app.dentasoft.documents.internal;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsApplication;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.TestPostgresConfiguration.connectAsApplication;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.TestData;
+import app.dentasoft.TestTokens;
 import app.dentasoft.documents.InMemoryDocumentStorage;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import com.jayway.jsonpath.JsonPath;
-import es.crisbr.dentasoft.TestData;
-import es.crisbr.dentasoft.TestTokens;
 import java.io.UnsupportedEncodingException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;

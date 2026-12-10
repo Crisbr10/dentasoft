@@ -1,12 +1,12 @@
 package app.dentasoft.platform.web;
 
-import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
-import static es.crisbr.dentasoft.SecurityResponses.assertUnauthenticated;
+import static app.dentasoft.SecurityResponses.assertForbidden;
+import static app.dentasoft.SecurityResponses.assertUnauthenticated;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestTokens;
 import app.dentasoft.platform.PlatformTestDatabase;
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestTokens;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;

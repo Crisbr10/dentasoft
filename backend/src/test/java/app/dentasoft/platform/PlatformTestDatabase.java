@@ -1,7 +1,7 @@
 package app.dentasoft.platform;
 
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsOwner;
-import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsPlatform;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static app.dentasoft.TestPostgresConfiguration.connectAsPlatform;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

@@ -3,7 +3,7 @@ package app.dentasoft.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import es.crisbr.dentasoft.IntegrationTest;
+import app.dentasoft.IntegrationTest;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.sql.SQLException;

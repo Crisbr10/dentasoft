@@ -4,8 +4,8 @@ import static app.dentasoft.tenancy.TenancyTestDatabase.countStored;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import es.crisbr.dentasoft.IntegrationTest;
-import es.crisbr.dentasoft.TestData;
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.sql.SQLException;
