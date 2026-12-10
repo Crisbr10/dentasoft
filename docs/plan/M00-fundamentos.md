@@ -215,7 +215,7 @@
 - **Depende de**: M00-T02
 - **Descripción**: renombrar el paquete raíz `es.crisbr.dentasoft` a `app.dentasoft`, porque el dominio definitivo será `dentasoft.app`. En su propio PR y sin ningún otro cambio: paquetes Java, `groupId` de Maven, Spring Modulith, ArchUnit, configuración de logs, `AGENTS.md`, `CLAUDE.md`, skills y documentación. El dominio sigue saliendo solo de variables (ADR 0006): `dentasoft.app` no se escribe en el código.
 - **Criterios de aceptación**:
-  - [x] Ningún resto de `es.crisbr` ni de `es/crisbr` (recursos, `META-INF/spring/*.imports`, `META-INF/services`, ubicaciones de Flyway o ArchUnit como texto), salvo el historial de `.gitleaksignore` y las menciones al nombre antiguo en el plan
+  - [x] Ningún resto de `es.crisbr` ni de `es/crisbr` (recursos, `META-INF/spring/*.imports`, `META-INF/services`, ubicaciones de Flyway o ArchUnit como texto), salvo el historial de `.gitleaksignore` y el nombre antiguo citado en las descripciones de M00-T02 y de esta tarea
   - [x] La clase principal de Spring Boot está en `app.dentasoft`
   - [x] La base de datos no guarda nombres completos de clases (eventos de Spring Modulith, columnas `jsonb` u otras tablas); si los guardara, se migran en una migración nueva, sin editar ninguna fusionada
   - [x] Redis: ninguna caché ni sesión guarda nombres de clase (`@class` de Jackson); si alguna lo hace, se documenta cómo se invalidan sus claves al desplegar o la lectura tolera el fallo
