@@ -269,7 +269,7 @@ Solo hay tres, siempre centrados. Ninguno más:
 | Amplio | 1280 px (`page-wide`) | fichas |
 | Formulario | 960 px (`page-form`) | formularios |
 
-Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no escriben `max-width`, `max-inline-size` ni anchos fijos: `frontend/scripts/design-rules.test.mjs` lo comprueba.
+Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no escriben `max-width`, `max-inline-size` (salvo `100%`) ni anchos fijos: `frontend/scripts/design-rules.test.mjs` lo comprueba.
 
 ### Tipos de página
 

@@ -12,7 +12,7 @@
 // Content widths (DESIGN.md «Maquetación», «Anchos de contenido») are checked only in
 // src/app/features/: no screen sets its own width, `app-page` does. A declaration there fails when
 // it is:
-// - max-width or max-inline-size, whatever its value (even 100%);
+// - max-width or max-inline-size with any value but 100%, which only keeps a box inside its parent;
 // - width, inline-size, min-width or min-inline-size with a length other than zero (px, rem, em,
 //   ch, vw…), also inside calc(), min() or fit-content().
 // Zero, percentages, keywords (auto, fit-content, min-content, max-content…) and var(--ds-*) or
@@ -222,13 +222,15 @@ const WIDTH_PROPERTIES = new Set(['width', 'inline-size', 'min-width', 'min-inli
 // fallback is a value of the screen.
 const TOKEN_VARIABLE = /var\(\s*--(?:ds|mat-sys)-[\w-]+\s*\)/g;
 const LENGTH = /(?<![\w.])(\d*\.?\d+)([a-z]+)\b/gi;
+// A maximum of 100% is no width of its own: the box never grows past its parent.
+const FULL_WIDTH = /^\s*100%\s*(?:!important\s*)?$/i;
 // The number of entries of design-rules-widths.json. It may only decrease: lower it when an entry
 // is removed, never raise it. The test fails when the list has more or fewer entries than this.
-const MAX_WIDTH_EXCEPTIONS = 33;
+const MAX_WIDTH_EXCEPTIONS = 28;
 
 /** Whether a declaration sets a width of its own: a maximum width or a fixed length. */
 function setsWidth(property, value) {
-  if (MAX_WIDTH_PROPERTIES.has(property)) return true;
+  if (MAX_WIDTH_PROPERTIES.has(property)) return !FULL_WIDTH.test(value);
   if (!WIDTH_PROPERTIES.has(property)) return false;
   const withoutTokens = value.replace(TOKEN_VARIABLE, ' ');
   return [...withoutTokens.matchAll(LENGTH)].some(([, number]) => Number(number) !== 0);
@@ -505,6 +507,8 @@ describe('design rules: content widths', () => {
           '.q {',
           '  WIDTH: 3PX;',
           '}',
+          '.r { max-width: 100%; MAX-INLINE-SIZE: 100% !important; }',
+          '.s { max-inline-size: 90%; }',
         ].join('\n'),
         'app/features/patients/panel.ts': [
           '@Component({',
@@ -525,7 +529,6 @@ describe('design rules: content widths', () => {
       (dir) => {
         const expected = [
           'app/features/patients/a.scss:1 .a max-width: 720px',
-          'app/features/patients/a.scss:2 .b max-inline-size: 100%',
           'app/features/patients/a.scss:3 .c width: 40rem',
           'app/features/patients/a.scss:4 .d inline-size: 320px',
           'app/features/patients/a.scss:5 .e min-width: 20ch',
@@ -535,6 +538,7 @@ describe('design rules: content widths', () => {
           'app/features/patients/a.scss:14 .m &__title max-inline-size: 48rem',
           'app/features/patients/a.scss:17 @media (min-width: 48rem) .n inline-size: 10rem',
           'app/features/patients/a.scss:22 .q width: 3PX',
+          'app/features/patients/a.scss:25 .s max-inline-size: 90%',
           'app/features/patients/panel.ts:4 .panel max-inline-size: 32rem',
           'app/features/patients/panel.ts:5 .panel inline-size: 12rem',
         ];
