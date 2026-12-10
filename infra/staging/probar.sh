@@ -3,8 +3,9 @@
 #
 # Tests the scripts and the Compose file of the test environment (M03-T02) for real, in a disposable Ubuntu 24.04
 # container that talks to the Docker daemon of the machine. It never starts the environment: desplegar.sh only runs
-# with --dry-run, so no container, network or volume of the environment is created. What the test itself creates
-# (the container, one container that holds port 443 and one network) is removed at the end.
+# with --dry-run, except a copy of it that downloads the antivirus signatures into a project of its own, so no
+# container, network or volume of the environment is created. What the test itself creates (the container, one
+# container that holds port 443, one network and that project) is removed at the end.
 #
 # It checks that:
 #   - generar-env.sh writes the file with mode 600 and random secrets, never shows a value, changes nothing on a
@@ -14,12 +15,17 @@
 #     replaces one, takes the newest version as the active one, and refuses a file that lost one of the two keys;
 #   - generar-env.sh adds the master key of SeaweedFS to a file that lacks it, and only it, and never replaces it;
 #   - the image of the proxy starts read-only, with no capabilities, and answers its health endpoint;
+#   - clamd, with the limits of the Compose file and the clamd.conf of the environment, scans four PDFs of 20 MiB
+#     with compressed content at once, and finds every one clean, none left unchecked;
 #   - the Compose configuration publishes only the proxy (and Keycloak's console on 127.0.0.1), never port 9000,
 #     gives every service a memory limit and a restart policy, pins every image, keeps PostgreSQL, Redis and
 #     SeaweedFS on internal networks, and runs the backend with `prod,staging` behind the proxy's fixed address;
+#   - desplegar.sh --firmas-antivirus, run from a terminal, downloads the signatures once, checks the three databases
+#     in the volume and ends on its own, well before its time limit;
 #   - desplegar.sh never runs for real while another deployment holds the lock of the environment, unless that
 #     deployment launched it, and a dry run takes no lock;
-#   - desplegar.sh --dry-run accepts a correct setup without creating anything or showing a secret, and reports a
+#   - desplegar.sh --dry-run accepts a correct setup without creating anything or showing a secret, says that a real
+#     run downloads the antivirus signatures first when there are none, and reports a
 #     file with the wrong mode, an image that is not pinned, an address that is not the server's, a missing
 #     variable, a subnet in use and a container of another project holding port 443, which it never stops.
 #
@@ -94,6 +100,14 @@ if [[ "${1:-}" != --dentro && "${1:-}" != --dentro-usuario ]]; then
     cleanup() {
         docker ps -aq --filter "name=$RUN_ID" | xargs -r docker rm -f >/dev/null 2>&1 || true
         docker network rm "$RUN_ID-red" >/dev/null 2>&1 || true
+        docker volume rm "$RUN_ID-firmas" >/dev/null 2>&1 || true
+        # What the download of the signatures creates, if the test stopped before removing it.
+        docker ps -aq --filter "label=com.docker.compose.project=$RUN_ID-descarga" | xargs -r docker rm -f >/dev/null 2>&1 || true
+        docker volume ls -q --filter "label=com.docker.compose.project=$RUN_ID-descarga" |
+            xargs -r docker volume rm >/dev/null 2>&1 || true
+        docker network ls -q --filter "label=com.docker.compose.project=$RUN_ID-descarga" |
+            xargs -r docker network rm >/dev/null 2>&1 || true
+        docker volume rm "$RUN_ID-freshclam-conf" >/dev/null 2>&1 || true
     }
     trap cleanup EXIT
 
@@ -105,7 +119,7 @@ FROM docker:28-cli AS docker
 FROM ubuntu:24.04
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        openssl git jq iproute2 ca-certificates \
+        openssl git jq iproute2 ca-certificates curl python3 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
@@ -120,6 +134,7 @@ EOF
         --memory 64m --tmpfs /config:size=1m --tmpfs /data:size=8m \
         -e DENTASOFT_URLS_APP=https://app.dentasoft.test -e DENTASOFT_URLS_API=https://api.dentasoft.test \
         -e DENTASOFT_URLS_AUTH=https://auth.dentasoft.test --add-host auth.dentasoft.test:127.0.0.1 \
+        --add-host api.dentasoft.test:127.0.0.1 \
         -v "$REPO/infra/staging/Caddyfile:/etc/caddy/Caddyfile:ro" \
         "$(sed -n 's/^CADDY_IMAGE=//p' "$HERE/imagenes.env")" >/dev/null
     for _ in $(seq 1 30); do
@@ -154,7 +169,111 @@ EOF
         [[ "$(proxy_status "$path")" == 502 ]] || fail "the proxy does not forward $path to Keycloak"
     done
     pass "only /realms/ and /resources/ are forwarded to Keycloak"
+
+    # The API's site, without the backend behind it: a body the proxy lets through answers 502, and one it refuses
+    # 413. The name of a document travels in X-File-Name (M05-T02): Caddy's error logs carry the request's headers,
+    # and that one must never reach them.
+    # api_status <bytes>: the status code of a POST of that many bytes, sent from inside the proxy's network.
+    api_status() {
+        head -c "$1" /dev/zero | docker run --rm -i --network "container:$RUN_ID-proxy" "$IMAGE" \
+            curl -sk -o /dev/null -w '%{http_code}' --resolve api.dentasoft.test:8443:127.0.0.1 \
+            -H 'x-file-name: radiografia_Quelonia_Inventada.jpg' --data-binary @- \
+            https://api.dentasoft.test:8443/api/v1/clinic/patients/x/documents || true
+    }
+    [[ "$(api_status 20971520)" == 502 ]] || fail "the proxy does not let a body of 20 MiB through to the API"
+    [[ "$(api_status 20971521)" == 413 ]] || fail "the proxy lets a body of more than 20 MiB through to the API"
+    pass "the API takes bodies up to 20 MiB, the size of a document, and no more"
+    PROXY_LOG=$(docker logs "$RUN_ID-proxy" 2>&1)
+    [[ "$PROXY_LOG" == *http.log.error* ]] || fail "the proxy logged no error for a request the backend did not answer"
+    [[ "$PROXY_LOG" != *Quelonia* ]] || fail "the proxy logs the header X-File-Name, with the name of a document"
+    pass "the proxy's error logs leave out X-File-Name"
     docker rm -f "$RUN_ID-proxy" >/dev/null
+
+    # clamd keeps each document and what it unpacks from it in its tmpfs, which counts in its memory limit. This
+    # starts it as compose.staging.yml does, with the clamd.conf of the environment and a one-line signature file
+    # instead of the 200 MB of the mirrors: the signatures do not change how much it unpacks. Four scans at once, the
+    # MaxThreads of clamd.conf, of a PDF of 20 MiB whose content is compressed: each must answer OK, not an error or
+    # Heuristics.Limits.Exceeded, which the backend would turn into SCAN_FAILED. And clamd must not run out of space:
+    # when it does, it skips what it could not unpack and still answers OK (seen with 128 MiB), so its log is read too.
+    step "clamd scans large documents with the limits of the Compose file"
+    CLAMAV=$(sed -n 's/^CLAMAV_IMAGE=//p' "$HERE/imagenes.env" | tail -n 1)
+    docker volume create "$RUN_ID-firmas" >/dev/null
+    # The MD5 and size of the EICAR test file, not the file itself.
+    docker run --rm -v "$RUN_ID-firmas:/firmas" --entrypoint sh "$CLAMAV" -c \
+        'echo "44d88612fea8a8f36de82e1278abb02f:68:Dentasoft.Test.EICAR" >/firmas/prueba.hdb && chown -R clamav:clamav /firmas'
+    docker run -d --name "$RUN_ID-clamd" --read-only --cap-drop ALL --cap-add SETUID --cap-add SETGID \
+        --security-opt no-new-privileges:true --memory 2g --tmpfs /tmp:size=512m --tmpfs /run:size=1m \
+        -v "$RUN_ID-firmas:/var/lib/clamav:ro" -v "$REPO/infra/staging/clamav/clamd.conf:/etc/clamav/clamd.conf:ro" \
+        --entrypoint /sbin/tini "$CLAMAV" -- clamd >/dev/null
+    SCANS=$(docker run --rm -i --network "container:$RUN_ID-clamd" "$IMAGE" python3 - <<'PY' 2>&1
+import os, socket, struct, threading, time, zlib
+
+# A PDF of a little under 20 MiB whose content unpacks to 72 MB, as much as fits in MaxScanSize with the PDF itself:
+# three embedded files of 24 MB, one of random bytes and two that compress well.
+streams = [zlib.compress(os.urandom(19_400_000) + bytes(4_600_000), 6)] + [zlib.compress(bytes(24_000_000), 6)] * 2
+objects = [b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+           b"2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n"]
+for number, data in enumerate(streams, start=3):
+    objects.append(str(number).encode() + b" 0 obj\n<< /Type /EmbeddedFile /Filter /FlateDecode /Length "
+                   + str(len(data)).encode() + b" >>\nstream\n" + data + b"\nendstream\nendobj\n")
+pdf = b"%PDF-1.7\n" + b"".join(objects) + b"trailer\n<< /Root 1 0 R >>\n%%EOF\n"
+assert len(pdf) <= 20 * 1024 * 1024, len(pdf)
+
+def talk(command, payload=None):
+    with socket.create_connection(("127.0.0.1", 3310), timeout=120) as s:
+        s.sendall(command)
+        if payload is not None:
+            for i in range(0, len(payload), 65536):
+                chunk = payload[i:i + 65536]
+                s.sendall(struct.pack(">I", len(chunk)) + chunk)
+            s.sendall(struct.pack(">I", 0))
+        reply = b""
+        while not reply.endswith(b"\0"):
+            part = s.recv(1024)
+            if not part:
+                break
+            reply += part
+        return reply.rstrip(b"\0").decode()
+
+for _ in range(120):
+    try:
+        if talk(b"zPING\0") == "PONG":
+            break
+    except OSError:
+        pass
+    time.sleep(1)
+else:
+    raise SystemExit("clamd did not start")
+
+replies = []
+def scan():
+    try:
+        replies.append(talk(b"zINSTREAM\0", pdf))
+    except OSError as error:
+        replies.append(type(error).__name__)
+threads = [threading.Thread(target=scan) for _ in range(4)]
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
+print(len(pdf), *replies, sep="\n")
+PY
+) || true
+    if [[ "$(printf '%s\n' "$SCANS" | grep -c -x 'stream: OK')" -ne 4 ]]; then
+        OUTPUT="$SCANS"$'\n'$(docker logs "$RUN_ID-clamd" 2>&1 | tail -n 20)
+        fail "clamd does not find four PDFs of 20 MiB clean at once with the limits of the Compose file"
+    fi
+    pass "four PDFs of $(printf '%s\n' "$SCANS" | head -n 1) bytes with compressed content, at once: all clean"
+    CLAMD_LOG=$(docker logs "$RUN_ID-clamd" 2>&1)
+    # An empty log would prove nothing: clamd must be logging where this test reads.
+    [[ -n "$CLAMD_LOG" ]] || fail "clamd logs nothing to its output: its write errors could not be seen"
+    if grep -q -i -e 'no space left' -e 'write error' -e 'temporary file' <<<"$CLAMD_LOG"; then
+        OUTPUT=$(tail -n 20 <<<"$CLAMD_LOG")
+        fail "clamd ran out of temporary space: it answered OK without unpacking everything"
+    fi
+    pass "clamd unpacked all of it: no write error in its temporary space"
+    docker rm -f "$RUN_ID-clamd" >/dev/null
+    docker volume rm "$RUN_ID-firmas" >/dev/null
 
     # Host network: the scripts look at the addresses and ports of the machine that runs Docker.
     docker run --rm --name "$RUN_ID" --network host \
@@ -236,6 +355,16 @@ no_secret_in_output() {
         [[ -z "$secret" || "$OUTPUT" != *"$secret"* ]] || fail "$1: the output shows the value of $name"
     done
     pass "$1"
+}
+# value_of_image <variable>: an image pinned in imagenes.env.
+value_of_image() { sed -n "s/^$1=//p" "$WORK/infra/staging/imagenes.env" | tail -n 1; }
+# Removes what the download of the signatures created: its project and the volume of freshclam's configuration.
+remove_signatures_project() {
+    local project="$RUN_ID-descarga"
+    docker ps -aq --filter "label=com.docker.compose.project=$project" | xargs -r docker rm -f >/dev/null
+    docker volume ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker volume rm >/dev/null
+    docker network ls -q --filter "label=com.docker.compose.project=$project" | xargs -r docker network rm >/dev/null
+    docker volume rm "$RUN_ID-freshclam-conf" >/dev/null
 }
 environment_objects() {
     {
@@ -441,8 +570,9 @@ has() {
     pass "$1"
 }
 has "the project is dentasoft-staging, apart from a local stack" '.name == "dentasoft-staging"'
-has "the services are the eight of the environment, without Mailpit or ClamAV" \
-    '(.services | keys | sort) == ["app","frontend","keycloak","postgres","proxy","redis","seaweedfs","seaweedfs-init"]'
+has "the services are the ten of the environment, without Mailpit" \
+    '(.services | keys | sort) == ["app","clamav","freshclam","frontend","keycloak","postgres","proxy","redis","seaweedfs","seaweedfs-init"]'
+has "no service of the environment depends on a profile" '[.services[].profiles // [] | length] | all(. == 0)'
 has "only the proxy and Keycloak publish a port" \
     '[.services | to_entries[] | select(.value.ports != null) | .key] | sort == ["keycloak","proxy"]'
 has "the proxy publishes 443 on the address of the home network and nothing else" \
@@ -463,6 +593,20 @@ has "PostgreSQL and Redis are only on the network data" \
     '(.services.postgres.networks | keys) == ["data"] and (.services.redis.networks | keys) == ["data"]'
 has "SeaweedFS and its setup are only on the network storage" \
     '(.services.seaweedfs.networks | keys) == ["storage"] and (.services["seaweedfs-init"].networks | keys) == ["storage"]'
+has "the networks scan has no route out, and antivirus-egress has one" \
+    '.networks.scan.internal == true and (.networks["antivirus-egress"].internal // false) == false'
+has "clamd is only on the network scan, and only the backend reaches it" \
+    '(.services.clamav.networks | keys) == ["scan"] and ([.services | to_entries[] | select(.value.networks | has("scan")) | .key] | sort) == ["app","clamav"]'
+has "freshclam is alone on the network antivirus-egress" \
+    '(.services.freshclam.networks | keys) == ["antivirus-egress"] and ([.services | to_entries[] | select(.value.networks | has("antivirus-egress")) | .key]) == ["freshclam"]'
+has "clamd reads the signatures read-only and runs clamd alone, not the image's entrypoint" \
+    '([.services.clamav.volumes[] | select(.target == "/var/lib/clamav") | .read_only] == [true]) and .services.clamav.entrypoint == ["/sbin/tini","--","clamd"]'
+has "the backend sends documents to clamd" \
+    '.services.app.environment.DENTASOFT_CLAMAV_HOST == "clamav"'
+has "clamd and freshclam are read-only: clamd keeps only the capabilities to drop to its user, freshclam runs as it" \
+    '.services.clamav.read_only == true and .services.clamav.cap_drop == ["ALL"] and (.services.clamav.cap_add | sort) == ["SETGID","SETUID"]
+     and .services.freshclam.read_only == true and .services.freshclam.cap_drop == ["ALL"] and (.services.freshclam.cap_add // []) == []
+     and .services.freshclam.user == "clamav" and .services.freshclam.entrypoint == ["/sbin/tini","--"]'
 has "SeaweedFS receives the master key of its encryption at rest" \
     '.services.seaweedfs.environment.WEED_S3_SSE_KEK | test("^[0-9a-f]{64}$")'
 has "only the backend reaches SeaweedFS" \
@@ -493,6 +637,13 @@ has "Keycloak mounts the realm and no test users" \
 has "Redis has a password" '.services.redis.environment.DENTASOFT_REDIS_PASSWORD | length > 0'
 has "the proxy, the frontend and the backend are read-only and have no capabilities" \
     '[.services.proxy, .services.frontend, .services.app] | all(.read_only == true and .cap_drop == ["ALL"])'
+# The limits clamd is started with at the top of this test.
+has "clamd's temporary space and memory limit are the ones it is tested with" \
+    '(.services.clamav.tmpfs | index("/tmp:size=512m")) != null and (.services.clamav.deploy.resources.limits.memory | tonumber) == 2147483648'
+grep -q -x 'MaxThreads 4' "$WORK/infra/staging/clamav/clamd.conf" || fail "clamd.conf does not run four scans at once"
+pass "clamd runs four scans at once, as it is tested with"
+# desplegar.sh looks for the signatures in this volume, by its name.
+has "the signatures volume is the one desplegar.sh checks" '.volumes["clamav-data"].name == "dentasoft-staging_clamav-data"'
 # The limits the proxy is started with at the top of this test.
 has "the proxy cannot gain privileges, and its memory limit is the one it is tested with" \
     '.services.proxy.security_opt == ["no-new-privileges:true"] and (.services.proxy.deploy.resources.limits.memory | tonumber) == 67108864'
@@ -505,9 +656,65 @@ desplegar --dry-run
 expect_ok "a correct setup passes the prechecks"
 expect_output "it reports no problem" "Dry run: 0 problem(s)"
 expect_output "it says nothing was started" "Nothing was started or changed"
+expect_output "it says a real run downloads the antivirus signatures first" "a real run downloads them first"
+expect_output "it describes the start of the environment" "It would pull the images"
 no_secret_in_output "the output shows no secret"
+desplegar --dry-run --firmas-antivirus
+expect_ok "a dry run of the signatures alone passes"
+expect_output "it describes the download of the signatures alone" "would download the antivirus signatures"
+# The full dry run above says this, and the one of the signatures alone must not.
+[[ "$OUTPUT" != *"It would pull the images"* ]] ||
+    fail "a dry run of the signatures alone describes the start of the environment"
+pass "it does not describe the start of the environment"
+no_secret_in_output "its output shows no secret either"
 [[ "$(environment_objects)" == "$OBJECTS_BEFORE" ]] || fail "--dry-run created a container, a network or a volume"
 pass "--dry-run created no container, network or volume"
+
+step "desplegar.sh --firmas-antivirus downloads them and ends on its own"
+# A real run, from a terminal as the administrator runs it, but of a copy of the script with a project of its own and
+# a time limit of 3 minutes: it never touches the signatures of the environment. freshclam's configuration comes from
+# a volume, since the daemon cannot see the files of this container: mounted on /etc/clamav, it starts with what the
+# image has there (the certificates freshclam checks the signatures with) and takes the environment's freshclam.conf.
+SIGNATURES_PROJECT="$RUN_ID-descarga"
+docker run --rm -i -v "$RUN_ID-freshclam-conf:/etc/clamav" --entrypoint sh "$(value_of_image CLAMAV_IMAGE)" \
+    -c 'cat >/etc/clamav/freshclam.conf' <"$WORK/infra/staging/clamav/freshclam.conf"
+cat >"$WORK/infra/compose.prueba-firmas.yml" <<EOF
+services:
+  freshclam:
+    volumes: !override
+      - clamav-data:/var/lib/clamav
+      - freshclam-conf:/etc/clamav:ro
+volumes:
+  freshclam-conf:
+    external: true
+    name: $RUN_ID-freshclam-conf
+EOF
+COPY="$WORK/infra/staging/desplegar-prueba-firmas.sh"
+sed -e "s/^readonly PROJECT=dentasoft-staging$/readonly PROJECT=$SIGNATURES_PROJECT/" \
+    -e 's/^readonly SIGNATURES_MINUTES=60$/readonly SIGNATURES_MINUTES=3/' \
+    -e 's#-f "\$INFRA/compose.staging.yml")#-f "$INFRA/compose.staging.yml" -f "$INFRA/compose.prueba-firmas.yml")#' \
+    "$DESPLEGAR" >"$COPY"
+[[ "$(grep -c -e "PROJECT=$SIGNATURES_PROJECT" -e 'SIGNATURES_MINUTES=3$' -e 'compose.prueba-firmas.yml' "$COPY")" -eq 3 ]] ||
+    fail "the copy of desplegar.sh for this test did not take its project, time limit and Compose file"
+STARTED=$SECONDS
+# script gives it a terminal. The outer limit only matters if the script's own limit fails.
+run timeout --kill-after 30s 6m script -qec \
+    "bash '$COPY' --backend '$PINNED_APP' --frontend '$PINNED_WEB' --firmas-antivirus" /dev/null
+OUTPUT=$(printf '%s' "$OUTPUT" | tr -d '\r')
+[[ "$CODE" -ne 124 && "$OUTPUT" != *"did not download in"* ]] ||
+    fail "the download of the signatures did not end on its own: it waited for its time limit"
+expect_ok "it ends on its own after $((SECONDS - STARTED)) s"
+expect_output "it checked the three databases in the volume" "the antivirus signatures are downloaded and checked"
+expect_output "it started nothing else" "nothing else was started or changed"
+docker run --rm --network none --read-only -v "${SIGNATURES_PROJECT}_clamav-data:/firmas:ro" --entrypoint sh \
+    "$(value_of_image CLAMAV_IMAGE)" -c \
+    'for f in main daily bytecode; do test -s "/firmas/$f.cvd" || test -s "/firmas/$f.cld" || exit 1; done' ||
+    fail "the volume does not hold main, daily and bytecode"
+pass "the volume holds main, daily and bytecode"
+[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$SIGNATURES_PROJECT")" ]] ||
+    fail "the download left a container behind"
+pass "it left no container behind"
+remove_signatures_project
 
 step "One deployment at a time"
 # The runs below name an image that is not pinned: whatever the lock does, the prechecks stop them, so this test
@@ -596,12 +803,12 @@ run env -C "$WORK" bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED
 expect_refused "a file Git tracks, given by a relative path" "is tracked by Git"
 git -C "$WORK" rm -q --cached infra/staging/seguido.env
 rm -f "$WORK/infra/staging/seguido.env"
+# No service of the environment has a profile (checked above), so COMPOSE_PROFILES could add none: it must only not
+# stop the deployment.
 run env COMPOSE_PROJECT_NAME=otro-proyecto COMPOSE_PROFILES=antivirus \
     bash "$DESPLEGAR" --backend "$PINNED_APP" --frontend "$PINNED_WEB" --dry-run
 expect_ok "settings of Compose left in the shell do not stop it"
 expect_output "the project is still the environment's" "project $PROJECT:"
-[[ "$OUTPUT" != *clamav* ]] || fail "a profile left in the shell added a service to the environment"
-pass "a profile left in the shell adds no service"
 sed -i 's/^STAGING_KEYCLOAK_ADMIN_PORT=.*/STAGING_KEYCLOAK_ADMIN_PORT=9000/' "$ENV_FILE"
 desplegar --dry-run
 expect_refused "port 9000 for Keycloak's console" "cannot be 9000"

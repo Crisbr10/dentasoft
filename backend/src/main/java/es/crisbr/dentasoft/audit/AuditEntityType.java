@@ -46,6 +46,12 @@ public enum AuditEntityType {
     PATIENT_RETENTION,
     /** A patient's data exported for their right of access (M04-T05): the entry's id is the patient's. */
     PATIENT_EXPORT,
+    /** A document of a patient: its upload, scan result and deactivation (M05-T02, ADR 0033). */
+    DOCUMENT,
+    /** The documents of a patient, listed (M05-T02): the entry's id is the patient's. */
+    PATIENT_DOCUMENTS,
+    /** The clinic's documents in quarantine, listed (M05-T02): the entry's id is the clinic's. */
+    DOCUMENT_QUARANTINE,
     /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
     AUDIT_LOG,
     /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */

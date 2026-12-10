@@ -44,7 +44,7 @@ source "$HERE/copias-comun.sh"
 
 readonly IDENTITY=/run/clave/identidad
 # The encrypted columns of the application. EncryptedColumnsTests (backend) keeps this list equal to its converters.
-readonly ENCRYPTED_COLUMNS=(patient.national_id medical_history.conditions medical_history.medications medical_history.notes allergy.substance allergy.notes medical_history_version.conditions medical_history_version.medications medical_history_version.notes allergy_version.substance allergy_version.notes)
+readonly ENCRYPTED_COLUMNS=(patient.national_id medical_history.conditions medical_history.medications medical_history.notes allergy.substance allergy.notes medical_history_version.conditions medical_history_version.medications medical_history_version.notes allergy_version.substance allergy_version.notes document.original_name)
 readonly FIELD_KEYS_PATTERN='^[1-9][0-9]{0,5}:[0-9a-fA-F]{64}(,[1-9][0-9]{0,5}:[0-9a-fA-F]{64})*$'
 readonly INDEX_KEY_PATTERN='^[0-9a-fA-F]{64}$'
 COPY="" KEY="" KEEP=0 REMOVE=0 STARTED=0 NEW_KEY="" EXTRACT="" FIELD_KEYS_FILE=""

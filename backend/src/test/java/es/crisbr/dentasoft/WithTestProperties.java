@@ -32,6 +32,10 @@ import org.springframework.test.context.TestPropertySource;
             "dentasoft.s3.bucket=" + WithTestEnvironment.S3_BUCKET,
             "dentasoft.s3.access-key=" + WithTestEnvironment.S3_ACCESS_KEY,
             "dentasoft.s3.secret-key=" + WithTestEnvironment.S3_SECRET_KEY,
+            "dentasoft.clamav.host=" + WithTestEnvironment.CLAMAV_HOST,
+            "dentasoft.clamav.port=" + WithTestEnvironment.CLAMAV_PORT,
+            // No context retries scans on its own: the tests that need it call the job.
+            "dentasoft.clamav.retry-interval=PT24H",
             // Tokens are checked against the local JWK set of TestJwks, never a real Keycloak.
             "dentasoft.auth.jwk-set-uri=${" + TestJwksConfiguration.PROPERTY + "}",
             // The Admin API calls go to the in-process FakeKeycloak, with its test-only client secret.

@@ -39,4 +39,13 @@ public @interface WithTestEnvironment {
     String S3_BUCKET = "dentasoft-test-documents";
     String S3_ACCESS_KEY = TestSeaweedFsContainer.ACCESS_KEY;
     String S3_SECRET_KEY = TestSeaweedFsContainer.SECRET_KEY;
+
+    /**
+     * Where no {@code clamd} listens, so a scan finds it down at once and the document stays pending: a {@code clamd}
+     * of the developer's machine never scans test documents. The tests of the antivirus bring their own ({@code
+     * TestClamavContainer}).
+     */
+    String CLAMAV_HOST = "127.0.0.1";
+
+    int CLAMAV_PORT = 1;
 }

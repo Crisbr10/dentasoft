@@ -91,6 +91,12 @@ Lista. Cada baja o reactivación: `action` (`DEACTIVATED` o `REACTIVATED`), `rea
 
 Lo mismo que muestra `GET /api/v1/clinic/patients/{id}/retention`: `lastCareDate`, `lastCareSource`, `retentionYears` y `eligibleFrom`. Es un cálculo, no un dato guardado.
 
+### `documents`
+
+Lista, del más antiguo al más reciente: todos los documentos del paciente, clínicos o administrativos, en cuarentena o dados de baja ([ADR 0033](../adr/0033-subida-segura-de-documentos.md)). Cada documento: `id`, `category`, `originalName` (descifrado), `mediaType`, `sizeBytes`, `scanStatus`, `scannedAt`, `createdAt`, `createdBy`, `deletedAt` y `deletionReason` (los dos últimos, si se dio de baja).
+
+Solo es el registro: los ficheros no van en el JSON, ni tampoco la clave de almacenamiento ni el resumen del contenido, que son referencias internas de la clínica.
+
 ## Módulos nuevos
 
 Cada módulo que guarde datos de un paciente aporta su sección implementando `es.crisbr.dentasoft.patients.PatientDataExportSection`, con las tablas que cubre. `PatientExportCoverageTests` busca en el esquema las tablas con `patient_id`, y las que dependen de ellas, y falla si alguna no está cubierta.

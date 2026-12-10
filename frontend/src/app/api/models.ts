@@ -22,6 +22,8 @@ export type { ConsentTextRequest } from './models/consent-text-request';
 export type { CorrectFiscalDataRequest } from './models/correct-fiscal-data-request';
 export type { CreateClinicRequest } from './models/create-clinic-request';
 export type { DeactivationRequest } from './models/deactivation-request';
+export type { DocumentDeactivationRequest } from './models/document-deactivation-request';
+export type { DocumentDetails } from './models/document-details';
 export type { DuplicateCheckRequest } from './models/duplicate-check-request';
 export type { Effective } from './models/effective';
 export type { InvitationRequest } from './models/invitation-request';
@@ -63,6 +65,7 @@ export type { PractitionerRoleStatusChangeRequest } from './models/practitioner-
 export type { PreferencesDetails } from './models/preferences-details';
 export type { Profile } from './models/profile';
 export type { PurposeDetails } from './models/purpose-details';
+export type { QuarantinedDocument } from './models/quarantined-document';
 export type { ReplaceOpeningHoursRequest } from './models/replace-opening-hours-request';
 export type { ResetRetentionRequest } from './models/reset-retention-request';
 export type { RolesChangeRequest } from './models/roles-change-request';

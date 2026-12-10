@@ -13,7 +13,7 @@
 
 Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El bucket es privado y con versionado.
 
-**Copias**: las copias del entorno de pruebas (M03-T06, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)) no incluyen SeaweedFS, porque todavía no guarda nada. Cuando este módulo guarde documentos, hay que añadirlo a `infra/staging/copias.sh`. Los documentos van cifrados con la clave maestra `DENTASOFT_S3_SSE_KEK` ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)), que no va en ninguna copia: restaurar SeaweedFS la exigirá, como `restaurar.sh` exige las claves `DENTASOFT_CRYPTO_*`.
+**Copias**: las copias del entorno de pruebas (M03-T06, [ADR 0025](../adr/0025-copias-cifradas-y-monitorizacion-del-entorno-de-pruebas.md)) todavía no incluyen SeaweedFS. Añadirlo es M03-T10, aplazada hasta M13 y requisito de M13-T07. Los documentos van cifrados con la clave maestra `DENTASOFT_S3_SSE_KEK` ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)), que no va en ninguna copia: restaurar SeaweedFS la exigirá, como `restaurar.sh` exige las claves `DENTASOFT_CRYPTO_*`.
 
 ## Tareas
 
@@ -29,14 +29,15 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T02 · Subida segura
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M05-T01, M04-T01
 - **Descripción**: subida con límite de tamaño, tipo real detectado con Apache Tika (lista blanca: imágenes, PDF, DICOM más adelante), huella SHA-256 y análisis con ClamAV; el documento no se puede descargar hasta estar `limpio`.
 - **Nota (de M05-T01)**: esta tarea crea la tabla `document` y también su borrado lógico (`deleted_at`): un documento dado de baja deja de listarse y de servirse, pero su contenido se queda en el almacenamiento, porque `DocumentStorage` no borra nada. Guarda en `sha256` el que devuelve `DocumentStorage.store`. La clave sale de `StorageKey.forDocument(patientId, documentId)` ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)).
+- **Nota (M05-T02)**: subida con el contenido en bruto (sin multipart) y el nombre original cifrado; lista blanca JPEG, PNG y PDF (DICOM es M05-T07); estados `PENDING_SCAN`, `CLEAN`, `INFECTED` y `SCAN_FAILED`, con reintentos si ClamAV no responde; documentos clínicos solo para `ODONTOLOGO` e `HIGIENISTA`. Ver el [ADR 0033](../adr/0033-subida-segura-de-documentos.md).
 - **Criterios de aceptación**:
-  - [ ] Un fichero renombrado (`.exe` como `.pdf`) se rechaza
-  - [ ] Un fichero de prueba EICAR queda como `infectado` y no se sirve
-  - [ ] Test de aislamiento entre clínicas
+  - [x] Un fichero renombrado (`.exe` como `.pdf`) se rechaza
+  - [x] Un fichero de prueba EICAR queda como `infectado` y no se sirve
+  - [x] Test de aislamiento entre clínicas
 
 ### M05-T03 · Descarga con URL firmada y auditoría
 
@@ -74,3 +75,12 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 - **Criterios de aceptación**:
   - [ ] Un fichero que no es una imagen, aunque lo parezca por la extensión, se rechaza, y uno infectado no se sirve
   - [ ] Test de aislamiento: una clínica no ve, sustituye ni quita el logo de otra
+
+### M05-T07 · Radiografías en formato DICOM
+
+- **Estado**: pendiente
+- **Depende de**: M05-T03, M05-T05
+- **Descripción**: aceptar ficheros DICOM (`application/dicom`), el formato de las radiografías de muchos equipos. M05-T02 los deja fuera de la lista blanca porque su cabecera lleva datos del paciente (nombre, fecha de nacimiento, identificador), necesitan un visor propio y sus estudios suelen pasar del límite de 20 MB. Esta tarea decide, en un ADR, qué se hace con las etiquetas con datos personales (conservarlas, cifrarlas o anonimizarlas), el visor, el límite de tamaño y si se generan vistas previas en JPEG o PNG.
+- **Criterios de aceptación**:
+  - [ ] Un DICOM válido se acepta por su contenido (Apache Tika) y pasa por el antivirus como el resto
+  - [ ] Ningún dato personal de la cabecera DICOM llega a los logs ni a la clave del almacenamiento

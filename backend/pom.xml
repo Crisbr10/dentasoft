@@ -23,6 +23,7 @@
     <bucket4j.version>8.22.0</bucket4j.version>
     <shedlock.version>7.11.0</shedlock.version>
     <awssdk.version>2.60.0</awssdk.version>
+    <tika.version>3.4.0</tika.version>
     <spotless.version>3.11.0</spotless.version>
     <palantir-java-format.version>2.103.0</palantir-java-format.version>
     <jacoco.version>0.8.16</jacoco.version>
@@ -85,6 +86,13 @@
           <artifactId>netty-nio-client</artifactId>
         </exclusion>
       </exclusions>
+    </dependency>
+    <!-- Type of uploaded documents detected from their content (M05-T02, ADR 0033): Apache 2.0. Only tika-core, its
+         detection by magic bytes: no parsers, which read and interpret the whole file. -->
+    <dependency>
+      <groupId>org.apache.tika</groupId>
+      <artifactId>tika-core</artifactId>
+      <version>${tika.version}</version>
     </dependency>
     <dependency>
       <groupId>com.bucket4j</groupId>

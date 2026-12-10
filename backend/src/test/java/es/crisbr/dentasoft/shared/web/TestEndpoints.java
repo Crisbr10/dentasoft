@@ -1,5 +1,8 @@
 package es.crisbr.dentasoft.shared.web;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -28,6 +31,12 @@ class TestEndpoints {
     @PostMapping("/api/v1/test/echo")
     Map<String, Integer> echo(@RequestBody Map<String, Object> body) {
         return Map.of("fields", body.size());
+    }
+
+    /** Reads the raw body: the route of RequestSizeTests with a larger limit of its own. */
+    @PostMapping("/api/v1/test/large/{id}")
+    Map<String, Long> large(InputStream body) throws IOException {
+        return Map.of("bytes", body.transferTo(OutputStream.nullOutputStream()));
     }
 
     @GetMapping("/api/v1/test/failure")

@@ -127,6 +127,10 @@ services:
       DENTASOFT_S3_BUCKET: ${DENTASOFT_S3_BUCKET:?set DENTASOFT_S3_BUCKET in .env.staging}
       DENTASOFT_S3_ACCESS_KEY: ${DENTASOFT_S3_ACCESS_KEY:?set DENTASOFT_S3_ACCESS_KEY in .env.staging}
       DENTASOFT_S3_SECRET_KEY: ${DENTASOFT_S3_SECRET_KEY:?set DENTASOFT_S3_SECRET_KEY in .env.staging}
+      # The antivirus of uploaded documents (M05-T02, ADR 0033), on the internal network scan. If it does not answer,
+      # documents stay PENDING_SCAN and are tried again: the backend never depends on it to start.
+      DENTASOFT_CLAMAV_HOST: clamav
+      DENTASOFT_CLAMAV_PORT: "3310"
       # Tokens carry the public URL (DENTASOFT_URLS_AUTH) as issuer, but the backend reaches
       # Keycloak inside Docker, without leaving through the proxy.
       DENTASOFT_AUTH_JWK_SET_URI: http://keycloak:8080/realms/dentasoft/protocol/openid-connect/certs
@@ -141,7 +145,7 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
-    networks: [edge, data, storage]
+    networks: [edge, data, storage, scan]
     # Nothing writes to the image: only /tmp (JVM temporary files) is writable.
     read_only: true
     tmpfs:
@@ -202,6 +206,76 @@ services:
   seaweedfs-init:
     networks: [storage]
 
+  # Antivirus (M05-T02, ADR 0033): clamd, which only scans, and freshclam, which only updates its signatures. Apart, so
+  # the one that listens has no route out and the one with a route out listens on nothing. They share the volume
+  # clamav-data: freshclam writes it, clamd reads it (read-only) and loads new signatures with SelfCheck.
+  # Memory, measured: clamd about 1 GB with the signatures loaded; freshclam about as much while it checks a download
+  # (TestDatabases), and little the rest of the time.
+  clamav:
+    # Always here: the profile of compose.yml only keeps it optional on a developer's machine.
+    profiles: !reset []
+    # clamd alone. The image's entrypoint changes the owner of the database and downloads it if it is missing, and
+    # neither can happen on a read-only volume without a route out.
+    entrypoint: ["/sbin/tini", "--", "clamd"]
+    volumes: !override
+      - clamav-data:/var/lib/clamav:ro
+      - ./staging/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+    depends_on:
+      freshclam:
+        condition: service_healthy
+    networks: [scan]
+    read_only: true
+    # Scans keep each document and what they unpack from it here: up to 125 MiB a scan, four at a time (MaxThreads
+    # in clamd.conf). It counts in the memory limit: 512 MiB here plus about 1 GB of signatures stay under 2 GB.
+    # probar.sh scans four PDFs of 20 MiB at once with these limits.
+    tmpfs:
+      - /tmp:size=512m
+      - /run:size=1m
+    # Starts as root to drop to the user clamav (User in clamd.conf): nothing else.
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
+  # Checks the ClamAV mirrors 12 times a day, every 2 hours, and loads each download before it replaces the current
+  # one. The first download of every signature (about 200 MB) is not done here: desplegar.sh does it before it starts
+  # the environment, with its own time limit, so a slow first download never fails the start of the rest.
+  freshclam:
+    image: ${CLAMAV_IMAGE:?set CLAMAV_IMAGE in staging/imagenes.env}
+    command: ["freshclam", "--daemon", "--foreground", "--stdout", "--checks=12"]
+    volumes:
+      - clamav-data:/var/lib/clamav
+      - ./staging/clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
+    networks: [antivirus-egress]
+    healthcheck:
+      # The three signature files are there, once they have been downloaded and checked (as desplegar.sh checks).
+      test: ["CMD-SHELL", "for f in main daily bytecode; do test -s /var/lib/clamav/$$f.cvd || test -s /var/lib/clamav/$$f.cld || exit 1; done"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /run:size=1m
+      - /var/log/clamav:size=8m
+    # Runs as the user clamav, who owns the volume (Docker fills a new volume from the image, with its owner), without
+    # the image's entrypoint and without capabilities. As root, without DAC_OVERRIDE, freshclam could not write to it.
+    user: clamav
+    entrypoint: ["/sbin/tini", "--"]
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 1536m
+    restart: unless-stopped
+
 networks:
   # The proxy and what it serves. Its subnet is fixed so the proxy keeps its address, and Docker
   # hands out the other addresses from the upper half only: otherwise a service that starts
@@ -218,6 +292,11 @@ networks:
   # No route out of the server: SeaweedFS.
   storage:
     internal: true
+  # No route out of the server: clamd and the backend, the only one that sends it documents.
+  scan:
+    internal: true
+  # freshclam alone, with a route out to the ClamAV mirrors and nothing that listens.
+  antivirus-egress:
 
 volumes:
   caddy-data:
