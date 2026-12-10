@@ -593,11 +593,10 @@
       }
     },
     "record": {
-      "breadcrumb": "Ruta de navegación",
-      "back": "Volver a pacientes",
       "title": "Ficha del paciente",
       "recordNumber": "Nº de historia {{number}}",
       "born": "Fecha de nacimiento: {{date}}",
+      "phoneNumber": "Teléfono: {{phone}}",
       "edit": "Editar datos",
       "saved": "Cambios guardados.",
       "deactivated": "El paciente se ha dado de baja.",

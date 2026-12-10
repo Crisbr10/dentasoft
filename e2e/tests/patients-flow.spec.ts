@@ -75,7 +75,11 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
   });
 
   await test.step('finds the patient and opens the record again, with the alert', async () => {
-    await dentist.getByRole('link', { name: 'Volver a pacientes' }).click();
+    // The way back to the list is the breadcrumb of the record.
+    await dentist
+      .getByRole('navigation', { name: 'Migas de pan' })
+      .getByRole('link', { name: 'Pacientes', exact: true })
+      .click();
     await search.getByRole('searchbox', { name: 'Buscar paciente' }).fill(patient.nationalId);
     await search.getByRole('button', { name: 'Buscar' }).click();
     await dentist.getByRole('link', { name: fullName }).click();

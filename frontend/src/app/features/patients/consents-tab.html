@@ -13,7 +13,8 @@
           <th [attr.scope]="'col'">{{ 'patients.consents.channel' | transloco }}</th>
           <th [attr.scope]="'col'">{{ 'patients.consents.status' | transloco }}</th>
           <th [attr.scope]="'col'">
-            <span class="consents__hidden">{{ 'patients.consents.actions' | transloco }}</span>
+            <!-- For screen readers only: the buttons of the column explain themselves. -->
+            <span class="cdk-visually-hidden">{{ 'patients.consents.actions' | transloco }}</span>
           </th>
         </tr>
       </thead>

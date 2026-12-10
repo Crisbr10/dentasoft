@@ -161,6 +161,36 @@ body {
   background: var(--mat-sys-background);
 }
 
+// The breadcrumbs of a page (DESIGN.md «Maquetación»): an <ol class="page-breadcrumbs"
+// pageBreadcrumbs> projected into app-page-header, which names its navigation «Migas de pan». The
+// last link is the page itself, with aria-current="page". Global, so every screen draws them alike.
+.page-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-1) var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  // The divider is decorative: the empty alternative text keeps it out of the accessibility tree
+  // (the line before is for browsers that do not read the alternative text yet).
+  li + li::before {
+    content: '/';
+    content: '/' #{'/'} ''; // Sass reads a bare «/» between values as a division
+    margin-inline-end: var(--ds-space-2);
+  }
+
+  a {
+    text-decoration: underline;
+  }
+
+  a[aria-current='page'] {
+    color: var(--ds-color-text);
+    font-weight: var(--ds-font-weight-semibold);
+  }
+}
+
 // .cdk-visually-hidden: text for screen readers only, such as the caption of a table whose header
 // already shows the count. Screens use this class instead of hiding text with sizes of their own.
 @include cdk.a11y-visually-hidden;

@@ -183,7 +183,7 @@ describe('PatientRecord', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
     await shows(es.patients.record.deactivated);
 
-    expect(root().querySelector('[role="status"].record__outcome')?.textContent).toContain(
+    expect(root().querySelector('.record__outcome [role="status"]')?.textContent).toContain(
       es.patients.record.deactivated,
     );
     expect(root().querySelector('.record__status')?.textContent).toContain(
@@ -271,12 +271,206 @@ describe('PatientRecord', () => {
 
     await vi.waitFor(async () => {
       await settle();
-      expect(root().querySelector('.allergy-alert__box--error')?.textContent).toContain(
+      expect(root().querySelector('app-allergy-alert .alert--error')?.textContent).toContain(
         'Penicilina',
       );
     });
     expect(root().querySelector('app-allergy-alert')?.textContent).not.toContain(
       es.patients.alert.unknown,
     );
+  });
+
+  describe('layout (M00-T17)', () => {
+    const NAME = 'Prueba Ejemplo, Ana';
+
+    function headings(): (string | undefined)[] {
+      return [...root().querySelectorAll('h1')].map((heading) => heading.textContent?.trim());
+    }
+
+    it('has one h1 while it loads, once loaded and when the patient is not found', async () => {
+      await open(['RECEPCION']);
+      const request = await expectRequest('GET', URL_OF_ANA);
+      await settle();
+      expect(headings()).toEqual([es.patients.record.title]);
+
+      request.flush(ANA);
+      await shows(NAME);
+      expect(headings()).toEqual([NAME]);
+    });
+
+    it('keeps the one h1 of the page header when the patient is not found', async () => {
+      await open(['RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(null, {
+        status: 404,
+        statusText: 'Not Found',
+      });
+      await shows(es.patients.recordNotFound);
+
+      expect(headings()).toEqual([es.patients.record.title]);
+      expect(root().querySelector('app-page-header h1')).not.toBeNull();
+    });
+
+    it('lays the screen out in a record page, wide, with no width of its own', async () => {
+      await open(['RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      await shows(NAME);
+
+      expect(root().querySelector('app-page')?.getAttribute('data-width')).toBe('wide');
+    });
+
+    it('puts the breadcrumbs in «Migas de pan»: the list, then the patient', async () => {
+      await open(['RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      await shows(NAME);
+
+      const nav = root().querySelector(`nav[aria-label="${es.layout.page.breadcrumbs}"]`)!;
+      const links = [...nav.querySelectorAll('a')];
+      expect(links.map((link) => link.textContent?.trim())).toEqual([es.patients.list.title, NAME]);
+      expect(links[0].getAttribute('href')).toBe('/pacientes');
+      expect(links[1].getAttribute('href')).toBe(`/pacientes/${ANA.id}`);
+      expect(links[1].getAttribute('aria-current')).toBe('page');
+      // Going back to the list is the breadcrumb: there is no other link to it.
+      expect(root().querySelectorAll('a[href="/pacientes"]')).toHaveLength(1);
+    });
+
+    it('also offers the way back to the list while it loads and when it fails', async () => {
+      await open(['RECEPCION']);
+      const request = await expectRequest('GET', URL_OF_ANA);
+      await settle();
+      const nav = root().querySelector(`nav[aria-label="${es.layout.page.breadcrumbs}"]`)!;
+      expect(nav.querySelector('a[href="/pacientes"]')?.textContent?.trim()).toBe(
+        es.patients.list.title,
+      );
+
+      request.flush(null, { status: 404, statusText: 'Not Found' });
+      await shows(es.patients.recordNotFound);
+      expect(nav.querySelector('a[href="/pacientes"]')).not.toBeNull();
+    });
+
+    it('shows the key data in one line under the title', async () => {
+      await open(['RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      await shows(NAME);
+
+      const meta = root().querySelector('app-page-header .page-header__meta')!;
+      expect(meta.textContent).toContain('Nº de historia 12');
+      expect(meta.textContent).toContain('Fecha de nacimiento: 04/03/1980');
+      expect(meta.textContent).toContain('Teléfono: +34 600 000 001');
+    });
+
+    it('leaves out the key data the patient does not have', async () => {
+      await open(['RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush({
+        ...ANA,
+        birthDate: undefined,
+        phone: undefined,
+      });
+      await shows(NAME);
+
+      const meta = root().querySelector('app-page-header .page-header__meta')!;
+      expect(meta.textContent).toContain('Nº de historia 12');
+      expect(meta.textContent).not.toContain('Fecha de nacimiento');
+      expect(meta.textContent).not.toContain('Teléfono');
+    });
+
+    it('shows no status tag for an active patient', async () => {
+      await open(['ADMIN_CLINICA']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      await shows(NAME);
+
+      expect(root().querySelector('.page-header__tags')?.matches(':empty')).toBe(true);
+    });
+
+    it('says in words in a tag that the patient is deactivated, and why in the key data', async () => {
+      await open(['ADMIN_CLINICA']);
+      (await expectRequest('GET', URL_OF_ANA)).flush({
+        ...ANA,
+        deactivatedAt: '2026-11-01T10:00:00Z',
+        deactivationReason: 'DUPLICATE',
+      });
+      await shows(es.patients.deactivation.reasons.DUPLICATE);
+
+      expect(root().querySelector('app-page-header .page-header__tags')?.textContent?.trim()).toBe(
+        es.patients.status.DEACTIVATED,
+      );
+      expect(root().querySelector('app-page-header .page-header__meta')?.textContent).toContain(
+        es.patients.deactivation.reasons.DUPLICATE,
+      );
+      const actions = root().querySelector('app-page-header .page-header__actions')!;
+      expect(
+        [...actions.querySelectorAll('button')].map((found) => found.textContent?.trim()),
+      ).toEqual([es.patients.reactivation.action]);
+    });
+
+    it('puts the actions in the header, and only those the role may use', async () => {
+      await open(['RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      await shows(NAME);
+
+      const actions = root().querySelector('app-page-header .page-header__actions')!;
+      expect(
+        [...actions.querySelectorAll('button')].map((found) => found.textContent?.trim()),
+      ).toEqual([es.patients.deactivation.action]);
+    });
+
+    it('puts the allergy alert in the alert strip, between the header and the tabs', async () => {
+      await open(['ODONTOLOGO']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      (await expectRequest('GET', CLINICAL_OF_ANA)).flush({
+        allergyStatus: 'UNKNOWN',
+        allergies: [],
+      });
+      await shows(es.patients.alert.unknown);
+
+      const header = root().querySelector('app-page-header')!;
+      const strip = root().querySelector('.record__alerts')!;
+      const tabs = root().querySelector('mat-tab-group')!;
+      expect(strip.querySelector('app-allergy-alert')).not.toBeNull();
+      expect(header.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(strip.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // A warning is announced as a status, like every notice that is not an error.
+      expect(strip.querySelector('.alert--warning')?.getAttribute('role')).toBe('status');
+    });
+
+    it('announces in the alert strip, as an alert, that the allergies could not be loaded', async () => {
+      await open(['ODONTOLOGO']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      (await expectRequest('GET', CLINICAL_OF_ANA)).flush(null, {
+        status: 500,
+        statusText: 'Error',
+      });
+      await shows(es.patients.alert.failed);
+
+      const failed = root().querySelector('.record__alerts [role="alert"]')!;
+      expect(failed.textContent).toContain(es.patients.alert.failed);
+
+      failed.querySelector('button')!.click();
+      (await expectRequest('GET', CLINICAL_OF_ANA)).flush({
+        allergyStatus: 'NO_KNOWN_ALLERGIES',
+        allergies: [],
+      });
+      await shows(es.patients.alert.none);
+      expect(root().querySelector('.record__alerts [role="alert"]')).toBeNull();
+    });
+
+    it('reads the details in a detail grid, with one labelled value per field', async () => {
+      await open(['RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      await shows(NAME);
+
+      const grid = root().querySelector('app-detail-grid.record__details')!;
+      expect([...grid.querySelectorAll('dt')].map((label) => label.textContent?.trim())).toEqual([
+        es.patients.form.givenName,
+        es.patients.form.familyName,
+        es.patients.form.birthDate,
+        es.patients.form.sex,
+        es.patients.form.nationalId,
+        es.patients.form.phone,
+        es.patients.form.email,
+        es.patients.form.addressLine,
+        es.patients.form.preferredLanguage,
+      ]);
+      expect(grid.querySelector('dl')).not.toBeNull();
+    });
   });
 });

@@ -20,6 +20,11 @@ import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import { askReason } from '../../shared/dialogs/reason-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
+import { DetailGrid } from '../../shared/layout/detail-grid';
+import { DetailItem } from '../../shared/layout/detail-item';
+import { Page } from '../../shared/layout/page';
+import { PageHeader } from '../../shared/layout/page-header';
 import { AllergyAlert } from './allergy-alert';
 import { AllergyList } from './allergy-list';
 import { ClinicalChanges } from './clinical-changes';
@@ -56,23 +61,31 @@ const REACTIVATION_REASONS: readonly ReactivationReason[] = [
 const UPCOMING_TABS = ['documents', 'appointments', 'odontogram', 'carePlans'] as const;
 
 /**
- * The patient's record (`/pacientes/:id`): the header with the allergy alert, and one tab per
- * section, each with its own loading, empty, failed and forbidden states. The URL has the id and
- * nothing else. The sections depend on the role: the medical history and the allergies, and the
- * alert, only for the clinical roles; the backend refuses the rest anyway.
+ * The patient's record (`/pacientes/:id`), a «ficha» page of DESIGN.md «Maquetación»: the header
+ * (breadcrumbs, name, key data, status and actions), the strip of alerts with the allergy alert,
+ * and one tab per section, each with its own loading, empty, failed and forbidden states. The URL
+ * has the id and nothing else; the way back to the list is the breadcrumb, and the list keeps its
+ * own search in memory (`PatientSearchState`). The sections depend on the role: the medical
+ * history and the allergies, and the alert, only for the clinical roles; the backend refuses the
+ * rest anyway.
  */
 @Component({
   selector: 'app-patient-record',
   imports: [
+    Alert,
     AllergyAlert,
     AllergyList,
     ClinicalChanges,
     ConsentsTab,
     DatePipe,
+    DetailGrid,
+    DetailItem,
     FailureMessage,
     MatButtonModule,
     MatTabsModule,
     MedicalHistoryForm,
+    Page,
+    PageHeader,
     PatientForm,
     RouterLink,
     TabState,

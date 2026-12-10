@@ -1,25 +1,26 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { AllergyDetails } from '../../api/models/allergy-details';
 import { PatientClinicalDetails } from '../../api/models/patient-clinical-details';
+import { Alert } from '../../shared/layout/alert';
 import { LoadState } from '../../shared/state/load-state';
 
 /**
- * What the clinician must see before treating the patient, at the top of the record:
- * - severe allergies, in the error colour;
- * - «Alergias: no consta» when nobody has asked yet, in the warning colour: for the dentist it
- *   matters as much as an allergy;
+ * What the clinician must see before treating the patient, in the strip of alerts of the record:
+ * - severe allergies, as an error;
+ * - «Alergias: no consta» when nobody has asked yet, as a warning: for the dentist it matters as
+ *   much as an allergy;
  * - allergies whose severity was not recorded, also as a warning;
  * - the rest of the allergies, or «Sin alergias conocidas», as plain text.
- * If the allergies could not be loaded it says so, never shows nothing: an empty header would read
- * as «no allergies». Static, with no blinking; each alert has its title, never colour alone.
+ * If the allergies could not be loaded it says so, as an error, never shows nothing: an empty
+ * header would read as «no allergies». Each notice is an `app-alert` (colour, box and role are the
+ * layout system's) and static, with no blinking; each has its lead-in in words, never colour alone.
  */
 @Component({
   selector: 'app-allergy-alert',
-  imports: [MatButtonModule, MatIconModule, TranslocoPipe],
+  imports: [Alert, MatButtonModule, TranslocoPipe],
   template: `
     <section class="allergy-alert" [attr.aria-label]="'patients.alert.label' | transloco">
       @switch (state()) {
@@ -30,31 +31,28 @@ import { LoadState } from '../../shared/state/load-state';
         }
         @case ('ready') {
           @if (severe().length > 0) {
-            <div class="allergy-alert__box allergy-alert__box--error">
-              <mat-icon svgIcon="error" aria-hidden="true" />
-              <p>
+            <app-alert kind="error">
+              <p class="allergy-alert__text">
                 <strong>{{ 'patients.alert.severe' | transloco }}</strong>
                 {{ names(severe()) }}
               </p>
-            </div>
+            </app-alert>
           }
           @if (unknownStatus()) {
-            <div class="allergy-alert__box allergy-alert__box--warning">
-              <mat-icon svgIcon="warning" aria-hidden="true" />
-              <p>
+            <app-alert kind="warning">
+              <p class="allergy-alert__text">
                 <strong>{{ 'patients.alert.unknown' | transloco }}</strong>
                 {{ 'patients.alert.unknownDetail' | transloco }}
               </p>
-            </div>
+            </app-alert>
           }
           @if (unknownSeverity().length > 0) {
-            <div class="allergy-alert__box allergy-alert__box--warning">
-              <mat-icon svgIcon="warning" aria-hidden="true" />
-              <p>
+            <app-alert kind="warning">
+              <p class="allergy-alert__text">
                 <strong>{{ 'patients.alert.unknownSeverity' | transloco }}</strong>
                 {{ names(unknownSeverity()) }}
               </p>
-            </div>
+            </app-alert>
           }
           @if (others().length > 0) {
             <p class="allergy-alert__quiet">
@@ -66,71 +64,39 @@ import { LoadState } from '../../shared/state/load-state';
           }
         }
         @default {
-          <div class="allergy-alert__box allergy-alert__box--warning" role="alert">
-            <mat-icon svgIcon="warning" aria-hidden="true" />
-            <div>
-              <p>
-                <strong>{{ 'patients.alert.failed' | transloco }}</strong>
-                {{ 'patients.alert.failedDetail' | transloco }}
-              </p>
-              @if (state() === 'failed') {
-                <button mat-button type="button" (click)="retry.emit()">
-                  {{ 'states.retry' | transloco }}
-                </button>
-              }
-            </div>
-          </div>
+          <app-alert kind="error">
+            <p class="allergy-alert__text">
+              <strong>{{ 'patients.alert.failed' | transloco }}</strong>
+              {{ 'patients.alert.failedDetail' | transloco }}
+            </p>
+            @if (state() === 'failed') {
+              <button mat-button type="button" (click)="retry.emit()">
+                {{ 'states.retry' | transloco }}
+              </button>
+            }
+          </app-alert>
         }
       }
     </section>
   `,
   styles: `
-    .allergy-alert {
-      display: flex;
-      flex-direction: column;
-      gap: var(--ds-space-2);
-      margin-block: var(--ds-space-3);
+    :host {
+      display: block;
+      margin-block-end: var(--ds-space-4);
     }
 
-    .allergy-alert__box {
-      display: flex;
-      align-items: flex-start;
-      gap: var(--ds-space-2);
-      padding: var(--ds-space-2) var(--ds-space-3);
-      border: var(--ds-border-width) solid;
-      border-radius: var(--ds-radius-sm);
-      color: var(--ds-color-text);
-
-      p {
-        margin: 0;
-      }
-
-      mat-icon {
-        flex: none;
-      }
-    }
-
-    .allergy-alert__box--error {
-      border-color: var(--ds-color-error);
-      background: var(--ds-color-error-subtle);
-
-      mat-icon {
-        color: var(--ds-color-error);
-      }
-    }
-
-    .allergy-alert__box--warning {
-      border-color: var(--ds-color-warning);
-      background: var(--ds-color-warning-subtle);
-
-      mat-icon {
-        color: var(--ds-color-warning);
-      }
+    // The notices keep their own distance (app-alert); the lines of plain text follow it.
+    .allergy-alert__text {
+      margin: 0;
     }
 
     .allergy-alert__quiet {
-      margin: 0;
+      margin: 0 0 var(--ds-space-4);
       color: var(--ds-color-text-secondary);
+
+      &:last-child {
+        margin: 0;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

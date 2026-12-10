@@ -1,16 +1,20 @@
-<nav class="record__back" [attr.aria-label]="'patients.record.breadcrumb' | transloco">
-  <a routerLink="/pacientes">{{ 'patients.record.back' | transloco }}</a>
-</nav>
-
-@if (patient(); as patient) {
-  <header class="record__header">
-    <div class="record__identity">
-      <h1>
-        {{
-          'patients.list.name' | transloco: { family: patient.familyName, given: patient.givenName }
-        }}
-      </h1>
-      <p class="record__meta">
+<app-page width="wide">
+  @if (patient(); as patient) {
+    @let name =
+      'patients.list.name' | transloco: { family: patient.familyName, given: patient.givenName };
+    <app-page-header [title]="name">
+      <ol pageBreadcrumbs class="page-breadcrumbs">
+        <li>
+          <a routerLink="/pacientes">{{ 'patients.list.title' | transloco }}</a>
+        </li>
+        <li>
+          <a routerLink="." [attr.aria-current]="'page'">{{ name }}</a>
+        </li>
+      </ol>
+      @if (deactivated()) {
+        <span pageTags class="record__status">{{ 'patients.status.DEACTIVATED' | transloco }}</span>
+      }
+      <p pageMeta class="record__meta">
         <span>{{
           'patients.record.recordNumber' | transloco: { number: patient.recordNumber }
         }}</span>
@@ -19,148 +23,181 @@
             'patients.record.born' | transloco: { date: (patient.birthDate | date: 'dd/MM/yyyy') }
           }}</span>
         }
-        @if (deactivated()) {
-          <span class="record__status">{{ 'patients.status.DEACTIVATED' | transloco }}</span>
-          @if (patient.deactivationReason) {
-            <span>{{
-              'patients.deactivation.reasons.' + patient.deactivationReason | transloco
-            }}</span>
-          }
+        @if (patient.phone) {
+          <span>{{ 'patients.record.phoneNumber' | transloco: { phone: patient.phone } }}</span>
+        }
+        @if (deactivated() && patient.deactivationReason) {
+          <span>{{
+            'patients.deactivation.reasons.' + patient.deactivationReason | transloco
+          }}</span>
         }
       </p>
-    </div>
-    <div class="record__actions">
       @if (canDeactivate()) {
-        <button mat-stroked-button type="button" [disabled]="busy()" (click)="deactivate()">
+        <button
+          pageActions
+          mat-stroked-button
+          type="button"
+          [disabled]="busy()"
+          (click)="deactivate()"
+        >
           {{ 'patients.deactivation.action' | transloco }}
         </button>
       }
       @if (canReactivate()) {
-        <button mat-stroked-button type="button" [disabled]="busy()" (click)="reactivate()">
+        <button
+          pageActions
+          mat-stroked-button
+          type="button"
+          [disabled]="busy()"
+          (click)="reactivate()"
+        >
           {{ 'patients.reactivation.action' | transloco }}
         </button>
       }
-    </div>
-  </header>
+    </app-page-header>
 
-  @if (isClinical()) {
-    <app-allergy-alert [clinical]="clinical()" [state]="clinicalState()" (retry)="loadClinical()" />
-  }
-
-  <p class="record__outcome" role="status">
-    @if (outcome(); as outcome) {
-      {{ outcome | transloco }}
-    }
-  </p>
-  <app-failure-message [failure]="actionFailure()" />
-
-  <mat-tab-group
-    class="record__tabs"
-    animationDuration="0ms"
-    [mat-stretch-tabs]="false"
-    [disableRipple]="true"
-  >
-    <mat-tab [label]="'patients.tabs.details' | transloco">
-      <div class="record__tab">
-        @if (editing()) {
-          <app-patient-form
-            [patient]="patient"
-            (saved)="saved($event)"
-            (cancelled)="editing.set(false)"
-          />
-        } @else {
-          @if (canEdit()) {
-            <button mat-stroked-button type="button" class="record__edit" (click)="edit()">
-              {{ 'patients.record.edit' | transloco }}
-            </button>
-          }
-          <dl class="record__details">
-            <dt>{{ 'patients.form.givenName' | transloco }}</dt>
-            <dd>{{ patient.givenName }}</dd>
-            <dt>{{ 'patients.form.familyName' | transloco }}</dt>
-            <dd>{{ patient.familyName }}</dd>
-            <dt>{{ 'patients.form.birthDate' | transloco }}</dt>
-            <dd>
-              {{ (patient.birthDate | date: 'dd/MM/yyyy') ?? ('patients.list.none' | transloco) }}
-            </dd>
-            <dt>{{ 'patients.form.sex' | transloco }}</dt>
-            <dd>{{ 'patients.sex.' + (patient.sex ?? 'UNKNOWN') | transloco }}</dd>
-            <dt>{{ 'patients.form.nationalId' | transloco }}</dt>
-            <dd>{{ patient.nationalId ?? ('patients.list.none' | transloco) }}</dd>
-            <dt>{{ 'patients.form.phone' | transloco }}</dt>
-            <dd>{{ patient.phone ?? ('patients.list.none' | transloco) }}</dd>
-            <dt>{{ 'patients.form.email' | transloco }}</dt>
-            <dd>{{ patient.email ?? ('patients.list.none' | transloco) }}</dd>
-            <dt>{{ 'patients.form.addressLine' | transloco }}</dt>
-            <dd>
-              @if (patient.addressLine || patient.city) {
-                {{ patient.addressLine }}<br />
-                {{ patient.postalCode }} {{ patient.city }}
-                @if (patient.province) {
-                  ({{ patient.province }})
-                }
-                {{ patient.countryCode }}
-              } @else {
-                {{ 'patients.list.none' | transloco }}
-              }
-            </dd>
-            <dt>{{ 'patients.form.preferredLanguage' | transloco }}</dt>
-            <dd>
-              {{
-                (patient.preferredLanguage
-                  ? 'patients.languages.' + patient.preferredLanguage
-                  : 'patients.form.clinicLanguage'
-                ) | transloco
-              }}
-            </dd>
-          </dl>
+    <div class="record__alerts">
+      @if (isClinical()) {
+        <app-allergy-alert
+          [clinical]="clinical()"
+          [state]="clinicalState()"
+          (retry)="loadClinical()"
+        />
+      }
+      <!-- Always in the DOM, so that screen readers announce each new outcome; empty takes no room. -->
+      <app-alert kind="success" class="record__outcome">
+        @if (outcome(); as outcome) {
+          {{ outcome | transloco }}
         }
-      </div>
-    </mat-tab>
-    @if (isClinical()) {
-      <mat-tab [label]="'patients.tabs.clinical' | transloco">
-        <div class="record__tab record__clinical">
-          <app-tab-state
-            [notFoundKey]="'patients.recordNotFound'"
-            [state]="clinicalState()"
-            (retry)="loadClinical()"
-          >
-            @if (clinical(); as clinical) {
-              <app-allergy-list
-                [patientId]="patient.id ?? ''"
-                [clinical]="clinical"
-                (changed)="refreshClinical()"
-              />
-              <app-medical-history-form
-                [patientId]="patient.id ?? ''"
-                [history]="clinical.medicalHistory"
-                (changed)="refreshClinical()"
-              />
-              <app-clinical-changes
-                [patientId]="patient.id ?? ''"
-                [revision]="clinicalRevision()"
-              />
+      </app-alert>
+      <app-failure-message [failure]="actionFailure()" />
+    </div>
+
+    <mat-tab-group
+      class="record__tabs"
+      animationDuration="0ms"
+      [mat-stretch-tabs]="false"
+      [disableRipple]="true"
+    >
+      <mat-tab [label]="'patients.tabs.details' | transloco">
+        <div class="record__tab">
+          @if (editing()) {
+            <app-patient-form
+              [patient]="patient"
+              (saved)="saved($event)"
+              (cancelled)="editing.set(false)"
+            />
+          } @else {
+            @if (canEdit()) {
+              <button mat-stroked-button type="button" class="record__edit" (click)="edit()">
+                {{ 'patients.record.edit' | transloco }}
+              </button>
             }
-          </app-tab-state>
+            <app-detail-grid class="record__details" [columns]="3">
+              <div app-detail-item [labelKey]="'patients.form.givenName'">
+                {{ patient.givenName }}
+              </div>
+              <div app-detail-item [labelKey]="'patients.form.familyName'">
+                {{ patient.familyName }}
+              </div>
+              <div app-detail-item [labelKey]="'patients.form.birthDate'">
+                {{ (patient.birthDate | date: 'dd/MM/yyyy') ?? ('patients.list.none' | transloco) }}
+              </div>
+              <div app-detail-item [labelKey]="'patients.form.sex'">
+                {{ 'patients.sex.' + (patient.sex ?? 'UNKNOWN') | transloco }}
+              </div>
+              <div app-detail-item [labelKey]="'patients.form.nationalId'">
+                {{ patient.nationalId ?? ('patients.list.none' | transloco) }}
+              </div>
+              <div app-detail-item [labelKey]="'patients.form.phone'">
+                {{ patient.phone ?? ('patients.list.none' | transloco) }}
+              </div>
+              <div app-detail-item [labelKey]="'patients.form.email'">
+                {{ patient.email ?? ('patients.list.none' | transloco) }}
+              </div>
+              <div app-detail-item [labelKey]="'patients.form.addressLine'">
+                @if (patient.addressLine || patient.city) {
+                  {{ patient.addressLine }}<br />
+                  {{ patient.postalCode }} {{ patient.city }}
+                  @if (patient.province) {
+                    ({{ patient.province }})
+                  }
+                  {{ patient.countryCode }}
+                } @else {
+                  {{ 'patients.list.none' | transloco }}
+                }
+              </div>
+              <div app-detail-item [labelKey]="'patients.form.preferredLanguage'">
+                {{
+                  (patient.preferredLanguage
+                    ? 'patients.languages.' + patient.preferredLanguage
+                    : 'patients.form.clinicLanguage'
+                  ) | transloco
+                }}
+              </div>
+            </app-detail-grid>
+          }
         </div>
       </mat-tab>
-    }
-    <mat-tab [label]="'patients.tabs.consents' | transloco">
-      <ng-template matTabContent>
-        <div class="record__tab">
-          <app-consents-tab [patientId]="patient.id ?? ''" [language]="patient.preferredLanguage" />
-        </div>
-      </ng-template>
-    </mat-tab>
-    @for (tab of upcomingTabs; track tab) {
-      <mat-tab [label]="'patients.tabs.' + tab | transloco" [disabled]="true" />
-    }
-  </mat-tab-group>
-} @else {
-  <h1>{{ 'patients.record.title' | transloco }}</h1>
-  <app-tab-state
-    [notFoundKey]="'patients.recordNotFound'"
-    [state]="patientState()"
-    (retry)="loadPatient()"
-  />
-}
+      @if (isClinical()) {
+        <mat-tab [label]="'patients.tabs.clinical' | transloco">
+          <div class="record__tab record__clinical">
+            <app-tab-state
+              [notFoundKey]="'patients.recordNotFound'"
+              [state]="clinicalState()"
+              (retry)="loadClinical()"
+            >
+              @if (clinical(); as clinical) {
+                <app-allergy-list
+                  [patientId]="patient.id ?? ''"
+                  [clinical]="clinical"
+                  (changed)="refreshClinical()"
+                />
+                <app-medical-history-form
+                  [patientId]="patient.id ?? ''"
+                  [history]="clinical.medicalHistory"
+                  (changed)="refreshClinical()"
+                />
+                <app-clinical-changes
+                  [patientId]="patient.id ?? ''"
+                  [revision]="clinicalRevision()"
+                />
+              }
+            </app-tab-state>
+          </div>
+        </mat-tab>
+      }
+      <mat-tab [label]="'patients.tabs.consents' | transloco">
+        <ng-template matTabContent>
+          <div class="record__tab">
+            <app-consents-tab
+              [patientId]="patient.id ?? ''"
+              [language]="patient.preferredLanguage"
+            />
+          </div>
+        </ng-template>
+      </mat-tab>
+      @for (tab of upcomingTabs; track tab) {
+        <mat-tab [label]="'patients.tabs.' + tab | transloco" [disabled]="true" />
+      }
+    </mat-tab-group>
+  } @else {
+    <app-page-header [title]="'patients.record.title' | transloco">
+      <ol pageBreadcrumbs class="page-breadcrumbs">
+        <li>
+          <a routerLink="/pacientes">{{ 'patients.list.title' | transloco }}</a>
+        </li>
+        <li>
+          <a routerLink="." [attr.aria-current]="'page'">{{
+            'patients.record.title' | transloco
+          }}</a>
+        </li>
+      </ol>
+    </app-page-header>
+    <app-tab-state
+      [notFoundKey]="'patients.recordNotFound'"
+      [state]="patientState()"
+      (retry)="loadPatient()"
+    />
+  }
+</app-page>

@@ -234,4 +234,18 @@ describe('AllergyList', () => {
     expect(root().textContent).toContain('Sin alergias conocidas (confirmado el 20/11/2026).');
     expect(root().querySelector('table')).toBeNull();
   });
+
+  it('hides the header of the actions column with the shared visually-hidden class', async () => {
+    await render(WITH_PENICILLIN);
+
+    const headers = [...root().querySelectorAll('thead th')];
+    const hidden = headers.at(-1)!.querySelector('span')!;
+    expect(hidden.classList.contains('cdk-visually-hidden')).toBe(true);
+    expect(hidden.textContent?.trim()).toBe(es.patients.clinical.allergies.actions);
+    // The visible headers are plain text: only the column of buttons is hidden.
+    expect(
+      headers.slice(0, -1).some((header) => header.querySelector('.cdk-visually-hidden')),
+    ).toBe(false);
+    expect(root().querySelector('.allergy-list__actions-head')).toBeNull();
+  });
 });
