@@ -32,18 +32,6 @@
       "reason": "M00-T18 configuration, clinic, privacy and preferences: time field width"
     },
     {
-      "file": "app/features/preferences/own-agenda-color-form.ts",
-      "selector": ".own-color__field input",
-      "property": "inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: colour input width"
-    },
-    {
-      "file": "app/features/preferences/preferences-home.ts",
-      "selector": ":host",
-      "property": "max-inline-size",
-      "reason": "M00-T18 configuration, clinic, privacy and preferences: own content width (40rem), use the app-page width variant"
-    },
-    {
       "file": "app/features/privacy/privacy-block.scss",
       "selector": ".privacy-block__form",
       "property": "max-inline-size",

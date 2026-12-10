@@ -11,6 +11,7 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { PreferencesDetails } from '../../api/models/preferences-details';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
+import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
 import { PreferencesHome } from './preferences-home';
 
 const API = 'https://api.dentasoft.test';
@@ -40,6 +41,7 @@ describe('PreferencesHome', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        UnsavedChanges,
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
         {
           provide: ActiveClinic,
@@ -88,6 +90,18 @@ describe('PreferencesHome', () => {
     });
   }
 
+  it('is a section of the settings page: its title, the choices in the form grid and an empty notice', async () => {
+    await show();
+
+    expect(root().querySelector('h1')).toBeNull();
+    expect(root().querySelector('h2')?.textContent?.trim()).toBe(es.preferences.title);
+    const fields = [...root().querySelectorAll('app-form-grid mat-form-field')];
+    expect(fields.map((field) => field.getAttribute('data-span'))).toEqual(['m', 'm', 'm', 'm']);
+    const notice = root().querySelector('form app-alert [role="status"]');
+    expect(notice?.matches(':empty')).toBe(true);
+    expect(root().querySelector('form app-action-bar .form-actions__save')).not.toBeNull();
+  });
+
   it('shows the language, but it cannot be changed while only Spanish exists', async () => {
     await show();
 
@@ -123,6 +137,8 @@ describe('PreferencesHome', () => {
       defaultLocationId: 'l-1',
     });
     component.form.markAsDirty();
+    const changes = TestBed.inject(UnsavedChanges);
+    expect(changes.pending()).toBe(true);
 
     const saving = component.save();
     const request = await expectRequest('PUT', PREFERENCES);
@@ -147,8 +163,11 @@ describe('PreferencesHome', () => {
 
     await vi.waitFor(async () => {
       await fixture.whenStable();
-      expect(root().textContent).toContain(es.preferences.saved);
+      expect(root().querySelector('form app-alert [role="status"]')?.textContent).toContain(
+        es.preferences.saved,
+      );
     });
+    expect(changes.pending()).toBe(false);
   });
 
   it('says that a practitioner or room chosen before no longer counts once deactivated', async () => {
@@ -177,7 +196,8 @@ describe('PreferencesHome', () => {
       await fixture.whenStable();
       expect(root().querySelector('#own-agenda-color')).not.toBeNull();
     });
-    expect(root().textContent).toContain(es.preferences.ownColor.title);
+    const section = root().querySelector('app-own-agenda-color-form app-form-section');
+    expect(section?.querySelector('h3')?.textContent?.trim()).toBe(es.preferences.ownColor.title);
 
     const input = root().querySelector<HTMLInputElement>('#own-agenda-color')!;
     input.value = '#43a047';
@@ -192,8 +212,11 @@ describe('PreferencesHome', () => {
     request.flush({ practitionerId: 'p-1', agendaColor: '#43A047', version: 5 });
     await vi.waitFor(async () => {
       await fixture.whenStable();
-      expect(root().textContent).toContain(es.preferences.ownColor.saved);
+      expect(section?.querySelector('app-alert [role="status"]')?.textContent).toContain(
+        es.preferences.ownColor.saved,
+      );
     });
+    expect(TestBed.inject(UnsavedChanges).pending()).toBe(false);
   });
 
   it('tells a dentist without an active record of their own that there is no colour to change', async () => {
