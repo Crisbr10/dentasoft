@@ -224,3 +224,18 @@
   - [x] `pnpm api:gen` no cambia el cliente generado
   - [x] `mvnw verify` en verde, incluidos `NoHardcodedUrlsTests`, `ModularityTests` y los de aislamiento, y el arranque local con `infra/e2e/stack.sh` pasa con el commit final
   - [x] El resultado de cada comprobación queda en la descripción del PR
+
+### M00-T16 · Sistema de maquetación de pantallas
+
+- **Estado**: en curso
+- **Depende de**: M00-T14
+- **Descripción**: un sistema de maquetación común antes de cualquier pantalla nueva: sección obligatoria «Maquetación» en `DESIGN.md`, componentes compartidos en `shared/layout`, el marco de la aplicación (barra superior, menú lateral con grupos) y los controles que impiden volver a maquetar cada pantalla a mano. Solo distribución y estructura: los colores y estilos de `DESIGN.md` no cambian. Las pantallas existentes se rehacen después, en una tarea por zona (M00-T17 a M00-T20).
+- **Criterios de aceptación**:
+  - [ ] `DESIGN.md` tiene la sección obligatoria «Maquetación»: marco (barra superior de 48 px con marca, selector de clínica, buscador global con Ctrl+K y menú de usuario; menú lateral con grupos «Clínica», «Gestión», «Administración» que se pliega a barra de iconos), solo tres anchos de contenido (completo, amplio de 1280 px y formulario de 960 px, centrados), cuatro tipos de página (listado, ficha, formulario y ajustes), espaciado solo con los tokens existentes, rejilla de 12 a 6 y a 1 columna en pantallas estrechas y accesibilidad (un h1 por página, encabezados en orden, regiones con nombre, teclado y foco visible)
+  - [ ] `AGENTS.md`: regla obligatoria de que toda pantalla usa estos componentes y uno de los cuatro tipos de página, sin anchos, cabeceras, barras de acciones ni avisos propios
+  - [ ] Componentes en `shared/layout` (standalone, OnPush, signals, Transloco, con tests): `app-page` (variante de ancho), `app-page-header`, `app-list-toolbar`, `app-form-grid` con `[span]="s|m|l|full"`, `app-form-section`, `app-action-bar`, `app-detail-grid`, `app-split-layout`, `app-empty-state` y `app-alert`, que conserva `role="status"` para avisos y `role="alert"` para errores
+  - [ ] Marco: el botón de la clínica permite cambiar de clínica si el usuario tiene varias y lleva a `/clinica` si solo tiene una; menú de usuario con nombre, preferencias y salir
+  - [ ] Buscador global de pacientes: busca desde 3 caracteres y tras unos 300 ms sin escribir, cancela la petición anterior y el texto buscado nunca va en la URL de la pantalla; cada búsqueda queda en la auditoría
+  - [ ] `frontend/scripts/design-rules.test.mjs` falla si un fichero de `features/` usa `max-width`, `max-inline-size` o un ancho fijo, salvo una lista de excepciones que solo puede encoger: el test falla si se añade una entrada y si una entrada ya no hace falta
+  - [ ] Capturas automáticas con Playwright de cada pantalla a 1440×900 y 1366×768, solo desde la pila e2e con datos inventados, como artefacto de la CI con `retention-days: 7`
+  - [ ] Comprobaciones de accesibilidad con `@axe-core/playwright` (solo en tests), justificadas en el PR
