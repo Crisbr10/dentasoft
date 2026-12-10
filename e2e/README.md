@@ -12,6 +12,7 @@ Solo datos inventados: cada ejecución crea su clínica y sus personas, con domi
 | `tests/invitation-flow.spec.ts` | El administrador de plataforma entra con contraseña y OTP, crea una clínica e invita a su administradora. Ella acepta desde el email, con su contraseña y su OTP, e invita a una odontóloga, que acepta igual |
 | `tests/patients-flow.spec.ts` | La odontóloga dueña de una clínica nueva busca un paciente, lo da de alta y abre su ficha, que avisa de «Alergias: no consta». Añade una alergia grave, la alerta de la cabecera la muestra al momento y sigue ahí al volver a encontrarlo |
 | `tests/privacy-legal-texts.spec.ts` | La administradora de una clínica nueva publica en «Privacidad y RGPD» la primera versión del texto legal de una finalidad, con vista previa y confirmación, y la corrige publicando la versión 2, que contiene HTML y se muestra como texto plano. La versión 1 sigue igual entre las anteriores |
+| `tests/screens.spec.ts` | Etiqueta `@screens`. Una clínica nueva con su administradora y un paciente inventado: abre cada pantalla de la aplicación a 1440×900 y a 1366×768, la captura entera y la pasa por axe (accesibilidad). Ver [Capturas de pantalla y accesibilidad](#capturas-de-pantalla-y-accesibilidad) |
 | `support/totp.spec.ts` | El cálculo del OTP (vectores de la RFC 6238) y la espera al siguiente periodo. No usa navegador |
 
 ## Ejecutarlos
@@ -29,6 +30,22 @@ bash infra/e2e/stack.sh down    # borra los contenedores, los volúmenes y los s
 - **Tras cambiar el backend o el frontend**: `down` y `up`, para reconstruir sus imágenes. Tras cambiar solo los tests basta con `test`.
 - **El informe** queda en `e2e/playwright-report/index.html`. Las trazas de los tests fallidos, en `e2e/test-results/`: se abren en <https://trace.playwright.dev> o con `npx playwright show-trace <fichero>`.
 - **Logs del stack**: `bash infra/e2e/stack.sh logs`.
+
+## Capturas de pantalla y accesibilidad
+
+`tests/screens.spec.ts` (etiqueta `@screens`) abre todas las pantallas que existen (inicio, selector de clínica, listado, alta y ficha de pacientes, las secciones de Configuración de la administradora y la de plataforma) a **1440×900** y a **1366×768**. En cada una espera a que esté lista (su encabezado, sus datos y ningún indicador de carga), la captura entera y la pasa por [axe](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright) (`@axe-core/playwright`, MPL-2.0, solo en estos tests).
+
+```bash
+bash infra/e2e/stack.sh test --grep @screens      # solo las capturas
+bash infra/e2e/stack.sh test                      # todo, capturas incluidas (es lo que hace la CI)
+```
+
+- **Dónde quedan**: `e2e/test-results/screens/<resolución>/<pantalla>.png`, y al lado `<pantalla>.axe.json` con todo lo que axe encontró. `stack.sh test` las copia fuera del contenedor con el resto de `test-results`, también cuando un test falla. Se borran en la siguiente ejecución.
+- **En la CI** el job `e2e` las sube como el artefacto `screens` (7 días), aunque los tests fallen. Si falla algo, el informe y las trazas van aparte, en `playwright-report`.
+- **Capturas enteras**: una pantalla que se desplaza dentro del marco se captura completa. El viewport crece a su altura solo para la captura (el ancho es el de la resolución) y vuelve a la resolución después; axe se ejecuta antes, a la resolución exacta.
+- **Solo desde esta pila, con datos inventados**: las capturas salen de una clínica, unas personas y un paciente que el propio test crea con dominios `.test`. No hagas capturas para el plan, el PR o la documentación desde el entorno local ni desde ningún otro con datos reales.
+- **Política de axe**: se ejecutan todas las reglas por defecto (incluidas las de buenas prácticas: un `h1` por página, orden de encabezados, regiones con nombre). Todo hallazgo se guarda (JSON junto a la captura, adjunto al test y anotación en el informe), pero **solo falla el test una violación de impacto `critical` o `serious`**. Hoy no hay ninguna de esas dos, y sí `moderate`: `region` (la marca, el botón de la clínica y el usuario de la barra superior, fuera de una región con nombre) y `landmark-unique` (dos `nav` sin nombre distinto en Configuración). Las `moderate` y `minor` se muestran sin bloquear: las pantallas actuales no se hicieron con axe y las rehacen M00-T17..T20 sobre el sistema de maquetación. Cuando una pantalla quede sin ellas, se puede endurecer aquí.
+- Todas las pantallas se visitan aunque una falle: los hallazgos se acumulan y el test falla al final con la lista completa.
 
 ## Reglas al escribir tests
 
