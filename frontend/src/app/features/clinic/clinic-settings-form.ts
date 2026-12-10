@@ -81,7 +81,7 @@ import {
         @if (canEdit()) {
           <form [formGroup]="form">
             <app-form-grid>
-              <mat-form-field span="s" [subscriptSizing]="'dynamic'">
+              <mat-form-field span="m" [subscriptSizing]="'dynamic'">
                 <mat-label>{{ 'clinic.settings.appointmentMinutes' | transloco }}</mat-label>
                 <input
                   matInput

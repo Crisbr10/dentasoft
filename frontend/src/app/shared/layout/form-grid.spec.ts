@@ -42,6 +42,12 @@ describe('FormGrid', () => {
     expect(getComputedStyle(grid).getPropertyValue('--form-span-s')).toBe('3');
   });
 
+  it('keeps each field as tall as its own content, not as its tallest neighbour', () => {
+    const grid = root().querySelector('.form-grid') as HTMLElement;
+
+    expect(getComputedStyle(grid).alignItems).toBe('start');
+  });
+
   it.each<[string, string, string]>([
     ['postal-code', 's', '3'],
     ['name', 'm', '6'],

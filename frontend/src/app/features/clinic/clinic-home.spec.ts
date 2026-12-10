@@ -752,7 +752,8 @@ describe('ClinicHome', () => {
       expect(field(data(), 'name').closest('app-form-grid')).not.toBeNull();
       expect(size(data(), 'name')).toBe('m');
       expect(size(data(), 'timezone')).toBe('m');
-      expect(size(settingsBlock(), 'defaultAppointmentMinutes')).toBe('s');
+      // Its label is long: a small field would cut it.
+      expect(size(settingsBlock(), 'defaultAppointmentMinutes')).toBe('m');
       expect(size(settingsBlock(), 'contactEmail')).toBe('m');
       expect(size(settingsBlock(), 'contactPhone')).toBe('m');
 
