@@ -17,6 +17,6 @@ import org.springframework.context.annotation.Configuration;
             "es.crisbr.dentasoft.tenancy",
             "es.crisbr.dentasoft.identity",
             "es.crisbr.dentasoft.patients",
-            "es.crisbr.dentasoft.documents"
+            "app.dentasoft.documents"
         })
 class EntityPackagesConfiguration {}
