@@ -20,24 +20,18 @@ import { OpeningHoursForm } from './opening-hours-form';
     <h2>{{ 'clinic.title' | transloco }}</h2>
     <p>{{ (canEdit() ? 'clinic.intro' : 'clinic.introViewOnly') | transloco }}</p>
 
-    <section class="clinic-home__block" [attr.aria-labelledby]="'clinic-data-title'">
-      <app-clinic-data-form [canEdit]="canEdit()" />
-    </section>
-    <section class="clinic-home__block" [attr.aria-labelledby]="'clinic-settings-title'">
-      <app-clinic-settings-form [canEdit]="canEdit()" />
-    </section>
-    <section class="clinic-home__block" [attr.aria-labelledby]="'clinic-hours-title'">
-      <app-opening-hours-form [canEdit]="canEdit()" />
-    </section>
-    <section class="clinic-home__block" [attr.aria-labelledby]="'clinic-locations-title'">
-      <app-clinic-locations [canEdit]="canEdit()" />
-    </section>
+    <app-clinic-data-form [canEdit]="canEdit()" />
+    <app-clinic-settings-form [canEdit]="canEdit()" />
+    <app-opening-hours-form [canEdit]="canEdit()" />
+    <app-clinic-locations [canEdit]="canEdit()" />
   `,
   styles: `
-    .clinic-home__block + .clinic-home__block {
-      margin-block-start: var(--ds-space-8);
-      padding-block-start: var(--ds-space-4);
-      border-block-start: var(--ds-border-width) solid var(--mat-sys-outline-variant);
+    // Each block is a section with its own title: 32 px apart (DESIGN.md «Layout»).
+    app-clinic-data-form,
+    app-clinic-settings-form,
+    app-opening-hours-form {
+      display: block;
+      margin-block-end: var(--ds-space-8);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

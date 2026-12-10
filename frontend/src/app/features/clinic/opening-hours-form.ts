@@ -24,7 +24,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { map, startWith } from 'rxjs';
 
@@ -36,6 +35,10 @@ import { SlotRequest } from '../../api/models/slot-request';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import { DAYS, DayOfWeek, MAX_SLOTS, dayRules, slotRules, wallClock } from './clinic-rules';
 
 type SlotForm = FormGroup<{
@@ -80,147 +83,157 @@ function slotForm(opening = '', closing = ''): SlotForm {
 @Component({
   selector: 'app-opening-hours-form',
   imports: [
+    Alert,
     ControlError,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressSpinnerModule,
     ReactiveFormsModule,
     TranslocoPipe,
   ],
   template: `
-    <h3 id="clinic-hours-title">{{ 'clinic.hours.title' | transloco }}</h3>
-    <p class="clinic-block__hint">{{ 'clinic.hours.intro' | transloco }}</p>
-    @if (loading()) {
-      <p class="clinic-block__loading" role="status">
-        <mat-spinner diameter="20" aria-hidden="true" />
-        <span>{{ 'clinic.hours.loading' | transloco }}</span>
-      </p>
-    } @else if (loadFailed()) {
-      <p role="alert">{{ 'clinic.hours.loadError' | transloco }}</p>
-      <button mat-stroked-button type="button" (click)="load()">
-        <mat-icon svgIcon="refresh" />
-        {{ 'clinic.retry' | transloco }}
-      </button>
-    }
+    <app-form-section [title]="'clinic.hours.title' | transloco" [level]="3">
+      <p class="clinic-block__hint">{{ 'clinic.hours.intro' | transloco }}</p>
+      <app-alert>
+        @if (loading()) {
+          {{ 'clinic.hours.loading' | transloco }}
+        }
+      </app-alert>
+      <app-alert kind="error">
+        @if (loadFailed()) {
+          <p class="clinic-block__alert-text">{{ 'clinic.hours.loadError' | transloco }}</p>
+          <button mat-stroked-button type="button" (click)="load()">
+            <mat-icon svgIcon="refresh" />
+            {{ 'clinic.retry' | transloco }}
+          </button>
+        }
+      </app-alert>
 
-    @if (loaded()) {
-      @if (canEdit()) {
-        <form class="clinic-hours" [attr.aria-labelledby]="'clinic-hours-title'" [formGroup]="form">
-          @for (day of days; track day) {
-            <fieldset class="clinic-hours__day" [attr.data-day]="day">
-              <legend>{{ 'clinic.hours.days.' + day | transloco }}</legend>
-              @let slots = form.controls[day];
-              @if (slots.length === 0) {
-                <p class="clinic-hours__closed">{{ 'clinic.hours.closed' | transloco }}</p>
-              }
-              @for (slot of slots.controls; track slot; let index = $index) {
-                <div
-                  class="clinic-hours__slot"
-                  role="group"
-                  [attr.aria-label]="
-                    'clinic.hours.slot'
-                      | transloco
-                        : { day: 'clinic.hours.days.' + day | transloco, number: index + 1 }
-                  "
-                  [formGroup]="slot"
-                >
-                  <mat-form-field>
-                    <mat-label>{{ 'clinic.hours.opening' | transloco }}</mat-label>
-                    <input matInput type="time" formControlName="openingTime" required />
-                    <mat-error
-                      ><app-control-error [control]="slot.controls.openingTime"
-                    /></mat-error>
-                  </mat-form-field>
-                  <mat-form-field>
-                    <mat-label>{{ 'clinic.hours.closing' | transloco }}</mat-label>
-                    <input matInput type="time" formControlName="closingTime" required />
-                    <mat-error
-                      ><app-control-error [control]="slot.controls.closingTime"
-                    /></mat-error>
-                  </mat-form-field>
-                  <button mat-button type="button" (click)="removeSlot(day, index)">
-                    {{ 'clinic.hours.removeSlot' | transloco }}
-                  </button>
-                  @if ((errorsShown() || slot.touched) && slot.hasError('closesBeforeOpening')) {
-                    <p class="clinic-block__error">
-                      {{ 'clinic.hours.errors.closesBeforeOpening' | transloco }}
-                    </p>
-                  }
-                </div>
-              }
-              @if ((errorsShown() || slots.touched) && slots.hasError('overlapping')) {
-                <p class="clinic-block__error">
-                  {{ 'clinic.hours.errors.overlapping' | transloco }}
-                </p>
-              }
-              <div>
-                <button
-                  mat-stroked-button
-                  type="button"
-                  class="clinic-hours__add"
-                  [disabled]="full()"
-                  (click)="addSlot(day)"
-                >
-                  {{ 'clinic.hours.addSlot' | transloco }}
-                </button>
-              </div>
-            </fieldset>
-          }
-          @if (full()) {
-            <p class="clinic-block__hint">
-              {{ 'clinic.hours.full' | transloco: { max: maxSlots } }}
-            </p>
-          }
-
-          <app-form-actions
-            [form]="form"
-            [saving]="saving()"
-            [failure]="failure()"
-            (save)="save()"
-            (discard)="discard()"
-          />
-          <p class="clinic-block__notice" role="status">
-            @if (saved()) {
-              {{ 'clinic.hours.saved' | transloco }}
-            }
-          </p>
-        </form>
-      } @else {
-        <table class="clinic-hours__table">
-          <caption>
-            {{
-              'clinic.hours.caption' | transloco
-            }}
-          </caption>
-          <tbody>
-            @for (day of week(); track day.day) {
-              <tr>
-                <th [attr.scope]="'row'">{{ 'clinic.hours.days.' + day.day | transloco }}</th>
-                <td>
-                  @if (day.slots.length > 0) {
-                    <ul class="clinic-hours__ranges">
-                      @for (slot of day.slots; track $index) {
-                        <li>
-                          {{
-                            'clinic.hours.range'
-                              | transloco: { opening: slot.opening, closing: slot.closing }
-                          }}
-                        </li>
+      @if (loaded()) {
+        @if (canEdit()) {
+          <form class="clinic-hours" [formGroup]="form">
+            @for (day of days; track day) {
+              <fieldset class="clinic-hours__day" [attr.data-day]="day">
+                <legend>{{ 'clinic.hours.days.' + day | transloco }}</legend>
+                @let slots = form.controls[day];
+                @if (slots.length === 0) {
+                  <p class="clinic-hours__closed">{{ 'clinic.hours.closed' | transloco }}</p>
+                }
+                @for (slot of slots.controls; track slot; let index = $index) {
+                  <div
+                    class="clinic-hours__slot"
+                    role="group"
+                    [attr.aria-label]="
+                      'clinic.hours.slot'
+                        | transloco
+                          : { day: 'clinic.hours.days.' + day | transloco, number: index + 1 }
+                    "
+                    [formGroup]="slot"
+                  >
+                    <app-form-grid>
+                      <mat-form-field span="s">
+                        <mat-label>{{ 'clinic.hours.opening' | transloco }}</mat-label>
+                        <input matInput type="time" formControlName="openingTime" required />
+                        <mat-error
+                          ><app-control-error [control]="slot.controls.openingTime"
+                        /></mat-error>
+                      </mat-form-field>
+                      <mat-form-field span="s">
+                        <mat-label>{{ 'clinic.hours.closing' | transloco }}</mat-label>
+                        <input matInput type="time" formControlName="closingTime" required />
+                        <mat-error
+                          ><app-control-error [control]="slot.controls.closingTime"
+                        /></mat-error>
+                      </mat-form-field>
+                      <button mat-button type="button" span="s" (click)="removeSlot(day, index)">
+                        {{ 'clinic.hours.removeSlot' | transloco }}
+                      </button>
+                      @if (
+                        (errorsShown() || slot.touched) && slot.hasError('closesBeforeOpening')
+                      ) {
+                        <p class="clinic-block__error">
+                          {{ 'clinic.hours.errors.closesBeforeOpening' | transloco }}
+                        </p>
                       }
-                    </ul>
-                  } @else {
-                    {{ 'clinic.hours.closed' | transloco }}
-                  }
-                </td>
-              </tr>
+                    </app-form-grid>
+                  </div>
+                }
+                @if ((errorsShown() || slots.touched) && slots.hasError('overlapping')) {
+                  <p class="clinic-block__error">
+                    {{ 'clinic.hours.errors.overlapping' | transloco }}
+                  </p>
+                }
+                <div>
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    class="clinic-hours__add"
+                    [disabled]="full()"
+                    (click)="addSlot(day)"
+                  >
+                    {{ 'clinic.hours.addSlot' | transloco }}
+                  </button>
+                </div>
+              </fieldset>
             }
-          </tbody>
-        </table>
+            @if (full()) {
+              <p class="clinic-block__hint">
+                {{ 'clinic.hours.full' | transloco: { max: maxSlots } }}
+              </p>
+            }
+
+            <app-alert kind="success">
+              @if (saved()) {
+                {{ 'clinic.hours.saved' | transloco }}
+              }
+            </app-alert>
+            <app-form-actions
+              [form]="form"
+              [saving]="saving()"
+              [failure]="failure()"
+              (save)="save()"
+              (discard)="discard()"
+            />
+          </form>
+        } @else {
+          <table class="clinic-hours__table">
+            <caption>
+              {{
+                'clinic.hours.caption' | transloco
+              }}
+            </caption>
+            <tbody>
+              @for (day of week(); track day.day) {
+                <tr>
+                  <th [attr.scope]="'row'">{{ 'clinic.hours.days.' + day.day | transloco }}</th>
+                  <td>
+                    @if (day.slots.length > 0) {
+                      <ul class="clinic-hours__ranges">
+                        @for (slot of day.slots; track $index) {
+                          <li>
+                            {{
+                              'clinic.hours.range'
+                                | transloco: { opening: slot.opening, closing: slot.closing }
+                            }}
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      {{ 'clinic.hours.closed' | transloco }}
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
       }
-    }
+    </app-form-section>
   `,
   styleUrl: './clinic-block.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -13,7 +13,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { map, merge } from 'rxjs';
 
@@ -25,6 +24,12 @@ import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
+import { DetailGrid } from '../../shared/layout/detail-grid';
+import { DetailItem } from '../../shared/layout/detail-item';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import {
   APPOINTMENT_MINUTES_MAX,
   APPOINTMENT_MINUTES_MIN,
@@ -40,118 +45,125 @@ import {
 @Component({
   selector: 'app-clinic-settings-form',
   imports: [
+    Alert,
     ControlError,
+    DetailGrid,
+    DetailItem,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressSpinnerModule,
     ReactiveFormsModule,
     TranslocoPipe,
   ],
   template: `
-    <h3 id="clinic-settings-title">{{ 'clinic.settings.title' | transloco }}</h3>
-    @if (loading()) {
-      <p class="clinic-block__loading" role="status">
-        <mat-spinner diameter="20" aria-hidden="true" />
-        <span>{{ 'clinic.settings.loading' | transloco }}</span>
-      </p>
-    } @else if (loadFailed()) {
-      <p role="alert">{{ 'clinic.settings.loadError' | transloco }}</p>
-      <button mat-stroked-button type="button" (click)="load()">
-        <mat-icon svgIcon="refresh" />
-        {{ 'clinic.retry' | transloco }}
-      </button>
-    }
+    <app-form-section [title]="'clinic.settings.title' | transloco" [level]="3">
+      <app-alert>
+        @if (loading()) {
+          {{ 'clinic.settings.loading' | transloco }}
+        }
+      </app-alert>
+      <app-alert kind="error">
+        @if (loadFailed()) {
+          <p class="clinic-block__alert-text">{{ 'clinic.settings.loadError' | transloco }}</p>
+          <button mat-stroked-button type="button" (click)="load()">
+            <mat-icon svgIcon="refresh" />
+            {{ 'clinic.retry' | transloco }}
+          </button>
+        }
+      </app-alert>
 
-    @if (details(); as details) {
-      @if (canEdit()) {
-        <form
-          class="clinic-block__form"
-          [attr.aria-labelledby]="'clinic-settings-title'"
-          [formGroup]="form"
-        >
-          <mat-form-field [subscriptSizing]="'dynamic'">
-            <mat-label>{{ 'clinic.settings.appointmentMinutes' | transloco }}</mat-label>
-            <input
-              matInput
-              type="number"
-              formControlName="defaultAppointmentMinutes"
-              required
-              [min]="minutesMin"
-              [max]="minutesMax"
+      @if (details(); as details) {
+        @if (canEdit()) {
+          <form [formGroup]="form">
+            <app-form-grid>
+              <mat-form-field span="s" [subscriptSizing]="'dynamic'">
+                <mat-label>{{ 'clinic.settings.appointmentMinutes' | transloco }}</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  formControlName="defaultAppointmentMinutes"
+                  required
+                  [min]="minutesMin"
+                  [max]="minutesMax"
+                />
+                <mat-hint>
+                  {{
+                    'clinic.settings.appointmentMinutesHint'
+                      | transloco: { min: minutesMin, max: minutesMax }
+                  }}
+                </mat-hint>
+                <mat-error>
+                  @if (minutesInvalid()) {
+                    {{ 'clinic.errors.minutes' | transloco: { min: minutesMin, max: minutesMax } }}
+                  } @else {
+                    <app-control-error [control]="form.controls.defaultAppointmentMinutes" />
+                  }
+                </mat-error>
+              </mat-form-field>
+
+              <mat-form-field span="m">
+                <mat-label>{{ 'clinic.settings.contactEmail' | transloco }}</mat-label>
+                <input
+                  matInput
+                  type="email"
+                  formControlName="contactEmail"
+                  autocomplete="email"
+                  spellcheck="false"
+                  [attr.autocapitalize]="'none'"
+                />
+                <mat-error><app-control-error [control]="form.controls.contactEmail" /></mat-error>
+              </mat-form-field>
+
+              <mat-form-field span="m" [subscriptSizing]="'dynamic'">
+                <mat-label>{{ 'clinic.settings.contactPhone' | transloco }}</mat-label>
+                <input matInput type="tel" formControlName="contactPhone" autocomplete="tel" />
+                <mat-hint>{{ 'clinic.settings.contactPhoneHint' | transloco }}</mat-hint>
+                <mat-error>
+                  @if (phoneInvalid()) {
+                    {{ 'clinic.errors.contactPhone' | transloco }}
+                  } @else {
+                    <app-control-error [control]="form.controls.contactPhone" />
+                  }
+                </mat-error>
+              </mat-form-field>
+            </app-form-grid>
+
+            <app-alert kind="success">
+              @if (saved()) {
+                {{ 'clinic.settings.saved' | transloco }}
+              }
+            </app-alert>
+            <app-form-actions
+              [form]="form"
+              [saving]="saving()"
+              [failure]="failure()"
+              (save)="save()"
+              (discard)="discard()"
             />
-            <mat-hint>
+          </form>
+        } @else {
+          <app-detail-grid [columns]="3">
+            <div app-detail-item [labelKey]="'clinic.settings.appointmentMinutes'">
               {{
-                'clinic.settings.appointmentMinutesHint'
-                  | transloco: { min: minutesMin, max: minutesMax }
+                'clinic.settings.minutesValue'
+                  | transloco: { minutes: details.defaultAppointmentMinutes }
               }}
-            </mat-hint>
-            <mat-error>
-              @if (minutesInvalid()) {
-                {{ 'clinic.errors.minutes' | transloco: { min: minutesMin, max: minutesMax } }}
-              } @else {
-                <app-control-error [control]="form.controls.defaultAppointmentMinutes" />
-              }
-            </mat-error>
-          </mat-form-field>
-
-          <mat-form-field>
-            <mat-label>{{ 'clinic.settings.contactEmail' | transloco }}</mat-label>
-            <input
-              matInput
-              type="email"
-              formControlName="contactEmail"
-              autocomplete="email"
-              spellcheck="false"
-              [attr.autocapitalize]="'none'"
-            />
-            <mat-error><app-control-error [control]="form.controls.contactEmail" /></mat-error>
-          </mat-form-field>
-
-          <mat-form-field [subscriptSizing]="'dynamic'">
-            <mat-label>{{ 'clinic.settings.contactPhone' | transloco }}</mat-label>
-            <input matInput type="tel" formControlName="contactPhone" autocomplete="tel" />
-            <mat-hint>{{ 'clinic.settings.contactPhoneHint' | transloco }}</mat-hint>
-            <mat-error>
-              @if (phoneInvalid()) {
-                {{ 'clinic.errors.contactPhone' | transloco }}
-              } @else {
-                <app-control-error [control]="form.controls.contactPhone" />
-              }
-            </mat-error>
-          </mat-form-field>
-
-          <app-form-actions
-            [form]="form"
-            [saving]="saving()"
-            [failure]="failure()"
-            (save)="save()"
-            (discard)="discard()"
-          />
-          <p class="clinic-block__notice" role="status">
-            @if (saved()) {
-              {{ 'clinic.settings.saved' | transloco }}
-            }
-          </p>
-        </form>
-      } @else {
-        <dl class="clinic-block__values">
-          <dt>{{ 'clinic.settings.appointmentMinutes' | transloco }}</dt>
-          <dd>
-            {{
-              'clinic.settings.minutesValue'
-                | transloco: { minutes: details.defaultAppointmentMinutes }
-            }}
-          </dd>
-          <dt>{{ 'clinic.settings.contactEmail' | transloco }}</dt>
-          <dd>{{ details.contactEmail ?? ('clinic.notGiven' | transloco) }}</dd>
-          <dt>{{ 'clinic.settings.contactPhone' | transloco }}</dt>
-          <dd>{{ details.contactPhone ?? ('clinic.notGiven' | transloco) }}</dd>
-        </dl>
+            </div>
+            <div app-detail-item [labelKey]="'clinic.settings.contactEmail'">
+              {{ details.contactEmail ?? ('clinic.notGiven' | transloco) }}
+            </div>
+            <div app-detail-item [labelKey]="'clinic.settings.contactPhone'">
+              {{ details.contactPhone ?? ('clinic.notGiven' | transloco) }}
+            </div>
+          </app-detail-grid>
+        }
       }
-    }
+    </app-form-section>
   `,
   styleUrl: './clinic-block.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

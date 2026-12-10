@@ -15,7 +15,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { map, merge } from 'rxjs';
 
@@ -28,6 +27,12 @@ import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
+import { DetailGrid } from '../../shared/layout/detail-grid';
+import { DetailItem } from '../../shared/layout/detail-item';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import {
   CLINIC_NAME_MAX,
   DEFAULT_TIME_ZONE,
@@ -53,113 +58,118 @@ function normalized(text: string): string {
 @Component({
   selector: 'app-clinic-data-form',
   imports: [
+    Alert,
     ControlError,
+    DetailGrid,
+    DetailItem,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatAutocompleteModule,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressSpinnerModule,
     ReactiveFormsModule,
     TranslocoPipe,
   ],
   template: `
-    <h3 id="clinic-data-title">{{ 'clinic.data.title' | transloco }}</h3>
-    @if (loading()) {
-      <p class="clinic-block__loading" role="status">
-        <mat-spinner diameter="20" aria-hidden="true" />
-        <span>{{ 'clinic.data.loading' | transloco }}</span>
-      </p>
-    } @else if (loadFailed()) {
-      <p role="alert">{{ 'clinic.data.loadError' | transloco }}</p>
-      <button mat-stroked-button type="button" (click)="load()">
-        <mat-icon svgIcon="refresh" />
-        {{ 'clinic.retry' | transloco }}
-      </button>
-    }
+    <app-form-section [title]="'clinic.data.title' | transloco" [level]="3">
+      <app-alert>
+        @if (loading()) {
+          {{ 'clinic.data.loading' | transloco }}
+        }
+      </app-alert>
+      <app-alert kind="error">
+        @if (loadFailed()) {
+          <p class="clinic-block__alert-text">{{ 'clinic.data.loadError' | transloco }}</p>
+          <button mat-stroked-button type="button" (click)="load()">
+            <mat-icon svgIcon="refresh" />
+            {{ 'clinic.retry' | transloco }}
+          </button>
+        }
+      </app-alert>
 
-    @if (details(); as details) {
-      @if (canEdit()) {
-        <form
-          class="clinic-block__form"
-          [attr.aria-labelledby]="'clinic-data-title'"
-          [formGroup]="form"
-        >
-          <mat-form-field>
-            <mat-label>{{ 'clinic.data.name' | transloco }}</mat-label>
-            <input matInput formControlName="name" autocomplete="organization" required />
-            <mat-error>
-              @if (nameInvalid()) {
-                {{ 'clinic.errors.plainText' | transloco }}
-              } @else {
-                <app-control-error [control]="form.controls.name" />
+      @if (details(); as details) {
+        @if (canEdit()) {
+          <form [formGroup]="form">
+            <app-form-grid>
+              <mat-form-field span="m">
+                <mat-label>{{ 'clinic.data.name' | transloco }}</mat-label>
+                <input matInput formControlName="name" autocomplete="organization" required />
+                <mat-error>
+                  @if (nameInvalid()) {
+                    {{ 'clinic.errors.plainText' | transloco }}
+                  } @else {
+                    <app-control-error [control]="form.controls.name" />
+                  }
+                </mat-error>
+              </mat-form-field>
+
+              <mat-form-field span="m" [subscriptSizing]="'dynamic'">
+                <mat-label>{{ 'clinic.data.timezone' | transloco }}</mat-label>
+                <input
+                  matInput
+                  formControlName="timezone"
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                  [attr.autocapitalize]="'none'"
+                  [matAutocomplete]="zonesPanel"
+                />
+                <mat-autocomplete
+                  #zonesPanel="matAutocomplete"
+                  [hideSingleSelectionIndicator]="true"
+                >
+                  @for (zone of shownZones(); track zone) {
+                    <mat-option [value]="zone">{{ zone }}</mat-option>
+                  }
+                </mat-autocomplete>
+                <mat-hint>{{ 'clinic.data.timezoneHint' | transloco }}</mat-hint>
+                <mat-error>
+                  @if (zoneInvalid()) {
+                    {{ 'clinic.errors.timeZone' | transloco }}
+                  } @else {
+                    <app-control-error [control]="form.controls.timezone" />
+                  }
+                </mat-error>
+              </mat-form-field>
+            </app-form-grid>
+
+            <app-detail-grid>
+              <div app-detail-item [labelKey]="'clinic.data.legalName'">
+                {{ details.legalName }}
+              </div>
+              <div app-detail-item [labelKey]="'clinic.data.taxId'">{{ details.taxId }}</div>
+            </app-detail-grid>
+            <p class="clinic-block__hint">
+              {{ 'clinic.data.fiscalHint' | transloco }}
+            </p>
+
+            <app-alert kind="success">
+              @if (saved()) {
+                {{ 'clinic.data.saved' | transloco }}
               }
-            </mat-error>
-          </mat-form-field>
-
-          <dl class="clinic-block__fiscal">
-            <dt>{{ 'clinic.data.legalName' | transloco }}</dt>
-            <dd>{{ details.legalName }}</dd>
-            <dt>{{ 'clinic.data.taxId' | transloco }}</dt>
-            <dd>{{ details.taxId }}</dd>
-          </dl>
-          <p class="clinic-block__hint">
-            {{ 'clinic.data.fiscalHint' | transloco }}
-          </p>
-
-          <mat-form-field [subscriptSizing]="'dynamic'">
-            <mat-label>{{ 'clinic.data.timezone' | transloco }}</mat-label>
-            <input
-              matInput
-              formControlName="timezone"
-              autocomplete="off"
-              spellcheck="false"
-              required
-              [attr.autocapitalize]="'none'"
-              [matAutocomplete]="zonesPanel"
+            </app-alert>
+            <app-form-actions
+              [form]="form"
+              [saving]="saving()"
+              [failure]="failure()"
+              (save)="save()"
+              (discard)="discard()"
             />
-            <mat-autocomplete #zonesPanel="matAutocomplete" [hideSingleSelectionIndicator]="true">
-              @for (zone of shownZones(); track zone) {
-                <mat-option [value]="zone">{{ zone }}</mat-option>
-              }
-            </mat-autocomplete>
-            <mat-hint>{{ 'clinic.data.timezoneHint' | transloco }}</mat-hint>
-            <mat-error>
-              @if (zoneInvalid()) {
-                {{ 'clinic.errors.timeZone' | transloco }}
-              } @else {
-                <app-control-error [control]="form.controls.timezone" />
-              }
-            </mat-error>
-          </mat-form-field>
-
-          <app-form-actions
-            [form]="form"
-            [saving]="saving()"
-            [failure]="failure()"
-            (save)="save()"
-            (discard)="discard()"
-          />
-          <p class="clinic-block__notice" role="status">
-            @if (saved()) {
-              {{ 'clinic.data.saved' | transloco }}
-            }
-          </p>
-        </form>
-      } @else {
-        <dl class="clinic-block__values">
-          <dt>{{ 'clinic.data.name' | transloco }}</dt>
-          <dd>{{ details.name }}</dd>
-          <dt>{{ 'clinic.data.legalName' | transloco }}</dt>
-          <dd>{{ details.legalName }}</dd>
-          <dt>{{ 'clinic.data.taxId' | transloco }}</dt>
-          <dd>{{ details.taxId }}</dd>
-          <dt>{{ 'clinic.data.timezone' | transloco }}</dt>
-          <dd>{{ details.timezone }}</dd>
-        </dl>
+          </form>
+        } @else {
+          <app-detail-grid>
+            <div app-detail-item [labelKey]="'clinic.data.name'">{{ details.name }}</div>
+            <div app-detail-item [labelKey]="'clinic.data.legalName'">{{ details.legalName }}</div>
+            <div app-detail-item [labelKey]="'clinic.data.taxId'">{{ details.taxId }}</div>
+            <div app-detail-item [labelKey]="'clinic.data.timezone'">{{ details.timezone }}</div>
+          </app-detail-grid>
+        }
       }
-    }
+    </app-form-section>
   `,
   styleUrl: './clinic-block.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
