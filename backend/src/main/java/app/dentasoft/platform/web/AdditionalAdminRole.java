@@ -1,6 +1,6 @@
 package app.dentasoft.platform.web;
 
-import es.crisbr.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.ClinicRole;
 
 /**
  * The roles the first administrator of a clinic may have besides {@code ADMIN_CLINICA} (M02-T13): the clinical roles

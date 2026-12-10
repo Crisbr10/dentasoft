@@ -4,13 +4,13 @@ import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
 import static es.crisbr.dentasoft.TestPostgresConfiguration.connectAsApplication;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import com.jayway.jsonpath.JsonPath;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.identity.ClinicRole;
-import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;

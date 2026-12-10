@@ -3,9 +3,9 @@ package app.dentasoft.tenancy.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.dentasoft.tenancy.ActiveLocations;
-import es.crisbr.dentasoft.identity.ClinicRole;
-import es.crisbr.dentasoft.identity.ConfigurationSection;
-import es.crisbr.dentasoft.identity.SectionAccess;
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.ConfigurationSection;
+import app.dentasoft.identity.SectionAccess;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;

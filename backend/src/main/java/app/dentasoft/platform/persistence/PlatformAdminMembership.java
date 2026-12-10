@@ -1,6 +1,6 @@
 package app.dentasoft.platform.persistence;
 
-import es.crisbr.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.ClinicRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;

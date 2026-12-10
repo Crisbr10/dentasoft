@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.identity.IdentityTestDatabase;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;

@@ -7,14 +7,14 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.tenancy.ClinicTransactions;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import com.jayway.jsonpath.JsonPath;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.identity.ClinicRole;
-import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.patients.PatientDataExportSection;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import java.io.UnsupportedEncodingException;

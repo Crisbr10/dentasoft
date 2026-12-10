@@ -15,7 +15,7 @@ public final class PersonNames {
     public static final String PATTERN =
             "(?=.*\\p{L})(?:[^\\p{Cf}]|(?<=[\\p{L}\\p{M}])[\\u200C\\u200D](?=[\\p{L}\\p{M}]))*";
 
-    public static final String MESSAGE = "{es.crisbr.dentasoft.identity.PersonName.message}";
+    public static final String MESSAGE = "{app.dentasoft.identity.PersonName.message}";
 
     private PersonNames() {}
 }

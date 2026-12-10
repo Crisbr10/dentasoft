@@ -4,13 +4,13 @@ import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
 import static es.crisbr.dentasoft.SecurityResponses.assertUnauthenticated;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.FakeKeycloak;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.identity.ClinicRole;
-import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.shared.ApiSecurity;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;

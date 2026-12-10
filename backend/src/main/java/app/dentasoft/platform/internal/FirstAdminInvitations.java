@@ -1,8 +1,8 @@
 package app.dentasoft.platform.internal;
 
-import es.crisbr.dentasoft.identity.ClinicRole;
-import es.crisbr.dentasoft.identity.FirstAdminInvitees;
-import es.crisbr.dentasoft.identity.FirstAdminInvitees.Invitee;
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.FirstAdminInvitees;
+import app.dentasoft.identity.FirstAdminInvitees.Invitee;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;

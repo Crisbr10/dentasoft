@@ -9,7 +9,7 @@ import static org.mockito.Mockito.verify;
 import es.crisbr.dentasoft.TestJwks;
 import es.crisbr.dentasoft.TestTokens;
 import es.crisbr.dentasoft.WithTestEnvironment;
-import es.crisbr.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.identity.IdentityTestDatabase;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
