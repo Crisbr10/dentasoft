@@ -2,7 +2,7 @@ package app.dentasoft.patients.web;
 
 import app.dentasoft.patients.AllergySeverity;
 import app.dentasoft.patients.internal.ClinicalRecords.AllergyData;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
+import app.dentasoft.shared.NoControlCharacters;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;

@@ -2,11 +2,11 @@ package app.dentasoft.patients.web;
 
 import app.dentasoft.patients.AdministrativeSex;
 import app.dentasoft.patients.internal.Patients.PatientData;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
-import es.crisbr.dentasoft.shared.PersonNames;
-import es.crisbr.dentasoft.shared.PhoneNumber;
-import es.crisbr.dentasoft.shared.SpanishPersonalId;
-import es.crisbr.dentasoft.shared.StrictEmail;
+import app.dentasoft.shared.NoControlCharacters;
+import app.dentasoft.shared.PersonNames;
+import app.dentasoft.shared.PhoneNumber;
+import app.dentasoft.shared.SpanishPersonalId;
+import app.dentasoft.shared.StrictEmail;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;

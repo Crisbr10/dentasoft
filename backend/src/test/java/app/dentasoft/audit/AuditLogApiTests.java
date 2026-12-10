@@ -6,12 +6,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.FakeKeycloak;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.shared.ApiSecurity;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.Instant;

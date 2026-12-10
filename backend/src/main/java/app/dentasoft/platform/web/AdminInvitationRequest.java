@@ -1,9 +1,9 @@
 package app.dentasoft.platform.web;
 
 import app.dentasoft.platform.internal.FirstAdminInvitations.NewAdministrator;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
-import es.crisbr.dentasoft.shared.PersonNames;
-import es.crisbr.dentasoft.shared.StrictEmail;
+import app.dentasoft.shared.NoControlCharacters;
+import app.dentasoft.shared.PersonNames;
+import app.dentasoft.shared.StrictEmail;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;

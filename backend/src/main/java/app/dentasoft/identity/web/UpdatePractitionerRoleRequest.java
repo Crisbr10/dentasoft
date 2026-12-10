@@ -8,7 +8,7 @@ import static app.dentasoft.identity.web.PractitionerRoleRequest.PROVINCE;
 
 import app.dentasoft.identity.PractitionerSpecialty;
 import app.dentasoft.identity.internal.PractitionerRoles.PractitionerData;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
+import app.dentasoft.shared.NoControlCharacters;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

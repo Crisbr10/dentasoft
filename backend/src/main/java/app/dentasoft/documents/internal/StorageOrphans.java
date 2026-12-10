@@ -3,7 +3,7 @@ package app.dentasoft.documents.internal;
 import app.dentasoft.documents.StorageKey;
 import app.dentasoft.documents.persistence.StorageOrphan;
 import app.dentasoft.documents.persistence.StorageOrphanRepository;
-import es.crisbr.dentasoft.shared.Logging;
+import app.dentasoft.shared.Logging;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

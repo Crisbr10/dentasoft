@@ -4,14 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import app.dentasoft.shared.PageLimits;
+import app.dentasoft.shared.UnsupportedSortException;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import app.dentasoft.tenancy.internal.Locations.LocationData;
 import app.dentasoft.tenancy.internal.Locations.LocationDetails;
 import app.dentasoft.tenancy.persistence.Location;
 import app.dentasoft.tenancy.persistence.LocationRepository;
 import app.dentasoft.tenancy.persistence.LocationStatus;
-import es.crisbr.dentasoft.shared.PageLimits;
-import es.crisbr.dentasoft.shared.UnsupportedSortException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;

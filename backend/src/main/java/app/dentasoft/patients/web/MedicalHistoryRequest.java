@@ -1,7 +1,7 @@
 package app.dentasoft.patients.web;
 
 import app.dentasoft.patients.internal.ClinicalRecords.MedicalHistoryData;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
+import app.dentasoft.shared.NoControlCharacters;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;

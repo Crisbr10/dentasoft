@@ -2,7 +2,7 @@ package app.dentasoft.patients.web;
 
 import app.dentasoft.patients.AllergySeverity;
 import app.dentasoft.patients.internal.ClinicalRecords.AllergyChange;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
+import app.dentasoft.shared.NoControlCharacters;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Null;
 import jakarta.validation.constraints.PositiveOrZero;

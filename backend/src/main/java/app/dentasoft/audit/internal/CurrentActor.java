@@ -1,7 +1,7 @@
 package app.dentasoft.audit.internal;
 
 import app.dentasoft.audit.AuditActorType;
-import es.crisbr.dentasoft.shared.CurrentUser;
+import app.dentasoft.shared.CurrentUser;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 

@@ -1,6 +1,6 @@
 package app.dentasoft.documents.internal;
 
-import es.crisbr.dentasoft.shared.RequestBodyLimit;
+import app.dentasoft.shared.RequestBodyLimit;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

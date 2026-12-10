@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import app.dentasoft.shared.DentasoftUrls;
 import es.crisbr.dentasoft.FakeKeycloak;
-import es.crisbr.dentasoft.shared.DentasoftUrls;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;

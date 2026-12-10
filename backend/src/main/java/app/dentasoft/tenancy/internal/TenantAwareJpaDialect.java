@@ -1,7 +1,7 @@
 package app.dentasoft.tenancy.internal;
 
+import app.dentasoft.shared.CurrentUser;
 import app.dentasoft.tenancy.TenantContext;
-import es.crisbr.dentasoft.shared.CurrentUser;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import java.sql.Connection;

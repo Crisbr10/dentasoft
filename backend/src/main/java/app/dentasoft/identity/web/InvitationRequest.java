@@ -2,9 +2,9 @@ package app.dentasoft.identity.web;
 
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.internal.ClinicUsers.Invitation;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
-import es.crisbr.dentasoft.shared.PersonNames;
-import es.crisbr.dentasoft.shared.StrictEmail;
+import app.dentasoft.shared.NoControlCharacters;
+import app.dentasoft.shared.PersonNames;
+import app.dentasoft.shared.StrictEmail;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;

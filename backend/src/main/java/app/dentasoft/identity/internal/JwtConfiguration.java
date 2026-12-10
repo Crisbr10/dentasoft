@@ -1,5 +1,6 @@
 package app.dentasoft.identity.internal;
 
+import app.dentasoft.shared.DentasoftUrls;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
@@ -7,7 +8,6 @@ import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
-import es.crisbr.dentasoft.shared.DentasoftUrls;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.time.Duration;

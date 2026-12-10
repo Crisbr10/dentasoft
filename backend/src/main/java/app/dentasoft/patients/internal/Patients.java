@@ -16,7 +16,7 @@ import app.dentasoft.patients.persistence.PatientRepository;
 import app.dentasoft.patients.persistence.PatientSearchTerms;
 import app.dentasoft.patients.persistence.PatientStatusChange;
 import app.dentasoft.patients.persistence.PatientStatusChangeRepository;
-import es.crisbr.dentasoft.shared.PageLimits;
+import app.dentasoft.shared.PageLimits;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;

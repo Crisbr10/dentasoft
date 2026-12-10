@@ -1,7 +1,7 @@
 package app.dentasoft.tenancy;
 
-import es.crisbr.dentasoft.shared.EncryptionContext;
-import es.crisbr.dentasoft.shared.FieldCipher;
+import app.dentasoft.shared.EncryptionContext;
+import app.dentasoft.shared.FieldCipher;
 import jakarta.persistence.AttributeConverter;
 import org.jspecify.annotations.Nullable;
 
@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
  * than the one it is mapped to, or if two attributes share one.
  *
  * <p>An encrypted attribute cannot be searched nor sorted in a query: the same value is stored differently each time.
- * To find a row by exact value, store a {@link es.crisbr.dentasoft.shared.BlindIndex} next to it.
+ * To find a row by exact value, store a {@link app.dentasoft.shared.BlindIndex} next to it.
  */
 public abstract class EncryptedStringConverter implements AttributeConverter<String, String> {
 

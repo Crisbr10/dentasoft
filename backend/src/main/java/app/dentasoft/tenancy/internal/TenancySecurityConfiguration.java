@@ -1,6 +1,6 @@
 package app.dentasoft.tenancy.internal;
 
-import es.crisbr.dentasoft.shared.ApiSecurity;
+import app.dentasoft.shared.ApiSecurity;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

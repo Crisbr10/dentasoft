@@ -2,7 +2,7 @@ package app.dentasoft.identity.internal;
 
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.InterfaceLanguage;
-import es.crisbr.dentasoft.shared.CurrentUser;
+import app.dentasoft.shared.CurrentUser;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;

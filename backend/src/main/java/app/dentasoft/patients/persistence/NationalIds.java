@@ -1,8 +1,8 @@
 package app.dentasoft.patients.persistence;
 
+import app.dentasoft.shared.BlindIndex;
+import app.dentasoft.shared.EncryptionContext;
 import app.dentasoft.tenancy.TenantContext;
-import es.crisbr.dentasoft.shared.BlindIndex;
-import es.crisbr.dentasoft.shared.EncryptionContext;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;

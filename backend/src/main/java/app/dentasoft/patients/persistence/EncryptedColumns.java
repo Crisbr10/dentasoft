@@ -1,7 +1,7 @@
 package app.dentasoft.patients.persistence;
 
+import app.dentasoft.shared.FieldCipher;
 import app.dentasoft.tenancy.EncryptedStringConverter;
-import es.crisbr.dentasoft.shared.FieldCipher;
 
 /**
  * The encrypted columns of the patients module (V016, ADR 0026), one converter each: a value encrypted for one of them

@@ -2,7 +2,7 @@ package app.dentasoft.identity.internal;
 
 import app.dentasoft.identity.persistence.ClinicMembership;
 import app.dentasoft.identity.persistence.ClinicMembershipRepository;
-import es.crisbr.dentasoft.shared.CurrentUser;
+import app.dentasoft.shared.CurrentUser;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.springframework.dao.OptimisticLockingFailureException;

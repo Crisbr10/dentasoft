@@ -4,7 +4,7 @@ import app.dentasoft.audit.AuditAction;
 import app.dentasoft.audit.AuditActorType;
 import app.dentasoft.audit.AuditEntityType;
 import app.dentasoft.audit.AuditOutcome;
-import es.crisbr.dentasoft.shared.UserDirectory.UserProfile;
+import app.dentasoft.shared.UserDirectory.UserProfile;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;

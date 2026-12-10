@@ -1,6 +1,6 @@
 package app.dentasoft.identity.internal.keycloak;
 
-import es.crisbr.dentasoft.shared.DentasoftUrls;
+import app.dentasoft.shared.DentasoftUrls;
 import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;

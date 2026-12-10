@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.TenancyTestDatabase;
-import es.crisbr.dentasoft.shared.ApiSecurity;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;

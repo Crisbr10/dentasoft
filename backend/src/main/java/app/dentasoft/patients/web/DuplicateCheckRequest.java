@@ -2,9 +2,9 @@ package app.dentasoft.patients.web;
 
 import app.dentasoft.patients.internal.Patients.DuplicateQuery;
 import app.dentasoft.patients.persistence.NationalIds;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
-import es.crisbr.dentasoft.shared.PersonNames;
-import es.crisbr.dentasoft.shared.SpanishPersonalId;
+import app.dentasoft.shared.NoControlCharacters;
+import app.dentasoft.shared.PersonNames;
+import app.dentasoft.shared.SpanishPersonalId;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

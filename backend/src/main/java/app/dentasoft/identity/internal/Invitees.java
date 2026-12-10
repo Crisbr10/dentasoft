@@ -3,7 +3,7 @@ package app.dentasoft.identity.internal;
 import app.dentasoft.identity.internal.keycloak.KeycloakAdmin;
 import app.dentasoft.identity.internal.keycloak.KeycloakConflictException;
 import app.dentasoft.identity.internal.keycloak.KeycloakUser;
-import es.crisbr.dentasoft.shared.Quotas;
+import app.dentasoft.shared.Quotas;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;

@@ -1,7 +1,7 @@
 package app.dentasoft.tenancy.web;
 
+import app.dentasoft.shared.NoControlCharacters;
 import app.dentasoft.tenancy.internal.Locations.LocationData;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

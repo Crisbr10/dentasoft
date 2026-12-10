@@ -1,6 +1,6 @@
 package app.dentasoft.audit.internal;
 
-import es.crisbr.dentasoft.shared.RequestId;
+import app.dentasoft.shared.RequestId;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;

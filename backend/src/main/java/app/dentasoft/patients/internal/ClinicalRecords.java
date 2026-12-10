@@ -21,7 +21,7 @@ import app.dentasoft.patients.persistence.MedicalHistoryVersion;
 import app.dentasoft.patients.persistence.MedicalHistoryVersionRepository;
 import app.dentasoft.patients.persistence.Patient;
 import app.dentasoft.patients.persistence.PatientRepository;
-import es.crisbr.dentasoft.shared.CurrentUser;
+import app.dentasoft.shared.CurrentUser;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;

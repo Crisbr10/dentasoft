@@ -4,7 +4,7 @@ import static app.dentasoft.tenancy.IsolationFixture.CLINIC_A;
 import static app.dentasoft.tenancy.IsolationFixture.CLINIC_B;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import es.crisbr.dentasoft.shared.BaseEntity;
+import app.dentasoft.shared.BaseEntity;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.UUID;

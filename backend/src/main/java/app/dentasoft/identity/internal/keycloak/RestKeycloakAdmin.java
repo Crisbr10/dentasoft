@@ -1,8 +1,8 @@
 package app.dentasoft.identity.internal.keycloak;
 
+import app.dentasoft.shared.DentasoftUrls;
+import app.dentasoft.shared.Logging;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import es.crisbr.dentasoft.shared.DentasoftUrls;
-import es.crisbr.dentasoft.shared.Logging;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

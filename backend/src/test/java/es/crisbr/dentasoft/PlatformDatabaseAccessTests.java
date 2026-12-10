@@ -3,6 +3,7 @@ package es.crisbr.dentasoft;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.shared.PlatformDatabaseAccessFixtures;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -16,7 +17,6 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.EvaluationResult;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import es.crisbr.dentasoft.shared.PlatformDatabaseAccessFixtures;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

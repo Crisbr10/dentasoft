@@ -1,6 +1,6 @@
 package app.dentasoft.tenancy.internal;
 
-import es.crisbr.dentasoft.shared.BaseEntity;
+import app.dentasoft.shared.BaseEntity;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.jpa.repository.JpaRepository;
 

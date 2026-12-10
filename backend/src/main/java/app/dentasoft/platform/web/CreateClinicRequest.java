@@ -1,10 +1,10 @@
 package app.dentasoft.platform.web;
 
 import app.dentasoft.platform.internal.ClinicAdministration.NewClinic;
-import es.crisbr.dentasoft.shared.KnownTimeZone;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
-import es.crisbr.dentasoft.shared.SpanishTaxId;
-import es.crisbr.dentasoft.shared.TaxIds;
+import app.dentasoft.shared.KnownTimeZone;
+import app.dentasoft.shared.NoControlCharacters;
+import app.dentasoft.shared.SpanishTaxId;
+import app.dentasoft.shared.TaxIds;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;

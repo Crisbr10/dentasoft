@@ -1,6 +1,6 @@
 package app.dentasoft.identity.internal;
 
-import es.crisbr.dentasoft.shared.CurrentUser;
+import app.dentasoft.shared.CurrentUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

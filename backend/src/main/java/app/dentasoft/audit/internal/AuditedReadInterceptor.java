@@ -5,7 +5,7 @@ import app.dentasoft.audit.AuditService;
 import app.dentasoft.audit.AuditedEntityId;
 import app.dentasoft.audit.AuditedListRead;
 import app.dentasoft.audit.AuditedRead;
-import es.crisbr.dentasoft.shared.Logging;
+import app.dentasoft.shared.Logging;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.UUID;

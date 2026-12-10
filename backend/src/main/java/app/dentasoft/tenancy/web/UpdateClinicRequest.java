@@ -1,8 +1,8 @@
 package app.dentasoft.tenancy.web;
 
+import app.dentasoft.shared.KnownTimeZone;
+import app.dentasoft.shared.NoControlCharacters;
 import app.dentasoft.tenancy.internal.ClinicConfiguration.ClinicChanges;
-import es.crisbr.dentasoft.shared.KnownTimeZone;
-import es.crisbr.dentasoft.shared.NoControlCharacters;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;

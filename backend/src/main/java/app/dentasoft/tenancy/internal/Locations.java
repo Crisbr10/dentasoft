@@ -1,11 +1,11 @@
 package app.dentasoft.tenancy.internal;
 
+import app.dentasoft.shared.PageLimits;
 import app.dentasoft.tenancy.ActiveLocations;
 import app.dentasoft.tenancy.LocationUnavailableException;
 import app.dentasoft.tenancy.persistence.Location;
 import app.dentasoft.tenancy.persistence.LocationRepository;
 import app.dentasoft.tenancy.persistence.LocationStatus;
-import es.crisbr.dentasoft.shared.PageLimits;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Set;
