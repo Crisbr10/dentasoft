@@ -157,6 +157,19 @@ describe('ClinicMenu', () => {
       expect(overlay().querySelector('[role^=menuitem]')).toBeNull();
     });
 
+    it('leads to /clinica too when the other clinics are suspended, as there is nothing to switch to', async () => {
+      clinics.set([NORTE, CERRADA]);
+      const root = await render();
+      const button = root.querySelector('button');
+
+      expect(button?.getAttribute('aria-haspopup')).toBeNull();
+      button?.click();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledWith('/clinica');
+      expect(overlay().querySelector('[role^=menuitem]')).toBeNull();
+    });
+
     it('still leads to /clinica when the user has pending invitations', async () => {
       invitations.set([{ id: 'i1' }]);
       const root = await render();

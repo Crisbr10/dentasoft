@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,7 +11,7 @@ import { ActiveClinic } from '../clinic/active-clinic';
 
 /**
  * The clinic selector of the top bar (DESIGN.md «Maquetación», «Marco»): a button with the name of
- * the active clinic. With several clinics it opens a menu to work in another one; with a single
+ * the active clinic. With several clinics that can be chosen it opens a menu to work in another one; with a single
  * one it leads to /clinica, where invitations are accepted too. A user with no clinic and no
  * invitation (a platform administrator) has nothing to choose, so it shows nothing.
  *
@@ -19,8 +20,19 @@ import { ActiveClinic } from '../clinic/active-clinic';
  */
 @Component({
   selector: 'app-clinic-menu',
-  imports: [MatButtonModule, MatIconModule, MatMenuModule, RouterLink, TranslocoPipe],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatMenuModule,
+    NgTemplateOutlet,
+    RouterLink,
+    TranslocoPipe,
+  ],
   template: `
+    <ng-template #label>
+      <mat-icon svgIcon="business" />
+      <span class="clinic-menu__name">{{ name() ?? ('layout.clinic.choose' | transloco) }}</span>
+    </ng-template>
     @if (visible()) {
       @if (several()) {
         <button
@@ -30,10 +42,7 @@ import { ActiveClinic } from '../clinic/active-clinic';
           [matMenuTriggerFor]="menu"
           [attr.aria-label]="name() ? ('layout.clinic.switch' | transloco: { name: name() }) : null"
         >
-          <mat-icon svgIcon="business" />
-          <span class="clinic-menu__name">{{
-            name() ?? ('layout.clinic.choose' | transloco)
-          }}</span>
+          <ng-container [ngTemplateOutlet]="label" />
         </button>
         <mat-menu #menu="matMenu" [aria-label]="'layout.clinic.menu' | transloco">
           @for (option of clinic.selectable(); track option.clinicId) {
@@ -64,10 +73,7 @@ import { ActiveClinic } from '../clinic/active-clinic';
           [attr.aria-label]="name() ? ('layout.clinic.open' | transloco: { name: name() }) : null"
           (click)="openClinics()"
         >
-          <mat-icon svgIcon="business" />
-          <span class="clinic-menu__name">{{
-            name() ?? ('layout.clinic.choose' | transloco)
-          }}</span>
+          <ng-container [ngTemplateOutlet]="label" />
         </button>
       }
     }
@@ -96,7 +102,8 @@ export class ClinicMenu {
   protected readonly visible = computed(
     () => this.clinic.clinics().length > 0 || this.clinic.invitations().length > 0,
   );
-  protected readonly several = computed(() => this.clinic.clinics().length > 1);
+  /** More than one clinic to work in: a suspended clinic cannot be chosen, so it does not count. */
+  protected readonly several = computed(() => this.clinic.selectable().length > 1);
   protected readonly name = computed(() => this.clinic.current()?.name ?? null);
 
   /** Works in another clinic, starting again from the home page so no page keeps the old data. */

@@ -34,7 +34,8 @@
   font: var(--ds-font-section-title);
 }
 
-// On a narrow screen the name of the user and the brand give way to the search.
+// On a narrow screen the brand gives way to the search. The name of the user is not hidden: the
+// user menu shortens it instead.
 @container (inline-size < 48rem) {
   .topbar__brand {
     display: none;
