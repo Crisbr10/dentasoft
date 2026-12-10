@@ -1,10 +1,10 @@
 package es.crisbr.dentasoft.platform.persistence;
 
-import es.crisbr.dentasoft.audit.AuditAction;
-import es.crisbr.dentasoft.audit.AuditActorType;
-import es.crisbr.dentasoft.audit.AuditDetails;
-import es.crisbr.dentasoft.audit.AuditEntityType;
-import es.crisbr.dentasoft.audit.AuditOutcome;
+import app.dentasoft.audit.AuditAction;
+import app.dentasoft.audit.AuditActorType;
+import app.dentasoft.audit.AuditDetails;
+import app.dentasoft.audit.AuditEntityType;
+import app.dentasoft.audit.AuditOutcome;
 import es.crisbr.dentasoft.shared.CurrentUser;
 import es.crisbr.dentasoft.shared.RequestId;
 import jakarta.persistence.Column;

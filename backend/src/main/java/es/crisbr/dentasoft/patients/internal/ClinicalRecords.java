@@ -1,8 +1,8 @@
 package es.crisbr.dentasoft.patients.internal;
 
-import es.crisbr.dentasoft.audit.AuditEntityType;
-import es.crisbr.dentasoft.audit.AuditedEntityId;
-import es.crisbr.dentasoft.audit.AuditedRead;
+import app.dentasoft.audit.AuditEntityType;
+import app.dentasoft.audit.AuditedEntityId;
+import app.dentasoft.audit.AuditedRead;
 import es.crisbr.dentasoft.patients.AllergyAlert;
 import es.crisbr.dentasoft.patients.AllergyAlert.AlertedAllergy;
 import es.crisbr.dentasoft.patients.AllergyAlerts;

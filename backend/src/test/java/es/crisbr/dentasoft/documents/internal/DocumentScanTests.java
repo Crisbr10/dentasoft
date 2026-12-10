@@ -3,10 +3,10 @@ package es.crisbr.dentasoft.documents.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import app.dentasoft.audit.AuditLogDatabase;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestClamavContainer;
 import es.crisbr.dentasoft.TestEicar;
-import es.crisbr.dentasoft.audit.AuditLogDatabase;
 import es.crisbr.dentasoft.documents.InMemoryDocumentStorage;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;

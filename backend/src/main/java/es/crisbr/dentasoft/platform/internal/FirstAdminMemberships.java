@@ -1,8 +1,8 @@
 package es.crisbr.dentasoft.platform.internal;
 
-import es.crisbr.dentasoft.audit.AuditAction;
-import es.crisbr.dentasoft.audit.AuditDetails;
-import es.crisbr.dentasoft.audit.AuditSubtype;
+import app.dentasoft.audit.AuditAction;
+import app.dentasoft.audit.AuditDetails;
+import app.dentasoft.audit.AuditSubtype;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.platform.internal.FirstAdminInvitations.AdminInvitationState;
 import es.crisbr.dentasoft.platform.internal.FirstAdminInvitations.AdminInvitationStatus;

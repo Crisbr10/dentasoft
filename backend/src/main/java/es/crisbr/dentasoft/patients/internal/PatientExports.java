@@ -1,10 +1,10 @@
 package es.crisbr.dentasoft.patients.internal;
 
+import app.dentasoft.audit.AuditEntityType;
+import app.dentasoft.audit.AuditedEntityId;
+import app.dentasoft.audit.AuditedRead;
 import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
-import es.crisbr.dentasoft.audit.AuditEntityType;
-import es.crisbr.dentasoft.audit.AuditedEntityId;
-import es.crisbr.dentasoft.audit.AuditedRead;
 import es.crisbr.dentasoft.patients.PatientDataExportSection;
 import es.crisbr.dentasoft.patients.persistence.Patient;
 import es.crisbr.dentasoft.patients.persistence.PatientRepository;

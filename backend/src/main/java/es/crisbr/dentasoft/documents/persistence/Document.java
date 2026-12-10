@@ -1,7 +1,7 @@
 package es.crisbr.dentasoft.documents.persistence;
 
-import es.crisbr.dentasoft.audit.AuditEntityType;
-import es.crisbr.dentasoft.audit.AuditedEntity;
+import app.dentasoft.audit.AuditEntityType;
+import app.dentasoft.audit.AuditedEntity;
 import es.crisbr.dentasoft.documents.DocumentCategory;
 import es.crisbr.dentasoft.documents.DocumentDeletionReason;
 import es.crisbr.dentasoft.documents.DocumentMediaType;

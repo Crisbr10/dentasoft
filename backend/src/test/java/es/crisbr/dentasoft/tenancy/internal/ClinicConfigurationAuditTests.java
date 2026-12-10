@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.groups.Tuple.tuple;
 
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.TestPostgresConfiguration;
 import es.crisbr.dentasoft.TestSecurityContext;
 import es.crisbr.dentasoft.WithJwtUser;
-import es.crisbr.dentasoft.audit.AuditLogDatabase;
-import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.tenancy.TenancyTestDatabase;
 import es.crisbr.dentasoft.tenancy.internal.ClinicConfiguration.ClinicChanges;
 import es.crisbr.dentasoft.tenancy.internal.ClinicConfiguration.SettingsChanges;

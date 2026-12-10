@@ -3,10 +3,10 @@ package es.crisbr.dentasoft.tenancy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
-import es.crisbr.dentasoft.audit.AuditLogDatabase;
-import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.tenancy.ClinicBatch.Failure;
 import es.crisbr.dentasoft.tenancy.ClinicBatch.Result;
 import es.crisbr.dentasoft.tenancy.persistence.Location;

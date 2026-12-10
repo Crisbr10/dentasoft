@@ -2,11 +2,11 @@ package es.crisbr.dentasoft.identity.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestSecurityContext;
-import es.crisbr.dentasoft.audit.AuditLogDatabase;
-import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.tenancy.ClinicTransactions;

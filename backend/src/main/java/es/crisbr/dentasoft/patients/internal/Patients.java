@@ -1,9 +1,9 @@
 package es.crisbr.dentasoft.patients.internal;
 
-import es.crisbr.dentasoft.audit.AuditEntityType;
-import es.crisbr.dentasoft.audit.AuditedEntityId;
-import es.crisbr.dentasoft.audit.AuditedListRead;
-import es.crisbr.dentasoft.audit.AuditedRead;
+import app.dentasoft.audit.AuditEntityType;
+import app.dentasoft.audit.AuditedEntityId;
+import app.dentasoft.audit.AuditedListRead;
+import app.dentasoft.audit.AuditedRead;
 import es.crisbr.dentasoft.patients.AdministrativeSex;
 import es.crisbr.dentasoft.patients.PatientDeactivationReason;
 import es.crisbr.dentasoft.patients.PatientReactivationReason;

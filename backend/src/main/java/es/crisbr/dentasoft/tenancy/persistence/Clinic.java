@@ -1,7 +1,7 @@
 package es.crisbr.dentasoft.tenancy.persistence;
 
-import es.crisbr.dentasoft.audit.AuditEntityType;
-import es.crisbr.dentasoft.audit.AuditedEntity;
+import app.dentasoft.audit.AuditEntityType;
+import app.dentasoft.audit.AuditedEntity;
 import es.crisbr.dentasoft.shared.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

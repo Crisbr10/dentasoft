@@ -1,7 +1,7 @@
 package es.crisbr.dentasoft.patients.persistence;
 
-import es.crisbr.dentasoft.audit.AuditEntityType;
-import es.crisbr.dentasoft.audit.AuditedEntity;
+import app.dentasoft.audit.AuditEntityType;
+import app.dentasoft.audit.AuditedEntity;
 import es.crisbr.dentasoft.patients.PatientDeactivationReason;
 import es.crisbr.dentasoft.patients.PatientReactivationReason;
 import es.crisbr.dentasoft.patients.PatientStatusAction;

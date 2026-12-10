@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.groups.Tuple.tuple;
 
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.WithJwtUser;
-import es.crisbr.dentasoft.audit.AuditLogDatabase;
-import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.patients.AllergyAlert.AlertedAllergy;
 import es.crisbr.dentasoft.patients.persistence.Allergy;
 import es.crisbr.dentasoft.patients.persistence.ClinicalChange;

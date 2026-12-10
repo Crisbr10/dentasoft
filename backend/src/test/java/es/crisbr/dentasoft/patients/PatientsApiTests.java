@@ -3,13 +3,13 @@ package es.crisbr.dentasoft.patients;
 import static es.crisbr.dentasoft.SecurityResponses.assertForbidden;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import com.jayway.jsonpath.JsonPath;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.TestData;
 import es.crisbr.dentasoft.TestPostgresConfiguration;
 import es.crisbr.dentasoft.TestTokens;
-import es.crisbr.dentasoft.audit.AuditLogDatabase;
-import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.identity.ClinicRole;
 import es.crisbr.dentasoft.identity.IdentityTestDatabase;
 import es.crisbr.dentasoft.patients.persistence.Allergy;

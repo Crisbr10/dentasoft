@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.IntegrationTest;
 import es.crisbr.dentasoft.WithJwtUser;
-import es.crisbr.dentasoft.audit.AuditLogDatabase;
-import es.crisbr.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import es.crisbr.dentasoft.platform.ClinicCreated;
 import es.crisbr.dentasoft.platform.PlatformTestDatabase;
 import es.crisbr.dentasoft.platform.PlatformTestDatabase.FiscalData;
