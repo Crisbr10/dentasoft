@@ -7,12 +7,17 @@ import { attemptId, inventedAccount } from '../support/people.ts';
 // The download of a document (M05-T03, ADR 0034) through the whole chain of the test environment:
 // the backend signs the URL for the downloads' hostname, and the browser gets the document from
 // SeaweedFS through the proxy (TLS, the Host with its port) and storage-relay. There is no screen
-// for documents yet (M05-T05): the API is called with the token the app itself sends.
+// for documents yet (M05-T05): the API is called with the token the app itself sends, and the
+// upload goes from the page, so the browser checks the API's CORS as the screen will (#246).
 // Only invented data.
 
 /** A PNG of one pixel: the antivirus finds it clean and the backend detects its type. */
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+/** An accented name, and one with a character outside Latin-1: the backend keeps both as they were (ADR 0033). */
+const RADIOGRAPH_NAME = 'Radiografía Muñoz 1.jpg';
+const REPORT_NAME = 'informe-😀.pdf';
 
 interface ApiAccess {
   api: string;
@@ -46,13 +51,25 @@ test('a dentist downloads a document straight from the storage, and nothing else
 
   const access = await test.step('the app calls the API of the clinic', () => apiAccess(dentist));
 
+  const radiograph = await test.step('the browser uploads two documents, and their names are kept', async () => {
+    const documents = await newPatientDocuments(dentist, access, `Inventada ${attempt}`);
+    const radiographId = await uploadFromTheBrowser(dentist, access, documents, RADIOGRAPH_NAME);
+    const reportId = await uploadFromTheBrowser(dentist, access, documents, REPORT_NAME);
+
+    const listed = await listDocuments(dentist, access, documents);
+    expect(listed.find((each) => each.id === radiographId)?.originalName).toBe(RADIOGRAPH_NAME);
+    expect(listed.find((each) => each.id === reportId)?.originalName).toBe(REPORT_NAME);
+    return { documents, id: radiographId };
+  });
+
   const issued = await test.step('a clean radiograph gets a signed URL, under a neutral name', async () => {
-    const issuedUrl = await issueUrl(dentist, access, `Inventada ${attempt}`);
+    const issuedUrl = await issueUrl(dentist, access, radiograph.documents, radiograph.id);
     const url = new URL(issuedUrl);
     expect(url.hostname).toBe('s3.dentasoft.test');
     expect(url.searchParams.get('response-content-disposition')).toMatch(
       /^inline; filename="radiografia-\d{4}-\d{2}-\d{2}\.png"$/,
     );
+    expect(issuedUrl).not.toContain(encodeURIComponent('Muñoz'));
     expect(issuedUrl).not.toContain('Inventada');
     return issuedUrl;
   });
@@ -99,55 +116,86 @@ async function apiAccess(page: Page): Promise<ApiAccess> {
   };
 }
 
-/**
- * Registers a patient, uploads the radiograph, waits for the antivirus to find it clean and asks for a URL to show
- * it. From Playwright's side, with the app's token: the browser cannot send X-File-Name yet (#246).
- */
-async function issueUrl(page: Page, access: ApiAccess, family: string): Promise<string> {
-  const headers = { Authorization: access.authorization, 'X-Clinic-Id': access.clinic };
-  const ok = async (response: APIResponse): Promise<APIResponse> => {
-    expect(response.status(), response.url()).toBeLessThan(300);
-    return response;
-  };
-
+/** Registers a patient and returns the URL of their documents. */
+async function newPatientDocuments(page: Page, access: ApiAccess, family: string): Promise<string> {
   const patient = (await (
     await ok(
       await page.request.post(`${access.api}/api/v1/clinic/patients`, {
-        headers,
+        headers: headersOf(access),
         data: { givenName: 'Lucía', familyName: family },
       }),
     )
   ).json()) as { id: string };
-  const documents = `${access.api}/api/v1/clinic/patients/${patient.id}/documents`;
+  return `${access.api}/api/v1/clinic/patients/${patient.id}/documents`;
+}
 
-  const document = (await (
-    await ok(
-      await page.request.post(`${documents}?category=RADIOGRAPH`, {
+/**
+ * Uploads the PNG with this name from the page, as the documents screen will: a cross-origin fetch with
+ * X-File-Name, so the browser sends the CORS preflight first. Returns the new document's ID.
+ */
+async function uploadFromTheBrowser(page: Page, access: ApiAccess, documents: string, name: string): Promise<string> {
+  const response = await page.evaluate(
+    async ({ url, authorization, clinic, fileName, base64 }) => {
+      const sent = await fetch(url, {
+        method: 'POST',
         headers: {
-          ...headers,
+          Authorization: authorization,
+          'X-Clinic-Id': clinic,
           'Content-Type': 'application/octet-stream',
-          'X-File-Name': encodeURIComponent(`radiografía de ${family}.png`),
+          'X-File-Name': encodeURIComponent(fileName),
         },
-        data: Buffer.from(PNG_BASE64, 'base64'),
-      }),
-    )
-  ).json()) as { id: string };
+        body: Uint8Array.from(atob(base64), (each) => each.charCodeAt(0)),
+      });
+      return { status: sent.status, body: await sent.text() };
+    },
+    {
+      url: `${documents}?category=RADIOGRAPH`,
+      authorization: access.authorization,
+      clinic: access.clinic,
+      fileName: name,
+      base64: PNG_BASE64,
+    },
+  );
+  expect(response.status, response.body).toBe(201);
+  return (JSON.parse(response.body) as { id: string }).id;
+}
 
+interface ListedDocument {
+  id: string;
+  originalName: string;
+  scanStatus: string;
+}
+
+async function listDocuments(page: Page, access: ApiAccess, documents: string): Promise<ListedDocument[]> {
+  return (await (
+    await ok(await page.request.get(documents, { headers: headersOf(access) }))
+  ).json()) as ListedDocument[];
+}
+
+/** Waits for the antivirus to find the document clean and asks for a URL to show it. */
+async function issueUrl(page: Page, access: ApiAccess, documents: string, id: string): Promise<string> {
   await expect
-    .poll(
-      async () => {
-        const listed = (await (await ok(await page.request.get(documents, { headers }))).json()) as {
-          id: string;
-          scanStatus: string;
-        }[];
-        return listed.find((each) => each.id === document.id)?.scanStatus;
-      },
-      { timeout: 90_000, intervals: [2_000] },
-    )
+    .poll(async () => (await listDocuments(page, access, documents)).find((each) => each.id === id)?.scanStatus, {
+      timeout: 90_000,
+      intervals: [2_000],
+    })
     .toBe('CLEAN');
 
   const issued = (await (
-    await ok(await page.request.post(`${documents}/${document.id}/download-url?disposition=INLINE`, { headers }))
+    await ok(
+      await page.request.post(`${documents}/${id}/download-url?disposition=INLINE`, {
+        headers: headersOf(access),
+      }),
+    )
   ).json()) as { url: string };
   return issued.url;
+}
+
+function headersOf(access: ApiAccess): Record<string, string> {
+  return { Authorization: access.authorization, 'X-Clinic-Id': access.clinic };
+}
+
+async function ok(response: APIResponse): Promise<APIResponse> {
+  expect(response.status(), response.url()).toBeLessThan(300);
+  return response;
 }
