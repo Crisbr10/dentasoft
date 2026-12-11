@@ -10,4 +10,5 @@
 - Si `gh` no está autenticado o no hay issue para la tarea, avisa antes de empezar en lugar de trabajar sin issue.
 - Antes de programar una tarea, resume en 3–5 líneas qué vas a cambiar y espera confirmación si la tarea toca seguridad, multi-clínica o migraciones.
 - No ejecutes comandos que borren datos (`docker compose down -v`, borrado de volúmenes, `git reset --hard`) sin pedir permiso.
+  - Única excepción: `bash infra/e2e/stack.sh down` y `up` de la pila desechable `dentasoft-e2e`, que solo tiene datos inventados, se pueden ejecutar sin preguntar en cualquier tarea. Cualquier otra pila o volumen (la pila local, staging) sigue necesitando permiso.
 - Puedes hacer `git push` de la rama de la tarea y crear o actualizar su pull request en borrador. Nunca hagas push a `main`, ni fusiones PR, ni cierres issues a mano: eso lo decide Cristhian.
