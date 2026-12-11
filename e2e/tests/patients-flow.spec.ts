@@ -5,7 +5,8 @@ import { passKeycloak } from '../support/keycloak.ts';
 import { attemptId, inventedAccount, inventedTaxId } from '../support/people.ts';
 
 // The main flow of the patients' screens (M04-T06), as a dentist does it: search, register a
-// patient, open their record and see the allergy alert in its header. Only invented data; texts
+// patient, open their record and see the allergy alert in its header. The birth date is 03/04/1980,
+// which a field in the browser's language would save as 4 March (#234). Only invented data; texts
 // are the ones of frontend/src/assets/i18n/es.json.
 
 test('a dentist registers a patient and sees the allergy alert of the record', async ({ page, browser }) => {
@@ -47,13 +48,16 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
     const form = dentist.getByRole('form', { name: 'Datos del nuevo paciente' });
     await form.locator('[formcontrolname=givenName]').fill(patient.given);
     await form.locator('[formcontrolname=familyName]').fill(patient.family);
-    await form.locator('[formcontrolname=birthDate]').fill('1990-05-06');
+    await expect.poll(() => dentist.evaluate(() => navigator.language)).toBe('es-ES');
+    await form.locator('[formcontrolname=birthDate]').fill('03/04/1980');
     await form.locator('[formcontrolname=nationalId]').fill(patient.nationalId);
     await form.locator('[formcontrolname=phone]').fill('600 000 002');
     await form.getByRole('button', { name: 'Dar de alta' }).click();
 
     await expect(dentist.getByRole('heading', { name: fullName })).toBeVisible();
     expect(new URL(dentist.url()).pathname).toMatch(/^\/pacientes\/[0-9a-f-]{36}$/);
+    // 3 April, the day typed, in the header and in the details.
+    await expect(dentist.getByText('Fecha de nacimiento: 03/04/1980')).toBeVisible();
   });
 
   const alert = dentist.getByRole('region', { name: 'Aviso de alergias' });

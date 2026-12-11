@@ -27,6 +27,12 @@ export default defineConfig({
   projects: [
     // The helpers' own tests: no browser and no stack.
     { name: 'unit', testMatch: 'support/**/*.spec.ts' },
-    { name: 'chromium', testMatch: 'tests/**/*.spec.ts', use: { ...devices['Desktop Chrome'] } },
+    // The context's locale sets navigator.language and Accept-Language; --lang sets Chromium's own
+    // language, which native fields follow (#234).
+    {
+      name: 'chromium',
+      testMatch: 'tests/**/*.spec.ts',
+      use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--lang=es-ES'] } },
+    },
   ],
 });
