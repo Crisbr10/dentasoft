@@ -1,14 +1,9 @@
-.platform__status {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
+.platform__intro {
+  margin-block: 0 var(--ds-space-6);
 }
 
-.platform__panel,
-.platform__new {
-  margin-block-start: var(--ds-space-8);
-  padding-block-start: var(--ds-space-4);
-  border-block-start: var(--ds-border-width) solid var(--mat-sys-outline-variant);
+.platform__alert-text {
+  margin-block: 0 var(--ds-space-2);
 }
 
 // Responsive table (Modern Web Guidance): the wrapper scrolls, can be reached with the keyboard

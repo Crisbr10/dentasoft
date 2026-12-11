@@ -11,7 +11,6 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
@@ -19,6 +18,9 @@ import { list } from '../../api/fn/clinic-administration-controller/list';
 import { PagedModelPlatformClinicDetails } from '../../api/models/paged-model-platform-clinic-details';
 import { PlatformClinicDetails } from '../../api/models/platform-clinic-details';
 import { ClinicPanel } from './clinic-panel';
+import { Alert } from '../../shared/layout/alert';
+import { EmptyState } from '../../shared/layout/empty-state';
+import { FormSection } from '../../shared/layout/form-section';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
 import { NewClinicForm } from './new-clinic-form';
 
@@ -34,11 +36,13 @@ export const CLINICS_PAGE_SIZE = 20;
 @Component({
   selector: 'app-platform-home',
   imports: [
+    Alert,
     ClinicPanel,
+    EmptyState,
+    FormSection,
     MatButtonModule,
     MatIconModule,
     MatPaginatorModule,
-    MatProgressSpinnerModule,
     NewClinicForm,
     TranslocoPipe,
   ],

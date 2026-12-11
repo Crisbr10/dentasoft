@@ -39,7 +39,7 @@ import { UnsavedChanges } from './unsaved-changes';
         mat-flat-button
         type="button"
         class="form-actions__save"
-        [disabled]="!state().dirty || (!state().valid && !validateOnSave()) || saving()"
+        [disabled]="!state().dirty || !state().valid || saving()"
         (click)="save.emit()"
       >
         {{ (saving() ? 'forms.saving' : (saveKey() ?? 'forms.save')) | transloco }}
@@ -54,12 +54,6 @@ export class FormActions {
   readonly failure = input<SaveFailure | null>(null);
   /** The text of the save button, such as «Enviar invitación»; «Guardar» by default. */
   readonly saveKey = input<string | undefined>('forms.save');
-  /**
-   * Keeps saving open while the changes are not valid, so the section marks the errors and focuses
-   * the first one on (save). Only the platform screens, not yet rebuilt as settings blocks
-   * (M00-T20), use it.
-   */
-  readonly validateOnSave = input(false);
 
   readonly save = output<void>();
   readonly discard = output<void>();

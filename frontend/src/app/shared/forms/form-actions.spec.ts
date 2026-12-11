@@ -17,7 +17,6 @@ import { UnsavedChanges } from './unsaved-changes';
         [saving]="saving()"
         [failure]="failure()"
         [saveKey]="saveKey()"
-        [validateOnSave]="validateOnSave()"
         (save)="saved = saved + 1"
         (discard)="form.reset({ name: 'Clínica Norte' })"
       />
@@ -30,7 +29,6 @@ class Host {
   readonly saving = signal(false);
   readonly failure = signal<SaveFailure | null>(null);
   readonly saveKey = signal<string | undefined>(undefined);
-  readonly validateOnSave = signal(false);
   saved = 0;
 }
 
@@ -133,13 +131,6 @@ describe('FormActions', () => {
     expect(button('discard').disabled).toBe(false);
 
     await type('Clínica Sur');
-
-    expect(button('save').disabled).toBe(false);
-  });
-
-  it('keeps saving open for invalid changes on the screens that validate on save', async () => {
-    fixture.componentInstance.validateOnSave.set(true);
-    await type('');
 
     expect(button('save').disabled).toBe(false);
   });

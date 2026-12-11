@@ -130,6 +130,16 @@ describe('PlatformHome', () => {
     await settle();
   }
 
+  /** Leaves a field, as the user does with Tab: its errors show from then on. */
+  async function leave(scope: HTMLElement, name: string): Promise<void> {
+    input(scope, name).dispatchEvent(new Event('blur'));
+    await settle();
+  }
+
+  function saveButton(scope: HTMLElement): HTMLButtonElement {
+    return scope.querySelector('.form-actions__save') as HTMLButtonElement;
+  }
+
   async function save(scope: HTMLElement): Promise<void> {
     (scope.querySelector('.form-actions__save') as HTMLButtonElement).click();
     await settle();
@@ -192,6 +202,24 @@ describe('PlatformHome', () => {
       expect(row('c-1').textContent).toContain('B12345674');
       expect(row('c-1').textContent).toContain(es.platform.status.ACTIVE);
       expect(row('c-2').textContent).toContain(es.platform.status.SUSPENDED);
+    });
+
+    it('builds the section from blocks whose headings never skip a level', async () => {
+      await show([NORTE]);
+      await open(NORTE, NONE);
+
+      const headings = [...root().querySelectorAll('h2, h3, h4')].map(
+        (heading) => `${heading.tagName} ${heading.textContent?.trim()}`,
+      );
+      expect(headings).toEqual([
+        `H2 ${es.platform.title}`,
+        `H3 ${es.platform.list.title}`,
+        'H3 Clínica Norte',
+        `H4 ${es.platform.fiscal.title}`,
+        `H4 ${es.platform.admin.title}`,
+        `H3 ${es.platform.create.title}`,
+      ]);
+      expect(root().querySelectorAll('app-form-section app-form-grid')).toHaveLength(3);
     });
 
     it('goes to the next page', async () => {
@@ -261,6 +289,9 @@ describe('PlatformHome', () => {
 
       expect(row('c-3').getAttribute('aria-current')).toBe('true');
       expect(section('app-clinic-panel h3').textContent).toContain('Clínica Este');
+      // The panel takes the focus at its heading, outside the tab order.
+      expect(document.activeElement).toBe(section('app-clinic-panel h3'));
+      expect(section('app-clinic-panel h3').getAttribute('tabindex')).toBe('-1');
       expect(input(form(), 'name').value).toBe('');
     });
 
@@ -269,22 +300,26 @@ describe('PlatformHome', () => {
       await type(form(), 'name', 'Clínica Este');
       await type(form(), 'legalName', 'Clínica Este SL');
       await type(form(), 'taxId', 'B12345670');
+      await leave(form(), 'taxId');
 
-      await save(form());
+      expect(form().querySelector('mat-error')?.textContent).toContain(es.forms.errors.taxId);
+      expect(saveButton(form()).disabled).toBe(true);
 
-      expect(form().textContent).toContain(es.forms.errors.taxId);
-      expect(form().textContent).toContain(es.forms.invalid);
-      expect(document.activeElement).toBe(input(form(), 'taxId'));
+      await type(form(), 'taxId', 'B12345674');
+
+      expect(saveButton(form()).disabled).toBe(false);
     });
 
-    it('marks the required fields and focuses the first one', async () => {
+    it('keeps saving off while a required field is empty, and says why once it is left', async () => {
       await show([NORTE]);
       await type(form(), 'taxId', 'B12345674');
 
-      await save(form());
+      expect(saveButton(form()).disabled).toBe(true);
+      expect(form().querySelector('mat-error')).toBeNull();
 
-      expect(form().textContent).toContain(es.forms.errors.required);
-      expect(document.activeElement).toBe(input(form(), 'name'));
+      await leave(form(), 'name');
+
+      expect(form().querySelector('mat-error')?.textContent).toContain(es.forms.errors.required);
     });
 
     it('puts the field errors of the server on their fields', async () => {
@@ -420,10 +455,10 @@ describe('PlatformHome', () => {
       await open(NORTE, NONE);
 
       await type(form(), 'taxId', 'X1234567A');
-      await save(form());
+      await leave(form(), 'taxId');
 
-      expect(form().textContent).toContain(es.forms.errors.taxId);
-      expect(document.activeElement).toBe(input(form(), 'taxId'));
+      expect(form().querySelector('mat-error')?.textContent).toContain(es.forms.errors.taxId);
+      expect(saveButton(form()).disabled).toBe(true);
     });
 
     it('shows the explanation of a version conflict', async () => {
@@ -481,7 +516,7 @@ describe('PlatformHome', () => {
         await settle();
         expect(form().textContent).toContain('Pendiente de aceptar');
       });
-      expect(form().querySelector('[role="status"]')?.textContent).toContain(
+      expect(form().querySelector('.alert--success')?.textContent).toContain(
         es.platform.admin.invited,
       );
       expect(form().textContent).toContain('2026');
@@ -520,10 +555,10 @@ describe('PlatformHome', () => {
       await type(form(), 'email', 'no-es-un-email');
       await type(form(), 'firstName', 'Ana');
       await type(form(), 'lastName', 'Pérez');
-      await save(form());
+      await leave(form(), 'email');
 
-      expect(form().textContent).toContain(es.forms.errors.email);
-      expect(document.activeElement).toBe(input(form(), 'email'));
+      expect(form().querySelector('mat-error')?.textContent).toContain(es.forms.errors.email);
+      expect(saveButton(form()).disabled).toBe(true);
     });
 
     it('shows the explanation when the invitation is refused', async () => {
@@ -557,7 +592,7 @@ describe('PlatformHome', () => {
 
       await vi.waitFor(async () => {
         await settle();
-        expect(form().querySelector('[role="status"]')?.textContent).toContain(
+        expect(form().querySelector('.alert--success')?.textContent).toContain(
           es.platform.admin.resent,
         );
       });
@@ -599,7 +634,7 @@ describe('PlatformHome', () => {
 
       await vi.waitFor(async () => {
         await settle();
-        expect(form().querySelector('[role="status"]')?.textContent).toContain(
+        expect(form().querySelector('.alert--success')?.textContent).toContain(
           es.platform.admin.cancelled,
         );
         expect(input(form(), 'email')).not.toBeNull();

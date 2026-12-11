@@ -1,11 +1,4 @@
 {
   "about": "Width declarations of src/app/features/ that predate the layout system (DESIGN.md, Maquetación). Each task named in a reason removes its entries when it redoes those screens. The list only shrinks: see MAX_WIDTH_EXCEPTIONS in design-rules.test.mjs.",
-  "exceptions": [
-    {
-      "file": "app/features/platform/platform-form.scss",
-      "selector": ".platform-form",
-      "property": "max-inline-size",
-      "reason": "M00-T20 home, clinic selector and platform: own content width (32rem), use the app-page width variant"
-    }
-  ]
+  "exceptions": []
 }

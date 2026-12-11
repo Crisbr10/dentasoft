@@ -6,7 +6,6 @@ import {
   input,
   output,
   signal,
-  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -19,6 +18,9 @@ import { PlatformClinicDetails } from '../../api/models/platform-clinic-details'
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { ActionBar } from '../../shared/layout/action-bar';
+import { Alert } from '../../shared/layout/alert';
+import { FormSection } from '../../shared/layout/form-section';
 import { FirstAdmin } from './first-admin';
 import { FiscalDataForm } from './fiscal-data-form';
 
@@ -30,49 +32,56 @@ type Notice = 'suspended' | 'reactivated';
  */
 @Component({
   selector: 'app-clinic-panel',
-  imports: [FailureMessage, FirstAdmin, FiscalDataForm, MatButtonModule, TranslocoPipe],
+  imports: [
+    ActionBar,
+    Alert,
+    FailureMessage,
+    FirstAdmin,
+    FiscalDataForm,
+    FormSection,
+    MatButtonModule,
+    TranslocoPipe,
+  ],
   template: `
-    <h3 #heading tabindex="-1">{{ clinic().name }}</h3>
-    <div class="clinic-panel__status">
-      <p>
+    <app-form-section [level]="3" [title]="clinic().name ?? ''">
+      <p class="clinic-panel__status">
         {{
           'platform.panel.status'
             | transloco: { status: ('platform.status.' + clinic().status | transloco) }
         }}
       </p>
-      @if (clinic().status === 'SUSPENDED') {
-        <button mat-flat-button type="button" [disabled]="busy()" (click)="reactivateClinic()">
-          {{ (busy() ? 'platform.panel.reactivating' : 'platform.panel.reactivate') | transloco }}
-        </button>
-      } @else {
-        <button mat-stroked-button type="button" [disabled]="busy()" (click)="suspendClinic()">
-          {{ (busy() ? 'platform.panel.suspending' : 'platform.panel.suspend') | transloco }}
-        </button>
-      }
-    </div>
-    <app-failure-message [failure]="failure()" />
-    <p class="platform-notice" role="status">
-      @if (notice(); as notice) {
-        {{ 'platform.panel.' + notice | transloco }}
-      }
-    </p>
-
-    <section class="clinic-panel__part">
+      <app-failure-message [failure]="failure()" />
+      <app-alert kind="success">
+        @if (notice(); as notice) {
+          {{ 'platform.panel.' + notice | transloco }}
+        }
+      </app-alert>
+      <app-action-bar [sticky]="false">
+        @if (clinic().status === 'SUSPENDED') {
+          <button mat-flat-button type="button" [disabled]="busy()" (click)="reactivateClinic()">
+            {{ (busy() ? 'platform.panel.reactivating' : 'platform.panel.reactivate') | transloco }}
+          </button>
+        } @else {
+          <button mat-stroked-button type="button" [disabled]="busy()" (click)="suspendClinic()">
+            {{ (busy() ? 'platform.panel.suspending' : 'platform.panel.suspend') | transloco }}
+          </button>
+        }
+      </app-action-bar>
       <app-fiscal-data-form [clinic]="clinic()" (changed)="changed.emit($event)" />
-    </section>
-    <section class="clinic-panel__part">
       <app-first-admin [clinicId]="clinic().id ?? ''" />
-    </section>
+    </app-form-section>
   `,
   styles: `
-    .clinic-panel__status {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--ds-space-4);
+    :host {
+      display: block;
     }
-    .clinic-panel__part {
-      margin-block-start: var(--ds-space-6);
+
+    .clinic-panel__status {
+      margin-block: 0 var(--ds-space-4);
+    }
+
+    app-action-bar {
+      margin-block-end: var(--ds-space-8);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,7 +89,7 @@ type Notice = 'suspended' | 'reactivated';
 export class ClinicPanel {
   private readonly api = inject(Api);
   private readonly dialog = inject(MatDialog);
-  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly clinic = input.required<PlatformClinicDetails>();
   /** The clinic after a change made here: status, fiscal data and version. */
@@ -92,7 +101,10 @@ export class ClinicPanel {
 
   /** Takes the focus to the panel, when it opens for a clinic. */
   focus(): void {
-    this.heading().nativeElement.focus();
+    // The heading of the section names the clinic; it takes the focus without entering the tab order.
+    const heading = this.host.nativeElement.querySelector<HTMLElement>('h3');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
   }
 
   protected async suspendClinic(): Promise<void> {
