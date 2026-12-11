@@ -8,12 +8,6 @@
       "reason": "M00-T20 home, clinic selector and platform: own content width (48rem), use the app-page width variant"
     },
     {
-      "file": "app/features/home/home.scss",
-      "selector": ".home__health",
-      "property": "max-width",
-      "reason": "M00-T20 home, clinic selector and platform: own content width (32rem), use the app-page width variant"
-    },
-    {
       "file": "app/features/platform/platform-form.scss",
       "selector": ".platform-form",
       "property": "max-inline-size",

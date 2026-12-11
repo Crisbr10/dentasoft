@@ -1,12 +1,15 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { RuntimeConfigStore } from '../../core/config/runtime-config';
+import { ActionBar } from '../../shared/layout/action-bar';
+import { Alert } from '../../shared/layout/alert';
+import { FormSection } from '../../shared/layout/form-section';
+import { Page } from '../../shared/layout/page';
+import { PageHeader } from '../../shared/layout/page-header';
 import { HEALTH_PATH, HealthResponse, HealthStatus, toHealthStatus } from './health';
 
 /** Full keys, so they can be found in es.json and by key tooling. */
@@ -19,9 +22,17 @@ const STATUS_KEYS: Record<HealthStatus, string> = {
 
 @Component({
   selector: 'app-home',
-  imports: [MatButtonModule, MatCardModule, MatIconModule, MatProgressSpinnerModule, TranslocoPipe],
+  imports: [
+    ActionBar,
+    Alert,
+    FormSection,
+    MatButtonModule,
+    MatIconModule,
+    Page,
+    PageHeader,
+    TranslocoPipe,
+  ],
   templateUrl: './home.html',
-  styleUrl: './home.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Home {
