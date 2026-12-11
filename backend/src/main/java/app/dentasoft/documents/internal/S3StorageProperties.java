@@ -42,6 +42,10 @@ record S3StorageProperties(
         @DefaultValue("2m") Duration downloadUrlTtl,
         @DefaultValue("100MB") DataSize maxObjectSize) {
 
+    /**
+     * The longest download URL (ADR 0034). The relay of the test environment refuses a longer {@code X-Amz-Expires}
+     * (infra/staging/Caddyfile.almacenamiento): raise both together.
+     */
     static final Duration MAX_DOWNLOAD_URL_TTL = Duration.ofMinutes(5);
 
     static final DataSize MAX_SINGLE_UPLOAD = DataSize.ofGigabytes(5);

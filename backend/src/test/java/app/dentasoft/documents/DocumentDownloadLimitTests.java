@@ -74,7 +74,7 @@ class DocumentDownloadLimitTests {
         assertThat(third).hasStatus(HttpStatus.TOO_MANY_REQUESTS);
         assertThat(third.getResponse().getHeader(HttpHeaders.RETRY_AFTER)).matches("[1-9][0-9]*");
         assertThat(third.getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .doesNotContain("url");
+                .doesNotContain("\"url\"", "X-Amz-Signature", "s3.dentasoft.test");
         assertThat(storage.signed()).hasSize(2);
         // The limit is each user's.
         assertThat(issue(OTHER_RECEPTIONIST, patient, consent)).hasStatus(HttpStatus.OK);

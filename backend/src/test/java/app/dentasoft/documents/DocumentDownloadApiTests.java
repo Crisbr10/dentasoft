@@ -195,7 +195,7 @@ class DocumentDownloadApiTests {
         MvcTestResult result = issue(DENTIST, CLINIC_A, patient, document, null);
 
         assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(body(result)).doesNotContain("url");
+        assertThat(body(result)).doesNotContain("\"url\"", "X-Amz-Signature", "s3.dentasoft.test");
         assertThat(storage.signed()).isEmpty();
     }
 

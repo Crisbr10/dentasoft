@@ -55,6 +55,7 @@ SeaweedFS está en la red interna `storage`. Sus puertos de máster, volumen y f
 - **Si el SDK cambia lo que firma, falla un test, no el entorno**. Por ejemplo, si una versión nueva añade `x-id=GetObject` o cambia el orden. `StorageRelayTests` descarga, a través del `Caddyfile` real del relé y con un SeaweedFS real, una URL emitida por el backend. Hoy (AWS SDK v2 de `pom.xml`) no se añade `x-id`.
 - **Un tipo nuevo o una clave sin paciente necesitan cambiar el relé**. DICOM (M05-T07) y el logo de la clínica (M05-T06), cuya clave no lleva paciente, tendrán que ampliar su patrón.
 - **La CSP del frontend no cambia en esta tarea**. Descargar un adjunto es una navegación, y la CSP no la limita. El visor (M05-T05) abrirá `img-src` y `frame-src` solo al origen de las descargas.
+- **Un entorno con `DENTASOFT_S3_DOWNLOAD_URL_TTL` por encima de 5 minutos ya no arranca**. Antes se admitían 15. Ni el entorno de pruebas ni el e2e la fijan.
 - **Un contenedor más**, de 32 MB.
 - **No hay versión de producción todavía**. Cuando se elija proveedor (M13), el navegador llegará directamente a su API pública de S3, y `DENTASOFT_S3_PUBLIC_ENDPOINT` apuntará a ella o quedará vacía. Las comprobaciones del backend y la auditoría no cambian.
 
