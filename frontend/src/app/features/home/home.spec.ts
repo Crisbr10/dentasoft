@@ -51,17 +51,27 @@ describe('Home', () => {
   }
 
   function status(): string | null {
-    return root().querySelector('[role="status"]')?.getAttribute('data-status') ?? null;
+    return root().querySelector('[data-status]')?.getAttribute('data-status') ?? null;
   }
 
-  it('shows the translated title while it checks the API from config.json', () => {
+  /** The text of the notices of a kind that have something to say. */
+  function alerts(kind: 'info' | 'success' | 'error'): string[] {
+    return Array.from(root().querySelectorAll(`app-alert .alert--${kind}`))
+      .map((alert) => alert.textContent?.trim() ?? '')
+      .filter((text) => text !== '');
+  }
+
+  it('shows the page header and a notice while it checks the API from config.json', () => {
     render();
 
-    expect(root().textContent).toContain(es.home.title);
-    expect(root().textContent).toContain(es.home.health.checking);
+    expect(root().querySelector('app-page h1')?.textContent?.trim()).toBe(es.home.title);
+    expect(root().querySelector('app-form-section h2')?.textContent?.trim()).toBe(
+      es.home.health.title,
+    );
     expect(status()).toBe('checking');
-    // The spinner is decorative: the status text already says what is happening.
-    expect(root().querySelector('mat-spinner')?.getAttribute('aria-hidden')).toBe('true');
+    expect(alerts('info')).toEqual([es.home.health.checking]);
+    expect(alerts('error')).toEqual([]);
+    expect(root().querySelector<HTMLButtonElement>('app-action-bar button')?.disabled).toBe(true);
     http.expectOne(HEALTH_URL).flush({ status: 'UP' });
   });
 
@@ -71,7 +81,8 @@ describe('Home', () => {
     await settle();
 
     expect(status()).toBe('up');
-    expect(root().textContent).toContain(es.home.health.up);
+    expect(alerts('success')).toEqual([es.home.health.up]);
+    expect(alerts('info')).toEqual([]);
   });
 
   it('reports a server that answers but is down', async () => {
@@ -82,7 +93,10 @@ describe('Home', () => {
     await settle();
 
     expect(status()).toBe('down');
-    expect(root().textContent).toContain(es.home.health.down);
+    // An error is announced at once (role="alert").
+    expect(root().querySelector('app-alert [role="alert"]')?.textContent?.trim()).toBe(
+      es.home.health.down,
+    );
   });
 
   it('reports an unreachable server and checks again on retry', async () => {
@@ -91,9 +105,10 @@ describe('Home', () => {
     await settle();
 
     expect(status()).toBe('unreachable');
-    expect(root().textContent).toContain(es.home.health.unreachable);
+    expect(alerts('error')).toEqual([es.home.health.unreachable]);
 
-    const retry = root().querySelector('button');
+    const retry = root().querySelector<HTMLButtonElement>('app-action-bar button');
+    expect(retry?.disabled).toBe(false);
     expect(retry?.textContent).toContain(es.home.health.retry);
     retry?.click();
     render();

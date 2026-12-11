@@ -16,15 +16,23 @@
 // - width, inline-size, min-width or min-inline-size with a length other than zero (px, rem, em,
 //   ch, vw…), also inside calc(), min() or fit-content().
 // Zero, percentages, keywords (auto, fit-content, min-content, max-content…) and var(--ds-*) or
-// var(--mat-sys-*) tokens are fine. The declarations that exist today are listed in
-// design-rules-widths.json, a list that only shrinks: see MAX_WIDTH_EXCEPTIONS.
+// var(--mat-sys-*) tokens are fine. The rule has no exceptions (M00-T20): there is no list to
+// excuse a declaration, and a test checks that none comes back.
 //
 // Forms (M00-T19) are checked only in src/app/features/ too: a screen fills a form with what the
 // server sent through `loadForm` (shared/forms), which shows at once the errors of the stored
 // values that are no longer valid. A call to `reset(…)` or `resetForm(…)` with values fails; one
 // without arguments, which empties the form, is fine. Tests (*.spec.ts) are not checked.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, it } from 'node:test';
@@ -219,8 +227,6 @@ function findDesignViolations(root) {
 // Content widths. Only the screens in features/ are checked: the layout components in
 // shared/layout and the app frame are where the three page widths are defined.
 const FEATURES_DIR = 'app/features/';
-const WIDTH_EXCEPTIONS_FILE = join(SCRIPTS, 'design-rules-widths.json');
-const WIDTH_EXCEPTIONS_NAME = 'scripts/design-rules-widths.json';
 const MAX_WIDTH_PROPERTIES = new Set(['max-width', 'max-inline-size']);
 const WIDTH_PROPERTIES = new Set(['width', 'inline-size', 'min-width', 'min-inline-size']);
 // Design tokens, which carry the sizes the system allows. One with a fallback is not matched: its
@@ -229,9 +235,6 @@ const TOKEN_VARIABLE = /var\(\s*--(?:ds|mat-sys)-[\w-]+\s*\)/g;
 const LENGTH = /(?<![\w.])(\d*\.?\d+)([a-z]+)\b/gi;
 // A maximum of 100% is no width of its own: the box never grows past its parent.
 const FULL_WIDTH = /^\s*100%\s*(?:!important\s*)?$/i;
-// The number of entries of design-rules-widths.json. It may only decrease: lower it when an entry
-// is removed, never raise it. The test fails when the list has more or fewer entries than this.
-const MAX_WIDTH_EXCEPTIONS = 3;
 
 /** Whether a declaration sets a width of its own: a maximum width or a fixed length. */
 function setsWidth(property, value) {
@@ -262,73 +265,13 @@ function findWidthViolations(root) {
   return violations;
 }
 
-function readWidthExceptions() {
-  return JSON.parse(readFileSync(WIDTH_EXCEPTIONS_FILE, 'utf8')).exceptions;
-}
-
-const exceptionKey = (file, selector, property) => JSON.stringify([file, selector, property]);
-
-/**
- * What is wrong with the width exceptions: a violation without an exception, an exception without
- * a violation, a malformed entry, or a list that is not as long as `max`. An exception is a file,
- * a selector (the nesting of a rule) and a property, so it survives its declaration moving or
- * changing value; each covers one declaration.
- */
-function widthExceptionProblems(violations, exceptions, max) {
-  const problems = [];
-  const open = new Map();
-  exceptions.forEach((entry, index) => {
-    const text = (value) => typeof value === 'string' && value.trim() !== '';
-    if (
-      !text(entry?.file) ||
-      !text(entry.selector) ||
-      (!WIDTH_PROPERTIES.has(entry.property) && !MAX_WIDTH_PROPERTIES.has(entry.property)) ||
-      !text(entry.reason)
-    ) {
-      problems.push(
-        `${WIDTH_EXCEPTIONS_NAME}: entry ${index + 1} needs a file, a selector, a width property ` +
-          'and a reason.',
-      );
-      return;
-    }
-    const key = exceptionKey(entry.file, entry.selector, entry.property);
-    open.set(key, { entry, count: (open.get(key)?.count ?? 0) + 1 });
-  });
-
-  for (const { path, line, selector, property, value } of violations) {
-    const exception = open.get(exceptionKey(path, selector, property));
-    if (exception && exception.count > 0) {
-      exception.count--;
-    } else {
-      problems.push(
-        `${path}:${line}: ${property}: ${value} in "${selector}" sets a width of its own. ` +
-          'Use app-page and the other layout components, or a --ds-* token; do not add it to ' +
-          `${WIDTH_EXCEPTIONS_NAME}, which only shrinks.`,
-      );
-    }
-  }
-  for (const { entry, count } of open.values()) {
-    if (count === 0) continue;
-    problems.push(
-      `${WIDTH_EXCEPTIONS_NAME}: the exception for ${entry.file} "${entry.selector}" ` +
-        `${entry.property} is no longer needed. Remove it from the list and lower ` +
-        'MAX_WIDTH_EXCEPTIONS in scripts/design-rules.test.mjs.',
-    );
-  }
-
-  if (exceptions.length > max) {
-    problems.push(
-      `${WIDTH_EXCEPTIONS_NAME} has ${exceptions.length} entries, more than MAX_WIDTH_EXCEPTIONS ` +
-        `(${max}). The list only shrinks: remove entries instead of adding them.`,
-    );
-  } else if (exceptions.length < max) {
-    problems.push(
-      `${WIDTH_EXCEPTIONS_NAME} has ${exceptions.length} entries but MAX_WIDTH_EXCEPTIONS is ` +
-        `${max}. Lower MAX_WIDTH_EXCEPTIONS to ${exceptions.length} in ` +
-        'scripts/design-rules.test.mjs.',
-    );
-  }
-  return problems;
+/** Why each width declaration of the screens fails. The rule is absolute: nothing excuses one. */
+function widthProblems(violations) {
+  return violations.map(
+    ({ path, line, selector, property, value }) =>
+      `${path}:${line}: ${property}: ${value} in "${selector}" sets a width of its own. ` +
+      'Use app-page and the other layout components, or a --ds-* token.',
+  );
 }
 
 describe('design rules: shapes and motion', () => {
@@ -469,20 +412,10 @@ const violation = (changes = {}) => ({
   value: '720px',
   ...changes,
 });
-const exception = (changes = {}) => ({
-  file: 'app/features/patients/a.scss',
-  selector: '.a',
-  property: 'max-inline-size',
-  reason: 'M00-T17 patients screens',
-  ...changes,
-});
 
 describe('design rules: content widths', () => {
-  it('features/ sets no width outside the exceptions list, and the list only shrinks', () => {
-    assert.deepEqual(
-      widthExceptionProblems(findWidthViolations(SRC), readWidthExceptions(), MAX_WIDTH_EXCEPTIONS),
-      [],
-    );
+  it('features/ sets no width of its own', () => {
+    assert.deepEqual(widthProblems(findWidthViolations(SRC)), []);
   });
 
   it('detects max widths and fixed widths in features/ only, and accepts the rest', () => {
@@ -552,71 +485,24 @@ describe('design rules: content widths', () => {
     );
   });
 
-  it('accepts a violation that is in the exceptions list, wherever it moves in its file', () => {
-    assert.deepEqual(widthExceptionProblems([violation()], [exception()], 1), []);
-    assert.deepEqual(
-      widthExceptionProblems([violation({ line: 90, value: '30rem' })], [exception()], 1),
-      [],
-    );
-  });
-
-  it('fails on a violation that is not in the list, and asks not to add it', () => {
-    assert.deepEqual(widthExceptionProblems([violation()], [], 0), [
+  it('fails on every width declaration, and says how to do without it', () => {
+    assert.deepEqual(widthProblems([violation(), violation({ path: 'app/features/b.scss' })]), [
       'app/features/patients/a.scss:3: max-inline-size: 720px in ".a" sets a width of its own. ' +
-        'Use app-page and the other layout components, or a --ds-* token; do not add it to ' +
-        'scripts/design-rules-widths.json, which only shrinks.',
-    ]);
-    // The same selector and property with another selector or property is another violation.
-    assert.equal(
-      widthExceptionProblems([violation({ selector: '.b' })], [exception()], 1).length,
-      2,
-    );
-    assert.equal(
-      widthExceptionProblems([violation({ property: 'width' })], [exception()], 1).length,
-      2,
-    );
-    // Each exception covers one declaration.
-    assert.equal(
-      widthExceptionProblems([violation(), violation({ line: 4 })], [exception()], 1).length,
-      1,
-    );
-  });
-
-  it('fails on an exception that no longer matches a violation, and asks to remove it', () => {
-    assert.deepEqual(widthExceptionProblems([], [exception()], 1), [
-      'scripts/design-rules-widths.json: the exception for app/features/patients/a.scss ".a" ' +
-        'max-inline-size is no longer needed. Remove it from the list and lower ' +
-        'MAX_WIDTH_EXCEPTIONS in scripts/design-rules.test.mjs.',
+        'Use app-page and the other layout components, or a --ds-* token.',
+      'app/features/b.scss:3: max-inline-size: 720px in ".a" sets a width of its own. ' +
+        'Use app-page and the other layout components, or a --ds-* token.',
     ]);
   });
 
-  it('fails when the list has more entries than MAX_WIDTH_EXCEPTIONS, or fewer', () => {
-    const two = [exception(), exception({ selector: '.b' })];
-    const found = [violation(), violation({ selector: '.b' })];
-    assert.deepEqual(widthExceptionProblems(found, two, 2), []);
-    assert.deepEqual(widthExceptionProblems(found, two, 1), [
-      'scripts/design-rules-widths.json has 2 entries, more than MAX_WIDTH_EXCEPTIONS (1). ' +
-        'The list only shrinks: remove entries instead of adding them.',
-    ]);
-    assert.deepEqual(widthExceptionProblems(found, two, 3), [
-      'scripts/design-rules-widths.json has 2 entries but MAX_WIDTH_EXCEPTIONS is 3. ' +
-        'Lower MAX_WIDTH_EXCEPTIONS to 2 in scripts/design-rules.test.mjs.',
-    ]);
-  });
-
-  it('fails on an entry without file, selector, a width property or a reason', () => {
-    for (const bad of [
-      exception({ file: '' }),
-      exception({ selector: undefined }),
-      exception({ property: 'height' }),
-      exception({ reason: '  ' }),
-    ]) {
-      const problems = widthExceptionProblems([violation()], [bad], 1);
-      assert.ok(
-        problems.some((problem) => problem.includes('entry 1')),
-        `${JSON.stringify(bad)} was accepted`,
-      );
-    }
+  it('is absolute: no list of exceptions excuses a width (M00-T20)', () => {
+    // The list that excused the widths from before the layout system is gone; it does not return.
+    assert.equal(existsSync(join(SCRIPTS, 'design-rules-widths.json')), false);
+    const others = readdirSync(SCRIPTS).filter(
+      (name) => name.startsWith('design-rules') && name !== 'design-rules.test.mjs',
+    );
+    assert.deepEqual(others, []);
+    // The rule only reads the declarations it found: it has nothing to weigh them against.
+    assert.equal(widthProblems.length, 1);
   });
 });
 

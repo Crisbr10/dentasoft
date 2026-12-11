@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { es, translocoTesting } from '../../../testing/i18n';
@@ -50,7 +51,7 @@ describe('ClinicSelector', () => {
     sessionStorage.clear();
     session = { checkPlatformAdmin: vi.fn(() => Promise.resolve(false)) };
     TestBed.configureTestingModule({
-      imports: [ClinicSelector, translocoTesting()],
+      imports: [ClinicSelector, translocoTesting(), MatIconTestingModule],
       providers: [
         provideRouter([]),
         provideHttpClient(),
@@ -91,6 +92,18 @@ describe('ClinicSelector', () => {
   function clinicRow(root: HTMLElement, id: string): HTMLElement {
     return root.querySelector(`[data-clinic="${id}"]`) as HTMLElement;
   }
+
+  it('is a form-width page with its own header and a section per list', async () => {
+    const root = await show({ clinics: [NORTE], invitations: [INVITATION] });
+
+    expect(root.querySelector('app-page')?.getAttribute('data-width')).toBe('form');
+    expect(root.querySelector('app-page-header h1')?.textContent?.trim()).toBe(
+      es.clinicSelector.title,
+    );
+    expect(
+      Array.from(root.querySelectorAll('app-form-section h2')).map((h) => h.textContent?.trim()),
+    ).toEqual([es.clinicSelector.clinics, es.clinicSelector.invitations]);
+  });
 
   it('lists the clinics with the role and marks the suspended ones, which cannot be chosen', async () => {
     const root = await show({ clinics: [NORTE, SUR, CERRADA], invitations: [] });
@@ -174,7 +187,7 @@ describe('ClinicSelector', () => {
 
     await vi.waitFor(async () => {
       await fixture.whenStable();
-      expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      expect(root.querySelector('app-form-section [role="alert"]')?.textContent).toContain(
         es.clinicSelector.acceptError,
       );
     });
@@ -183,7 +196,8 @@ describe('ClinicSelector', () => {
   it('tells a user without clinics or invitations what to do', async () => {
     const root = await show({ clinics: [], invitations: [] });
 
-    expect(root.textContent).toContain(es.clinicSelector.empty);
+    expect(root.querySelector('app-empty-state')?.textContent).toContain(es.clinicSelector.empty);
+    expect(root.querySelector('app-form-section')).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -202,8 +216,9 @@ describe('ClinicSelector', () => {
     http.expectOne(ME).flush(null, { status: 500, statusText: 'Server Error' });
     await loaded();
 
-    expect(root().textContent).toContain(es.clinicSelector.loadError);
-    root().querySelector('button')?.click();
+    const alert = root().querySelector('app-alert [role="alert"]');
+    expect(alert?.textContent).toContain(es.clinicSelector.loadError);
+    alert?.querySelector('button')?.click();
     http.expectOne(ME).flush({ clinics: [NORTE, SUR], invitations: [] });
     await loaded();
 

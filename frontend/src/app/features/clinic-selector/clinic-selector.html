@@ -1,29 +1,27 @@
-<h1 class="selector__title">{{ 'clinicSelector.title' | transloco }}</h1>
+<app-page width="form">
+  <app-page-header [title]="'clinicSelector.title' | transloco" />
 
-@switch (state()) {
-  @case ('loading') {
-    <p class="selector__status" role="status">
-      <mat-spinner diameter="20" aria-hidden="true" />
-      <span>{{ 'clinicSelector.loading' | transloco }}</span>
-    </p>
-  }
-  @case ('error') {
-    <p class="selector__status" role="alert">{{ 'clinicSelector.loadError' | transloco }}</p>
-    <button mat-button type="button" (click)="load()">
-      {{ 'clinicSelector.retry' | transloco }}
-    </button>
-  }
-  @default {
+  <app-alert>
+    @if (state() === 'loading') {
+      {{ 'clinicSelector.loading' | transloco }}
+    }
+  </app-alert>
+  <app-alert kind="error">
+    @if (state() === 'error') {
+      <p class="selector__alert-text">{{ 'clinicSelector.loadError' | transloco }}</p>
+      <button mat-stroked-button type="button" (click)="load()">
+        <mat-icon svgIcon="refresh" />
+        {{ 'clinicSelector.retry' | transloco }}
+      </button>
+    }
+  </app-alert>
+
+  @if (state() === 'ready') {
     @if (clinic.clinics().length > 0) {
-      <section class="selector__section">
-        <h2>{{ 'clinicSelector.clinics' | transloco }}</h2>
+      <app-form-section [title]="'clinicSelector.clinics' | transloco">
         <mat-list role="list">
           @for (item of clinic.clinics(); track item.clinicId) {
-            <mat-list-item
-              role="listitem"
-              class="selector__clinic"
-              [attr.data-clinic]="item.clinicId"
-            >
+            <mat-list-item role="listitem" [attr.data-clinic]="item.clinicId">
               <span matListItemTitle>{{ item.name }}</span>
               <span matListItemLine>
                 <!-- The comma goes in the same text as the role: a separate text node would put a space before it. -->
@@ -34,9 +32,7 @@
               <span matListItemMeta class="selector__actions">
                 @if (item.suspended) {
                   <mat-chip-set [attr.aria-label]="'clinicSelector.suspendedHint' | transloco">
-                    <mat-chip class="selector__suspended" disabled>
-                      {{ 'clinicSelector.suspended' | transloco }}
-                    </mat-chip>
+                    <mat-chip disabled>{{ 'clinicSelector.suspended' | transloco }}</mat-chip>
                   </mat-chip-set>
                 } @else if (item.clinicId === clinic.id()) {
                   <span class="selector__current">{{ 'clinicSelector.current' | transloco }}</span>
@@ -49,19 +45,19 @@
             </mat-list-item>
           }
         </mat-list>
-      </section>
+      </app-form-section>
     }
 
     @if (clinic.invitations().length > 0) {
-      <section class="selector__section">
-        <h2>{{ 'clinicSelector.invitations' | transloco }}</h2>
+      <app-form-section [title]="'clinicSelector.invitations' | transloco">
+        <app-alert kind="error">
+          @if (acceptFailed() !== null) {
+            {{ 'clinicSelector.acceptError' | transloco }}
+          }
+        </app-alert>
         <mat-list role="list">
           @for (invitation of clinic.invitations(); track invitation.id) {
-            <mat-list-item
-              role="listitem"
-              class="selector__invitation"
-              [attr.data-invitation]="invitation.id"
-            >
+            <mat-list-item role="listitem" [attr.data-invitation]="invitation.id">
               <span matListItemTitle>{{ invitation.name }}</span>
               <span matListItemLine>
                 <!-- The comma goes in the same text as the role: a separate text node would put a space before it. -->
@@ -80,18 +76,13 @@
                 </button>
               </span>
             </mat-list-item>
-            @if (acceptFailed() === invitation.id) {
-              <p class="selector__error" role="alert">
-                {{ 'clinicSelector.acceptError' | transloco }}
-              </p>
-            }
           }
         </mat-list>
-      </section>
+      </app-form-section>
     }
 
     @if (clinic.clinics().length === 0 && clinic.invitations().length === 0) {
-      <p class="selector__empty" role="status">{{ 'clinicSelector.empty' | transloco }}</p>
+      <app-empty-state [messageKey]="'clinicSelector.empty'" />
     }
   }
-}
+</app-page>

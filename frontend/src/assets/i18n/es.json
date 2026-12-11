@@ -79,7 +79,8 @@
     "title": "Clínicas",
     "intro": "Da de alta las clínicas, suspéndelas o reactívalas, corrige sus datos fiscales e invita a su primer administrador.",
     "list": {
-      "caption": "Clínicas dadas de alta",
+      "title": "Clínicas dadas de alta",
+      "caption": "Clínicas de la plataforma",
       "name": "Nombre",
       "taxId": "CIF o NIF",
       "status": "Estado",

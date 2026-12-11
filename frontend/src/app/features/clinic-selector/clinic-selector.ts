@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -11,6 +10,11 @@ import { withoutClinics } from '../../core/auth/guards';
 import { PLATFORM_ROUTE } from '../../core/auth/routes';
 import { Session } from '../../core/auth/session';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
+import { Alert } from '../../shared/layout/alert';
+import { EmptyState } from '../../shared/layout/empty-state';
+import { FormSection } from '../../shared/layout/form-section';
+import { Page } from '../../shared/layout/page';
+import { PageHeader } from '../../shared/layout/page-header';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -22,11 +26,15 @@ type LoadState = 'loading' | 'ready' | 'error';
 @Component({
   selector: 'app-clinic-selector',
   imports: [
+    Alert,
+    EmptyState,
+    FormSection,
     MatButtonModule,
-    MatCardModule,
     MatChipsModule,
+    MatIconModule,
     MatListModule,
-    MatProgressSpinnerModule,
+    Page,
+    PageHeader,
     TranslocoPipe,
   ],
   templateUrl: './clinic-selector.html',

@@ -16,7 +16,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
@@ -32,6 +31,11 @@ import { FormActions } from '../../shared/forms/form-actions';
 import { SaveFailure, toActionFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { ControlError } from '../../shared/forms/control-error';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { ActionBar } from '../../shared/layout/action-bar';
+import { Alert } from '../../shared/layout/alert';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 
 /** First and last name, as long as the backend accepts them. */
 const PERSON_NAME_MAX = 100;
@@ -51,140 +55,150 @@ const ADDITIONAL_ROLES: readonly AdditionalRole[] = ['ODONTOLOGO', 'HIGIENISTA']
 @Component({
   selector: 'app-first-admin',
   imports: [
+    ActionBar,
+    Alert,
     ControlError,
     DatePipe,
     FailureMessage,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatListModule,
-    MatProgressSpinnerModule,
     ReactiveFormsModule,
     TranslocoPipe,
   ],
   template: `
-    <h4 id="first-admin-title">{{ 'platform.admin.title' | transloco }}</h4>
-    @if (invitation(); as invitation) {
-      @switch (invitation.status) {
-        @case ('PENDING') {
-          <p class="first-admin__state">
-            {{
-              'platform.admin.pending' | transloco: { date: invitation.invitedAt | date: 'medium' }
-            }}
-          </p>
-          <div class="first-admin__actions">
-            <button
-              mat-stroked-button
-              type="button"
-              [disabled]="busy()"
-              (click)="resendInvitation()"
-            >
-              {{ 'platform.admin.resend' | transloco }}
-            </button>
-            <button
-              mat-stroked-button
-              type="button"
-              [disabled]="busy()"
-              (click)="cancelInvitation()"
-            >
-              {{ 'platform.admin.cancel' | transloco }}
-            </button>
-          </div>
+    <app-form-section [level]="4" [title]="'platform.admin.title' | transloco">
+      <app-alert>
+        @if (!invitation() && !loadFailure()) {
+          {{ 'platform.admin.loading' | transloco }}
         }
-        @case ('ACCEPTED') {
-          <p class="first-admin__state">
-            {{
-              'platform.admin.accepted'
-                | transloco: { date: invitation.acceptedAt | date: 'medium' }
-            }}
-          </p>
-        }
-        @default {
-          <p class="first-admin__state">{{ 'platform.admin.none' | transloco }}</p>
-          <form
-            class="platform-form"
-            [attr.aria-labelledby]="'first-admin-title'"
-            [formGroup]="form"
-          >
-            <mat-form-field>
-              <mat-label>{{ 'platform.fields.email' | transloco }}</mat-label>
-              <input
-                matInput
-                type="email"
-                formControlName="email"
-                autocomplete="off"
-                spellcheck="false"
-                [attr.autocapitalize]="'none'"
-                required
-              />
-              <mat-error><app-control-error [control]="form.controls.email" /></mat-error>
-            </mat-form-field>
-            <mat-form-field>
-              <mat-label>{{ 'platform.fields.firstName' | transloco }}</mat-label>
-              <input matInput formControlName="firstName" autocomplete="off" required />
-              <mat-error><app-control-error [control]="form.controls.firstName" /></mat-error>
-            </mat-form-field>
-            <mat-form-field>
-              <mat-label>{{ 'platform.fields.lastName' | transloco }}</mat-label>
-              <input matInput formControlName="lastName" autocomplete="off" required />
-              <mat-error><app-control-error [control]="form.controls.lastName" /></mat-error>
-            </mat-form-field>
-            <fieldset class="first-admin__roles">
-              <legend id="first-admin-roles-legend">
-                {{ 'platform.fields.additionalRoles' | transloco }}
-              </legend>
-              <p id="first-admin-roles-hint" class="first-admin__hint">
-                {{ 'platform.admin.additionalRolesHint' | transloco }}
-              </p>
-              <mat-selection-list
-                formControlName="additionalRoles"
-                [attr.aria-labelledby]="'first-admin-roles-legend'"
-                [attr.aria-describedby]="'first-admin-roles-hint'"
+      </app-alert>
+      @if (loadFailure(); as loadFailure) {
+        <app-failure-message [failure]="loadFailure" />
+        <app-action-bar [sticky]="false">
+          <button mat-stroked-button type="button" (click)="reload()">
+            <mat-icon svgIcon="refresh" />
+            {{ 'platform.admin.retry' | transloco }}
+          </button>
+        </app-action-bar>
+      }
+      @if (invitation(); as invitation) {
+        @switch (invitation.status) {
+          @case ('PENDING') {
+            <p class="first-admin__state">
+              {{
+                'platform.admin.pending'
+                  | transloco: { date: invitation.invitedAt | date: 'medium' }
+              }}
+            </p>
+            <app-action-bar [sticky]="false">
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="busy()"
+                (click)="cancelInvitation()"
               >
-                @for (role of additionalRoles; track role) {
-                  <mat-list-option [value]="role" [togglePosition]="'before'">{{
-                    'roles.' + role | transloco
-                  }}</mat-list-option>
-                }
-              </mat-selection-list>
-            </fieldset>
-            <app-form-actions
-              [validateOnSave]="true"
-              [form]="form"
-              [saving]="saving()"
-              [failure]="failure()"
-              [saveKey]="'platform.admin.send'"
-              (save)="sendInvitation()"
-              (discard)="discard()"
-            />
-          </form>
+                {{ 'platform.admin.cancel' | transloco }}
+              </button>
+              <button
+                mat-flat-button
+                type="button"
+                [disabled]="busy()"
+                (click)="resendInvitation()"
+              >
+                {{ 'platform.admin.resend' | transloco }}
+              </button>
+            </app-action-bar>
+          }
+          @case ('ACCEPTED') {
+            <p class="first-admin__state">
+              {{
+                'platform.admin.accepted'
+                  | transloco: { date: invitation.acceptedAt | date: 'medium' }
+              }}
+            </p>
+          }
+          @default {
+            <p class="first-admin__state">{{ 'platform.admin.none' | transloco }}</p>
+            <form [attr.aria-label]="'platform.admin.title' | transloco" [formGroup]="form">
+              <app-form-grid>
+                <mat-form-field span="m">
+                  <mat-label>{{ 'platform.fields.email' | transloco }}</mat-label>
+                  <input
+                    matInput
+                    type="email"
+                    formControlName="email"
+                    autocomplete="off"
+                    spellcheck="false"
+                    [attr.autocapitalize]="'none'"
+                    required
+                  />
+                  <mat-error><app-control-error [control]="form.controls.email" /></mat-error>
+                </mat-form-field>
+                <mat-form-field span="m">
+                  <mat-label>{{ 'platform.fields.firstName' | transloco }}</mat-label>
+                  <input matInput formControlName="firstName" autocomplete="off" required />
+                  <mat-error><app-control-error [control]="form.controls.firstName" /></mat-error>
+                </mat-form-field>
+                <mat-form-field span="m">
+                  <mat-label>{{ 'platform.fields.lastName' | transloco }}</mat-label>
+                  <input matInput formControlName="lastName" autocomplete="off" required />
+                  <mat-error><app-control-error [control]="form.controls.lastName" /></mat-error>
+                </mat-form-field>
+                <fieldset class="first-admin__roles" span="full">
+                  <legend id="first-admin-roles-legend">
+                    {{ 'platform.fields.additionalRoles' | transloco }}
+                  </legend>
+                  <p id="first-admin-roles-hint" class="platform-form__hint">
+                    {{ 'platform.admin.additionalRolesHint' | transloco }}
+                  </p>
+                  <mat-selection-list
+                    formControlName="additionalRoles"
+                    [attr.aria-labelledby]="'first-admin-roles-legend'"
+                    [attr.aria-describedby]="'first-admin-roles-hint'"
+                  >
+                    @for (role of additionalRoles; track role) {
+                      <mat-list-option [value]="role" [togglePosition]="'before'">{{
+                        'roles.' + role | transloco
+                      }}</mat-list-option>
+                    }
+                  </mat-selection-list>
+                </fieldset>
+              </app-form-grid>
+              <app-form-actions
+                [form]="form"
+                [saving]="saving()"
+                [failure]="failure()"
+                [saveKey]="'platform.admin.send'"
+                (save)="sendInvitation()"
+                (discard)="discard()"
+              />
+            </form>
+          }
         }
       }
-    } @else if (loadFailure(); as loadFailure) {
-      <app-failure-message [failure]="loadFailure" />
-      <button mat-stroked-button type="button" (click)="reload()">
-        <mat-icon svgIcon="refresh" />
-        {{ 'platform.admin.retry' | transloco }}
-      </button>
-    } @else {
-      <p class="first-admin__state">
-        <mat-spinner diameter="20" aria-hidden="true" />
-        <span>{{ 'platform.admin.loading' | transloco }}</span>
-      </p>
-    }
-    <app-failure-message [failure]="actionFailure()" />
-    <p class="platform-notice" role="status">
-      @if (notice(); as notice) {
-        {{ 'platform.admin.' + notice | transloco }}
-      }
-    </p>
+      <app-failure-message [failure]="actionFailure()" />
+      <app-alert kind="success">
+        @if (notice(); as notice) {
+          {{ 'platform.admin.' + notice | transloco }}
+        }
+      </app-alert>
+    </app-form-section>
   `,
   styleUrl: './platform-form.scss',
   styles: `
+    .first-admin__state {
+      margin-block: 0 var(--ds-space-4);
+    }
+
     .first-admin__roles {
-      margin: 0 0 var(--ds-space-2);
+      margin: 0;
       padding: 0;
       border: none;
 
@@ -194,10 +208,8 @@ const ADDITIONAL_ROLES: readonly AdditionalRole[] = ['ODONTOLOGO', 'HIGIENISTA']
       }
     }
 
-    .first-admin__hint {
-      margin: var(--ds-space-1) 0 0;
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-body-small);
+    .first-admin__roles .platform-form__hint {
+      margin-block: var(--ds-space-1) 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

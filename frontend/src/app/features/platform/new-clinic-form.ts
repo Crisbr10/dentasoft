@@ -19,6 +19,9 @@ import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { normalizeTaxId, spanishTaxId } from '../../shared/forms/tax-id';
 import { ControlError } from '../../shared/forms/control-error';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 
 /** Name and legal name, as long as the backend accepts them. */
 export const CLINIC_NAME_MAX = 200;
@@ -33,46 +36,51 @@ export const CLINIC_NAME_MAX = 200;
   imports: [
     ControlError,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatFormFieldModule,
     MatInputModule,
     ReactiveFormsModule,
     TranslocoPipe,
   ],
   template: `
-    <h3 id="new-clinic-title">{{ 'platform.create.title' | transloco }}</h3>
-    <p>{{ 'platform.create.intro' | transloco }}</p>
-    <form class="platform-form" [attr.aria-labelledby]="'new-clinic-title'" [formGroup]="form">
-      <mat-form-field>
-        <mat-label>{{ 'platform.fields.name' | transloco }}</mat-label>
-        <input matInput formControlName="name" autocomplete="off" required />
-        <mat-error><app-control-error [control]="form.controls.name" /></mat-error>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'platform.fields.legalName' | transloco }}</mat-label>
-        <input matInput formControlName="legalName" autocomplete="off" required />
-        <mat-error><app-control-error [control]="form.controls.legalName" /></mat-error>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'platform.fields.taxId' | transloco }}</mat-label>
-        <input
-          matInput
-          formControlName="taxId"
-          autocomplete="off"
-          spellcheck="false"
-          [attr.autocapitalize]="'characters'"
-          required
+    <app-form-section [level]="3" [title]="'platform.create.title' | transloco">
+      <p class="platform-form__hint">{{ 'platform.create.intro' | transloco }}</p>
+      <form [attr.aria-label]="'platform.create.title' | transloco" [formGroup]="form">
+        <app-form-grid>
+          <mat-form-field span="m">
+            <mat-label>{{ 'platform.fields.name' | transloco }}</mat-label>
+            <input matInput formControlName="name" autocomplete="off" required />
+            <mat-error><app-control-error [control]="form.controls.name" /></mat-error>
+          </mat-form-field>
+          <mat-form-field span="m">
+            <mat-label>{{ 'platform.fields.legalName' | transloco }}</mat-label>
+            <input matInput formControlName="legalName" autocomplete="off" required />
+            <mat-error><app-control-error [control]="form.controls.legalName" /></mat-error>
+          </mat-form-field>
+          <mat-form-field span="s">
+            <mat-label>{{ 'platform.fields.taxId' | transloco }}</mat-label>
+            <input
+              matInput
+              formControlName="taxId"
+              autocomplete="off"
+              spellcheck="false"
+              [attr.autocapitalize]="'characters'"
+              required
+            />
+            <mat-error><app-control-error [control]="form.controls.taxId" /></mat-error>
+          </mat-form-field>
+        </app-form-grid>
+        <app-form-actions
+          [form]="form"
+          [saving]="saving()"
+          [failure]="failure()"
+          (save)="save()"
+          (discard)="discard()"
         />
-        <mat-error><app-control-error [control]="form.controls.taxId" /></mat-error>
-      </mat-form-field>
-      <app-form-actions
-        [validateOnSave]="true"
-        [form]="form"
-        [saving]="saving()"
-        [failure]="failure()"
-        (save)="save()"
-        (discard)="discard()"
-      />
-    </form>
+      </form>
+    </app-form-section>
   `,
   styleUrl: './platform-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

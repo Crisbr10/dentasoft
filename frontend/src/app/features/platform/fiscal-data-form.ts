@@ -23,6 +23,10 @@ import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { normalizeTaxId, spanishTaxId } from '../../shared/forms/tax-id';
 import { ControlError } from '../../shared/forms/control-error';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { Alert } from '../../shared/layout/alert';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import { CLINIC_NAME_MAX } from './new-clinic-form';
 
 /**
@@ -33,47 +37,53 @@ import { CLINIC_NAME_MAX } from './new-clinic-form';
 @Component({
   selector: 'app-fiscal-data-form',
   imports: [
+    Alert,
     ControlError,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatFormFieldModule,
     MatInputModule,
     ReactiveFormsModule,
     TranslocoPipe,
   ],
   template: `
-    <h4 id="fiscal-data-title">{{ 'platform.fiscal.title' | transloco }}</h4>
-    <form class="platform-form" [attr.aria-labelledby]="'fiscal-data-title'" [formGroup]="form">
-      <mat-form-field>
-        <mat-label>{{ 'platform.fields.legalName' | transloco }}</mat-label>
-        <input matInput formControlName="legalName" autocomplete="off" required />
-        <mat-error><app-control-error [control]="form.controls.legalName" /></mat-error>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'platform.fields.taxId' | transloco }}</mat-label>
-        <input
-          matInput
-          formControlName="taxId"
-          autocomplete="off"
-          spellcheck="false"
-          [attr.autocapitalize]="'characters'"
-          required
+    <app-form-section [level]="4" [title]="'platform.fiscal.title' | transloco">
+      <form [attr.aria-label]="'platform.fiscal.title' | transloco" [formGroup]="form">
+        <app-form-grid>
+          <mat-form-field span="m">
+            <mat-label>{{ 'platform.fields.legalName' | transloco }}</mat-label>
+            <input matInput formControlName="legalName" autocomplete="off" required />
+            <mat-error><app-control-error [control]="form.controls.legalName" /></mat-error>
+          </mat-form-field>
+          <mat-form-field span="s">
+            <mat-label>{{ 'platform.fields.taxId' | transloco }}</mat-label>
+            <input
+              matInput
+              formControlName="taxId"
+              autocomplete="off"
+              spellcheck="false"
+              [attr.autocapitalize]="'characters'"
+              required
+            />
+            <mat-error><app-control-error [control]="form.controls.taxId" /></mat-error>
+          </mat-form-field>
+        </app-form-grid>
+        <app-form-actions
+          [form]="form"
+          [saving]="saving()"
+          [failure]="failure()"
+          (save)="save()"
+          (discard)="discard()"
         />
-        <mat-error><app-control-error [control]="form.controls.taxId" /></mat-error>
-      </mat-form-field>
-      <app-form-actions
-        [validateOnSave]="true"
-        [form]="form"
-        [saving]="saving()"
-        [failure]="failure()"
-        (save)="save()"
-        (discard)="discard()"
-      />
-    </form>
-    <p class="platform-notice" role="status">
-      @if (saved()) {
-        {{ 'platform.fiscal.saved' | transloco }}
-      }
-    </p>
+      </form>
+      <app-alert kind="success">
+        @if (saved()) {
+          {{ 'platform.fiscal.saved' | transloco }}
+        }
+      </app-alert>
+    </app-form-section>
   `,
   styleUrl: './platform-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
