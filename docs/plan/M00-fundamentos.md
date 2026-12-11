@@ -266,3 +266,15 @@
   - [x] Si hay cambios sin guardar en cualquier bloque, salir de la página o cambiar de sección pide confirmación (guard de salida), con su test
   - [x] Clínica, Privacidad y Preferencias con `app-form-section`, `app-form-grid`, `app-detail-grid` y `app-alert`, sin avisos, barras de acciones ni clases de ocultación propias
   - [x] Sin excepciones de anchos de la configuración en `design-rules-widths.json`; la e2e y las comprobaciones de axe siguen en verde
+
+### M00-T19 · Usuarios, profesionales y auditoría con el sistema de maquetación
+
+- **Estado**: en curso
+- **Depende de**: M00-T18
+- **Descripción**: rehacer las secciones Usuarios y roles, Profesionales y Seguridad y auditoría de la configuración con los componentes de `shared/layout` y el tipo de página «Ajustes» de `DESIGN.md`, sin cambiar el backend. Además, todo formulario que carga datos del servidor muestra al momento los errores de los datos que no son válidos, resuelto en un sitio común.
+- **Criterios de aceptación**:
+  - [ ] Si al cargar un formulario algún dato del servidor no es válido, el error se muestra al momento (sin esperar a que se toque el campo), resuelto en un sitio común para todos los formularios (`loadForm` en `shared/forms`) y con su test. Un formulario nuevo y vacío no muestra errores hasta que se toca
+  - [ ] Tras cargar datos con un campo inválido, el formulario sigue sin cambios (`dirty = false`), para que el aviso de cambios sin guardar no salte si el usuario no ha tocado nada
+  - [ ] `design-rules.test.mjs` falla si un fichero de `features/` rellena un formulario con `reset(<valores>)` en lugar de `loadForm`
+  - [ ] Usuarios y roles, Profesionales y Seguridad y auditoría con `app-form-section`, `app-form-grid`, `app-list-toolbar`, `app-empty-state`, `app-alert` y `app-form-actions`, sin avisos, cargas, barras de acciones ni anchos propios
+  - [ ] Sin excepciones de anchos de M00-T19 en `design-rules-widths.json`; la e2e y las comprobaciones de axe siguen en verde
