@@ -153,9 +153,7 @@ function slotForm(opening = '', closing = ''): SlotForm {
                       <button mat-button type="button" span="s" (click)="removeSlot(day, index)">
                         {{ 'clinic.hours.removeSlot' | transloco }}
                       </button>
-                      @if (
-                        (errorsShown() || slot.touched) && slot.hasError('closesBeforeOpening')
-                      ) {
+                      @if (slot.touched && slot.hasError('closesBeforeOpening')) {
                         <p class="clinic-block__error">
                           {{ 'clinic.hours.errors.closesBeforeOpening' | transloco }}
                         </p>
@@ -163,7 +161,7 @@ function slotForm(opening = '', closing = ''): SlotForm {
                     </app-form-grid>
                   </div>
                 }
-                @if ((errorsShown() || slots.touched) && slots.hasError('overlapping')) {
+                @if (slots.touched && slots.hasError('overlapping')) {
                   <p class="clinic-block__error">
                     {{ 'clinic.hours.errors.overlapping' | transloco }}
                   </p>
@@ -257,8 +255,6 @@ export class OpeningHoursForm implements OnInit {
   protected readonly saving = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
   protected readonly saved = signal(false);
-  /** The rules of a day show once the user left one of its times, or tried to save the week. */
-  protected readonly errorsShown = signal(false);
 
   protected readonly form: WeekForm = new FormGroup(
     Object.fromEntries(DAYS.map((day) => [day, new FormArray<SlotForm>([], dayRules)])) as Record<
@@ -330,14 +326,8 @@ export class OpeningHoursForm implements OnInit {
   }
 
   protected async save(): Promise<void> {
+    // Save stays disabled while the week breaks a rule, whose message shows once a time is left.
     this.saved.set(false);
-    this.errorsShown.set(true);
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      this.focusInvalid();
-      return;
-    }
     this.saving.set(true);
     this.failure.set(null);
     try {
@@ -364,7 +354,6 @@ export class OpeningHoursForm implements OnInit {
   }
 
   private fill(slots: readonly Slot[]): void {
-    this.errorsShown.set(false);
     for (const day of DAYS) {
       const array = this.form.controls[day];
       array.clear({ emitEvent: false });
@@ -393,28 +382,6 @@ export class OpeningHoursForm implements OnInit {
 
   private slotCount(): number {
     return DAYS.reduce((total, day) => total + this.form.controls[day].length, 0);
-  }
-
-  /**
-   * The first field to fix: an empty time, or else the opening time of the first slot or day that
-   * breaks a rule of the week.
-   */
-  private focusInvalid(): void {
-    const host = this.host.nativeElement;
-    const field = host.querySelector<HTMLElement>('input.ng-invalid');
-    if (field) {
-      field.focus();
-      return;
-    }
-    const day = DAYS.find((candidate) => this.form.controls[candidate].invalid);
-    if (!day) {
-      return;
-    }
-    const index = Math.max(
-      0,
-      this.form.controls[day].controls.findIndex((slot) => slot.invalid),
-    );
-    this.openingTimes(day)[index]?.focus();
   }
 
   /** The opening time inputs of `day`, in the order of its slots. */
