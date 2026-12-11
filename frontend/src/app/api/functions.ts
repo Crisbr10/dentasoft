@@ -117,6 +117,8 @@ export type { ListDocuments$Params as ListDocuments$Params } from './fn/patient-
 export { listDocuments as listDocuments } from './fn/patient-documents-controller/list-documents';
 export type { Upload$Params as Upload$Params } from './fn/patient-documents-controller/upload';
 export { upload as upload } from './fn/patient-documents-controller/upload';
+export type { IssueDocumentDownloadUrl$Params as IssueDocumentDownloadUrl$Params } from './fn/patient-documents-controller/issue-document-download-url';
+export { issueDocumentDownloadUrl as issueDocumentDownloadUrl } from './fn/patient-documents-controller/issue-document-download-url';
 export type { DeactivateDocument$Params as DeactivateDocument$Params } from './fn/patient-documents-controller/deactivate-document';
 export { deactivateDocument as deactivateDocument } from './fn/patient-documents-controller/deactivate-document';
 export type { RevokeConsent$Params as RevokeConsent$Params } from './fn/patient-consents-controller/revoke-consent';
