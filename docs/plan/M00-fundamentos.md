@@ -281,11 +281,11 @@
 
 ### M00-T20 · Inicio, selector de clínica y plataforma con el sistema de maquetación
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M00-T19
 - **Descripción**: rehacer el Inicio, el selector de clínica y la sección Plataforma de la configuración con los componentes de `shared/layout` y los tipos de página de `DESIGN.md`, sin cambiar el backend. Con ellas desaparecen las últimas excepciones de anchos, y la regla de anchos pasa a ser absoluta.
 - **Criterios de aceptación**:
-  - [ ] Inicio, selector de clínica y Plataforma con `app-page`, `app-page-header`, `app-form-section`, `app-form-grid`, `app-alert` y `app-empty-state`, sin anchos, avisos, cargas ni barras de acciones propios
-  - [ ] `validateOnSave` desaparece de `app-form-actions`: Guardar está desactivado mientras el formulario no es válido, también en la Plataforma, y el motivo se ve en pantalla
-  - [ ] `design-rules-widths.json` y el código de excepciones de `design-rules.test.mjs` desaparecen: la regla de anchos es absoluta, con un test que lo comprueba
-  - [ ] La e2e y las comprobaciones de axe siguen en verde
+  - [x] Inicio, selector de clínica y Plataforma con `app-page`, `app-page-header`, `app-form-section`, `app-form-grid`, `app-alert` y `app-empty-state`, sin anchos, avisos, cargas ni barras de acciones propios
+  - [x] `validateOnSave` desaparece de `app-form-actions`: Guardar está desactivado mientras el formulario no es válido, también en la Plataforma, y el motivo se ve en pantalla
+  - [x] `design-rules-widths.json` y el código de excepciones de `design-rules.test.mjs` desaparecen: la regla de anchos es absoluta, con un test que lo comprueba
+  - [x] La e2e y las comprobaciones de axe siguen en verde
