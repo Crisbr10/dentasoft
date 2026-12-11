@@ -23,6 +23,7 @@ import { normalizeTaxId, spanishTaxId } from '../../shared/forms/tax-id';
 import { ControlError } from '../../shared/forms/control-error';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { CLINIC_NAME_MAX } from './new-clinic-form';
+import { loadForm } from '../../shared/forms/load-form';
 
 /**
  * Corrects a clinic's legal name and tax id (PUT /api/v1/platform/clinics/{id}/fiscal-data, M01-T11),
@@ -104,7 +105,7 @@ export class FiscalDataForm {
     effect(() => {
       const clinic = this.clinic();
       untracked(() => {
-        this.form.reset({ legalName: clinic.legalName ?? '', taxId: clinic.taxId ?? '' });
+        loadForm(this.form, { legalName: clinic.legalName ?? '', taxId: clinic.taxId ?? '' });
         this.failure.set(null);
       });
     });
@@ -139,7 +140,7 @@ export class FiscalDataForm {
 
   protected discard(): void {
     const clinic = this.clinic();
-    this.form.reset({ legalName: clinic.legalName ?? '', taxId: clinic.taxId ?? '' });
+    loadForm(this.form, { legalName: clinic.legalName ?? '', taxId: clinic.taxId ?? '' });
     this.failure.set(null);
   }
 }

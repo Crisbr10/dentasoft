@@ -34,6 +34,7 @@ import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSpan } from '../../shared/layout/form-span';
 import { VersionConflictNotice } from './version-conflict-notice';
+import { loadForm } from '../../shared/forms/load-form';
 
 /** The backend's limit for each text of the medical history. */
 const MAX_TEXT = 4000;
@@ -248,7 +249,7 @@ export class MedicalHistoryForm {
     this.version = history?.version;
     this.conflict.set(false);
     this.failure.set(null);
-    this.form.reset({
+    loadForm(this.form, {
       conditions: history?.conditions ?? '',
       medications: history?.medications ?? '',
       notes: history?.notes ?? '',

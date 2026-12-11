@@ -40,6 +40,7 @@ import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { TabState } from '../../shared/state/tab-state';
+import { loadForm } from '../../shared/forms/load-form';
 
 /** As the backend's UpdateClinicSettingsRequest: no period is longer. */
 export const RETENTION_YEARS_MAX = 100;
@@ -225,6 +226,6 @@ export class RetentionPeriod implements OnInit {
   }
 
   private fill(details: SettingsDetails | null): void {
-    this.form.reset({ years: details?.effectiveRetentionYears ?? null });
+    loadForm(this.form, { years: details?.effectiveRetentionYears ?? null });
   }
 }

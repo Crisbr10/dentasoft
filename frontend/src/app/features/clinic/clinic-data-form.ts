@@ -40,6 +40,7 @@ import {
   plainText,
   timeZones,
 } from './clinic-rules';
+import { loadForm } from '../../shared/forms/load-form';
 
 /** «Europe/Madrid» matches «madrid», «europe madrid» and «Europe/Ma». */
 function normalized(text: string): string {
@@ -289,7 +290,7 @@ export class ClinicDataForm implements OnInit {
   }
 
   private fill(details: ClinicConfigurationDetails | null): void {
-    this.form.reset({
+    loadForm(this.form, {
       name: details?.name ?? '',
       timezone: details?.timezone ?? DEFAULT_TIME_ZONE,
     });

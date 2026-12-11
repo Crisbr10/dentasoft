@@ -47,6 +47,7 @@ import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { PATIENT_ADMINS } from './patient-roles';
 import { VersionConflictNotice } from './version-conflict-notice';
+import { loadForm } from '../../shared/forms/load-form';
 
 type Sex = NonNullable<PatientRequest['sex']>;
 
@@ -240,7 +241,7 @@ export class PatientForm {
   }
 
   private fill(patient: PatientDetails | null): void {
-    this.form.reset({
+    loadForm(this.form, {
       givenName: patient?.givenName ?? '',
       familyName: patient?.familyName ?? '',
       birthDate: patient?.birthDate ?? '',

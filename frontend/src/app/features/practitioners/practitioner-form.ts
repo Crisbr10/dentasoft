@@ -48,6 +48,7 @@ import {
   licenseRules,
   personName,
 } from './practitioner-rules';
+import { loadForm } from '../../shared/forms/load-form';
 
 /** Users read per request (the backend accepts up to 50). */
 const USERS_PAGE_SIZE = 50;
@@ -469,7 +470,7 @@ export class PractitionerForm implements OnInit {
   }
 
   private fill(practitioner: PractitionerDetails | null): void {
-    this.form.reset({
+    loadForm(this.form, {
       displayName: practitioner?.displayName ?? '',
       specialty: practitioner?.specialty ?? null,
       licenseProvince: practitioner?.licenseProvince ?? null,

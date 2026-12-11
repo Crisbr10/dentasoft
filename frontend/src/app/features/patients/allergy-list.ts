@@ -38,6 +38,7 @@ import {
   toSaveFailure,
 } from '../../shared/forms/save-failure';
 import { VersionConflictNotice } from './version-conflict-notice';
+import { loadForm } from '../../shared/forms/load-form';
 
 type Severity = NonNullable<AllergyDetails['severity']>;
 type WithdrawalReason = AllergyWithdrawalRequest['reason'];
@@ -142,7 +143,7 @@ export class AllergyList {
           notes: value.notes.trim() || undefined,
         },
       });
-      this.addForm.reset({ substance: '', severity: 'UNKNOWN', notes: '' });
+      this.addForm.reset();
       this.outcome.set({ key: 'patients.clinical.allergies.added' });
     });
   }
@@ -151,7 +152,10 @@ export class AllergyList {
     this.outcome.set(null);
     this.failure.set(null);
     this.conflict.set(false);
-    this.editForm.reset({ severity: allergy.severity ?? 'UNKNOWN', notes: allergy.notes ?? '' });
+    loadForm(this.editForm, {
+      severity: allergy.severity ?? 'UNKNOWN',
+      notes: allergy.notes ?? '',
+    });
     this.editing.set(allergy);
   }
 

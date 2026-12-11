@@ -139,7 +139,7 @@ export class PatientsList implements OnInit {
   }
 
   protected clearSearch(): Promise<void> {
-    this.form.reset(EMPTY_CRITERIA);
+    this.form.reset();
     return this.load(EMPTY_CRITERIA, 0);
   }
 

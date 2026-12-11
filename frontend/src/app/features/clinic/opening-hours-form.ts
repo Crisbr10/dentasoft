@@ -40,6 +40,7 @@ import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { DAYS, DayOfWeek, MAX_SLOTS, dayRules, slotRules, wallClock } from './clinic-rules';
+import { loadForm } from '../../shared/forms/load-form';
 
 type SlotForm = FormGroup<{
   openingTime: FormControl<string>;
@@ -366,7 +367,7 @@ export class OpeningHoursForm implements OnInit {
         .sort((a, b) => a.opening.localeCompare(b.opening))
         .forEach((slot) => array.push(slotForm(slot.opening, slot.closing), { emitEvent: false }));
     }
-    this.form.reset(this.form.getRawValue());
+    loadForm(this.form, this.form.getRawValue());
   }
 
   /** The week as the request lists it, day by day. */

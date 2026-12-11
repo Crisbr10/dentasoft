@@ -38,6 +38,7 @@ import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { LOCATION_NAME_MAX, plainText, roomColor } from './clinic-rules';
+import { loadForm } from '../../shared/forms/load-form';
 
 /** The colour a new room starts with; the native picker always has one. */
 const DEFAULT_COLOR = '#1E88E5';
@@ -249,13 +250,7 @@ export class LocationForm {
       // The native picker only takes lower case.
       color: (location?.color ?? DEFAULT_COLOR).toLowerCase(),
     };
-    // A submit with Enter leaves the form "submitted", and Material then marks every invalid
-    // field, even an empty one the user has not touched yet: resetForm clears that too.
-    const directive = this.formDirective();
-    if (directive?.submitted) {
-      directive.resetForm(value);
-    } else {
-      this.form.reset(value);
-    }
+    // A submit with Enter leaves the form "submitted": loadForm clears that through its directive.
+    loadForm(this.form, value, this.formDirective());
   }
 }

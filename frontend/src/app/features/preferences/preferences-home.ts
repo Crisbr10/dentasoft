@@ -33,6 +33,7 @@ import { FormSpan } from '../../shared/layout/form-span';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { OwnAgendaColorForm } from './own-agenda-color-form';
+import { loadForm } from '../../shared/forms/load-form';
 
 export type AgendaView = NonNullable<NonNullable<PreferencesDetails['chosen']>['agendaView']>;
 
@@ -301,7 +302,7 @@ export class PreferencesHome implements OnInit {
   /** A choice that is no longer offered is left out: saving it again would be refused. */
   private fill(details: PreferencesDetails | null): void {
     const chosen = details?.chosen;
-    this.form.reset({
+    loadForm(this.form, {
       language: details?.effective?.language ?? null,
       agendaView: chosen?.agendaView ?? null,
       defaultPractitionerId: this.offered(chosen?.defaultPractitionerId, this.practitioners()),

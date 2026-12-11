@@ -39,6 +39,7 @@ import { FormSpan } from '../../shared/layout/form-span';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { TabState } from '../../shared/state/tab-state';
 import { CONSENT_PURPOSES, ConsentPurpose } from './consent-purpose';
+import { loadForm } from '../../shared/forms/load-form';
 
 /** As the backend's ConsentTextRequest and the database's consent_text_body_check (V020). */
 export const LEGAL_TEXT_MAX = 20000;
@@ -157,7 +158,7 @@ export class LegalTexts implements OnInit {
 
   /** Starts writing the next version, from the current text when there is one. */
   protected startEditing(group: PurposeTexts): void {
-    this.form.reset({ body: group.current?.body ?? '' });
+    loadForm(this.form, { body: group.current?.body ?? '' });
     this.editing.set(group.purpose);
     this.step.set('edit');
     this.failure.set(null);
@@ -218,7 +219,7 @@ export class LegalTexts implements OnInit {
   /** Closes the editor and drops what was written: nothing is left pending. */
   private close(): void {
     this.editing.set(null);
-    this.form.reset({ body: '' });
+    this.form.reset();
   }
 
   private async read(): Promise<void> {

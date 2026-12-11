@@ -36,6 +36,7 @@ import {
   CONTACT_EMAIL_MAX,
   contactPhone,
 } from './clinic-rules';
+import { loadForm } from '../../shared/forms/load-form';
 
 /**
  * The clinic's settings (GET and PUT /api/v1/clinic/settings, M01-T06): how long an appointment
@@ -273,7 +274,7 @@ export class ClinicSettingsForm implements OnInit {
   }
 
   private fill(details: SettingsDetails | null): void {
-    this.form.reset({
+    loadForm(this.form, {
       defaultAppointmentMinutes: details?.defaultAppointmentMinutes ?? null,
       contactEmail: details?.contactEmail ?? '',
       contactPhone: details?.contactPhone ?? '',

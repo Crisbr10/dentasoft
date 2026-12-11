@@ -602,6 +602,22 @@ describe('PractitionersHome', () => {
       expect(form().textContent).toContain(es.practitioners.form.newTitle);
     });
 
+    it('shows at once the error of a stored value that is no longer valid, with no changes', async () => {
+      await show([{ ...FORMER, status: 'ACTIVE', licenseNumber: '08--12' }]);
+
+      click(row('p-3'), es.practitioners.actions.edit);
+      await settle();
+
+      const error = (name: string) =>
+        field(name).closest('mat-form-field')?.querySelector('mat-error')?.textContent?.trim();
+      expect(error('licenseNumber')).toBe(es.practitioners.form.errors.licenseNumber);
+      expect(error('displayName')).toBeUndefined();
+      // Nothing changed: the save stays off and leaving does not ask.
+      expect((form().querySelector('.form-actions__save') as HTMLButtonElement).disabled).toBe(
+        true,
+      );
+    });
+
     it('keeps the linked user and does not let it change', async () => {
       await show([MARTA]);
 
