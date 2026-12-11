@@ -151,6 +151,7 @@ const ADDITIONAL_ROLES: readonly AdditionalRole[] = ['ODONTOLOGO', 'HIGIENISTA']
               </mat-selection-list>
             </fieldset>
             <app-form-actions
+              [validateOnSave]="true"
               [form]="form"
               [saving]="saving()"
               [failure]="failure()"

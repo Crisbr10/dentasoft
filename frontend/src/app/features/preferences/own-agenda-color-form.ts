@@ -4,7 +4,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { map } from 'rxjs';
 
@@ -13,6 +12,8 @@ import { changeOwnAgendaColor } from '../../api/fn/practitioner-roles-controller
 import { ownAgendaColor } from '../../api/fn/practitioner-roles-controller/own-agenda-color';
 import { OwnAgendaColor } from '../../api/models/own-agenda-color';
 import { FormActions } from '../../shared/forms/form-actions';
+import { Alert } from '../../shared/layout/alert';
+import { FormSection } from '../../shared/layout/form-section';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { agendaColor } from '../practitioners/practitioner-rules';
 
@@ -26,65 +27,57 @@ const DEFAULT_COLOR = '#1E88E5';
 @Component({
   selector: 'app-own-agenda-color-form',
   imports: [
+    Alert,
     FormActions,
+    FormSection,
     MatButtonModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     ReactiveFormsModule,
     TranslocoPipe,
   ],
   template: `
-    <h3 id="own-color-title">{{ 'preferences.ownColor.title' | transloco }}</h3>
-    @if (loading()) {
-      <p class="own-color__loading" role="status">
-        <mat-spinner diameter="20" aria-hidden="true" />
-        <span>{{ 'preferences.ownColor.loading' | transloco }}</span>
-      </p>
-    } @else if (noRecord()) {
-      <p>{{ 'preferences.ownColor.noRecord' | transloco }}</p>
-    } @else if (loadFailed()) {
-      <p role="alert">{{ 'preferences.ownColor.loadError' | transloco }}</p>
-      <button mat-stroked-button type="button" (click)="load()">
-        <mat-icon svgIcon="refresh" />
-        {{ 'preferences.retry' | transloco }}
-      </button>
-    } @else {
-      <form [attr.aria-labelledby]="'own-color-title'" [formGroup]="form">
-        <div class="own-color__field">
-          <label for="own-agenda-color">{{ 'preferences.ownColor.color' | transloco }}</label>
-          <input
-            id="own-agenda-color"
-            type="color"
-            formControlName="agendaColor"
-            [attr.aria-describedby]="'own-agenda-color-value'"
+    <app-form-section [title]="'preferences.ownColor.title' | transloco" [level]="3">
+      @if (loading()) {
+        <app-alert>{{ 'preferences.ownColor.loading' | transloco }}</app-alert>
+      } @else if (noRecord()) {
+        <app-alert>{{ 'preferences.ownColor.noRecord' | transloco }}</app-alert>
+      } @else if (loadFailed()) {
+        <app-alert kind="error">{{ 'preferences.ownColor.loadError' | transloco }}</app-alert>
+        <button mat-stroked-button type="button" (click)="load()">
+          <mat-icon svgIcon="refresh" />
+          {{ 'preferences.retry' | transloco }}
+        </button>
+      } @else {
+        <form [formGroup]="form">
+          <div class="own-color__field">
+            <label for="own-agenda-color">{{ 'preferences.ownColor.color' | transloco }}</label>
+            <input
+              id="own-agenda-color"
+              type="color"
+              formControlName="agendaColor"
+              [attr.aria-describedby]="'own-agenda-color-value'"
+            />
+            <span id="own-agenda-color-value" class="own-color__value">{{ color() }}</span>
+          </div>
+          <app-form-actions
+            [form]="form"
+            [saving]="saving()"
+            [failure]="failure()"
+            (save)="save()"
+            (discard)="discard()"
           />
-          <span id="own-agenda-color-value" class="own-color__value">{{ color() }}</span>
-        </div>
-        <app-form-actions
-          [form]="form"
-          [saving]="saving()"
-          [failure]="failure()"
-          (save)="save()"
-          (discard)="discard()"
-        />
-        <p class="own-color__notice" role="status">
-          @if (saved()) {
-            {{ 'preferences.ownColor.saved' | transloco }}
-          }
-        </p>
-      </form>
-    }
+          <app-alert kind="success">
+            @if (saved()) {
+              {{ 'preferences.ownColor.saved' | transloco }}
+            }
+          </app-alert>
+        </form>
+      }
+    </app-form-section>
   `,
   styles: `
     :host {
       display: block;
-      margin-block-start: var(--ds-space-8);
-    }
-
-    .own-color__loading {
-      display: flex;
-      align-items: center;
-      gap: var(--ds-space-2);
     }
 
     .own-color__field {
@@ -94,8 +87,9 @@ const DEFAULT_COLOR = '#1E88E5';
       margin-block-end: var(--ds-space-4);
 
       input {
-        inline-size: 3rem;
-        block-size: 2.5rem;
+        // Sized by its height, so the swatch sets no width of its own.
+        block-size: var(--ds-space-8);
+        aspect-ratio: 3 / 2;
         padding: calc(var(--ds-space-1) / 2);
         border: var(--ds-border-width) solid var(--mat-sys-outline);
         border-radius: var(--ds-radius-sm);
@@ -107,11 +101,6 @@ const DEFAULT_COLOR = '#1E88E5';
 
     .own-color__value {
       font-family: monospace;
-    }
-
-    .own-color__notice {
-      min-block-size: 1.5em;
-      margin: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

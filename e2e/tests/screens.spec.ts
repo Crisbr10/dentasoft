@@ -200,6 +200,24 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       });
     }
 
+    await test.step('changing section with unsaved changes asks first (M00-T18)', async () => {
+      await dentist.goto('/configuracion/clinica');
+      const data = dentist.getByRole('region', { name: 'Datos de la clínica' });
+      const name = data.locator('[formcontrolname=name]');
+      await name.fill(`${clinic.name} cambiada`);
+      const privacy = dentist.getByRole('link', { name: 'Privacidad y RGPD' });
+      const leave = dentist.getByRole('alertdialog', { name: 'Cambios sin guardar' });
+
+      await privacy.click();
+      await expect(leave).toBeVisible();
+      await leave.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(dentist).toHaveURL(/\/configuracion\/clinica$/);
+      await expect(name).toHaveValue(`${clinic.name} cambiada`);
+
+      await privacy.click();
+      await leave.getByRole('button', { name: 'Salir sin guardar' }).click();
+      await expect(heading(dentist, 'Privacidad y RGPD', 2)).toBeVisible();
+    });
   } finally {
     await context.close();
   }

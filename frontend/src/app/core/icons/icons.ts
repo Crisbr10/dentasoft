@@ -24,6 +24,7 @@ export const ICONS = [
   'add',
   'search',
   'warning',
+  'info',
   'patients',
   'shield',
 ] as const;

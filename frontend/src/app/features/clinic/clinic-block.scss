@@ -1,20 +1,14 @@
-// Shared by the blocks of «Clínica» (M01-T10): each one is a component of its own, with these
-// styles encapsulated in it.
+// Shared by the blocks of «Clínica» (M01-T10, rebuilt on the layout system in M00-T18): each one is a
+// component of its own, with these styles encapsulated in it. The widths come from the page
+// (`app-settings-layout`) and from the fields' sizes (`app-form-grid`): nothing here sets one.
 
 :host {
   display: block;
 }
 
-.clinic-block__form {
-  display: flex;
-  flex-direction: column;
-  max-inline-size: 32rem;
-}
-
-.clinic-block__loading {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
+// The fields, then what follows them in the block.
+app-form-grid {
+  margin-block-end: var(--ds-space-4);
 }
 
 .clinic-block__hint {
@@ -24,54 +18,29 @@
 }
 
 .clinic-block__error {
-  margin-block: 0 var(--ds-space-2);
+  margin-block: 0;
   color: var(--mat-sys-error);
   font: var(--mat-sys-body-small);
-  flex-basis: 100%;
 }
 
-.clinic-block__notice:empty {
-  margin: 0;
+// The text of a notice that offers a button after it («No se han podido cargar…» and retry).
+.clinic-block__alert-text {
+  margin-block: 0 var(--ds-space-2);
 }
 
-// Read-only data, for the roles that only see the section, and the fiscal data everyone sees.
-.clinic-block__values,
-.clinic-block__fiscal {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--ds-space-2) var(--ds-space-4);
-  margin-block: 0 var(--ds-space-4);
-
-  dt {
-    font: var(--mat-sys-label-large);
-  }
-
-  dd {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-}
-
-.clinic-block__fiscal {
-  margin-block-end: var(--ds-space-1);
-}
-
-.clinic-block__cancel {
+// The colour of a room in the edit form: the colour is always written; the swatch only adds to it
+// (Modern Web Guidance «color»). It sits in the form grid, level with the name field.
+.clinic-block__color-field {
   display: flex;
-  justify-content: flex-end;
-  margin-block-start: var(--ds-space-2);
-}
-
-// The colour is always written; the swatch only adds to it (Modern Web Guidance «color»).
-.clinic-block__color {
-  display: inline-flex;
   align-items: center;
+  align-self: start;
   gap: var(--ds-space-3);
-  margin-block-end: var(--ds-space-4);
+  // The outlined field next to it is 56 px high and its text box 40: the same offset.
+  padding-block-start: var(--ds-space-2);
 
   input[type='color'] {
-    inline-size: 3rem;
-    block-size: 2.5rem;
+    block-size: calc(var(--ds-space-8) + var(--ds-space-2));
+    aspect-ratio: 6 / 5;
     padding: calc(var(--ds-space-1) / 2);
     border: var(--ds-border-width) solid var(--mat-sys-outline);
     border-radius: var(--ds-radius-sm);
@@ -81,10 +50,17 @@
   }
 }
 
+// The colour of a room in the list: a swatch and its value.
+.clinic-block__color {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+}
+
 .clinic-block__swatch {
   display: inline-block;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  block-size: var(--ds-space-4);
+  aspect-ratio: 1;
   border: var(--ds-border-width) solid var(--mat-sys-outline);
   border-radius: var(--ds-radius-sm);
   forced-color-adjust: none;
@@ -94,12 +70,11 @@
   font-family: monospace;
 }
 
-// Opening hours: one fieldset per day, its slots in a row that wraps on narrow screens.
+// Opening hours: one fieldset per day, each slot a row of the form grid.
 .clinic-hours {
   display: flex;
   flex-direction: column;
   gap: var(--ds-space-2);
-  max-inline-size: 40rem;
 }
 
 .clinic-hours__day {
@@ -119,14 +94,17 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.clinic-hours__slot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--ds-space-3);
+// The two times and the button that removes the slot share a row, level with the text of the
+// fields; the button is as wide as its text, not as its column.
+.clinic-hours__slot app-form-grid {
+  margin-block-end: 0;
 
-  mat-form-field {
-    inline-size: 9rem;
+  > * {
+    align-self: baseline;
+  }
+
+  > button {
+    justify-self: start;
   }
 }
 
@@ -211,11 +189,6 @@
     background: var(--mat-sys-surface);
     font-weight: var(--ds-font-weight-medium);
   }
-
-  // In a cell the colour has nothing below it to keep apart from.
-  .clinic-block__color {
-    margin-block-end: 0;
-  }
 }
 
 .clinic-locations__actions {
@@ -232,6 +205,13 @@
 app-location-form {
   display: block;
   margin-block-start: var(--ds-space-6);
+}
+
+// Cancelling an edit is its own action, after the buttons of the block's action bar.
+.clinic-block__cancel {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: var(--ds-space-2);
 }
 
 @container (width < 600px) {

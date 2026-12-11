@@ -13,7 +13,6 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -28,6 +27,9 @@ import {
   UserPreferences,
 } from '../../core/preferences/user-preferences';
 import { FormActions } from '../../shared/forms/form-actions';
+import { Alert } from '../../shared/layout/alert';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSpan } from '../../shared/layout/form-span';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { OwnAgendaColorForm } from './own-agenda-color-form';
@@ -53,11 +55,13 @@ interface Option {
 @Component({
   selector: 'app-preferences-home',
   imports: [
+    Alert,
     FormActions,
+    FormGrid,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
-    MatProgressSpinnerModule,
     MatSelectModule,
     OwnAgendaColorForm,
     ReactiveFormsModule,
@@ -68,76 +72,73 @@ interface Option {
     <p class="preferences__intro">{{ 'preferences.intro' | transloco }}</p>
 
     @if (loading()) {
-      <p class="preferences__loading" role="status">
-        <mat-spinner diameter="20" aria-hidden="true" />
-        <span>{{ 'preferences.loading' | transloco }}</span>
-      </p>
+      <app-alert>{{ 'preferences.loading' | transloco }}</app-alert>
     } @else if (loadFailed()) {
-      <p role="alert">{{ 'preferences.loadError' | transloco }}</p>
+      <app-alert kind="error">{{ 'preferences.loadError' | transloco }}</app-alert>
       <button mat-stroked-button type="button" (click)="load()">
         <mat-icon svgIcon="refresh" />
         {{ 'preferences.retry' | transloco }}
       </button>
     } @else {
-      <form
-        class="preferences__form"
-        [attr.aria-labelledby]="'preferences-title'"
-        [formGroup]="form"
-      >
-        <mat-form-field [subscriptSizing]="'dynamic'">
-          <mat-label>{{ 'preferences.language' | transloco }}</mat-label>
-          <mat-select formControlName="language">
-            @for (language of languages; track language) {
-              <mat-option [value]="language">
-                {{ 'preferences.languages.' + language | transloco }}
-              </mat-option>
+      <form [attr.aria-labelledby]="'preferences-title'" [formGroup]="form">
+        <app-form-grid>
+          <mat-form-field span="m" [subscriptSizing]="'dynamic'">
+            <mat-label>{{ 'preferences.language' | transloco }}</mat-label>
+            <mat-select formControlName="language">
+              @for (language of languages; track language) {
+                <mat-option [value]="language">
+                  {{ 'preferences.languages.' + language | transloco }}
+                </mat-option>
+              }
+            </mat-select>
+            @if (singleLanguage) {
+              <mat-hint>{{ 'preferences.onlySpanish' | transloco }}</mat-hint>
             }
-          </mat-select>
-          @if (singleLanguage) {
-            <mat-hint>{{ 'preferences.onlySpanish' | transloco }}</mat-hint>
-          }
-        </mat-form-field>
+          </mat-form-field>
 
-        <mat-form-field [subscriptSizing]="'dynamic'">
-          <mat-label>{{ 'preferences.agendaView' | transloco }}</mat-label>
-          <mat-select formControlName="agendaView">
-            <mat-option [value]="null">{{ 'preferences.byDefault' | transloco }}</mat-option>
-            @for (view of views; track view) {
-              <mat-option [value]="view">{{ 'preferences.views.' + view | transloco }}</mat-option>
-            }
-          </mat-select>
-          <mat-hint>{{ 'preferences.agendaViewHint' | transloco }}</mat-hint>
-        </mat-form-field>
+          <mat-form-field span="m" [subscriptSizing]="'dynamic'">
+            <mat-label>{{ 'preferences.agendaView' | transloco }}</mat-label>
+            <mat-select formControlName="agendaView">
+              <mat-option [value]="null">{{ 'preferences.byDefault' | transloco }}</mat-option>
+              @for (view of views; track view) {
+                <mat-option [value]="view">{{
+                  'preferences.views.' + view | transloco
+                }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>{{ 'preferences.agendaViewHint' | transloco }}</mat-hint>
+          </mat-form-field>
 
-        <mat-form-field [subscriptSizing]="'dynamic'">
-          <mat-label>{{ 'preferences.practitioner' | transloco }}</mat-label>
-          <mat-select formControlName="defaultPractitionerId">
-            <mat-option [value]="null">{{ 'preferences.byDefault' | transloco }}</mat-option>
-            @for (practitioner of practitioners(); track practitioner.id) {
-              <mat-option [value]="practitioner.id">{{ practitioner.name }}</mat-option>
-            }
-          </mat-select>
-          <mat-hint>
-            @if (practitionerGone()) {
-              {{ 'preferences.practitionerGone' | transloco }}
-            } @else {
-              {{ 'preferences.practitionerHint' | transloco }}
-            }
-          </mat-hint>
-        </mat-form-field>
+          <mat-form-field span="m" [subscriptSizing]="'dynamic'">
+            <mat-label>{{ 'preferences.practitioner' | transloco }}</mat-label>
+            <mat-select formControlName="defaultPractitionerId">
+              <mat-option [value]="null">{{ 'preferences.byDefault' | transloco }}</mat-option>
+              @for (practitioner of practitioners(); track practitioner.id) {
+                <mat-option [value]="practitioner.id">{{ practitioner.name }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>
+              @if (practitionerGone()) {
+                {{ 'preferences.practitionerGone' | transloco }}
+              } @else {
+                {{ 'preferences.practitionerHint' | transloco }}
+              }
+            </mat-hint>
+          </mat-form-field>
 
-        <mat-form-field [subscriptSizing]="'dynamic'">
-          <mat-label>{{ 'preferences.location' | transloco }}</mat-label>
-          <mat-select formControlName="defaultLocationId">
-            <mat-option [value]="null">{{ 'preferences.noLocation' | transloco }}</mat-option>
-            @for (location of locations(); track location.id) {
-              <mat-option [value]="location.id">{{ location.name }}</mat-option>
+          <mat-form-field span="m" [subscriptSizing]="'dynamic'">
+            <mat-label>{{ 'preferences.location' | transloco }}</mat-label>
+            <mat-select formControlName="defaultLocationId">
+              <mat-option [value]="null">{{ 'preferences.noLocation' | transloco }}</mat-option>
+              @for (location of locations(); track location.id) {
+                <mat-option [value]="location.id">{{ location.name }}</mat-option>
+              }
+            </mat-select>
+            @if (locationGone()) {
+              <mat-hint>{{ 'preferences.locationGone' | transloco }}</mat-hint>
             }
-          </mat-select>
-          @if (locationGone()) {
-            <mat-hint>{{ 'preferences.locationGone' | transloco }}</mat-hint>
-          }
-        </mat-form-field>
+          </mat-form-field>
+        </app-form-grid>
 
         <app-form-actions
           [form]="form"
@@ -146,11 +147,11 @@ interface Option {
           (save)="save()"
           (discard)="discard()"
         />
-        <p class="preferences__notice" role="status">
+        <app-alert kind="success">
           @if (saved()) {
             {{ 'preferences.saved' | transloco }}
           }
-        </p>
+        </app-alert>
       </form>
     }
 
@@ -159,31 +160,14 @@ interface Option {
     }
   `,
   styles: `
-    :host {
-      display: block;
-      max-inline-size: 40rem;
-    }
-
     .preferences__intro {
       margin-block: 0 var(--ds-space-4);
       color: var(--mat-sys-on-surface-variant);
     }
 
-    .preferences__loading {
-      display: flex;
-      align-items: center;
-      gap: var(--ds-space-2);
-    }
-
-    .preferences__form {
-      display: flex;
-      flex-direction: column;
-      gap: var(--ds-space-4);
-    }
-
-    .preferences__notice {
-      min-block-size: 1.5em;
-      margin: 0;
+    app-own-agenda-color-form {
+      display: block;
+      margin-block-start: var(--ds-space-8);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -95,6 +95,17 @@ describe('ConsentPurposes', () => {
     return found!;
   }
 
+  it('is a block titled by its own heading, with a table whose actions column is named', async () => {
+    await render(ALL_OFFERED);
+
+    const section = root().querySelector('section[aria-labelledby]') as HTMLElement;
+    const heading = section.querySelector('h3') as HTMLElement;
+    expect(heading.id).toBe(section.getAttribute('aria-labelledby'));
+    expect(heading.textContent?.trim()).toBe(es.privacy.offered.title);
+    const hidden = root().querySelector('th .cdk-visually-hidden');
+    expect(hidden?.textContent?.trim()).toBe(es.privacy.offered.actions);
+  });
+
   it('shows every purpose and whether the clinic offers it', async () => {
     await render(MARKETING_STOPPED);
 
@@ -122,6 +133,9 @@ describe('ConsentPurposes', () => {
     expect(chosen.request.body).toEqual({ purpose: 'MARKETING', offered: false });
     chosen.flush(MARKETING_STOPPED);
     await shows('La clínica ya no ofrece «Comunicaciones comerciales».');
+    expect(root().querySelector('[role="status"]')?.textContent).toContain(
+      'La clínica ya no ofrece «Comunicaciones comerciales».',
+    );
     expect(row('MARKETING').textContent).toContain(es.privacy.offered.no);
   });
 

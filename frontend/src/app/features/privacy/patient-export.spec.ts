@@ -106,13 +106,28 @@ describe('PatientExport', () => {
     return root().querySelector(`[data-patient="${id}"] button`) as HTMLButtonElement;
   }
 
+  it('is a block titled by its own heading, with a search named by it', async () => {
+    setUp(['ADMIN_CLINICA', 'ODONTOLOGO']);
+
+    const section = root().querySelector('section[aria-labelledby]') as HTMLElement;
+    const heading = section.querySelector('h3') as HTMLElement;
+    expect(heading.id).toBe(section.getAttribute('aria-labelledby'));
+    expect(heading.textContent?.trim()).toBe(es.privacy.export.title);
+    expect(root().querySelector('form[role="search"]')?.getAttribute('aria-label')).toBe(
+      es.privacy.export.title,
+    );
+    expect(root().querySelector('[role="status"]')?.textContent).toContain(
+      es.privacy.export.warning.text,
+    );
+  });
+
   it('explains to an administrator without a clinical role who can export', async () => {
     setUp(['ADMIN_CLINICA', 'RECEPCION']);
     await settle();
 
-    expect(root().querySelector('[data-export-unavailable]')?.textContent).toContain(
-      es.privacy.export.notAllowed,
-    );
+    const unavailable = root().querySelector('[data-export-unavailable]');
+    expect(unavailable?.textContent).toContain(es.privacy.export.notAllowed);
+    expect(unavailable?.querySelector('[role="status"]')).not.toBeNull();
     expect(root().querySelector('form')).toBeNull();
   });
 
@@ -132,6 +147,7 @@ describe('PatientExport', () => {
     expect(byRecord.request.body).toEqual({ recordNumber: 42, status: 'ALL' });
     byRecord.flush({ content: [] });
     await shows(es.privacy.export.noResults);
+    expect(root().querySelector('table')).toBeNull();
   });
 
   it('warns about health data and a secure channel, then downloads without keeping it', async () => {

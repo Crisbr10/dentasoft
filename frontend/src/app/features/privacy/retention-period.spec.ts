@@ -10,6 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { SettingsDetails } from '../../api/models/settings-details';
+import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
 import { RetentionPeriod } from './retention-period';
 
 const API = 'https://api.dentasoft.test';
@@ -45,6 +46,7 @@ describe('RetentionPeriod', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
+        UnsavedChanges,
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -95,6 +97,14 @@ describe('RetentionPeriod', () => {
     );
   }
 
+  function saveButton(): HTMLButtonElement {
+    return root().querySelector('.form-actions__save') as HTMLButtonElement;
+  }
+
+  function discardButton(): HTMLButtonElement {
+    return root().querySelector('.form-actions__discard') as HTMLButtonElement;
+  }
+
   async function dialogButton(selector: string): Promise<HTMLButtonElement> {
     let found: HTMLButtonElement | undefined;
     await vi.waitFor(() => {
@@ -125,6 +135,18 @@ describe('RetentionPeriod', () => {
     (await expectRequest('GET', SETTINGS)).flush(null, { status: 500, statusText: 'Error' });
     await shows(es.states.failed);
     expect(warning()).not.toBeNull();
+  });
+
+  it('is a block titled by its own heading, with the warning as a status notice', async () => {
+    await render(FIFTEEN);
+
+    const section = root().querySelector('section[aria-labelledby]') as HTMLElement;
+    const heading = section.querySelector('h3') as HTMLElement;
+    expect(heading.id).toBe(section.getAttribute('aria-labelledby'));
+    expect(heading.textContent?.trim()).toBe(es.privacy.retention.title);
+    expect(warning()?.querySelector('[role="status"]')).not.toBeNull();
+    expect(root().querySelector('dl')).not.toBeNull();
+    expect(root().querySelector('app-action-bar')).not.toBeNull();
   });
 
   it('shows the period that applies and the minimum', async () => {
@@ -188,13 +210,69 @@ describe('RetentionPeriod', () => {
     await render(FIFTEEN);
 
     await type('3');
-    button(es.privacy.retention.save)!.click();
     await settle();
 
+    expect(saveButton().disabled).toBe(true);
+    saveButton().click();
+    await settle();
     expect(http.match((req) => req.method === 'PUT')).toEqual([]);
     expect(root().querySelector('mat-error')?.textContent).toContain(
       'Escribe un número entero de años entre 5 y 100.',
     );
+  });
+
+  it('only lets the period be saved or discarded once it changed and is valid', async () => {
+    await render(FIFTEEN);
+    expect(saveButton().disabled).toBe(true);
+    expect(discardButton().disabled).toBe(true);
+
+    await type('20');
+    expect(saveButton().disabled).toBe(false);
+    expect(discardButton().disabled).toBe(false);
+
+    await type('');
+    expect(saveButton().disabled).toBe(true);
+    await type('101');
+    expect(saveButton().disabled).toBe(true);
+    await type('15');
+    expect(discardButton().disabled).toBe(false);
+  });
+
+  it('asks before leaving with a period not saved, and not after saving or discarding it', async () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    await render(FIFTEEN);
+    expect(changes.pending()).toBe(false);
+
+    await type('20');
+    expect(changes.pending()).toBe(true);
+    discardButton().click();
+    await settle();
+    expect(changes.pending()).toBe(false);
+    expect((root().querySelector('input') as HTMLInputElement).value).toBe('15');
+
+    await type('20');
+    saveButton().click();
+    (await expectRequest('PUT', SETTINGS)).flush({
+      ...FIFTEEN,
+      retentionYears: 20,
+      effectiveRetentionYears: 20,
+      version: 5,
+    });
+    await shows('Guardado: la clínica conserva los datos 20 años.');
+    expect(changes.pending()).toBe(false);
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('keeps asking when saving the period failed', async () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    await render(FIFTEEN);
+
+    await type('20');
+    saveButton().click();
+    (await expectRequest('PUT', SETTINGS)).flush(null, { status: 500, statusText: 'Error' });
+    await shows(es.forms.unexpected);
+
+    expect(changes.pending()).toBe(true);
   });
 
   it('goes back to the minimum with its own action, once confirmed', async () => {

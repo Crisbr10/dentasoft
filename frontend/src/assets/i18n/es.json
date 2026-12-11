@@ -167,7 +167,6 @@
     "viewOnly": "Solo lectura",
     "loadError": "No se han podido cargar las secciones de la configuración.",
     "retry": "Volver a intentarlo",
-    "placeholder": "Esta sección estará disponible próximamente.",
     "sections": {
       "CLINIC": "Clínica",
       "USERS_AND_ROLES": "Usuarios y roles",
@@ -797,6 +796,11 @@
       "email": "Escribe un email válido.",
       "taxId": "No es un CIF, NIF o NIE válido: revisa el formato y la letra o el dígito de control.",
       "personName": "Escribe al menos una letra, sin caracteres invisibles."
+    },
+    "unsaved": {
+      "title": "Cambios sin guardar",
+      "message": "Hay cambios sin guardar en esta página. Si sales, se perderán.",
+      "leave": "Salir sin guardar"
     }
   },
   "dialogs": {

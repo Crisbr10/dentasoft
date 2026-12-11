@@ -18,6 +18,11 @@ import { download } from '../../shared/files/download';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { ActionBar } from '../../shared/layout/action-bar';
+import { Alert } from '../../shared/layout/alert';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 
 /** As the backend's guard on the export: ADMIN_CLINICA and, besides, a clinical role. */
 const CLINICAL_ROLES: readonly ClinicRole[] = ['ODONTOLOGO', 'HIGIENISTA'];
@@ -36,8 +41,13 @@ const RESULTS = 10;
 @Component({
   selector: 'app-patient-export',
   imports: [
+    ActionBar,
+    Alert,
     ControlError,
     FailureMessage,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,

@@ -20,24 +20,19 @@ import { RetentionPeriod } from './retention-period';
     <h2>{{ 'privacy.title' | transloco }}</h2>
     <p>{{ 'privacy.intro' | transloco }}</p>
 
-    <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-texts-title'">
+    <div class="privacy-home__blocks">
       <app-legal-texts />
-    </section>
-    <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-purposes-title'">
       <app-consent-purposes />
-    </section>
-    <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-retention-title'">
       <app-retention-period />
-    </section>
-    <section class="privacy-home__block" [attr.aria-labelledby]="'privacy-export-title'">
       <app-patient-export />
-    </section>
+    </div>
   `,
   styles: `
-    .privacy-home__block + .privacy-home__block {
-      margin-block-start: var(--ds-space-8);
-      padding-block-start: var(--ds-space-4);
-      border-block-start: var(--ds-border-width) solid var(--mat-sys-outline-variant);
+    // The blocks are sections of the page, 32 px apart (DESIGN.md «Layout»).
+    .privacy-home__blocks {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--ds-space-8);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

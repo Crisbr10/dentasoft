@@ -22,6 +22,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       display: grid;
       grid-template-columns: repeat(12, minmax(0, 1fr));
       gap: var(--ds-space-4);
+      // A field with a long hint does not stretch the box of the one beside it.
+      align-items: start;
 
       // The columns that each size takes, in the grid of 12 columns.
       --form-span-s: 3;

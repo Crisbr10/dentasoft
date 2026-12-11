@@ -229,6 +229,7 @@ function eligible(user: ClinicUserDetails): boolean {
       }
 
       <app-form-actions
+        [validateOnSave]="true"
         [form]="form"
         [saving]="saving()"
         [failure]="failure()"

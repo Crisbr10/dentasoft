@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { es, translocoTesting } from '../../../testing/i18n';
 import { FormActions } from './form-actions';
 import { SaveFailure } from './save-failure';
+import { UnsavedChanges } from './unsaved-changes';
 
 @Component({
   imports: [FormActions, ReactiveFormsModule],
@@ -16,6 +17,7 @@ import { SaveFailure } from './save-failure';
         [saving]="saving()"
         [failure]="failure()"
         [saveKey]="saveKey()"
+        [validateOnSave]="validateOnSave()"
         (save)="saved = saved + 1"
         (discard)="form.reset({ name: 'Clínica Norte' })"
       />
@@ -24,10 +26,11 @@ import { SaveFailure } from './save-failure';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class Host {
-  readonly form = new FormGroup({ name: new FormControl('Clínica Norte') });
+  readonly form = new FormGroup({ name: new FormControl('Clínica Norte', Validators.required) });
   readonly saving = signal(false);
   readonly failure = signal<SaveFailure | null>(null);
   readonly saveKey = signal<string | undefined>(undefined);
+  readonly validateOnSave = signal(false);
   saved = 0;
 }
 
@@ -35,7 +38,10 @@ describe('FormActions', () => {
   let fixture: ComponentFixture<Host>;
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ imports: [Host, translocoTesting()] });
+    TestBed.configureTestingModule({
+      imports: [Host, translocoTesting()],
+      providers: [UnsavedChanges],
+    });
     fixture = TestBed.createComponent(Host);
     await fixture.whenStable();
   });
@@ -118,5 +124,47 @@ describe('FormActions', () => {
     for (const text of texts) {
       expect(alert?.textContent).toContain(text);
     }
+  });
+
+  it('offers to discard but not to save while the changes are not valid', async () => {
+    await type('');
+
+    expect(button('save').disabled).toBe(true);
+    expect(button('discard').disabled).toBe(false);
+
+    await type('Clínica Sur');
+
+    expect(button('save').disabled).toBe(false);
+  });
+
+  it('keeps saving open for invalid changes on the screens that validate on save', async () => {
+    fixture.componentInstance.validateOnSave.set(true);
+    await type('');
+
+    expect(button('save').disabled).toBe(false);
+  });
+
+  it('is a bar at the end of its block, not fixed to the screen', () => {
+    const bar = root().querySelector('app-action-bar')!;
+
+    expect(getComputedStyle(bar).position).toBe('static');
+    expect(bar.contains(button('save'))).toBe(true);
+    expect(bar.contains(button('discard'))).toBe(true);
+  });
+
+  it('tells the page it has unsaved changes until they are saved or discarded', async () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    expect(changes.pending()).toBe(false);
+
+    await type('Clínica Sur');
+    expect(changes.pending()).toBe(true);
+
+    button('discard').click();
+    await fixture.whenStable();
+    expect(changes.pending()).toBe(false);
+
+    await type('Clínica Sur');
+    fixture.destroy();
+    expect(changes.pending()).toBe(false);
   });
 });
