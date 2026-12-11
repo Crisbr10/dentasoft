@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -32,6 +33,7 @@ import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
+import { fromIsoDate, toIsoDate, today } from '../../shared/forms/dates';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { loadForm } from '../../shared/forms/load-form';
 import {
@@ -80,6 +82,7 @@ type Blocked = 'versionConflict' | 'deactivatedExists' | null;
     FormSection,
     FormSpan,
     MatButtonModule,
+    MatDatepickerModule,
     MatFormFieldModule,
     MatInputModule,
     MatRadioModule,
@@ -107,7 +110,8 @@ export class PatientForm {
 
   protected readonly sexes = SEXES;
   protected readonly languages = LANGUAGES;
-  protected readonly maxBirthDate = new Date().toISOString().slice(0, 10);
+  protected readonly minBirthDate = new Date(1900, 0, 1);
+  protected readonly maxBirthDate = today();
   protected readonly isAdmin = computed(() => hasAnyRole(this.clinic.roles(), PATIENT_ADMINS));
 
   protected readonly form = new FormGroup({
@@ -119,7 +123,7 @@ export class PatientForm {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(150)],
     }),
-    birthDate: new FormControl('', { nonNullable: true }),
+    birthDate: new FormControl<Date | null>(null),
     sex: new FormControl<Sex>('UNKNOWN', { nonNullable: true }),
     nationalId: new FormControl('', { nonNullable: true }),
     phone: new FormControl('', { nonNullable: true }),
@@ -244,7 +248,7 @@ export class PatientForm {
     loadForm(this.form, {
       givenName: patient?.givenName ?? '',
       familyName: patient?.familyName ?? '',
-      birthDate: patient?.birthDate ?? '',
+      birthDate: patient?.birthDate ? fromIsoDate(patient.birthDate) : null,
       sex: patient?.sex ?? 'UNKNOWN',
       nationalId: patient?.nationalId ?? '',
       phone: patient?.phone ?? '',
@@ -268,7 +272,7 @@ export class PatientForm {
     return {
       givenName: value.givenName.trim(),
       familyName: value.familyName.trim(),
-      birthDate: optional(value.birthDate),
+      birthDate: value.birthDate ? toIsoDate(value.birthDate) : undefined,
       sex: value.sex,
       nationalId: optional(value.nationalId),
       phone: optional(value.phone),

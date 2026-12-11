@@ -14,6 +14,7 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { PatientDetails } from '../../api/models/patient-details';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
+import { provideDates } from '../../shared/forms/dates';
 import { PatientRecord } from './patient-record';
 
 const API = 'https://api.dentasoft.test';
@@ -47,6 +48,7 @@ describe('PatientRecord', () => {
         provideHttpClientTesting(),
         provideRouter([{ path: 'pacientes/:id', component: PatientRecord }]),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
+        provideDates(),
         { provide: ActiveClinic, useValue: { roles, id: signal('clinic-1') } },
       ],
     });
