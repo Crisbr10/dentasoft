@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -17,6 +18,7 @@ import { AuditLogEntry } from '../../api/models/audit-log-entry';
 import { ClinicUserDetails } from '../../api/models/clinic-user-details';
 import { PagedModelAuditLogEntry } from '../../api/models/paged-model-audit-log-entry';
 import { download } from '../../shared/files/download';
+import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
 import { ActionBar } from '../../shared/layout/action-bar';
@@ -101,12 +103,14 @@ interface UserOption {
   imports: [
     ActionBar,
     Alert,
+    ControlError,
     EmptyState,
     FailureMessage,
     FormGrid,
     FormSection,
     FormSpan,
     MatButtonModule,
+    MatDatepickerModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -132,8 +136,8 @@ export class AuditLogHome implements OnInit {
     actorId: new FormControl<string | null>(null),
     action: new FormControl<Action | null>(null),
     entityType: new FormControl<EntityType | null>(null),
-    from: new FormControl<string>('', { nonNullable: true }),
-    to: new FormControl<string>('', { nonNullable: true }),
+    from: new FormControl<Date | null>(null),
+    to: new FormControl<Date | null>(null),
   });
 
   protected readonly users = signal<readonly UserOption[]>([]);
@@ -148,7 +152,7 @@ export class AuditLogHome implements OnInit {
   protected readonly exported = signal(false);
 
   /** The filters the list shows, with their fixed end; paging and exporting use them. */
-  private query: Query = AuditLogHome.queryOf(null, null, null, '', '', new Date());
+  private query: Query = AuditLogHome.queryOf(null, null, null, null, null, new Date());
 
   private readonly dateTime = new Intl.DateTimeFormat('es', {
     dateStyle: 'short',
@@ -163,6 +167,11 @@ export class AuditLogHome implements OnInit {
   /** Applies the filters, from the first page, up to now. */
   protected apply(): Promise<void> {
     const { actorId, action, entityType, from, to } = this.filters.getRawValue();
+    if (this.filters.invalid) {
+      // A day that cannot be read (31/02/2026): its field says so, and nothing is asked.
+      this.filters.markAllAsTouched();
+      return Promise.resolve();
+    }
     if (from && to && to < from) {
       this.periodInvalid.set(true);
       return Promise.resolve();
@@ -263,8 +272,8 @@ export class AuditLogHome implements OnInit {
     actorId: string | null,
     action: Action | null,
     entityType: EntityType | null,
-    from: string,
-    to: string,
+    from: Date | null,
+    to: Date | null,
     now: Date,
   ): Query {
     const end = to ? startOfDay(to, 1) : now;
@@ -278,10 +287,9 @@ export class AuditLogHome implements OnInit {
   }
 }
 
-/** Midnight, local time, of the day `days` after the calendar date `date` (YYYY-MM-DD). */
-function startOfDay(date: string, days: number): Date {
-  const [year, month, day] = date.split('-').map(Number);
-  return new Date(year, month - 1, day + days);
+/** Midnight, local time, of the day `days` after the calendar day of `date`. */
+function startOfDay(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
 /** A user who accepted the invitation, by name (or email); invitations still pending are left out. */

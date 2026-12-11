@@ -10,6 +10,7 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { AuditLogEntry } from '../../api/models/audit-log-entry';
 import { ClinicUserDetails } from '../../api/models/clinic-user-details';
+import { provideDates } from '../../shared/forms/dates';
 import { AUDIT_LOG_PAGE_SIZE, AuditLogHome, EXPORT_FILE_NAME } from './audit-log-home';
 
 const API = 'https://api.dentasoft.test';
@@ -86,6 +87,7 @@ describe('AuditLogHome', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
+        provideDates(),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -215,8 +217,8 @@ describe('AuditLogHome', () => {
     await choose('actorId', 'Luis Prueba');
     await choose('action', es.auditLog.actions.UPDATE);
     await choose('entityType', es.auditLog.entityTypes.LOCATION);
-    type('from', '2026-01-10');
-    type('to', '2026-01-12');
+    type('from', '10/01/2026');
+    type('to', '12/01/2026');
 
     submit();
     const filtered = await expectRequest('GET', LOG);
@@ -235,7 +237,7 @@ describe('AuditLogHome', () => {
 
   it('never asks beyond now, even for a day still to come', async () => {
     await show([]);
-    type('to', '2999-12-31');
+    type('to', '31/12/2999');
     const before = Date.now();
 
     submit();
@@ -250,8 +252,8 @@ describe('AuditLogHome', () => {
 
   it('refuses a period that ends before it begins without asking the backend', async () => {
     await show([BY_SYSTEM]);
-    type('from', '2026-02-10');
-    type('to', '2026-02-01');
+    type('from', '10/02/2026');
+    type('to', '01/02/2026');
 
     submit();
     await fixture.whenStable();
@@ -262,9 +264,42 @@ describe('AuditLogHome', () => {
     expect(input('from').getAttribute('aria-describedby')).toContain('audit-log-period-error');
   });
 
+  // #234: a native date field read the day in the browser's language, and corrected a day that
+  // does not exist instead of refusing it.
+  it.each(['from', 'to'])(
+    'refuses a %s day that does not exist without asking the backend',
+    async (name) => {
+      await show([BY_SYSTEM]);
+      type(name, '31/02/2026');
+
+      submit();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(http.match(LOG).length).toBe(0);
+      expect(input(name).value).toBe('31/02/2026');
+      expect(input(name).getAttribute('aria-invalid')).toBe('true');
+      expect(root().textContent).toContain(es.forms.errors.date);
+    },
+  );
+
+  it('reads 03/04/2026 as 3 April with the browser in English', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US', 'en']);
+    await show([BY_SYSTEM]);
+    type('from', '03/04/2026');
+
+    submit();
+    const filtered = await expectRequest('GET', LOG);
+
+    expect(filtered.request.params.get('from')).toBe(localMidnight(2026, 4, 3));
+    filtered.flush(page([]));
+    await settled();
+  });
+
   it('clears the filters back to the whole log', async () => {
     await show([BY_SYSTEM]);
-    type('from', '2026-02-10');
+    type('from', '10/02/2026');
     submit();
     (await expectRequest('GET', LOG)).flush(page([]));
     await settled();

@@ -50,24 +50,36 @@
           <mat-label>{{ 'auditLog.filters.from' | transloco }}</mat-label>
           <input
             matInput
-            type="date"
             formControlName="from"
             name="from"
-            [attr.aria-invalid]="periodInvalid() ? 'true' : null"
+            autocomplete="off"
+            inputmode="numeric"
+            [matDatepicker]="fromPicker"
+            [attr.aria-invalid]="periodInvalid() || filters.controls.from.invalid ? 'true' : null"
             [aria-describedby]="periodInvalid() ? 'audit-log-period-error' : ''"
           />
+          <mat-datepicker-toggle matIconSuffix [for]="fromPicker" />
+          <mat-datepicker #fromPicker />
+          <mat-hint>{{ 'forms.dateHint' | transloco }}</mat-hint>
+          <mat-error><app-control-error [control]="filters.controls.from" /></mat-error>
         </mat-form-field>
 
         <mat-form-field span="s" [subscriptSizing]="'dynamic'">
           <mat-label>{{ 'auditLog.filters.to' | transloco }}</mat-label>
           <input
             matInput
-            type="date"
             formControlName="to"
             name="to"
-            [attr.aria-invalid]="periodInvalid() ? 'true' : null"
+            autocomplete="off"
+            inputmode="numeric"
+            [matDatepicker]="toPicker"
+            [attr.aria-invalid]="periodInvalid() || filters.controls.to.invalid ? 'true' : null"
             [aria-describedby]="periodInvalid() ? 'audit-log-period-error' : ''"
           />
+          <mat-datepicker-toggle matIconSuffix [for]="toPicker" />
+          <mat-datepicker #toPicker />
+          <mat-hint>{{ 'forms.dateHint' | transloco }}</mat-hint>
+          <mat-error><app-control-error [control]="filters.controls.to" /></mat-error>
         </mat-form-field>
       </app-form-grid>
 
