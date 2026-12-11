@@ -302,6 +302,7 @@
     "title": "Usuarios y roles",
     "intro": "Invita a las personas que trabajan en la clínica, cambia sus roles o desactiva su acceso. Para que alguien desactivado vuelva a entrar, invítale de nuevo con su email.",
     "list": {
+      "title": "Personas con acceso",
       "caption": "Personas de la clínica",
       "person": "Persona",
       "email": "Email",

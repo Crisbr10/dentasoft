@@ -19,6 +19,10 @@ import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 
 /** First and last name, as long as the backend accepts them. */
 const PERSON_NAME_MAX = 100;
@@ -32,8 +36,12 @@ const PERSON_NAME_MAX = 100;
 @Component({
   selector: 'app-invite-user-form',
   imports: [
+    Alert,
     ControlError,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatFormFieldModule,
     MatInputModule,
     MatListModule,
@@ -41,77 +49,89 @@ const PERSON_NAME_MAX = 100;
     TranslocoPipe,
   ],
   template: `
-    <h3 id="invite-user-title">{{ 'clinicUsers.invite.title' | transloco }}</h3>
-    <p>{{ 'clinicUsers.invite.intro' | transloco }}</p>
-    <form class="invite-user" [attr.aria-labelledby]="'invite-user-title'" [formGroup]="form">
-      <mat-form-field>
-        <mat-label>{{ 'clinicUsers.invite.email' | transloco }}</mat-label>
-        <input
-          matInput
-          type="email"
-          formControlName="email"
-          autocomplete="off"
-          spellcheck="false"
-          [attr.autocapitalize]="'none'"
-          required
+    <app-form-section [level]="3" [title]="'clinicUsers.invite.title' | transloco">
+      <p class="invite-user__hint">{{ 'clinicUsers.invite.intro' | transloco }}</p>
+      <form [attr.aria-label]="'clinicUsers.invite.title' | transloco" [formGroup]="form">
+        <app-form-grid>
+          <mat-form-field span="m">
+            <mat-label>{{ 'clinicUsers.invite.email' | transloco }}</mat-label>
+            <input
+              matInput
+              type="email"
+              formControlName="email"
+              autocomplete="off"
+              spellcheck="false"
+              [attr.autocapitalize]="'none'"
+              required
+            />
+            <mat-error><app-control-error [control]="form.controls.email" /></mat-error>
+          </mat-form-field>
+          <mat-form-field span="m">
+            <mat-label>{{ 'clinicUsers.invite.firstName' | transloco }}</mat-label>
+            <input matInput formControlName="firstName" autocomplete="off" required />
+            <mat-error><app-control-error [control]="form.controls.firstName" /></mat-error>
+          </mat-form-field>
+          <mat-form-field span="m">
+            <mat-label>{{ 'clinicUsers.invite.lastName' | transloco }}</mat-label>
+            <input matInput formControlName="lastName" autocomplete="off" required />
+            <mat-error><app-control-error [control]="form.controls.lastName" /></mat-error>
+          </mat-form-field>
+          <fieldset class="invite-user__roles" span="full">
+            <legend id="invite-user-roles-legend">
+              {{ 'clinicUsers.invite.roles' | transloco }}
+            </legend>
+            <mat-selection-list
+              formControlName="roles"
+              [attr.aria-labelledby]="'invite-user-roles-legend'"
+              [attr.aria-describedby]="rolesInvalid() ? 'invite-user-roles-error' : null"
+            >
+              @for (role of roles; track role) {
+                <mat-list-option [value]="role" [togglePosition]="'before'">{{
+                  'roles.' + role | transloco
+                }}</mat-list-option>
+              }
+            </mat-selection-list>
+            <p id="invite-user-roles-error" class="invite-user__error">
+              @if (rolesInvalid()) {
+                <app-control-error [control]="form.controls.roles" />
+              }
+            </p>
+          </fieldset>
+        </app-form-grid>
+        <app-form-actions
+          [form]="form"
+          [saving]="saving()"
+          [failure]="failure()"
+          [saveKey]="'clinicUsers.invite.send'"
+          (save)="send()"
+          (discard)="discard()"
         />
-        <mat-error><app-control-error [control]="form.controls.email" /></mat-error>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'clinicUsers.invite.firstName' | transloco }}</mat-label>
-        <input matInput formControlName="firstName" autocomplete="off" required />
-        <mat-error><app-control-error [control]="form.controls.firstName" /></mat-error>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>{{ 'clinicUsers.invite.lastName' | transloco }}</mat-label>
-        <input matInput formControlName="lastName" autocomplete="off" required />
-        <mat-error><app-control-error [control]="form.controls.lastName" /></mat-error>
-      </mat-form-field>
-      <fieldset class="invite-user__roles">
-        <legend id="invite-user-roles-legend">{{ 'clinicUsers.invite.roles' | transloco }}</legend>
-        <mat-selection-list
-          formControlName="roles"
-          class="invite-user__role-options"
-          [attr.aria-labelledby]="'invite-user-roles-legend'"
-          [attr.aria-describedby]="rolesInvalid() ? 'invite-user-roles-error' : null"
-        >
-          @for (role of roles; track role) {
-            <mat-list-option [value]="role" [togglePosition]="'before'">{{
-              'roles.' + role | transloco
-            }}</mat-list-option>
-          }
-        </mat-selection-list>
-        <p id="invite-user-roles-error" class="invite-user__error">
-          @if (rolesInvalid()) {
-            <app-control-error [control]="form.controls.roles" />
-          }
-        </p>
-      </fieldset>
-      <app-form-actions
-        [validateOnSave]="true"
-        [form]="form"
-        [saving]="saving()"
-        [failure]="failure()"
-        [saveKey]="'clinicUsers.invite.send'"
-        (save)="send()"
-        (discard)="discard()"
-      />
-    </form>
-    <p class="invite-user__notice" role="status">
-      @if (invited(); as email) {
-        {{ 'clinicUsers.invite.invited' | transloco: { email } }}
-      }
-    </p>
+      </form>
+      <app-alert kind="success">
+        @if (invited(); as email) {
+          {{ 'clinicUsers.invite.invited' | transloco: { email } }}
+        }
+      </app-alert>
+    </app-form-section>
   `,
   styles: `
-    .invite-user {
-      display: flex;
-      flex-direction: column;
-      max-inline-size: 32rem;
+    // A block of the settings page (M00-T19): its width is the page's, its fields' the grid's.
+    :host {
+      display: block;
+    }
+
+    app-form-grid {
+      margin-block-end: var(--ds-space-4);
+    }
+
+    .invite-user__hint {
+      margin-block: 0 var(--ds-space-4);
+      color: var(--mat-sys-on-surface-variant);
+      font: var(--mat-sys-body-small);
     }
 
     .invite-user__roles {
-      margin: 0 0 var(--ds-space-2);
+      margin: 0;
       padding: 0;
       border: none;
 
@@ -121,19 +141,10 @@ const PERSON_NAME_MAX = 100;
       }
     }
 
-    .invite-user__role-options {
-      display: flex;
-      flex-direction: column;
-    }
-
     .invite-user__error {
       margin: 0;
       color: var(--mat-sys-error);
       font: var(--mat-sys-body-small);
-    }
-
-    .invite-user__notice:empty {
-      margin: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -169,7 +180,10 @@ export class InviteUserForm {
   protected readonly failure = signal<SaveFailure | null>(null);
   /** The email of the last invitation sent, for the notice. */
   protected readonly invited = signal<string | null>(null);
-  /** The list of roles has no `<mat-error>` of its own: its message shows after a submit. */
+  /**
+   * The list of roles has no `<mat-error>` of its own: its message shows once the last role is
+   * unchecked, or after a refusal of the server.
+   */
   protected readonly rolesInvalid = signal(false);
 
   constructor() {

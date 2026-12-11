@@ -359,33 +359,38 @@ describe('ClinicUsersHome', () => {
       expect(selected(es.roles.ODONTOLOGO)).toBe(false);
     });
 
-    it('refuses an invalid email without asking the server', async () => {
+    function saveButton(): HTMLButtonElement {
+      return form().querySelector('.form-actions__save') as HTMLButtonElement;
+    }
+
+    it('keeps sending off and shows the error of an invalid email once left', async () => {
       await show([ME]);
       await fill();
       await type('email', 'no-es-un-email');
-
-      await send();
+      input('email').dispatchEvent(new Event('blur'));
+      await settle();
 
       expect(form().textContent).toContain(es.forms.errors.email);
-      expect(form().textContent).toContain(es.forms.invalid);
-      expect(document.activeElement).toBe(input('email'));
+      expect(saveButton().disabled).toBe(true);
+      saveButton().click();
+      expect(http.match((req) => req.url.endsWith('/invitations'))).toEqual([]);
     });
 
-    it('asks for a role and takes the focus to it', async () => {
+    it('asks for a role when the last one is unchecked, and keeps sending off', async () => {
       await show([ME]);
-      await type('email', 'odontologa@clinica-norte.test');
-      await type('firstName', 'Marta');
-      await type('lastName', 'López Sanz');
+      await fill();
+      expect(saveButton().disabled).toBe(false);
 
-      await send();
+      await chooseInvitedRole(es.roles.ODONTOLOGO);
 
       expect(form().querySelector('.invite-user__error')?.textContent).toContain(
         es.forms.errors.required,
       );
-      expect(document.activeElement).toBe(roleOption(es.roles.ADMIN_CLINICA));
+      expect(saveButton().disabled).toBe(true);
 
       await chooseInvitedRole(es.roles.HIGIENISTA);
       expect(form().querySelector('.invite-user__error')?.textContent?.trim()).toBe('');
+      expect(saveButton().disabled).toBe(false);
     });
 
     it('invites with several roles, sent in the order of the roles (M02-T13)', async () => {
