@@ -18,6 +18,11 @@
 // Zero, percentages, keywords (auto, fit-content, min-content, max-content…) and var(--ds-*) or
 // var(--mat-sys-*) tokens are fine. The declarations that exist today are listed in
 // design-rules-widths.json, a list that only shrinks: see MAX_WIDTH_EXCEPTIONS.
+//
+// Forms (M00-T19) are checked only in src/app/features/ too: a screen fills a form with what the
+// server sent through `loadForm` (shared/forms), which shows at once the errors of the stored
+// values that are no longer valid. A call to `reset(…)` or `resetForm(…)` with values fails; one
+// without arguments, which empties the form, is fine. Tests (*.spec.ts) are not checked.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -226,7 +231,7 @@ const LENGTH = /(?<![\w.])(\d*\.?\d+)([a-z]+)\b/gi;
 const FULL_WIDTH = /^\s*100%\s*(?:!important\s*)?$/i;
 // The number of entries of design-rules-widths.json. It may only decrease: lower it when an entry
 // is removed, never raise it. The test fails when the list has more or fewer entries than this.
-const MAX_WIDTH_EXCEPTIONS = 8;
+const MAX_WIDTH_EXCEPTIONS = 3;
 
 /** Whether a declaration sets a width of its own: a maximum width or a fixed length. */
 function setsWidth(property, value) {
@@ -612,5 +617,58 @@ describe('design rules: content widths', () => {
         `${JSON.stringify(bad)} was accepted`,
       );
     }
+  });
+});
+
+// Forms. A screen fills a form only through loadForm (shared/forms/load-form.ts).
+const FILLS_FORM = /\.(reset|resetForm)\(\s*[^\s)]/g;
+
+/** The calls of the screens (src/app/features/) under `root` that fill a form without loadForm. */
+function findFormFillViolations(root) {
+  const findings = [];
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.ts') || entry.name.endsWith('.spec.ts')) continue;
+    const file = join(entry.parentPath, entry.name);
+    const path = relative(root, file).replaceAll('\\', '/');
+    if (!path.startsWith(FEATURES_DIR)) continue;
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .forEach((text, index) => {
+        if (/^\s*(?:\/\/|\*|\/\*)/.test(text)) return;
+        for (const [, method] of text.matchAll(FILLS_FORM)) {
+          findings.push(`${path}:${index + 1}: ${method}(…) with values, use loadForm`);
+        }
+      });
+  }
+  return findings;
+}
+
+describe('design rules: forms', () => {
+  it('features/ fills its forms only with loadForm', () => {
+    assert.deepEqual(findFormFillViolations(SRC), []);
+  });
+
+  it('detects reset and resetForm with values in features/ only, and accepts the rest', () => {
+    withFiles(
+      {
+        'app/features/clinic/a.ts': [
+          'this.form.reset({ name: clinic.name });',
+          'this.form.reset();',
+          'directive.resetForm(value);',
+          'this.form.reset( );',
+          '// this.form.reset(value) is what loadForm replaces',
+          ' * form.reset(value) in a comment',
+          'loadForm(this.form, { name: clinic.name });',
+        ].join('\n'),
+        'app/features/clinic/a.spec.ts': 'form.reset({ name: "x" });',
+        'app/shared/forms/b.ts': 'form.reset(value);',
+      },
+      (root) => {
+        assert.deepEqual(findFormFillViolations(root), [
+          'app/features/clinic/a.ts:1: reset(…) with values, use loadForm',
+          'app/features/clinic/a.ts:3: resetForm(…) with values, use loadForm',
+        ]);
+      },
+    );
   });
 });

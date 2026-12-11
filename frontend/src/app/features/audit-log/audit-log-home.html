@@ -1,12 +1,15 @@
 <h2>{{ 'auditLog.title' | transloco }}</h2>
 <p>{{ 'auditLog.intro' | transloco }}</p>
 
-<search>
-  <form class="audit-log__filters" [formGroup]="filters" (ngSubmit)="apply()">
-    <fieldset>
-      <legend>{{ 'auditLog.filters.legend' | transloco }}</legend>
-      <div class="audit-log__fields">
-        <mat-form-field [subscriptSizing]="'dynamic'">
+<search class="audit-log__block">
+  <app-form-section [level]="3" [title]="'auditLog.filters.legend' | transloco">
+    <form
+      [attr.aria-label]="'auditLog.filters.legend' | transloco"
+      [formGroup]="filters"
+      (ngSubmit)="apply()"
+    >
+      <app-form-grid>
+        <mat-form-field span="s" [subscriptSizing]="'dynamic'">
           <mat-label>{{ 'auditLog.filters.user' | transloco }}</mat-label>
           <mat-select formControlName="actorId" name="actorId">
             <mat-option [value]="null">{{ 'auditLog.filters.anyUser' | transloco }}</mat-option>
@@ -19,7 +22,7 @@
           }
         </mat-form-field>
 
-        <mat-form-field [subscriptSizing]="'dynamic'">
+        <mat-form-field span="s" [subscriptSizing]="'dynamic'">
           <mat-label>{{ 'auditLog.filters.action' | transloco }}</mat-label>
           <mat-select formControlName="action" name="action">
             <mat-option [value]="null">{{ 'auditLog.filters.anyAction' | transloco }}</mat-option>
@@ -31,7 +34,7 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field [subscriptSizing]="'dynamic'">
+        <mat-form-field span="s" [subscriptSizing]="'dynamic'">
           <mat-label>{{ 'auditLog.filters.entity' | transloco }}</mat-label>
           <mat-select formControlName="entityType" name="entityType">
             <mat-option [value]="null">{{ 'auditLog.filters.anyEntity' | transloco }}</mat-option>
@@ -43,7 +46,7 @@
           </mat-select>
         </mat-form-field>
 
-        <mat-form-field [subscriptSizing]="'dynamic'">
+        <mat-form-field span="s" [subscriptSizing]="'dynamic'">
           <mat-label>{{ 'auditLog.filters.from' | transloco }}</mat-label>
           <input
             matInput
@@ -55,7 +58,7 @@
           />
         </mat-form-field>
 
-        <mat-form-field [subscriptSizing]="'dynamic'">
+        <mat-form-field span="s" [subscriptSizing]="'dynamic'">
           <mat-label>{{ 'auditLog.filters.to' | transloco }}</mat-label>
           <input
             matInput
@@ -66,7 +69,7 @@
             [aria-describedby]="periodInvalid() ? 'audit-log-period-error' : ''"
           />
         </mat-form-field>
-      </div>
+      </app-form-grid>
 
       <p id="audit-log-period-error" class="audit-log__period-error" [attr.aria-live]="'polite'">
         @if (periodInvalid()) {
@@ -74,58 +77,68 @@
         }
       </p>
 
-      <div class="audit-log__filter-actions">
-        <button mat-flat-button type="submit" [disabled]="loading()">
-          {{ 'auditLog.filters.apply' | transloco }}
-        </button>
+      <app-action-bar [sticky]="false">
         <button mat-button type="button" [disabled]="loading()" (click)="clear()">
           {{ 'auditLog.filters.clear' | transloco }}
         </button>
-      </div>
-    </fieldset>
-  </form>
+        <button mat-flat-button type="submit" [disabled]="loading()">
+          {{ 'auditLog.filters.apply' | transloco }}
+        </button>
+      </app-action-bar>
+    </form>
+  </app-form-section>
 </search>
 
-<div class="audit-log__export">
-  <button
-    mat-stroked-button
-    type="button"
-    [attr.aria-describedby]="'audit-log-export-hint'"
-    [disabled]="exporting()"
-    (click)="export()"
-  >
-    <mat-icon svgIcon="download" />
-    {{ 'auditLog.export.button' | transloco }}
-  </button>
+<app-form-section
+  class="audit-log__block"
+  [level]="3"
+  [title]="'auditLog.export.title' | transloco"
+>
   <p id="audit-log-export-hint" class="audit-log__hint">
     {{ 'auditLog.export.hint' | transloco }}
   </p>
-</div>
-
-<div class="audit-log__outcome">
-  <app-failure-message [failure]="failure()" />
-  <p class="audit-log__notice" role="status">
-    @if (exporting()) {
-      {{ 'auditLog.export.running' | transloco }}
-    } @else if (exported()) {
-      {{ 'auditLog.export.done' | transloco }}
-    }
-  </p>
-</div>
-
-<section class="audit-log__list">
-  @if (loading()) {
-    <p class="audit-log__loading" role="status">
-      <mat-spinner diameter="20" aria-hidden="true" />
-      <span>{{ 'auditLog.list.loading' | transloco }}</span>
-    </p>
-  } @else if (loadFailed()) {
-    <p role="alert">{{ 'auditLog.list.loadError' | transloco }}</p>
-    <button mat-stroked-button type="button" (click)="retry()">
-      <mat-icon svgIcon="refresh" />
-      {{ 'auditLog.list.retry' | transloco }}
+  <app-action-bar [sticky]="false">
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-describedby]="'audit-log-export-hint'"
+      [disabled]="exporting()"
+      (click)="export()"
+    >
+      <mat-icon svgIcon="download" />
+      {{ 'auditLog.export.button' | transloco }}
     </button>
-  }
+  </app-action-bar>
+  <div class="audit-log__outcome">
+    <app-failure-message [failure]="failure()" />
+    <app-alert>
+      @if (exporting()) {
+        {{ 'auditLog.export.running' | transloco }}
+      }
+    </app-alert>
+    <app-alert kind="success">
+      @if (!exporting() && exported()) {
+        {{ 'auditLog.export.done' | transloco }}
+      }
+    </app-alert>
+  </div>
+</app-form-section>
+
+<app-form-section [level]="3" [title]="'auditLog.list.title' | transloco">
+  <app-alert>
+    @if (loading()) {
+      {{ 'auditLog.list.loading' | transloco }}
+    }
+  </app-alert>
+  <app-alert kind="error">
+    @if (loadFailed()) {
+      <p class="audit-log__alert-text">{{ 'auditLog.list.loadError' | transloco }}</p>
+      <button mat-stroked-button type="button" (click)="retry()">
+        <mat-icon svgIcon="refresh" />
+        {{ 'auditLog.list.retry' | transloco }}
+      </button>
+    }
+  </app-alert>
 
   @if (page(); as page) {
     @if (page.content.length > 0) {
@@ -207,7 +220,7 @@
         (page)="changePage($event)"
       />
     } @else {
-      <p class="audit-log__empty" role="status">{{ 'auditLog.list.empty' | transloco }}</p>
+      <app-empty-state [messageKey]="'auditLog.list.empty'" />
     }
   }
-</section>
+</app-form-section>

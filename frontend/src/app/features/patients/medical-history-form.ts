@@ -23,6 +23,7 @@ import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import {
   SaveFailure,
   VERSION_CONFLICT,
@@ -248,7 +249,7 @@ export class MedicalHistoryForm {
     this.version = history?.version;
     this.conflict.set(false);
     this.failure.set(null);
-    this.form.reset({
+    loadForm(this.form, {
       conditions: history?.conditions ?? '',
       medications: history?.medications ?? '',
       notes: history?.notes ?? '',

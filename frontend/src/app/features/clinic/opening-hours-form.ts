@@ -34,6 +34,7 @@ import { Slot } from '../../api/models/slot';
 import { SlotRequest } from '../../api/models/slot-request';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
@@ -366,7 +367,7 @@ export class OpeningHoursForm implements OnInit {
         .sort((a, b) => a.opening.localeCompare(b.opening))
         .forEach((slot) => array.push(slotForm(slot.opening, slot.closing), { emitEvent: false }));
     }
-    this.form.reset(this.form.getRawValue());
+    loadForm(this.form, this.form.getRawValue());
   }
 
   /** The week as the request lists it, day by day. */

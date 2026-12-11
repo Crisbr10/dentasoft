@@ -33,6 +33,7 @@ import { LocationDetails } from '../../api/models/location-details';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
@@ -249,13 +250,7 @@ export class LocationForm {
       // The native picker only takes lower case.
       color: (location?.color ?? DEFAULT_COLOR).toLowerCase(),
     };
-    // A submit with Enter leaves the form "submitted", and Material then marks every invalid
-    // field, even an empty one the user has not touched yet: resetForm clears that too.
-    const directive = this.formDirective();
-    if (directive?.submitted) {
-      directive.resetForm(value);
-    } else {
-      this.form.reset(value);
-    }
+    // A submit with Enter leaves the form "submitted": loadForm clears that through its directive.
+    loadForm(this.form, value, this.formDirective());
   }
 }

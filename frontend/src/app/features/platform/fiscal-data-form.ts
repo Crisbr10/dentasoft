@@ -18,6 +18,7 @@ import { Api } from '../../api/api';
 import { correctFiscalData } from '../../api/fn/clinic-administration-controller/correct-fiscal-data';
 import { PlatformClinicDetails } from '../../api/models/platform-clinic-details';
 import { FormActions } from '../../shared/forms/form-actions';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { normalizeTaxId, spanishTaxId } from '../../shared/forms/tax-id';
 import { ControlError } from '../../shared/forms/control-error';
@@ -104,7 +105,7 @@ export class FiscalDataForm {
     effect(() => {
       const clinic = this.clinic();
       untracked(() => {
-        this.form.reset({ legalName: clinic.legalName ?? '', taxId: clinic.taxId ?? '' });
+        loadForm(this.form, { legalName: clinic.legalName ?? '', taxId: clinic.taxId ?? '' });
         this.failure.set(null);
       });
     });
@@ -139,7 +140,7 @@ export class FiscalDataForm {
 
   protected discard(): void {
     const clinic = this.clinic();
-    this.form.reset({ legalName: clinic.legalName ?? '', taxId: clinic.taxId ?? '' });
+    loadForm(this.form, { legalName: clinic.legalName ?? '', taxId: clinic.taxId ?? '' });
     this.failure.set(null);
   }
 }

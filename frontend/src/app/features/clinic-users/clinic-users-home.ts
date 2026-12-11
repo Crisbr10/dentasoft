@@ -13,7 +13,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
@@ -29,6 +28,9 @@ import { CLINIC_ROLES, ClinicRole } from '../../core/clinic/active-clinic';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
+import { EmptyState } from '../../shared/layout/empty-state';
+import { FormSection } from '../../shared/layout/form-section';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
 import { displayName, userStatus } from './clinic-user-names';
 import { InviteUserForm } from './invite-user-form';
@@ -53,13 +55,15 @@ interface Notice {
 @Component({
   selector: 'app-clinic-users-home',
   imports: [
+    Alert,
+    EmptyState,
     FailureMessage,
+    FormSection,
     InviteUserForm,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatPaginatorModule,
-    MatProgressSpinnerModule,
     MatSelectModule,
     TranslocoPipe,
   ],

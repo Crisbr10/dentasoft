@@ -56,8 +56,8 @@ export class FormActions {
   readonly saveKey = input<string | undefined>('forms.save');
   /**
    * Keeps saving open while the changes are not valid, so the section marks the errors and focuses
-   * the first one on (save). Only the screens not yet rebuilt as settings blocks (M00-T19 and
-   * M00-T20) use it.
+   * the first one on (save). Only the platform screens, not yet rebuilt as settings blocks
+   * (M00-T20), use it.
    */
   readonly validateOnSave = input(false);
 

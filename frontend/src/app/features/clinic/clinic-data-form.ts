@@ -26,6 +26,7 @@ import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
 import { DetailGrid } from '../../shared/layout/detail-grid';
@@ -289,7 +290,7 @@ export class ClinicDataForm implements OnInit {
   }
 
   private fill(details: ClinicConfigurationDetails | null): void {
-    this.form.reset({
+    loadForm(this.form, {
       name: details?.name ?? '',
       timezone: details?.timezone ?? DEFAULT_TIME_ZONE,
     });

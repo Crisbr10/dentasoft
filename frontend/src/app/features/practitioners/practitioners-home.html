@@ -1,7 +1,11 @@
 <h2>{{ 'practitioners.title' | transloco }}</h2>
 <p>{{ 'practitioners.intro' | transloco }}</p>
 
-<section class="practitioners__list">
+<app-form-section
+  class="practitioners__list"
+  [level]="3"
+  [title]="'practitioners.list.title' | transloco"
+>
   <mat-button-toggle-group
     class="practitioners__filter"
     [attr.aria-label]="'practitioners.filter.label' | transloco"
@@ -17,18 +21,20 @@
     }
   </mat-button-toggle-group>
 
-  @if (loading()) {
-    <p class="practitioners__loading" role="status">
-      <mat-spinner diameter="20" aria-hidden="true" />
-      <span>{{ 'practitioners.list.loading' | transloco }}</span>
-    </p>
-  } @else if (loadFailed()) {
-    <p role="alert">{{ 'practitioners.list.loadError' | transloco }}</p>
-    <button mat-stroked-button type="button" (click)="load(pageIndex())">
-      <mat-icon svgIcon="refresh" />
-      {{ 'practitioners.list.retry' | transloco }}
-    </button>
-  }
+  <app-alert>
+    @if (loading()) {
+      {{ 'practitioners.list.loading' | transloco }}
+    }
+  </app-alert>
+  <app-alert kind="error">
+    @if (loadFailed()) {
+      <p class="practitioners__alert-text">{{ 'practitioners.list.loadError' | transloco }}</p>
+      <button mat-stroked-button type="button" (click)="load(pageIndex())">
+        <mat-icon svgIcon="refresh" />
+        {{ 'practitioners.list.retry' | transloco }}
+      </button>
+    }
+  </app-alert>
 
   @if (page(); as page) {
     @if (page.content.length > 0) {
@@ -149,28 +155,24 @@
         (page)="changePage($event)"
       />
     } @else {
-      <p class="practitioners__empty" role="status">
-        {{ 'practitioners.list.empty' | transloco }}
-      </p>
+      <app-empty-state [messageKey]="'practitioners.list.empty'" />
     }
   }
 
   <div class="practitioners__outcome">
     <app-failure-message [failure]="failure()" />
-    <p class="practitioners__notice" role="status">
+    <app-alert kind="success">
       @if (notice(); as notice) {
         {{ 'practitioners.notices.' + notice.key | transloco: { name: notice.name } }}
       }
-    </p>
+    </app-alert>
   </div>
-</section>
+</app-form-section>
 
 @if (canEdit()) {
-  <section class="practitioners__form">
-    <app-practitioner-form
-      [practitioner]="editing()"
-      (saved)="saved($event)"
-      (cancelled)="cancelEdit()"
-    />
-  </section>
+  <app-practitioner-form
+    [practitioner]="editing()"
+    (saved)="saved($event)"
+    (cancelled)="cancelEdit()"
+  />
 }

@@ -12,6 +12,7 @@ import { changeOwnAgendaColor } from '../../api/fn/practitioner-roles-controller
 import { ownAgendaColor } from '../../api/fn/practitioner-roles-controller/own-agenda-color';
 import { OwnAgendaColor } from '../../api/models/own-agenda-color';
 import { FormActions } from '../../shared/forms/form-actions';
+import { loadForm } from '../../shared/forms/load-form';
 import { Alert } from '../../shared/layout/alert';
 import { FormSection } from '../../shared/layout/form-section';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
@@ -184,6 +185,6 @@ export class OwnAgendaColorForm implements OnInit {
 
   private fill(details: OwnAgendaColor | null): void {
     // The colour input works in lower case; the backend stores it in upper case.
-    this.form.reset({ agendaColor: (details?.agendaColor ?? DEFAULT_COLOR).toLowerCase() });
+    loadForm(this.form, { agendaColor: (details?.agendaColor ?? DEFAULT_COLOR).toLowerCase() });
   }
 }

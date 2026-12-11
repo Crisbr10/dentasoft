@@ -29,6 +29,7 @@ import { ConsentTextDetails } from '../../api/models/consent-text-details';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
 import { ActionBar } from '../../shared/layout/action-bar';
@@ -157,7 +158,7 @@ export class LegalTexts implements OnInit {
 
   /** Starts writing the next version, from the current text when there is one. */
   protected startEditing(group: PurposeTexts): void {
-    this.form.reset({ body: group.current?.body ?? '' });
+    loadForm(this.form, { body: group.current?.body ?? '' });
     this.editing.set(group.purpose);
     this.step.set('edit');
     this.failure.set(null);
@@ -218,7 +219,7 @@ export class LegalTexts implements OnInit {
   /** Closes the editor and drops what was written: nothing is left pending. */
   private close(): void {
     this.editing.set(null);
-    this.form.reset({ body: '' });
+    this.form.reset();
   }
 
   private async read(): Promise<void> {

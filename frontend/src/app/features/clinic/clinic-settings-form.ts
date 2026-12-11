@@ -23,6 +23,7 @@ import { SettingsDetails } from '../../api/models/settings-details';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
 import { DetailGrid } from '../../shared/layout/detail-grid';
@@ -273,7 +274,7 @@ export class ClinicSettingsForm implements OnInit {
   }
 
   private fill(details: SettingsDetails | null): void {
-    this.form.reset({
+    loadForm(this.form, {
       defaultAppointmentMinutes: details?.defaultAppointmentMinutes ?? null,
       contactEmail: details?.contactEmail ?? '',
       contactPhone: details?.contactPhone ?? '',

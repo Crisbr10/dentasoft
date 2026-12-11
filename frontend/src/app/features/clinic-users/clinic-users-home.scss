@@ -1,17 +1,16 @@
-.clinic-users__loading {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
+// «Usuarios y roles» (M02-T05, rebuilt on the layout system in M00-T19): the list of people and the
+// invitation are blocks of the settings page. Their widths come from the page
+// (`app-settings-layout`) and the form grid: nothing here sets one (DESIGN.md «Maquetación»).
+
+// The list, then the invitation: 32 px apart (DESIGN.md «Layout»).
+.clinic-users__list {
+  display: block;
+  margin-block-end: var(--ds-space-8);
 }
 
-.clinic-users__invite {
-  margin-block-start: var(--ds-space-8);
-  padding-block-start: var(--ds-space-4);
-  border-block-start: var(--ds-border-width) solid var(--mat-sys-outline-variant);
-}
-
-.clinic-users__notice:empty {
-  margin: 0;
+// The text of a notice that offers a button after it («No se han podido cargar…» and retry).
+.clinic-users__alert-text {
+  margin-block: 0 var(--ds-space-2);
 }
 
 // Responsive table (Modern Web Guidance), as in the platform screen: the wrapper scrolls, can be
@@ -68,8 +67,10 @@
   gap: var(--ds-space-2);
 }
 
-.clinic-users__role {
-  inline-size: 14rem;
+// The roles and the note on the user's own row wrap, so that the table shares its width between
+// them instead of squeezing the note into what the other columns leave.
+.clinic-users__table td.clinic-users__roles {
+  white-space: normal;
 }
 
 .clinic-users__self {

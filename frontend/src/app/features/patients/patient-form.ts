@@ -33,6 +33,7 @@ import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import {
   DEACTIVATED_PATIENT_EXISTS,
   SaveFailure,
@@ -240,7 +241,7 @@ export class PatientForm {
   }
 
   private fill(patient: PatientDetails | null): void {
-    this.form.reset({
+    loadForm(this.form, {
       givenName: patient?.givenName ?? '',
       familyName: patient?.familyName ?? '',
       birthDate: patient?.birthDate ?? '',

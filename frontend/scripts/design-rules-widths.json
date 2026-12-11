@@ -2,36 +2,6 @@
   "about": "Width declarations of src/app/features/ that predate the layout system (DESIGN.md, Maquetación). Each task named in a reason removes its entries when it redoes those screens. The list only shrinks: see MAX_WIDTH_EXCEPTIONS in design-rules.test.mjs.",
   "exceptions": [
     {
-      "file": "app/features/clinic-users/clinic-users-home.scss",
-      "selector": ".clinic-users__role",
-      "property": "inline-size",
-      "reason": "M00-T19 clinic users, practitioners and audit log: role selector width"
-    },
-    {
-      "file": "app/features/clinic-users/invite-user-form.ts",
-      "selector": ".invite-user",
-      "property": "max-inline-size",
-      "reason": "M00-T19 clinic users, practitioners and audit log: own content width (32rem), use the app-page width variant"
-    },
-    {
-      "file": "app/features/practitioners/practitioner-form.ts",
-      "selector": ".practitioner-form",
-      "property": "max-inline-size",
-      "reason": "M00-T19 clinic users, practitioners and audit log: own content width (32rem), use the app-page width variant"
-    },
-    {
-      "file": "app/features/practitioners/practitioner-form.ts",
-      "selector": ".practitioner-form__color input",
-      "property": "inline-size",
-      "reason": "M00-T19 clinic users, practitioners and audit log: colour input width"
-    },
-    {
-      "file": "app/features/practitioners/practitioners-home.scss",
-      "selector": ".practitioners__swatch",
-      "property": "inline-size",
-      "reason": "M00-T19 clinic users, practitioners and audit log: colour swatch size"
-    },
-    {
       "file": "app/features/clinic-selector/clinic-selector.scss",
       "selector": ".selector__section",
       "property": "max-width",

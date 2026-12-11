@@ -1,19 +1,25 @@
 <h2>{{ 'clinicUsers.title' | transloco }}</h2>
 <p>{{ 'clinicUsers.intro' | transloco }}</p>
 
-<section class="clinic-users__list">
-  @if (loading()) {
-    <p class="clinic-users__loading" role="status">
-      <mat-spinner diameter="20" aria-hidden="true" />
-      <span>{{ 'clinicUsers.list.loading' | transloco }}</span>
-    </p>
-  } @else if (loadFailed()) {
-    <p role="alert">{{ 'clinicUsers.list.loadError' | transloco }}</p>
-    <button mat-stroked-button type="button" (click)="load(pageIndex())">
-      <mat-icon svgIcon="refresh" />
-      {{ 'clinicUsers.list.retry' | transloco }}
-    </button>
-  }
+<app-form-section
+  class="clinic-users__list"
+  [level]="3"
+  [title]="'clinicUsers.list.title' | transloco"
+>
+  <app-alert>
+    @if (loading()) {
+      {{ 'clinicUsers.list.loading' | transloco }}
+    }
+  </app-alert>
+  <app-alert kind="error">
+    @if (loadFailed()) {
+      <p class="clinic-users__alert-text">{{ 'clinicUsers.list.loadError' | transloco }}</p>
+      <button mat-stroked-button type="button" (click)="load(pageIndex())">
+        <mat-icon svgIcon="refresh" />
+        {{ 'clinicUsers.list.retry' | transloco }}
+      </button>
+    }
+  </app-alert>
 
   @if (page(); as page) {
     @if (page.content.length > 0) {
@@ -51,7 +57,10 @@
                 <td [attr.data-label]="'clinicUsers.list.email' | transloco">
                   {{ user.profile?.email }}
                 </td>
-                <td [attr.data-label]="'clinicUsers.list.roles' | transloco">
+                <td
+                  class="clinic-users__roles"
+                  [attr.data-label]="'clinicUsers.list.roles' | transloco"
+                >
                   <!-- The comma goes in the same text as the role: a separate text node would put a space before it. -->
                   @for (role of user.roles; track role) {
                     {{ ('roles.' + role | transloco) + ($last ? '' : ',') }}
@@ -86,7 +95,7 @@
                         {{ 'clinicUsers.actions.self' | transloco }}
                       </span>
                     } @else if (user.active) {
-                      <mat-form-field class="clinic-users__role" [subscriptSizing]="'dynamic'">
+                      <mat-form-field [subscriptSizing]="'dynamic'">
                         <mat-label>{{ 'clinicUsers.actions.newRoles' | transloco }}</mat-label>
                         <mat-select
                           multiple
@@ -137,20 +146,18 @@
         (page)="changePage($event)"
       />
     } @else {
-      <p class="clinic-users__empty" role="status">{{ 'clinicUsers.list.empty' | transloco }}</p>
+      <app-empty-state [messageKey]="'clinicUsers.list.empty'" />
     }
   }
 
   <div class="clinic-users__outcome">
     <app-failure-message [failure]="failure()" />
-    <p class="clinic-users__notice" role="status">
+    <app-alert kind="success">
       @if (notice(); as notice) {
         {{ 'clinicUsers.notices.' + notice.key | transloco: notice.params }}
       }
-    </p>
+    </app-alert>
   </div>
-</section>
+</app-form-section>
 
-<section class="clinic-users__invite">
-  <app-invite-user-form (sent)="invited()" />
-</section>
+<app-invite-user-form (sent)="invited()" />

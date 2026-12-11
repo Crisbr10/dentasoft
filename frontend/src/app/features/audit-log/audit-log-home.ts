@@ -6,7 +6,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -20,6 +19,12 @@ import { PagedModelAuditLogEntry } from '../../api/models/paged-model-audit-log-
 import { download } from '../../shared/files/download';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { ActionBar } from '../../shared/layout/action-bar';
+import { Alert } from '../../shared/layout/alert';
+import { EmptyState } from '../../shared/layout/empty-state';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
 
 /** Entries per page of the log. */
@@ -94,13 +99,18 @@ interface UserOption {
 @Component({
   selector: 'app-audit-log-home',
   imports: [
+    ActionBar,
+    Alert,
+    EmptyState,
     FailureMessage,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatPaginatorModule,
-    MatProgressSpinnerModule,
     MatSelectModule,
     ReactiveFormsModule,
     TranslocoPipe,

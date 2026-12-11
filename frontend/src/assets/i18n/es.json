@@ -302,6 +302,7 @@
     "title": "Usuarios y roles",
     "intro": "Invita a las personas que trabajan en la clínica, cambia sus roles o desactiva su acceso. Para que alguien desactivado vuelva a entrar, invítale de nuevo con su email.",
     "list": {
+      "title": "Personas con acceso",
       "caption": "Personas de la clínica",
       "person": "Persona",
       "email": "Email",
@@ -358,6 +359,7 @@
       "INACTIVE": "Inactivos"
     },
     "list": {
+      "title": "Fichas de profesionales",
       "caption": "Profesionales de la clínica",
       "name": "Profesional",
       "area": "Área clínica",
@@ -846,6 +848,7 @@
       "usersError": "No se ha podido cargar la lista de usuarios; puedes filtrar por lo demás."
     },
     "list": {
+      "title": "Entradas",
       "caption": "Entradas del registro de auditoría",
       "timeZone": "Fechas y horas en la zona horaria de este equipo ({{zone}}).",
       "occurredAt": "Fecha y hora",
@@ -902,6 +905,7 @@
       "AUDIT_LOG_EXPORT": "Exportación del registro de auditoría"
     },
     "export": {
+      "title": "Exportar el registro",
       "button": "Exportar CSV",
       "hint": "Con los filtros aplicados, hasta 10.000 entradas. El fichero lleva el nombre y el identificador de cada usuario, pero no su email.",
       "running": "Preparando la exportación…",

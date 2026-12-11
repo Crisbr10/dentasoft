@@ -30,6 +30,7 @@ import { askReason } from '../../shared/dialogs/reason-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import {
   SaveFailure,
   VERSION_CONFLICT,
@@ -142,7 +143,7 @@ export class AllergyList {
           notes: value.notes.trim() || undefined,
         },
       });
-      this.addForm.reset({ substance: '', severity: 'UNKNOWN', notes: '' });
+      this.addForm.reset();
       this.outcome.set({ key: 'patients.clinical.allergies.added' });
     });
   }
@@ -151,7 +152,10 @@ export class AllergyList {
     this.outcome.set(null);
     this.failure.set(null);
     this.conflict.set(false);
-    this.editForm.reset({ severity: allergy.severity ?? 'UNKNOWN', notes: allergy.notes ?? '' });
+    loadForm(this.editForm, {
+      severity: allergy.severity ?? 'UNKNOWN',
+      notes: allergy.notes ?? '',
+    });
     this.editing.set(allergy);
   }
 

@@ -14,7 +14,6 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
@@ -26,6 +25,9 @@ import { PractitionerDetails } from '../../api/models/practitioner-details';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
+import { EmptyState } from '../../shared/layout/empty-state';
+import { FormSection } from '../../shared/layout/form-section';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
 import { ConfigurationSections } from '../configuration/configuration-sections';
 import { PractitionerForm, SavedPractitioner } from './practitioner-form';
@@ -52,12 +54,14 @@ interface Notice {
 @Component({
   selector: 'app-practitioners-home',
   imports: [
+    Alert,
+    EmptyState,
     FailureMessage,
+    FormSection,
     MatButtonModule,
     MatButtonToggleModule,
     MatIconModule,
     MatPaginatorModule,
-    MatProgressSpinnerModule,
     PractitionerForm,
     TranslocoPipe,
   ],

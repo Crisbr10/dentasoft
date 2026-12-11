@@ -123,6 +123,7 @@ bash infra/e2e/stack.sh up; bash infra/e2e/stack.sh test; bash infra/e2e/stack.s
 - Componentes standalone, `ChangeDetectionStrategy.OnPush`, signals para el estado.
 - Una carpeta por módulo funcional en `src/app/features/` con carga diferida.
 - **Obligatorio**: ningún texto visible escrito a mano en plantillas o componentes: todo con Transloco (`src/assets/i18n/es.json`), aunque de momento solo haya español.
+- Un formulario se rellena con los datos del servidor con `loadForm` (`src/app/shared/forms`), que muestra al momento los errores de los datos que ya no son válidos, nunca con `form.reset(valores)`. `design-rules.test.mjs` lo verifica.
 - El cliente de la API se genera con `pnpm api:gen`; no escribas a mano DTO que ya existen en el backend.
 - Componentes de UI de Angular Material y CDK (ADR 0008); no mezcles otras librerías de componentes.
 - La seguridad real está en el backend: ocultar un botón no es control de acceso.

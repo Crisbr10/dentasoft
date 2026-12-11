@@ -24,6 +24,7 @@ import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import {
   SaveFailure,
   VERSION_CONFLICT,
@@ -225,6 +226,6 @@ export class RetentionPeriod implements OnInit {
   }
 
   private fill(details: SettingsDetails | null): void {
-    this.form.reset({ years: details?.effectiveRetentionYears ?? null });
+    loadForm(this.form, { years: details?.effectiveRetentionYears ?? null });
   }
 }
