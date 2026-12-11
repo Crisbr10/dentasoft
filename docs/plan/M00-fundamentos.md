@@ -256,13 +256,13 @@
 
 ### M00-T18 · Pantallas de configuración con el sistema de maquetación
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M00-T16
 - **Descripción**: rehacer la configuración (Clínica, Privacidad y RGPD, Preferencias) con los componentes de `shared/layout` y el tipo de página «Ajustes» de `DESIGN.md`, sin cambiar el backend. `app-alert` recupera un icono por tipo de aviso.
 - **Criterios de aceptación**:
-  - [ ] `app-alert` muestra un icono por tipo de aviso (información, aviso, error y éxito con `check-circle`), marcado como decorativo
-  - [ ] Componente compartido para el tipo de página «Ajustes» (subnavegación a la izquierda y contenido a la derecha), usado por la configuración con `app-page` y `app-page-header`
-  - [ ] Variante no fija de `app-action-bar` para los bloques de las páginas de ajustes, recogida en `DESIGN.md`. El Guardar de cada bloque está desactivado si el bloque no tiene cambios o no es válido
-  - [ ] Si hay cambios sin guardar en cualquier bloque, salir de la página o cambiar de sección pide confirmación (guard de salida), con su test
-  - [ ] Clínica, Privacidad y Preferencias con `app-form-section`, `app-form-grid`, `app-detail-grid` y `app-alert`, sin avisos, barras de acciones ni clases de ocultación propias
-  - [ ] Sin excepciones de anchos de la configuración en `design-rules-widths.json`; la e2e y las comprobaciones de axe siguen en verde
+  - [x] `app-alert` muestra un icono por tipo de aviso (información, aviso, error y éxito con `check-circle`), marcado como decorativo
+  - [x] Componente compartido para el tipo de página «Ajustes» (subnavegación a la izquierda y contenido a la derecha), usado por la configuración con `app-page` y `app-page-header`
+  - [x] Variante no fija de `app-action-bar` para los bloques de las páginas de ajustes, recogida en `DESIGN.md`. El Guardar de cada bloque está desactivado si el bloque no tiene cambios o no es válido
+  - [x] Si hay cambios sin guardar en cualquier bloque, salir de la página o cambiar de sección pide confirmación (guard de salida), con su test
+  - [x] Clínica, Privacidad y Preferencias con `app-form-section`, `app-form-grid`, `app-detail-grid` y `app-alert`, sin avisos, barras de acciones ni clases de ocultación propias
+  - [x] Sin excepciones de anchos de la configuración en `design-rules-widths.json`; la e2e y las comprobaciones de axe siguen en verde
