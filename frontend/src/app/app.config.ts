@@ -17,6 +17,7 @@ import { provideI18n } from './core/i18n/i18n';
 import { provideIcons } from './core/icons/icons';
 import { provideUserPreferences } from './core/preferences/user-preferences';
 import { provideTheme } from './core/theme/theme';
+import { provideDates } from './shared/forms/dates';
 
 registerLocaleData(localeEs);
 
@@ -32,6 +33,7 @@ export const appConfig: ApplicationConfig = {
     provideIcons(),
     provideTheme(),
     provideUserPreferences(),
+    provideDates(),
     { provide: LOCALE_ID, useValue: 'es' },
     { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
   ],

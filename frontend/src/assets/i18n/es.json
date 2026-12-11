@@ -798,7 +798,26 @@
       "maxlength": "Escribe como máximo {{max}} caracteres.",
       "email": "Escribe un email válido.",
       "taxId": "No es un CIF, NIF o NIE válido: revisa el formato y la letra o el dígito de control.",
-      "personName": "Escribe al menos una letra, sin caracteres invisibles."
+      "personName": "Escribe al menos una letra, sin caracteres invisibles.",
+      "date": "Escribe una fecha que exista, como dd/mm/aaaa.",
+      "minDate": "La fecha no puede ser anterior al {{date}}.",
+      "maxDate": "La fecha no puede ser posterior al {{date}}."
+    },
+    "dateHint": "dd/mm/aaaa",
+    "datepicker": {
+      "calendar": "Calendario",
+      "openCalendar": "Abrir el calendario",
+      "closeCalendar": "Cerrar el calendario",
+      "previousMonth": "Mes anterior",
+      "nextMonth": "Mes siguiente",
+      "previousYear": "Año anterior",
+      "nextYear": "Año siguiente",
+      "previousYears": "24 años anteriores",
+      "nextYears": "24 años siguientes",
+      "monthView": "Elegir la fecha",
+      "multiYearView": "Elegir el mes y el año",
+      "yearRange": "{{start}} – {{end}}",
+      "yearRangeLabel": "De {{start}} a {{end}}"
     },
     "unsaved": {
       "title": "Cambios sin guardar",
