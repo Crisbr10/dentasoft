@@ -34,13 +34,13 @@ import { Slot } from '../../api/models/slot';
 import { SlotRequest } from '../../api/models/slot-request';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { DAYS, DayOfWeek, MAX_SLOTS, dayRules, slotRules, wallClock } from './clinic-rules';
-import { loadForm } from '../../shared/forms/load-form';
 
 type SlotForm = FormGroup<{
   openingTime: FormControl<string>;

@@ -27,13 +27,13 @@ import {
   UserPreferences,
 } from '../../core/preferences/user-preferences';
 import { FormActions } from '../../shared/forms/form-actions';
+import { loadForm } from '../../shared/forms/load-form';
 import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSpan } from '../../shared/layout/form-span';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { OwnAgendaColorForm } from './own-agenda-color-form';
-import { loadForm } from '../../shared/forms/load-form';
 
 export type AgendaView = NonNullable<NonNullable<PreferencesDetails['chosen']>['agendaView']>;
 

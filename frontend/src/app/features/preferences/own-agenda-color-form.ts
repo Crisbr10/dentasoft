@@ -12,11 +12,11 @@ import { changeOwnAgendaColor } from '../../api/fn/practitioner-roles-controller
 import { ownAgendaColor } from '../../api/fn/practitioner-roles-controller/own-agenda-color';
 import { OwnAgendaColor } from '../../api/models/own-agenda-color';
 import { FormActions } from '../../shared/forms/form-actions';
+import { loadForm } from '../../shared/forms/load-form';
 import { Alert } from '../../shared/layout/alert';
 import { FormSection } from '../../shared/layout/form-section';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { agendaColor } from '../practitioners/practitioner-rules';
-import { loadForm } from '../../shared/forms/load-form';
 
 const DEFAULT_COLOR = '#1E88E5';
 

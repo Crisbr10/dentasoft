@@ -26,6 +26,7 @@ import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
 import { DetailGrid } from '../../shared/layout/detail-grid';
@@ -40,7 +41,6 @@ import {
   plainText,
   timeZones,
 } from './clinic-rules';
-import { loadForm } from '../../shared/forms/load-form';
 
 /** «Europe/Madrid» matches «madrid», «europe madrid» and «Europe/Ma». */
 function normalized(text: string): string {

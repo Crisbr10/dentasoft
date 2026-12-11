@@ -24,6 +24,7 @@ import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import {
   SaveFailure,
   VERSION_CONFLICT,
@@ -40,7 +41,6 @@ import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { TabState } from '../../shared/state/tab-state';
-import { loadForm } from '../../shared/forms/load-form';
 
 /** As the backend's UpdateClinicSettingsRequest: no period is longer. */
 export const RETENTION_YEARS_MAX = 100;

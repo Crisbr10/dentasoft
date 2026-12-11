@@ -23,6 +23,7 @@ import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import {
   SaveFailure,
   VERSION_CONFLICT,
@@ -34,7 +35,6 @@ import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSpan } from '../../shared/layout/form-span';
 import { VersionConflictNotice } from './version-conflict-notice';
-import { loadForm } from '../../shared/forms/load-form';
 
 /** The backend's limit for each text of the medical history. */
 const MAX_TEXT = 4000;

@@ -29,6 +29,7 @@ import { ConsentTextDetails } from '../../api/models/consent-text-details';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
 import { ActionBar } from '../../shared/layout/action-bar';
@@ -39,7 +40,6 @@ import { FormSpan } from '../../shared/layout/form-span';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { TabState } from '../../shared/state/tab-state';
 import { CONSENT_PURPOSES, ConsentPurpose } from './consent-purpose';
-import { loadForm } from '../../shared/forms/load-form';
 
 /** As the backend's ConsentTextRequest and the database's consent_text_body_check (V020). */
 export const LEGAL_TEXT_MAX = 20000;

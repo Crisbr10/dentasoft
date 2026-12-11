@@ -18,12 +18,12 @@ import { Api } from '../../api/api';
 import { correctFiscalData } from '../../api/fn/clinic-administration-controller/correct-fiscal-data';
 import { PlatformClinicDetails } from '../../api/models/platform-clinic-details';
 import { FormActions } from '../../shared/forms/form-actions';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { normalizeTaxId, spanishTaxId } from '../../shared/forms/tax-id';
 import { ControlError } from '../../shared/forms/control-error';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { CLINIC_NAME_MAX } from './new-clinic-form';
-import { loadForm } from '../../shared/forms/load-form';
 
 /**
  * Corrects a clinic's legal name and tax id (PUT /api/v1/platform/clinics/{id}/fiscal-data, M01-T11),

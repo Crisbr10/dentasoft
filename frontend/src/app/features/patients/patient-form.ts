@@ -33,6 +33,7 @@ import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import {
   DEACTIVATED_PATIENT_EXISTS,
   SaveFailure,
@@ -47,7 +48,6 @@ import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { PATIENT_ADMINS } from './patient-roles';
 import { VersionConflictNotice } from './version-conflict-notice';
-import { loadForm } from '../../shared/forms/load-form';
 
 type Sex = NonNullable<PatientRequest['sex']>;
 

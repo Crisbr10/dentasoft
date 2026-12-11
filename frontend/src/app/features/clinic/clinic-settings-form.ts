@@ -23,6 +23,7 @@ import { SettingsDetails } from '../../api/models/settings-details';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
 import { DetailGrid } from '../../shared/layout/detail-grid';
@@ -36,7 +37,6 @@ import {
   CONTACT_EMAIL_MAX,
   contactPhone,
 } from './clinic-rules';
-import { loadForm } from '../../shared/forms/load-form';
 
 /**
  * The clinic's settings (GET and PUT /api/v1/clinic/settings, M01-T06): how long an appointment

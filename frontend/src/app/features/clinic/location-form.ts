@@ -33,12 +33,12 @@ import { LocationDetails } from '../../api/models/location-details';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { LOCATION_NAME_MAX, plainText, roomColor } from './clinic-rules';
-import { loadForm } from '../../shared/forms/load-form';
 
 /** The colour a new room starts with; the native picker always has one. */
 const DEFAULT_COLOR = '#1E88E5';

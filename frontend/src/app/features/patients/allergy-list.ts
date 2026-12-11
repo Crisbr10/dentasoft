@@ -30,6 +30,7 @@ import { askReason } from '../../shared/dialogs/reason-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import {
   SaveFailure,
   VERSION_CONFLICT,
@@ -38,7 +39,6 @@ import {
   toSaveFailure,
 } from '../../shared/forms/save-failure';
 import { VersionConflictNotice } from './version-conflict-notice';
-import { loadForm } from '../../shared/forms/load-form';
 
 type Severity = NonNullable<AllergyDetails['severity']>;
 type WithdrawalReason = AllergyWithdrawalRequest['reason'];
