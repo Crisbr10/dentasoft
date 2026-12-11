@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -275,6 +276,27 @@ class DocumentUploadApiTests {
         assertThat(result).bodyJson().extractingPath("$.originalName").isEqualTo(name);
     }
 
+    /** Any escape is decoded, also of a character that needs none, and an escaped {@code %} is kept as it is. */
+    @ParameterizedTest
+    @CsvSource({"%41.jpg, A.jpg", "a%25b.jpg, a%b.jpg"})
+    void everyEscapeIsDecoded(String header, String name) {
+        MvcTestResult result = uploadWithHeader(newPatient(), header);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.originalName").isEqualTo(name);
+    }
+
+    /** The limit counts the decoded characters, not the escapes: an accent takes six of them in the header. */
+    @Test
+    void theLimitCountsDecodedCharacters() throws SQLException {
+        String patient = newPatient();
+
+        assertThat(upload(DENTIST, CLINIC_A, patient, "PHOTO", "ñ".repeat(251) + ".jpg", JPEG))
+                .hasStatus(HttpStatus.CREATED);
+        assertThat(upload(DENTIST, CLINIC_A, patient, "PHOTO", "ñ".repeat(252) + ".jpg", JPEG))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
     /**
      * Only what {@code encodeURIComponent} writes is decoded: escapes that are not UTF-8 (a byte out of range, a
      * truncated sequence, a surrogate, an overlong form) and characters that should have been escaped are rejected,
@@ -291,7 +313,15 @@ class DocumentUploadApiTests {
                 "radiografia 1.jpg",
                 "radiografia+1.jpg",
                 "%2",
-                "%zz.jpg"
+                "%zz.jpg",
+                "radiografia%",
+                "radiografia%4",
+                "%2F.pdf",
+                "%5C.pdf",
+                "%00.pdf",
+                "%2E",
+                "%2E%2E",
+                "%20%20"
             })
     void aFileNameThatIsNotEncodedAsUtf8IsRejected(String header) throws SQLException {
         MvcTestResult result = uploadWithHeader(newPatient(), header);
