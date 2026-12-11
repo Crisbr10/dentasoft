@@ -57,7 +57,10 @@
                 <td [attr.data-label]="'clinicUsers.list.email' | transloco">
                   {{ user.profile?.email }}
                 </td>
-                <td [attr.data-label]="'clinicUsers.list.roles' | transloco">
+                <td
+                  class="clinic-users__roles"
+                  [attr.data-label]="'clinicUsers.list.roles' | transloco"
+                >
                   <!-- The comma goes in the same text as the role: a separate text node would put a space before it. -->
                   @for (role of user.roles; track role) {
                     {{ ('roles.' + role | transloco) + ($last ? '' : ',') }}

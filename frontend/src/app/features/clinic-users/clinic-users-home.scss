@@ -67,6 +67,12 @@
   gap: var(--ds-space-2);
 }
 
+// The roles and the note on the user's own row wrap, so that the table shares its width between
+// them instead of squeezing the note into what the other columns leave.
+.clinic-users__table td.clinic-users__roles {
+  white-space: normal;
+}
+
 .clinic-users__self {
   white-space: normal;
   color: var(--mat-sys-on-surface-variant);
