@@ -7,6 +7,7 @@ import app.dentasoft.documents.DownloadUrl;
 import app.dentasoft.documents.internal.DocumentDownloads;
 import app.dentasoft.documents.internal.DocumentRecords;
 import app.dentasoft.documents.internal.DocumentUploads;
+import app.dentasoft.shared.ApiSecurity;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.io.IOException;
@@ -31,9 +32,6 @@ import org.springframework.web.bind.annotation.RestController;
 class PatientDocumentsController {
 
     static final String PATH = "/api/v1/clinic/patients/{patientId}/documents";
-
-    /** The header with the file's original name, percent-encoded ({@code encodeURIComponent}). */
-    static final String FILE_NAME_HEADER = "X-File-Name";
 
     private final DocumentUploads uploads;
     private final DocumentRecords records;
@@ -86,7 +84,7 @@ class PatientDocumentsController {
             @PathVariable UUID patientId,
             @RequestParam DocumentCategory category,
             // Checked by the service, after the patient: a missing name is a 400 like an invalid one.
-            @RequestHeader(name = FILE_NAME_HEADER, required = false) @Nullable String fileName,
+            @RequestHeader(name = ApiSecurity.FILE_NAME_HEADER, required = false) @Nullable String fileName,
             HttpServletRequest request)
             throws IOException {
         DocumentDetails document =

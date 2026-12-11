@@ -254,6 +254,53 @@ class DocumentUploadApiTests {
         assertNothingKept();
     }
 
+    /** Accents and characters outside Latin-1 travel as percent-encoded UTF-8 and are kept as they were. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Radiografía Muñoz 1.jpg", "informe-😀.pdf"})
+    void aFileNameIsKeptAsTheUserNamedIt(String name) {
+        MvcTestResult result = upload(DENTIST, CLINIC_A, newPatient(), "PHOTO", name, JPEG);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.originalName").isEqualTo(name);
+    }
+
+    /** {@code encodeURIComponent} leaves these characters as they are, so they arrive without escapes. */
+    @Test
+    void theUnreservedCharactersNeedNoEscape() {
+        String name = "Informe_(1)!~*'-final.jpg";
+
+        MvcTestResult result = uploadWithHeader(newPatient(), name);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.originalName").isEqualTo(name);
+    }
+
+    /**
+     * Only what {@code encodeURIComponent} writes is decoded: escapes that are not UTF-8 (a byte out of range, a
+     * truncated sequence, a surrogate, an overlong form) and characters that should have been escaped are rejected,
+     * never replaced or guessed.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "%FF.jpg",
+                "Radiograf%C3.jpg",
+                "%ED%A0%80.pdf",
+                "%C0%AF.jpg",
+                "Radiografía.jpg",
+                "radiografia 1.jpg",
+                "radiografia+1.jpg",
+                "%2",
+                "%zz.jpg"
+            })
+    void aFileNameThatIsNotEncodedAsUtf8IsRejected(String header) throws SQLException {
+        MvcTestResult result = uploadWithHeader(newPatient(), header);
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(body(result)).doesNotContain("radiograf").doesNotContain("Radiograf");
+        assertNothingKept();
+    }
+
     @Test
     void aFileNameIsAtMost255Characters() throws SQLException {
         String patient = newPatient();
@@ -398,6 +445,18 @@ class DocumentUploadApiTests {
                 .header("X-File-Name", encoded(name))
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .content(content)
+                .exchange();
+    }
+
+    /** A dentist's photo upload with this exact {@code X-File-Name} value, not encoded here. */
+    private MvcTestResult uploadWithHeader(String patient, String header) {
+        return mvc.post()
+                .uri(documentsPath(patient) + "?category=PHOTO")
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.token(DENTIST).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .header("X-File-Name", header)
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .content(JPEG)
                 .exchange();
     }
 

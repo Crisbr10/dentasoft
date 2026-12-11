@@ -50,6 +50,13 @@ public final class ApiSecurity {
     /** The header in which every request to the {@link #CLINIC_API} names its active clinic, by ID. */
     public static final String CLINIC_HEADER = "X-Clinic-Id";
 
+    /**
+     * The header with an uploaded file's original name (ADR 0033): UTF-8, percent-encoded as {@code
+     * encodeURIComponent} writes it, because a header only carries ASCII. Here, and not in the documents module, so
+     * the CORS configuration can allow it.
+     */
+    public static final String FILE_NAME_HEADER = "X-File-Name";
+
     private static final Logger log = LoggerFactory.getLogger(ApiSecurity.class);
 
     private ApiSecurity() {}
