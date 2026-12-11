@@ -1,21 +1,20 @@
+// «Profesionales» (M02-T06, rebuilt on the layout system in M00-T19): the list and the form are
+// blocks of the settings page. Their widths come from the page (`app-settings-layout`) and the form
+// grid: nothing here sets one (DESIGN.md «Maquetación»).
+
+// The list, then the form: 32 px apart (DESIGN.md «Layout»).
+.practitioners__list {
+  display: block;
+  margin-block-end: var(--ds-space-8);
+}
+
 .practitioners__filter {
   margin-block-end: var(--ds-space-4);
 }
 
-.practitioners__loading {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-}
-
-.practitioners__form {
-  margin-block-start: var(--ds-space-8);
-  padding-block-start: var(--ds-space-4);
-  border-block-start: var(--ds-border-width) solid var(--mat-sys-outline-variant);
-}
-
-.practitioners__notice:empty {
-  margin: 0;
+// The text of a notice that offers a button after it («No se han podido cargar…» and retry).
+.practitioners__alert-text {
+  margin-block: 0 var(--ds-space-2);
 }
 
 // Responsive table (Modern Web Guidance), as in the other configuration lists: the wrapper
@@ -82,8 +81,8 @@
 
 .practitioners__swatch {
   display: inline-block;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  block-size: var(--ds-space-4);
+  aspect-ratio: 1;
   border: var(--ds-border-width) solid var(--mat-sys-outline);
   border-radius: var(--ds-radius-sm);
   // The swatch is the information: forced colours must not repaint it.

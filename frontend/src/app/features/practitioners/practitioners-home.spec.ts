@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconTestingModule } from '@angular/material/icon/testing';
 
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
@@ -96,7 +97,7 @@ describe('PractitionersHome', () => {
   beforeEach(() => {
     access = 'EDIT';
     TestBed.configureTestingModule({
-      imports: [PractitionersHome, translocoTesting()],
+      imports: [PractitionersHome, MatIconTestingModule, translocoTesting()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -419,16 +420,19 @@ describe('PractitionersHome', () => {
       await settle();
     });
 
-    it('refuses a name with no letters without asking the server', async () => {
+    function saveButton(): HTMLButtonElement {
+      return form().querySelector('.form-actions__save') as HTMLButtonElement;
+    }
+
+    it('refuses a name with no letters: shows why and keeps saving off', async () => {
       await show([]);
       await fillDentist();
+      expect(saveButton().disabled).toBe(false);
       await type('displayName', '12 34');
 
-      await save();
-
       expect(form().textContent).toContain(es.forms.errors.personName);
-      expect(form().textContent).toContain(es.forms.invalid);
-      expect(document.activeElement).toBe(field('displayName'));
+      expect(saveButton().disabled).toBe(true);
+      await save();
       expect(matching('POST', PRACTITIONERS)).toEqual([]);
     });
 
@@ -437,10 +441,8 @@ describe('PractitionersHome', () => {
       await fillDentist();
       await type('displayName', 'Juan​ Prieto');
 
-      await save();
-
       expect(form().textContent).toContain(es.forms.errors.personName);
-      expect(matching('POST', PRACTITIONERS)).toEqual([]);
+      expect(saveButton().disabled).toBe(true);
     });
 
     it('refuses a licence number with the wrong format', async () => {
@@ -448,15 +450,13 @@ describe('PractitionersHome', () => {
       await fillDentist();
       await type('licenseNumber', '41--77');
 
-      await save();
-
       expect(form().textContent).toContain(es.practitioners.form.errors.licenseNumber);
-      expect(document.activeElement).toBe(field('licenseNumber'));
-      expect(matching('POST', PRACTITIONERS)).toEqual([]);
+      expect(saveButton().disabled).toBe(true);
 
       await type('licenseNumber', '12');
-      await save();
       expect(form().textContent).toContain(es.practitioners.form.errors.licenseNumber);
+      expect(saveButton().disabled).toBe(true);
+      await save();
       expect(matching('POST', PRACTITIONERS)).toEqual([]);
     });
 
@@ -465,27 +465,24 @@ describe('PractitionersHome', () => {
       await fillDentist();
       await type('licenseNumber', '');
 
-      await save();
-
       expect(form().querySelector('.practitioner-form__license-error')?.textContent).toContain(
         es.practitioners.form.errors.licenseComplete,
       );
-      expect(document.activeElement).toBe(field('licenseNumber'));
-      expect(matching('POST', PRACTITIONERS)).toEqual([]);
+      expect(saveButton().disabled).toBe(true);
     });
 
-    it('asks for a licence unless the area is dental hygiene', async () => {
+    it('asks for a licence once the area needs one, unless it is dental hygiene', async () => {
       await show([]);
       await type('displayName', 'Dr. Juan Prieto');
+      expect(form().querySelector('.practitioner-form__license-error')?.textContent?.trim()).toBe(
+        '',
+      );
       await choose('specialty', es.practitioners.areas.PERIODONTICS);
-
-      await save();
 
       expect(form().querySelector('.practitioner-form__license-error')?.textContent).toContain(
         es.practitioners.form.errors.licenseGiven,
       );
-      expect(document.activeElement).toBe(field('licenseProvince'));
-      expect(matching('POST', PRACTITIONERS)).toEqual([]);
+      expect(saveButton().disabled).toBe(true);
 
       await choose('specialty', es.practitioners.areas.DENTAL_HYGIENE);
       expect(form().querySelector('.practitioner-form__license-error')?.textContent?.trim()).toBe(

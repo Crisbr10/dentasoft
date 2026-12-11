@@ -7,6 +7,7 @@ import {
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { Session } from '../../core/auth/session';
 
 import { es, translocoTesting } from '../../../testing/i18n';
@@ -86,7 +87,7 @@ describe('ClinicUsersHome', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [ClinicUsersHome, translocoTesting()],
+      imports: [ClinicUsersHome, MatIconTestingModule, translocoTesting()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),

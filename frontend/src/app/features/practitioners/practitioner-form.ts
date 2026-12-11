@@ -34,7 +34,11 @@ import { ClinicRole } from '../../core/clinic/active-clinic';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { FormGrid } from '../../shared/layout/form-grid';
+import { FormSection } from '../../shared/layout/form-section';
+import { FormSpan } from '../../shared/layout/form-span';
 import { displayName } from '../clinic-users/clinic-user-names';
 import {
   DISPLAY_NAME_MAX,
@@ -48,7 +52,6 @@ import {
   licenseRules,
   personName,
 } from './practitioner-rules';
-import { loadForm } from '../../shared/forms/load-form';
 
 /** Users read per request (the backend accepts up to 50). */
 const USERS_PAGE_SIZE = 50;
@@ -100,6 +103,9 @@ function eligible(user: ClinicUserDetails): boolean {
   imports: [
     ControlError,
     FormActions,
+    FormGrid,
+    FormSection,
+    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -108,156 +114,166 @@ function eligible(user: ClinicUserDetails): boolean {
     TranslocoPipe,
   ],
   template: `
-    <h3 id="practitioner-form-title">
-      @if (practitioner(); as editing) {
-        {{ 'practitioners.form.editTitle' | transloco: { name: editing.displayName } }}
-      } @else {
-        {{ 'practitioners.form.newTitle' | transloco }}
-      }
-    </h3>
-    <form
-      class="practitioner-form"
-      [attr.aria-labelledby]="'practitioner-form-title'"
-      [formGroup]="form"
-    >
-      <mat-form-field>
-        <mat-label>{{ 'practitioners.form.displayName' | transloco }}</mat-label>
-        <input matInput formControlName="displayName" autocomplete="off" required />
-        <mat-error>
-          @if (nameInvalid()) {
-            {{ 'forms.errors.personName' | transloco }}
-          } @else {
-            <app-control-error [control]="form.controls.displayName" />
-          }
-        </mat-error>
-      </mat-form-field>
-
-      <mat-form-field>
-        <mat-label>{{ 'practitioners.form.area' | transloco }}</mat-label>
-        <mat-select formControlName="specialty" required>
-          @for (area of specialties; track area) {
-            <mat-option [value]="area">{{ 'practitioners.areas.' + area | transloco }}</mat-option>
-          }
-        </mat-select>
-        <mat-error><app-control-error [control]="form.controls.specialty" /></mat-error>
-      </mat-form-field>
-
-      <fieldset class="practitioner-form__license">
-        <legend>{{ 'practitioners.form.license' | transloco }}</legend>
-        <p class="practitioner-form__hint">{{ 'practitioners.form.licenseHint' | transloco }}</p>
-        <mat-form-field>
-          <mat-label>{{ 'practitioners.form.licenseProvince' | transloco }}</mat-label>
-          <mat-select
-            formControlName="licenseProvince"
-            [errorStateMatcher]="licenseMatcher"
-            [aria-describedby]="licenseDescribedBy()"
-          >
-            <mat-option [value]="null">{{ 'practitioners.form.noLicense' | transloco }}</mat-option>
-            @for (code of provinces; track code) {
-              <mat-option [value]="code">{{
-                'practitioners.provinces.' + code | transloco
-              }}</mat-option>
-            }
-          </mat-select>
-          <mat-error><app-control-error [control]="form.controls.licenseProvince" /></mat-error>
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>{{ 'practitioners.form.licenseNumber' | transloco }}</mat-label>
-          <input
-            matInput
-            formControlName="licenseNumber"
-            autocomplete="off"
-            spellcheck="false"
-            [attr.autocapitalize]="'characters'"
-            [errorStateMatcher]="licenseMatcher"
-            [aria-describedby]="licenseDescribedBy()"
-          />
-          <mat-error>
-            @if (numberInvalid()) {
-              {{ 'practitioners.form.errors.licenseNumber' | transloco }}
-            } @else {
-              <app-control-error [control]="form.controls.licenseNumber" />
-            }
-          </mat-error>
-        </mat-form-field>
-        <p id="practitioner-license-error" class="practitioner-form__license-error">
-          @if (shownLicenseError(); as error) {
-            {{ 'practitioners.form.errors.' + error | transloco }}
-          }
-        </p>
-      </fieldset>
-
-      <div class="practitioner-form__color">
-        <label for="practitioner-color">{{ 'practitioners.form.color' | transloco }}</label>
-        <input
-          id="practitioner-color"
-          type="color"
-          formControlName="agendaColor"
-          [attr.aria-describedby]="'practitioner-color-value'"
-        />
-        <span id="practitioner-color-value" class="practitioner-form__color-value">{{
-          color()
-        }}</span>
-      </div>
-
-      <mat-form-field>
-        <mat-label>{{ 'practitioners.form.user' | transloco }}</mat-label>
-        <mat-select formControlName="userId">
-          <mat-option [value]="null">{{ 'practitioners.form.noUser' | transloco }}</mat-option>
-          @for (user of userOptions(); track user.userId) {
-            <mat-option [value]="user.userId">
-              @if (user.name !== null && user.role !== null) {
-                {{
-                  'practitioners.form.userOption'
-                    | transloco: { name: user.name, role: 'roles.' + user.role | transloco }
-                }}
+    @let editing = practitioner();
+    @let title =
+      editing
+        ? ('practitioners.form.editTitle' | transloco: { name: editing.displayName })
+        : ('practitioners.form.newTitle' | transloco);
+    <app-form-section [level]="3" [title]="title">
+      <form [attr.aria-label]="title" [formGroup]="form">
+        <app-form-grid>
+          <mat-form-field span="m">
+            <mat-label>{{ 'practitioners.form.displayName' | transloco }}</mat-label>
+            <input matInput formControlName="displayName" autocomplete="off" required />
+            <mat-error>
+              @if (nameInvalid()) {
+                {{ 'forms.errors.personName' | transloco }}
               } @else {
-                {{ 'practitioners.form.linkedUser' | transloco }}
+                <app-control-error [control]="form.controls.displayName" />
               }
-            </mat-option>
-          }
-        </mat-select>
-        <mat-hint>
-          {{
-            (userFixed() ? 'practitioners.form.userFixed' : 'practitioners.form.userHint')
-              | transloco
-          }}
-        </mat-hint>
-        <mat-error><app-control-error [control]="form.controls.userId" /></mat-error>
-      </mat-form-field>
-      @if (usersFailed()) {
-        <p class="practitioner-form__hint">{{ 'practitioners.form.usersLoadError' | transloco }}</p>
-      }
+            </mat-error>
+          </mat-form-field>
 
-      <app-form-actions
-        [validateOnSave]="true"
-        [form]="form"
-        [saving]="saving()"
-        [failure]="failure()"
-        [saveKey]="practitioner() ? 'forms.save' : 'practitioners.form.create'"
-        (save)="save()"
-        (discard)="discard()"
-      />
-      @if (practitioner()) {
-        <div class="practitioner-form__cancel">
-          <button mat-button type="button" (click)="cancelled.emit()">
-            {{ 'practitioners.form.cancelEdit' | transloco }}
-          </button>
-        </div>
-      }
-    </form>
+          <mat-form-field span="m">
+            <mat-label>{{ 'practitioners.form.area' | transloco }}</mat-label>
+            <mat-select formControlName="specialty" required>
+              @for (area of specialties; track area) {
+                <mat-option [value]="area">{{
+                  'practitioners.areas.' + area | transloco
+                }}</mat-option>
+              }
+            </mat-select>
+            <mat-error><app-control-error [control]="form.controls.specialty" /></mat-error>
+          </mat-form-field>
+
+          <fieldset class="practitioner-form__license" span="full">
+            <legend>{{ 'practitioners.form.license' | transloco }}</legend>
+            <p class="practitioner-form__hint">
+              {{ 'practitioners.form.licenseHint' | transloco }}
+            </p>
+            <app-form-grid>
+              <mat-form-field span="m">
+                <mat-label>{{ 'practitioners.form.licenseProvince' | transloco }}</mat-label>
+                <mat-select
+                  formControlName="licenseProvince"
+                  [errorStateMatcher]="licenseMatcher"
+                  [aria-describedby]="licenseDescribedBy()"
+                >
+                  <mat-option [value]="null">{{
+                    'practitioners.form.noLicense' | transloco
+                  }}</mat-option>
+                  @for (code of provinces; track code) {
+                    <mat-option [value]="code">{{
+                      'practitioners.provinces.' + code | transloco
+                    }}</mat-option>
+                  }
+                </mat-select>
+                <mat-error
+                  ><app-control-error [control]="form.controls.licenseProvince"
+                /></mat-error>
+              </mat-form-field>
+              <mat-form-field span="m">
+                <mat-label>{{ 'practitioners.form.licenseNumber' | transloco }}</mat-label>
+                <input
+                  matInput
+                  formControlName="licenseNumber"
+                  autocomplete="off"
+                  spellcheck="false"
+                  [attr.autocapitalize]="'characters'"
+                  [errorStateMatcher]="licenseMatcher"
+                  [aria-describedby]="licenseDescribedBy()"
+                />
+                <mat-error>
+                  @if (numberInvalid()) {
+                    {{ 'practitioners.form.errors.licenseNumber' | transloco }}
+                  } @else {
+                    <app-control-error [control]="form.controls.licenseNumber" />
+                  }
+                </mat-error>
+              </mat-form-field>
+            </app-form-grid>
+            <p id="practitioner-license-error" class="practitioner-form__license-error">
+              @if (shownLicenseError(); as error) {
+                {{ 'practitioners.form.errors.' + error | transloco }}
+              }
+            </p>
+          </fieldset>
+
+          <div class="practitioner-form__color" span="m">
+            <label for="practitioner-color">{{ 'practitioners.form.color' | transloco }}</label>
+            <input
+              id="practitioner-color"
+              type="color"
+              formControlName="agendaColor"
+              [attr.aria-describedby]="'practitioner-color-value'"
+            />
+            <span id="practitioner-color-value" class="practitioner-form__color-value">{{
+              color()
+            }}</span>
+          </div>
+
+          <mat-form-field span="m">
+            <mat-label>{{ 'practitioners.form.user' | transloco }}</mat-label>
+            <mat-select formControlName="userId">
+              <mat-option [value]="null">{{ 'practitioners.form.noUser' | transloco }}</mat-option>
+              @for (user of userOptions(); track user.userId) {
+                <mat-option [value]="user.userId">
+                  @if (user.name !== null && user.role !== null) {
+                    {{
+                      'practitioners.form.userOption'
+                        | transloco: { name: user.name, role: 'roles.' + user.role | transloco }
+                    }}
+                  } @else {
+                    {{ 'practitioners.form.linkedUser' | transloco }}
+                  }
+                </mat-option>
+              }
+            </mat-select>
+            <mat-hint>
+              {{
+                (userFixed() ? 'practitioners.form.userFixed' : 'practitioners.form.userHint')
+                  | transloco
+              }}
+            </mat-hint>
+            <mat-error><app-control-error [control]="form.controls.userId" /></mat-error>
+          </mat-form-field>
+        </app-form-grid>
+        @if (usersFailed()) {
+          <p class="practitioner-form__hint">
+            {{ 'practitioners.form.usersLoadError' | transloco }}
+          </p>
+        }
+
+        <app-form-actions
+          [form]="form"
+          [saving]="saving()"
+          [failure]="failure()"
+          [saveKey]="editing ? 'forms.save' : 'practitioners.form.create'"
+          (save)="save()"
+          (discard)="discard()"
+        />
+        @if (editing) {
+          <div class="practitioner-form__cancel">
+            <button mat-button type="button" (click)="cancelled.emit()">
+              {{ 'practitioners.form.cancelEdit' | transloco }}
+            </button>
+          </div>
+        }
+      </form>
+    </app-form-section>
   `,
   styles: `
-    .practitioner-form {
-      display: flex;
-      flex-direction: column;
-      max-inline-size: 32rem;
+    // A block of the settings page (M00-T19): its width is the page's, its fields' the grid's.
+    :host {
+      display: block;
+    }
+
+    form > app-form-grid {
+      margin-block-end: var(--ds-space-4);
     }
 
     .practitioner-form__license {
-      display: flex;
-      flex-direction: column;
-      margin: 0 0 var(--ds-space-2);
+      margin: 0;
       padding: 0;
       border: none;
 
@@ -279,15 +295,19 @@ function eligible(user: ClinicUserDetails): boolean {
       font: var(--mat-sys-body-small);
     }
 
+    // The colour is always written; the swatch only adds to it (Modern Web Guidance «color»). It
+    // sits in the form grid, level with the field next to it.
     .practitioner-form__color {
       display: flex;
       align-items: center;
+      align-self: start;
       gap: var(--ds-space-3);
-      margin-block-end: var(--ds-space-4);
+      // The outlined field next to it is 56 px high and its text box 40: the same offset.
+      padding-block-start: var(--ds-space-2);
 
       input {
-        inline-size: 3rem;
-        block-size: 2.5rem;
+        block-size: calc(var(--ds-space-8) + var(--ds-space-2));
+        aspect-ratio: 6 / 5;
         padding: calc(var(--ds-space-1) / 2);
         border: var(--ds-border-width) solid var(--mat-sys-outline);
         border-radius: var(--ds-radius-sm);
@@ -364,11 +384,15 @@ export class PractitionerForm implements OnInit {
     return control.hasError('licenseNumber') && !control.hasError('server');
   });
 
-  /** The licence as a whole, once one of its fields was touched (or after a submit). */
+  /** The licence as a whole once one of its fields was touched, and a missing one once the area was. */
   protected readonly shownLicenseError = this.watch(() => {
-    const { licenseProvince, licenseNumber } = this.form.controls;
-    const touched = licenseProvince.touched || licenseNumber.touched;
-    return touched ? licenseError(this.form) : null;
+    const { licenseProvince, licenseNumber, specialty } = this.form.controls;
+    const error = licenseError(this.form);
+    if (licenseProvince.touched || licenseNumber.touched) {
+      return error;
+    }
+    // Saving stays off while the licence is missing (M00-T19): say why once the area asks for one.
+    return error === 'licenseGiven' && specialty.touched ? error : null;
   });
 
   protected readonly licenseDescribedBy = computed(() =>

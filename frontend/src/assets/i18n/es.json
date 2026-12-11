@@ -359,6 +359,7 @@
       "INACTIVE": "Inactivos"
     },
     "list": {
+      "title": "Fichas de profesionales",
       "caption": "Profesionales de la clínica",
       "name": "Profesional",
       "area": "Área clínica",
