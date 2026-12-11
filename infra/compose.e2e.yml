@@ -13,7 +13,7 @@
 
 services:
   proxy:
-    # The browser is in the `edge` network, so it reaches the three public hostnames here, on the
+    # The browser is in the `edge` network, so it reaches the four public hostnames here, on the
     # port Caddy listens on inside the container. That is why the URLs of this stack carry a port.
     ports: !reset []
     networks:
@@ -22,6 +22,7 @@ services:
           - ${E2E_HOST_APP:?e2e/stack.sh sets E2E_HOST_APP}
           - ${E2E_HOST_API:?e2e/stack.sh sets E2E_HOST_API}
           - ${E2E_HOST_AUTH:?e2e/stack.sh sets E2E_HOST_AUTH}
+          - ${E2E_HOST_STORAGE:?e2e/stack.sh sets E2E_HOST_STORAGE}
 
   keycloak:
     ports: !reset []

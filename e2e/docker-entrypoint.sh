@@ -19,4 +19,7 @@ certutil -d "$DATABASE" -N --empty-password
 # C: trusted to issue server certificates, and nothing else.
 certutil -d "$DATABASE" -A -t "C,," -n dentasoft-e2e-proxy -i "$ROOT_CERTIFICATE"
 
+# Node, for the requests a test sends to the API itself (page.request), trusts the same authority.
+export NODE_EXTRA_CA_CERTS="$ROOT_CERTIFICATE"
+
 exec node_modules/.bin/playwright test "$@"

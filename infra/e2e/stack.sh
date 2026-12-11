@@ -34,6 +34,7 @@ readonly REPORT=../e2e/playwright-report
 readonly HOST_APP=app.dentasoft.test
 readonly HOST_API=api.dentasoft.test
 readonly HOST_AUTH=auth.dentasoft.test
+readonly HOST_STORAGE=s3.dentasoft.test
 readonly PORT=8443
 
 BACKEND_IMAGE=""
@@ -108,9 +109,12 @@ DENTASOFT_FRONTEND_IMAGE=$FRONTEND_IMAGE
 DENTASOFT_URLS_APP=https://$HOST_APP:$PORT
 DENTASOFT_URLS_API=https://$HOST_API:$PORT
 DENTASOFT_URLS_AUTH=https://$HOST_AUTH:$PORT
+# The downloads of documents (M05-T03): the proxy forwards them to storage-relay.
+DENTASOFT_S3_PUBLIC_ENDPOINT=https://$HOST_STORAGE:$PORT
 E2E_HOST_APP=$HOST_APP
 E2E_HOST_API=$HOST_API
 E2E_HOST_AUTH=$HOST_AUTH
+E2E_HOST_STORAGE=$HOST_STORAGE
 # compose.staging.yml asks for it, but compose.e2e.yml publishes no port.
 STAGING_BIND_ADDRESS=127.0.0.1
 # A subnet of its own, so this stack can run on a machine that also runs the test environment.
