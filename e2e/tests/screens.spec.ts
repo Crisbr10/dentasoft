@@ -54,7 +54,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
     const form = dentist.getByRole('form', { name: 'Datos del nuevo paciente' });
     await form.locator('[formcontrolname=givenName]').fill(patient.given);
     await form.locator('[formcontrolname=familyName]').fill(patient.family);
-    await form.locator('[formcontrolname=birthDate]').fill('1990-05-06');
+    await form.locator('[formcontrolname=birthDate]').fill('06/05/1990');
     await form.locator('[formcontrolname=nationalId]').fill(patient.nationalId);
     await form.locator('[formcontrolname=phone]').fill('600 000 002');
     await form.getByRole('button', { name: 'Dar de alta' }).click();

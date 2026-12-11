@@ -13,6 +13,7 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { PatientDetails } from '../../api/models/patient-details';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
+import { provideDates } from '../../shared/forms/dates';
 import { DEACTIVATED_PATIENT_EXISTS, VERSION_CONFLICT } from '../../shared/forms/save-failure';
 import { PatientForm } from './patient-form';
 
@@ -50,6 +51,7 @@ describe('PatientForm', () => {
         provideRouter([]),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
         { provide: ActiveClinic, useValue: { roles, id: signal('clinic-1') } },
+        provideDates(),
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -121,7 +123,7 @@ describe('PatientForm', () => {
   function fillNewPatient(): void {
     type('givenName', ' Lucía ');
     type('familyName', 'Inventada Prueba');
-    type('birthDate', '1990-05-06');
+    type('birthDate', '06/05/1990');
     type('nationalId', '87654321X');
     type('phone', '600 000 002');
     type('countryCode', 'es');
@@ -198,6 +200,68 @@ describe('PatientForm', () => {
     create.flush({ ...ANA, id: 'new-id', givenName: 'Lucía' });
     await settle();
     expect(saved.map((patient) => patient.id)).toEqual(['new-id']);
+  });
+
+  describe('birth date', () => {
+    // #234: a native date field follows the browser's language, and in English 03/04/1980 is
+    // 4 March. The field reads dd/mm/yyyy whatever that language is.
+    it('sends 03/04/1980 as 3 April with the browser in English', async () => {
+      vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-US');
+      vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US', 'en']);
+      await render();
+      type('givenName', 'Lucía');
+      type('familyName', 'Inventada Prueba');
+      type('birthDate', '03/04/1980');
+      submit();
+
+      const check = await expectRequest('POST', DUPLICATES);
+      expect(check.request.body).toEqual(expect.objectContaining({ birthDate: '1980-04-03' }));
+      check.flush([]);
+      const create = await expectRequest('POST', PATIENTS);
+      expect(create.request.body).toEqual(expect.objectContaining({ birthDate: '1980-04-03' }));
+      create.flush({ ...ANA, id: 'new-id', birthDate: '1980-04-03' });
+      await settle();
+    });
+
+    it.each(['31/02/1980', '03/04', '1980-04-03'])(
+      'refuses %s with the field’s error and sends nothing',
+      async (text) => {
+        await render();
+        type('givenName', 'Lucía');
+        type('familyName', 'Inventada Prueba');
+        type('birthDate', text);
+        submit();
+        await settle();
+
+        expect(http.match(() => true)).toEqual([]);
+        expect(input('birthDate').value).toBe(text);
+        expect(input('birthDate').getAttribute('aria-invalid')).toBe('true');
+        expect(root().textContent).toContain(es.forms.errors.date);
+        expect(document.activeElement).toBe(input('birthDate'));
+      },
+    );
+
+    it('refuses a day after today and before 1900', async () => {
+      await render();
+      type('birthDate', '31/12/1899');
+      input('birthDate').dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      expect(root().textContent).toContain(
+        es.forms.errors.minDate.replace('{{date}}', '01/01/1900'),
+      );
+
+      type('birthDate', '01/01/9999');
+      fixture.detectChanges();
+      expect(root().textContent).toContain(es.forms.errors.maxDate.split('{{date}}')[0]);
+    });
+
+    it('says how to write the date', async () => {
+      await render();
+
+      expect(input('birthDate').closest('mat-form-field')?.textContent).toContain(
+        es.forms.dateHint,
+      );
+    });
   });
 
   it('warns about possible duplicates without blocking the creation', async () => {
@@ -277,6 +341,7 @@ describe('PatientForm', () => {
     await render(ANA);
     expect(input('givenName').value).toBe('Ana');
     expect(input('nationalId').value).toBe('12345678Z');
+    expect(input('birthDate').value).toBe('04/03/1980');
     expect(submitText()).toBe(es.patients.form.save);
 
     type('phone', '600 000 009');
@@ -285,7 +350,12 @@ describe('PatientForm', () => {
     const update = await expectRequest('PUT', `${PATIENTS}/${ANA.id}`);
     expect(http.match((req) => req.url === DUPLICATES)).toEqual([]);
     expect(update.request.body).toEqual(
-      expect.objectContaining({ phone: '600 000 009', version: 3, givenName: 'Ana' }),
+      expect.objectContaining({
+        phone: '600 000 009',
+        version: 3,
+        givenName: 'Ana',
+        birthDate: '1980-03-04',
+      }),
     );
     update.flush({ ...ANA, phone: '600 000 009', version: 4 });
     await settle();

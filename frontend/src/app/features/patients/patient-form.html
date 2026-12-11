@@ -38,12 +38,17 @@
         <input
           matInput
           formControlName="birthDate"
-          type="date"
-          min="1900-01-01"
           autocomplete="off"
+          inputmode="numeric"
+          [matDatepicker]="birthDatePicker"
+          [min]="minBirthDate"
           [max]="maxBirthDate"
           (input)="identityChanged()"
+          (dateChange)="identityChanged()"
         />
+        <mat-datepicker-toggle matIconSuffix [for]="birthDatePicker" />
+        <mat-datepicker #birthDatePicker [startView]="'multi-year'" />
+        <mat-hint>{{ 'forms.dateHint' | transloco }}</mat-hint>
         <mat-error><app-control-error [control]="form.controls.birthDate" /></mat-error>
       </mat-form-field>
       <mat-form-field span="m">

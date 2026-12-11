@@ -23,6 +23,12 @@
 // server sent through `loadForm` (shared/forms), which shows at once the errors of the stored
 // values that are no longer valid. A call to `reset(…)` or `resetForm(…)` with values fails; one
 // without arguments, which empties the form, is fine. Tests (*.spec.ts) are not checked.
+//
+// Dates (#234) are checked in all of src/app/, tests aside. A native date field (`type="date"`,
+// `datetime-local`, `month`, `week`) shows and reads the day in the browser's language, so
+// 03/04/1980 is 4 March in English: date fields use the Material datepicker, which reads
+// dd/mm/yyyy (shared/forms/dates.ts). A day without a time never comes from `toISOString()` cut
+// to its first ten characters, which is the UTC day: `toIsoDate` gives the local one.
 import assert from 'node:assert/strict';
 import {
   existsSync,
@@ -553,6 +559,75 @@ describe('design rules: forms', () => {
         assert.deepEqual(findFormFillViolations(root), [
           'app/features/clinic/a.ts:1: reset(…) with values, use loadForm',
           'app/features/clinic/a.ts:3: resetForm(…) with values, use loadForm',
+        ]);
+      },
+    );
+  });
+});
+
+// Dates. A day is typed in the datepicker and turned into yyyy-mm-dd with toIsoDate (#234).
+const NATIVE_DATE_FIELD = /type\s*=\s*["'](date|datetime-local|month|week)["']/g;
+const UTC_DAY =
+  /toISOString\(\)\s*\.\s*(?:slice|substring|substr)\(\s*0\s*,\s*10\s*\)|toISOString\(\)\s*\.\s*split\(/g;
+
+/** The native date fields and UTC days of the code (src/app/, tests aside) under `root`. */
+function findDateViolations(root) {
+  const findings = [];
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || entry.name.endsWith('.spec.ts')) continue;
+    if (!entry.name.endsWith('.ts') && !entry.name.endsWith('.html')) continue;
+    const file = join(entry.parentPath, entry.name);
+    const path = relative(root, file).replaceAll('\\', '/');
+    if (!path.startsWith('app/')) continue;
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .forEach((text, index) => {
+        for (const [, type] of text.matchAll(NATIVE_DATE_FIELD)) {
+          findings.push(`${path}:${index + 1}: native ${type} field, use the datepicker`);
+        }
+        for (const _ of text.matchAll(UTC_DAY)) {
+          findings.push(`${path}:${index + 1}: UTC day from toISOString(), use toIsoDate`);
+        }
+      });
+  }
+  return findings;
+}
+
+describe('design rules: dates', () => {
+  it('src/app/ has no native date field and takes no day from toISOString()', () => {
+    assert.deepEqual(findDateViolations(SRC), []);
+  });
+
+  it('detects native date fields and UTC days outside tests, and accepts the rest', () => {
+    withFiles(
+      {
+        'app/features/patients/a.html': [
+          '<input matInput type="date" formControlName="birthDate" />',
+          "<input type='datetime-local' />",
+          '<input type="month" /><input type = "week" />',
+          '<input matInput [matDatepicker]="picker" />',
+          '<input matInput type="time" />',
+          '<input matInput type="text" />',
+        ].join('\n'),
+        'app/features/patients/b.ts': [
+          'template: `<input type="date" />`,',
+          'const day = new Date().toISOString().slice(0, 10);',
+          "const other = date.toISOString().split('T')[0];",
+          'const at = new Date().toISOString();',
+          'const day2 = toIsoDate(date);',
+        ].join('\n'),
+        'app/features/patients/b.spec.ts': '<input type="date" /> x.toISOString().slice(0, 10)',
+        'styles.scss': 'input[type="date"] { color: red; }',
+      },
+      (root) => {
+        assert.deepEqual(findDateViolations(root).sort(), [
+          'app/features/patients/a.html:1: native date field, use the datepicker',
+          'app/features/patients/a.html:2: native datetime-local field, use the datepicker',
+          'app/features/patients/a.html:3: native month field, use the datepicker',
+          'app/features/patients/a.html:3: native week field, use the datepicker',
+          'app/features/patients/b.ts:1: native date field, use the datepicker',
+          'app/features/patients/b.ts:2: UTC day from toISOString(), use toIsoDate',
+          'app/features/patients/b.ts:3: UTC day from toISOString(), use toIsoDate',
         ]);
       },
     );
