@@ -269,12 +269,12 @@
 
 ### M00-T19 · Usuarios, profesionales y auditoría con el sistema de maquetación
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M00-T18
 - **Descripción**: rehacer las secciones Usuarios y roles, Profesionales y Seguridad y auditoría de la configuración con los componentes de `shared/layout` y el tipo de página «Ajustes» de `DESIGN.md`, sin cambiar el backend. Además, todo formulario que carga datos del servidor muestra al momento los errores de los datos que no son válidos, resuelto en un sitio común.
 - **Criterios de aceptación**:
-  - [ ] Si al cargar un formulario algún dato del servidor no es válido, el error se muestra al momento (sin esperar a que se toque el campo), resuelto en un sitio común para todos los formularios (`loadForm` en `shared/forms`) y con su test. Un formulario nuevo y vacío no muestra errores hasta que se toca
-  - [ ] Tras cargar datos con un campo inválido, el formulario sigue sin cambios (`dirty = false`), para que el aviso de cambios sin guardar no salte si el usuario no ha tocado nada
-  - [ ] `design-rules.test.mjs` falla si un fichero de `features/` rellena un formulario con `reset(<valores>)` en lugar de `loadForm`
-  - [ ] Usuarios y roles, Profesionales y Seguridad y auditoría con `app-form-section`, `app-form-grid`, `app-list-toolbar`, `app-empty-state`, `app-alert` y `app-form-actions`, sin avisos, cargas, barras de acciones ni anchos propios
-  - [ ] Sin excepciones de anchos de M00-T19 en `design-rules-widths.json`; la e2e y las comprobaciones de axe siguen en verde
+  - [x] Si al cargar un formulario algún dato del servidor no es válido, el error se muestra al momento (sin esperar a que se toque el campo), resuelto en un sitio común para todos los formularios (`loadForm` en `shared/forms`) y con su test. Un formulario nuevo y vacío no muestra errores hasta que se toca
+  - [x] Tras cargar datos con un campo inválido, el formulario sigue sin cambios (`dirty = false`), para que el aviso de cambios sin guardar no salte si el usuario no ha tocado nada
+  - [x] `design-rules.test.mjs` falla si un fichero de `features/` rellena un formulario con `reset(<valores>)` en lugar de `loadForm`
+  - [x] Usuarios y roles, Profesionales y Seguridad y auditoría con `app-form-section`, `app-form-grid`, `app-action-bar`, `app-empty-state`, `app-alert` y `app-form-actions`, sin avisos, cargas, barras de acciones ni anchos propios
+  - [x] Sin excepciones de anchos de M00-T19 en `design-rules-widths.json`; la e2e y las comprobaciones de axe siguen en verde
