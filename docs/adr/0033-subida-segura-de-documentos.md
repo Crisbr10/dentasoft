@@ -15,6 +15,9 @@ M05-T02 deja subir documentos del paciente: radiografías, fotos, informes, cons
 - `POST /api/v1/clinic/patients/{patientId}/documents?category=…` con el contenido **en bruto** en el cuerpo, no en `multipart/form-data`.
   - Tomcat guarda cada parte de un multipart en un fichero temporal antes de que la vea el controlador: serían datos de salud sin cifrar en el disco del contenedor. Por eso el multipart está desactivado (`spring.servlet.multipart.enabled: false`): ningún endpoint lo usa.
 - **El nombre original va en la cabecera `X-File-Name`**, codificado como en un URI (`encodeURIComponent`), nunca en la URL: la URL queda en los registros de acceso y en el historial.
+  - Una cabecera solo lleva ASCII: el nombre se pasa a UTF-8 y cada byte que `encodeURIComponent` no deja tal cual va como `%XX`. «Radiografía Muñoz 1.jpg» llega como `Radiograf%C3%ADa%20Mu%C3%B1oz%201.jpg`, e «informe-😀.pdf», como `informe-%F0%9F%98%80.pdf`.
+  - La decodificación es estricta (`UploadedFileName`): solo admite lo que escribe `encodeURIComponent` (letras y cifras ASCII, `- _ . ! ~ * ' ( )` y `%` con dos cifras hexadecimales), y los bytes tienen que ser UTF-8 válido. Un espacio o un `+` sin codificar, un carácter fuera de ASCII, un escape incompleto o bytes que no son UTF-8 (fuera de rango, una secuencia cortada, un surrogate, una forma demasiado larga) dan `400`. El nombre nunca se adivina ni se guarda con caracteres sustituidos (`U+FFFD`).
+  - La CORS de la API permite `X-File-Name` por su nombre, sin comodines (`WebConfiguration`, #246): sin ella, el navegador rechaza el preflight y la subida no llega al backend.
 - La cabecera `Content-Type` tiene que ser `application/octet-stream` (`415` si no): dice que el cuerpo es el fichero en bruto, y nunca se usa para decidir su tipo.
 
 ### Orden de las comprobaciones

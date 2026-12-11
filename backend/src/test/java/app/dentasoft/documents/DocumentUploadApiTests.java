@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -254,6 +255,82 @@ class DocumentUploadApiTests {
         assertNothingKept();
     }
 
+    /** Accents and characters outside Latin-1 travel as percent-encoded UTF-8 and are kept as they were. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Radiografía Muñoz 1.jpg", "informe-😀.pdf"})
+    void aFileNameIsKeptAsTheUserNamedIt(String name) {
+        MvcTestResult result = upload(DENTIST, CLINIC_A, newPatient(), "PHOTO", name, JPEG);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.originalName").isEqualTo(name);
+    }
+
+    /** {@code encodeURIComponent} leaves these characters as they are, so they arrive without escapes. */
+    @Test
+    void theUnreservedCharactersNeedNoEscape() {
+        String name = "Informe_(1)!~*'-final.jpg";
+
+        MvcTestResult result = uploadWithHeader(newPatient(), name);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.originalName").isEqualTo(name);
+    }
+
+    /** Any escape is decoded, also of a character that needs none, and an escaped {@code %} is kept as it is. */
+    @ParameterizedTest
+    @CsvSource({"%41.jpg, A.jpg", "a%25b.jpg, a%b.jpg"})
+    void everyEscapeIsDecoded(String header, String name) {
+        MvcTestResult result = uploadWithHeader(newPatient(), header);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.originalName").isEqualTo(name);
+    }
+
+    /** The limit counts the decoded characters, not the escapes: an accent takes six of them in the header. */
+    @Test
+    void theLimitCountsDecodedCharacters() throws SQLException {
+        String patient = newPatient();
+
+        assertThat(upload(DENTIST, CLINIC_A, patient, "PHOTO", "ñ".repeat(251) + ".jpg", JPEG))
+                .hasStatus(HttpStatus.CREATED);
+        assertThat(upload(DENTIST, CLINIC_A, patient, "PHOTO", "ñ".repeat(252) + ".jpg", JPEG))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    /**
+     * Only what {@code encodeURIComponent} writes is decoded: escapes that are not UTF-8 (a byte out of range, a
+     * truncated sequence, a surrogate, an overlong form) and characters that should have been escaped are rejected,
+     * never replaced or guessed.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "%FF.jpg",
+                "Radiograf%C3.jpg",
+                "%ED%A0%80.pdf",
+                "%C0%AF.jpg",
+                "Radiografía.jpg",
+                "radiografia 1.jpg",
+                "radiografia+1.jpg",
+                "%2",
+                "%zz.jpg",
+                "radiografia%",
+                "radiografia%4",
+                "%2F.pdf",
+                "%5C.pdf",
+                "%00.pdf",
+                "%2E",
+                "%2E%2E",
+                "%20%20"
+            })
+    void aFileNameThatIsNotEncodedAsUtf8IsRejected(String header) throws SQLException {
+        MvcTestResult result = uploadWithHeader(newPatient(), header);
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(body(result)).doesNotContain("radiograf").doesNotContain("Radiograf");
+        assertNothingKept();
+    }
+
     @Test
     void aFileNameIsAtMost255Characters() throws SQLException {
         String patient = newPatient();
@@ -398,6 +475,18 @@ class DocumentUploadApiTests {
                 .header("X-File-Name", encoded(name))
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .content(content)
+                .exchange();
+    }
+
+    /** A dentist's photo upload with this exact {@code X-File-Name} value, not encoded here. */
+    private MvcTestResult uploadWithHeader(String patient, String header) {
+        return mvc.post()
+                .uri(documentsPath(patient) + "?category=PHOTO")
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.token(DENTIST).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .header("X-File-Name", header)
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .content(JPEG)
                 .exchange();
     }
 

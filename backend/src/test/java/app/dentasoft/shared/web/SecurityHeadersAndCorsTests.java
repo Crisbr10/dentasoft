@@ -127,6 +127,25 @@ class SecurityHeadersAndCorsTests {
                     .isEqualTo("GET,POST,PUT");
         }
 
+        /** A document upload names its file in X-File-Name (ADR 0033): without it the browser never sends it (#246). */
+        @Test
+        void preflightOfADocumentUploadAllowsTheFileNameHeader() {
+            MvcTestResult result = mvc.options()
+                    .uri("/api/v1/clinic/patients/{patientId}/documents", UUID.randomUUID())
+                    .header(HttpHeaders.ORIGIN, WithTestEnvironment.APP)
+                    .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                    .header(
+                            HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
+                            "authorization, content-type, x-clinic-id, x-file-name")
+                    .exchange();
+
+            assertThat(result)
+                    .hasStatusOk()
+                    .hasHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, WithTestEnvironment.APP);
+            assertThat(result.getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS))
+                    .containsIgnoringCase("x-file-name");
+        }
+
         /** Only the headers the API uses: no cookies, no forwarding headers from the browser. */
         @ParameterizedTest
         @ValueSource(strings = {"cookie", "x-forwarded-for"})

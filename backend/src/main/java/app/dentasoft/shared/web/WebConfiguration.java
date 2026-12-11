@@ -50,8 +50,9 @@ class WebConfiguration {
 
     /**
      * Browser access from {@code dentasoft.cors.allowed-origins} only, the exact origins of the variable. No
-     * credentials: the API uses Bearer tokens, never cookies. Only the methods and headers the API uses, the active
-     * clinic's {@link ApiSecurity#CLINIC_HEADER} among them; {@code PATCH} or {@code DELETE} join with the first
+     * credentials: the API uses Bearer tokens, never cookies. Only the methods and headers the API uses, by name and never
+     * with a wildcard: the active clinic's {@link ApiSecurity#CLINIC_HEADER} and an upload's {@link
+     * ApiSecurity#FILE_NAME_HEADER} among them; {@code PATCH} or {@code DELETE} join with the first
      * endpoint that needs them. The {@code CorsFilter} runs before Spring Security, so preflights need no token and a
      * 401 still carries the headers the browser needs to read it.
      */
@@ -64,7 +65,8 @@ class WebConfiguration {
                 HttpHeaders.AUTHORIZATION,
                 HttpHeaders.CONTENT_TYPE,
                 RequestIdFilter.HEADER,
-                ApiSecurity.CLINIC_HEADER));
+                ApiSecurity.CLINIC_HEADER,
+                ApiSecurity.FILE_NAME_HEADER));
         cors.setExposedHeaders(List.of(RequestIdFilter.HEADER, HttpHeaders.RETRY_AFTER));
         cors.setAllowCredentials(false);
         cors.setMaxAge(Duration.ofHours(1));
