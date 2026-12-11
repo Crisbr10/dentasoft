@@ -177,6 +177,13 @@ class EnumValuesApiTests {
                     "/api/v1/clinic/patients/" + UUID.randomUUID() + "/documents",
                     "category",
                     "CONSENT",
+                    true),
+            new EnumInput(
+                    HttpMethod.POST,
+                    "/api/v1/clinic/patients/" + UUID.randomUUID() + "/documents/" + UUID.randomUUID()
+                            + "/download-url",
+                    "disposition",
+                    "INLINE",
                     true));
 
     @Autowired

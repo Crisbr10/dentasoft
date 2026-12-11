@@ -37,13 +37,13 @@ public interface DocumentStorage {
     InputStream open(StorageKey key);
 
     /**
-     * A short-lived URL that only downloads the object, as an attachment named {@code downloadName} and with the media
-     * type {@code contentType}. Both are part of the signature: changing them breaks the URL.
+     * A short-lived URL that only downloads the object, named {@code downloadName}, with the media type {@code
+     * contentType} and as {@code disposition} says. All three are part of the signature: changing them breaks the URL.
      *
      * <p>The name is a neutral one the caller generates, such as {@code radiografia-2026-12-07.jpg}, never the original
      * name of the file (ADR 0032): letters and digits of ASCII, {@code .}, {@code -} and {@code _}, up to 100.
      *
      * @throws IllegalArgumentException if the name or the media type is not valid
      */
-    DownloadUrl downloadUrl(StorageKey key, String downloadName, String contentType);
+    DownloadUrl downloadUrl(StorageKey key, String downloadName, String contentType, DownloadDisposition disposition);
 }

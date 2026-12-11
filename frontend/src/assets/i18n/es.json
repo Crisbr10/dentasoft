@@ -921,6 +921,7 @@
       "DOCUMENT": "Documento",
       "PATIENT_DOCUMENTS": "Documentos del paciente",
       "DOCUMENT_QUARANTINE": "Cuarentena de documentos",
+      "DOCUMENT_DOWNLOAD_URL": "Enlace de descarga de documento",
       "AUDIT_LOG": "Registro de auditoría",
       "AUDIT_LOG_EXPORT": "Exportación del registro de auditoría"
     },

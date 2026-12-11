@@ -7,6 +7,7 @@ import app.dentasoft.TestSeaweedFsContainer;
 import app.dentasoft.documents.DocumentStorage;
 import app.dentasoft.documents.DocumentStorageException;
 import app.dentasoft.documents.DocumentTooLargeException;
+import app.dentasoft.documents.DownloadDisposition;
 import app.dentasoft.documents.DownloadUrl;
 import app.dentasoft.documents.StorageKey;
 import app.dentasoft.documents.StoredObject;
@@ -142,7 +143,8 @@ class S3DocumentStorageTests {
         StorageKey key = newKey(CLINIC_A);
         asClinic(CLINIC_A, () -> storage.store(key, stream(content), content.length, "image/png"));
 
-        DownloadUrl url = asClinic(CLINIC_A, () -> storage.downloadUrl(key, DOWNLOAD_NAME, "image/jpeg"));
+        DownloadUrl url = asClinic(
+                CLINIC_A, () -> storage.downloadUrl(key, DOWNLOAD_NAME, "image/jpeg", DownloadDisposition.ATTACHMENT));
         HttpResponse<byte[]> response = get(url.uri());
 
         assertThat(response.statusCode()).isEqualTo(200);
@@ -158,9 +160,28 @@ class S3DocumentStorageTests {
     }
 
     @Test
+    void anInlineDownloadUrlServesTheObjectToBeShown() throws Exception {
+        byte[] content = randomBytes(512);
+        StorageKey key = newKey(CLINIC_A);
+        asClinic(CLINIC_A, () -> storage.store(key, stream(content), content.length, "application/pdf"));
+
+        DownloadUrl url = asClinic(
+                CLINIC_A, () -> storage.downloadUrl(key, DOWNLOAD_NAME, "application/pdf", DownloadDisposition.INLINE));
+        HttpResponse<byte[]> response = get(url.uri());
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).isEqualTo(content);
+        assertThat(response.headers().firstValue("Content-Disposition"))
+                .contains("inline; filename=\"" + DOWNLOAD_NAME + "\"");
+        assertThat(response.headers().firstValue("Content-Type")).contains("application/pdf");
+    }
+
+    @Test
     void theNameAndTypeArePartOfTheSignature() throws Exception {
         StorageKey key = storeSample(CLINIC_A);
-        String signed = asClinic(CLINIC_A, () -> storage.downloadUrl(key, DOWNLOAD_NAME, "image/jpeg"))
+        String signed = asClinic(
+                        CLINIC_A,
+                        () -> storage.downloadUrl(key, DOWNLOAD_NAME, "image/jpeg", DownloadDisposition.ATTACHMENT))
                 .uri()
                 .toString();
 
@@ -177,7 +198,9 @@ class S3DocumentStorageTests {
     @Test
     void downloadUrlOnlyDownloads() throws Exception {
         StorageKey key = storeSample(CLINIC_A);
-        URI url = asClinic(CLINIC_A, () -> storage.downloadUrl(key, DOWNLOAD_NAME, "image/jpeg"))
+        URI url = asClinic(
+                        CLINIC_A,
+                        () -> storage.downloadUrl(key, DOWNLOAD_NAME, "image/jpeg", DownloadDisposition.ATTACHMENT))
                 .uri();
 
         HttpResponse<byte[]> put = HTTP.send(
@@ -196,7 +219,10 @@ class S3DocumentStorageTests {
         try (S3Presigner shortPresigner = S3StorageConfiguration.presigner(shortLived)) {
             DocumentStorage shortStorage = new S3DocumentStorage(s3, shortPresigner, shortLived);
             StorageKey key = storeSample(CLINIC_A);
-            URI url = asClinic(CLINIC_A, () -> shortStorage.downloadUrl(key, DOWNLOAD_NAME, "image/jpeg"))
+            URI url = asClinic(
+                            CLINIC_A,
+                            () -> shortStorage.downloadUrl(
+                                    key, DOWNLOAD_NAME, "image/jpeg", DownloadDisposition.ATTACHMENT))
                     .uri();
 
             // SeaweedFS decides with its own clock, which may run behind the host's: wait until it refuses the URL,
@@ -220,7 +246,9 @@ class S3DocumentStorageTests {
 
         assertThatThrownBy(() -> asClinic(CLINIC_B, () -> storage.open(keyOfA)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> asClinic(CLINIC_B, () -> storage.downloadUrl(keyOfA, DOWNLOAD_NAME, "image/jpeg")))
+        assertThatThrownBy(() -> asClinic(
+                        CLINIC_B,
+                        () -> storage.downloadUrl(keyOfA, DOWNLOAD_NAME, "image/jpeg", DownloadDisposition.ATTACHMENT)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> asClinic(
                         CLINIC_B, () -> storage.store(newKeyOfA, stream(content), content.length, "image/jpeg")))
@@ -324,7 +352,9 @@ class S3DocumentStorageTests {
         StorageKey key = storeSample(CLINIC_A);
 
         for (String name : new String[] {"Ana García.pdf", "../informe.pdf", "", ".oculto", "a".repeat(101), "a\"b"}) {
-            assertThatThrownBy(() -> asClinic(CLINIC_A, () -> storage.downloadUrl(key, name, "application/pdf")))
+            assertThatThrownBy(() -> asClinic(
+                            CLINIC_A,
+                            () -> storage.downloadUrl(key, name, "application/pdf", DownloadDisposition.ATTACHMENT)))
                     .as(name)
                     .isInstanceOf(IllegalArgumentException.class);
         }

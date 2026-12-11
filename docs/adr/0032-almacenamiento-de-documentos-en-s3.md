@@ -39,7 +39,7 @@ Hay que decidir cómo se nombran los objetos, cómo se protegen en reposo y al d
   - Un contenido guardado nunca se sustituye: la subida lleva `If-None-Match: *`, y una clave ya ocupada recibe `412`.
 - **URL firmadas solo de descarga**:
   - Solo se firma `GetObject`. No hay URL de subida.
-  - Duran `DENTASOFT_S3_DOWNLOAD_URL_TTL`: 5 minutos por defecto y como máximo 15. La aplicación no arranca con más.
+  - Duran `DENTASOFT_S3_DOWNLOAD_URL_TTL`: 2 minutos por defecto y como máximo 5 (M05-T03; antes, 5 y 15). La aplicación no arranca con más.
   - El nombre de descarga (`response-content-disposition`, como adjunto) y el tipo (`response-content-type`) van en la consulta firmada. Si se cambian, la URL deja de valer.
   - Se firman para `DENTASOFT_S3_PUBLIC_ENDPOINT`, la dirección desde la que el navegador llega a S3, porque el host forma parte de la firma. Si está vacía, se usa `DENTASOFT_S3_ENDPOINT`.
   - En local, las dos son `http://localhost:8333`. En el entorno de pruebas, SeaweedFS está en una red interna y el navegador no llega: M05-T03 decide cómo llega la descarga.

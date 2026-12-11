@@ -52,6 +52,11 @@ public enum AuditEntityType {
     PATIENT_DOCUMENTS,
     /** The clinic's documents in quarantine, listed (M05-T02): the entry's id is the clinic's. */
     DOCUMENT_QUARANTINE,
+    /**
+     * A signed URL to download a document was issued (M05-T03, ADR 0034): the entry's id is the document's. The download
+     * itself is not recorded: the storage does not tell the backend.
+     */
+    DOCUMENT_DOWNLOAD_URL,
     /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
     AUDIT_LOG,
     /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */

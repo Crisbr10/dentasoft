@@ -2,6 +2,9 @@ package app.dentasoft.documents.web;
 
 import app.dentasoft.documents.DocumentCategory;
 import app.dentasoft.documents.DocumentDetails;
+import app.dentasoft.documents.DownloadDisposition;
+import app.dentasoft.documents.DownloadUrl;
+import app.dentasoft.documents.internal.DocumentDownloads;
 import app.dentasoft.documents.internal.DocumentRecords;
 import app.dentasoft.documents.internal.DocumentUploads;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,10 +37,12 @@ class PatientDocumentsController {
 
     private final DocumentUploads uploads;
     private final DocumentRecords records;
+    private final DocumentDownloads downloads;
 
-    PatientDocumentsController(DocumentUploads uploads, DocumentRecords records) {
+    PatientDocumentsController(DocumentUploads uploads, DocumentRecords records, DocumentDownloads downloads) {
         this.uploads = uploads;
         this.records = records;
+        this.downloads = downloads;
     }
 
     /** The patient's documents the user may see: clean or pending their scan, newest first. */
@@ -45,6 +50,20 @@ class PatientDocumentsController {
     @GetMapping
     List<DocumentDetails> listDocuments(@PathVariable UUID patientId) {
         return records.listOfPatient(patientId);
+    }
+
+    /**
+     * A URL that downloads a clean document for a few minutes, straight from the storage, under a neutral name: as a
+     * file ({@code ATTACHMENT}, the default) or to be shown by the browser ({@code INLINE}). Each one issued is
+     * audited; the download itself is not (ADR 0034). A POST: it records something and is never cached or prefetched.
+     */
+    @PostMapping("/{documentId}/download-url")
+    DocumentDownloadUrlResponse issueDocumentDownloadUrl(
+            @PathVariable UUID patientId,
+            @PathVariable UUID documentId,
+            @RequestParam(defaultValue = "ATTACHMENT") DownloadDisposition disposition) {
+        DownloadUrl url = downloads.downloadUrl(patientId, documentId, disposition);
+        return new DocumentDownloadUrlResponse(url.uri(), url.expiresAt());
     }
 
     /** Deactivates a document with its reason: it is never deleted. */

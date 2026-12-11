@@ -3,6 +3,7 @@ package app.dentasoft.documents.internal;
 import app.dentasoft.documents.DocumentStorage;
 import app.dentasoft.documents.DocumentStorageException;
 import app.dentasoft.documents.DocumentTooLargeException;
+import app.dentasoft.documents.DownloadDisposition;
 import app.dentasoft.documents.DownloadUrl;
 import app.dentasoft.documents.StorageKey;
 import app.dentasoft.documents.StoredObject;
@@ -123,14 +124,18 @@ class S3DocumentStorage implements DocumentStorage {
     }
 
     @Override
-    public DownloadUrl downloadUrl(StorageKey key, String downloadName, String contentType) {
+    public DownloadUrl downloadUrl(
+            StorageKey key, String downloadName, String contentType, DownloadDisposition downloadDisposition) {
         requireActiveClinic(key);
         if (downloadName == null || !DOWNLOAD_NAME.matcher(downloadName).matches()) {
             throw new IllegalArgumentException("The download name must be a neutral generated name: ASCII letters and"
                     + " digits, '.', '-' and '_', up to 100, starting with a letter or digit");
         }
-        String disposition =
-                ContentDisposition.attachment().filename(downloadName).build().toString();
+        ContentDisposition.Builder builder = switch (Objects.requireNonNull(downloadDisposition, "disposition")) {
+            case ATTACHMENT -> ContentDisposition.attachment();
+            case INLINE -> ContentDisposition.inline();
+        };
+        String disposition = builder.filename(downloadName).build().toString();
         String type = mediaType(contentType).toString();
         GetObjectRequest get = GetObjectRequest.builder()
                 .bucket(properties.requiredBucket())
