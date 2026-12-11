@@ -234,7 +234,8 @@ EOF
         OUTPUT=$(docker logs "$RUN_ID-relay" 2>&1 | tail -n 20)
         fail "storage-relay does not start, or does not answer its health endpoint"
     }
-    [[ -z "$(docker logs "$RUN_ID-relay" 2>&1 | grep -E '"level":"error"')" ]] || {
+    relay_logs=$(docker logs "$RUN_ID-relay" 2>&1)
+    ! grep -q -E '"level":"error"' <<<"$relay_logs" || {
         OUTPUT=$(docker logs "$RUN_ID-relay" 2>&1 | tail -n 20)
         fail "storage-relay logs errors when it starts: it lacks a writable path"
     }
@@ -285,8 +286,9 @@ EOF
         fail "the download of an image lacks Referrer-Policy, nosniff, no-store or its Content-Security-Policy"
     pass "a download carries Referrer-Policy: no-referrer, nosniff and no-store, and an image a closed CSP"
     # The stand-in sends the metadata, and a download that answers 200 through the relay no longer carries it.
-    docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
-        "http://seaweedfs:8333$SIGNED_OBJECT" | grep -q -i '^x-amz-meta-original-name:' ||
+    headers=$(docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
+        "http://seaweedfs:8333$SIGNED_OBJECT" | tr -d '\r')
+    grep -q -i '^x-amz-meta-original-name:' <<<"$headers" ||
         fail "the stand-in for SeaweedFS does not send the user metadata of the object"
     headers=$(docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
         "http://$RUN_ID-relay:8080$SIGNED_OBJECT?$SIGNED_QUERY" | tr -d '\r')
