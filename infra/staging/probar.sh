@@ -215,12 +215,13 @@ EOF
     docker rm -f "$RUN_ID-proxy" >/dev/null
 
     # storage-relay, with the limits compose.staging.yml gives it, in front of a stand-in for SeaweedFS that answers
-    # "upstream" to whatever reaches it: a request the relay refuses answers 404 and never shows that body.
+    # "upstream" to whatever reaches it, with user metadata as an object could carry: a request the relay refuses
+    # answers 404 and never shows that body.
     step "storage-relay lets through only a signed download of one document"
     docker network create --internal "$RUN_ID-red" >/dev/null
     docker run -d --name "$RUN_ID-seaweedfs" --network "$RUN_ID-red" --network-alias seaweedfs --read-only \
         --cap-drop ALL --tmpfs /data:size=1m --tmpfs /config:size=1m "$CADDY_IMAGE" \
-        caddy respond --listen :8333 --body upstream >/dev/null
+        caddy respond --listen :8333 --body upstream --header "X-Amz-Meta-Original-Name: inventado.pdf" >/dev/null
     docker run -d --name "$RUN_ID-relay" --network "$RUN_ID-red" --read-only --cap-drop ALL \
         --security-opt no-new-privileges:true --memory 32m --tmpfs /data:size=1m -e DENTASOFT_S3_BUCKET=documentos \
         -v "$REPO/infra/staging/Caddyfile.almacenamiento:/etc/caddy/Caddyfile:ro" "$CADDY_IMAGE" >/dev/null
@@ -283,6 +284,15 @@ EOF
         grep -c -i -E "^(referrer-policy: no-referrer|x-content-type-options: nosniff|cache-control: private, no-store|content-security-policy: default-src 'none'; style-src 'unsafe-inline'; sandbox)$")" == 4 ]] ||
         fail "the download of an image lacks Referrer-Policy, nosniff, no-store or its Content-Security-Policy"
     pass "a download carries Referrer-Policy: no-referrer, nosniff and no-store, and an image a closed CSP"
+    # The stand-in sends the metadata, and a download that answers 200 through the relay no longer carries it.
+    docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
+        "http://seaweedfs:8333$SIGNED_OBJECT" | grep -q -i '^x-amz-meta-original-name:' ||
+        fail "the stand-in for SeaweedFS does not send the user metadata of the object"
+    headers=$(docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
+        "http://$RUN_ID-relay:8080$SIGNED_OBJECT?$SIGNED_QUERY" | tr -d '\r')
+    [[ "$headers" == "HTTP/1.1 200 "* ]] || fail "a signed download does not answer 200 through storage-relay"
+    ! grep -q -i '^x-amz-meta-' <<<"$headers" || fail "a download carries the user metadata of the object"
+    pass "a download leaves out the user metadata of the object"
     # SeaweedFS stops answering: the relay logs an error, with the URI but without the signature or the credential.
     docker stop "$RUN_ID-seaweedfs" >/dev/null
     relay GET "$SIGNED_OBJECT?$SIGNED_QUERY" >/dev/null

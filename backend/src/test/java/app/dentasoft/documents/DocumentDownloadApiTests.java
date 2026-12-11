@@ -91,23 +91,28 @@ class DocumentDownloadApiTests {
         storage.clear();
     }
 
+    /** What a test of downloads writes, in the order it can be deleted. */
+    static final List<String> TABLES = List.of(
+            "storage_orphan",
+            "document",
+            "patient_contact",
+            "patient_status_change",
+            "patient",
+            "patient_record_counter",
+            "clinic_membership");
+
     @AfterEach
     void deleteData() throws SQLException {
         storage.clear();
-        TenancyTestDatabase.deleteClinicsAnd(List.of(
-                "storage_orphan",
-                "document",
-                "patient_contact",
-                "patient_status_change",
-                "patient",
-                "patient_record_counter",
-                "clinic_membership"));
+        TenancyTestDatabase.deleteClinicsAnd(TABLES);
         IdentityTestDatabase.deleteUsers(USERS);
     }
 
     @Test
     void aCleanDocumentGetsAShortLivedUrlUnderANeutralName() throws Exception {
         String patient = newPatient(CLINIC_A, DENTIST);
+        // CLINIC_A has no time zone of its own, so it is Madrid's. Its day before and after: a run may cross midnight.
+        String before = LocalDate.now(ZoneId.of("Europe/Madrid")).toString();
         UUID radiograph = clean(upload(DENTIST, CLINIC_A, patient, "RADIOGRAPH"));
 
         MvcTestResult result = issue(DENTIST, CLINIC_A, patient, radiograph, null);
@@ -119,9 +124,9 @@ class DocumentDownloadApiTests {
         assertThat(body).doesNotContain("Eulalia", "Prueba", "radiografía");
         // Named by its category and the day it was uploaded in the clinic's time zone, never by its original name;
         // a file to save unless asked otherwise.
-        String today = LocalDate.now(ZoneId.of("Europe/Madrid")).toString();
+        String after = LocalDate.now(ZoneId.of("Europe/Madrid")).toString();
         assertThat(storage.signed()).singleElement().satisfies(signed -> {
-            assertThat(signed.downloadName()).isEqualTo("radiografia-" + today + ".pdf");
+            assertThat(signed.downloadName()).isIn("radiografia-" + before + ".pdf", "radiografia-" + after + ".pdf");
             assertThat(signed.contentType()).isEqualTo("application/pdf");
             assertThat(signed.disposition()).isEqualTo(DownloadDisposition.ATTACHMENT);
             assertThat(signed.key().clinicId()).isEqualTo(CLINIC_A);

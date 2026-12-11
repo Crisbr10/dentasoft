@@ -86,6 +86,7 @@ public class DocumentDownloads {
     @Transactional(readOnly = true)
     public DownloadUrl downloadUrl(UUID patientId, @AuditedEntityId UUID documentId, DownloadDisposition disposition) {
         Objects.requireNonNull(disposition, "disposition");
+        // First, so a 404 or a 409 counts too: guessing which documents exist costs as much as downloading them.
         requireQuota();
         patients.require(patientId);
         Document document = documents

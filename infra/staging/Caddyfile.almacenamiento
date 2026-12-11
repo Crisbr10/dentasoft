@@ -37,7 +37,8 @@
 
 :8080 {
 	# The whole request URI as the client sent it, path and query, against one pattern. The quantifiers are written
-	# {n,m}, never {n}: Caddy would read {name} as a placeholder.
+	# {n,m}, never {n}: Caddy would read {name} as a placeholder. X-Amz-Expires stops at 300, the longest URL the backend
+	# signs (DENTASOFT_S3_DOWNLOAD_URL_TTL, at most 5 minutes): raise both together.
 	@signed expression `{http.request.method} == "GET" && {http.request.uri}.matches(r"^/{$DENTASOFT_S3_BUCKET}/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}/patients/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}\?response-content-disposition=(attachment|inline)%3B%20filename%3D%22[A-Za-z0-9][A-Za-z0-9._-]{0,99}%22&response-content-type=(image%2Fjpeg|image%2Fpng|application%2Fpdf)&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=[0-9]{8,8}T[0-9]{6,6}Z&X-Amz-SignedHeaders=host&X-Amz-Credential=[A-Za-z0-9_-]{1,128}%2F[0-9]{8,8}%2F[a-z0-9-]{1,32}%2Fs3%2Faws4_request&X-Amz-Expires=([1-9]|[1-9][0-9]|[12][0-9][0-9]|300)&X-Amz-Signature=[0-9a-f]{64,64}$")`
 
 	handle @signed {
@@ -47,10 +48,12 @@
 			header_up -X-Forwarded-For
 			header_up -X-Forwarded-Host
 			header_up -X-Forwarded-Proto
-			# Only the content and the headers of a download go back.
+			# Only the content and the headers of a download go back: nothing about the store, and no user metadata
+			# of the object, even if a later change ever stores some.
 			header_down -Server
 			header_down -X-Amz-Request-Id
 			header_down -X-Amz-Id-2
+			header_down -X-Amz-Meta-*
 		}
 		header {
 			Referrer-Policy no-referrer

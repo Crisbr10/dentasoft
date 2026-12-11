@@ -52,8 +52,9 @@ services:
     depends_on:
       frontend:
         condition: service_healthy
+      # Started, not healthy: if the relay fails, downloads answer 502 and the rest of the environment still serves.
       storage-relay:
-        condition: service_healthy
+        condition: service_started
       app:
         condition: service_healthy
       keycloak:

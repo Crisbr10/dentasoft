@@ -18,6 +18,8 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
@@ -53,12 +55,17 @@ class StorageRelayTests {
     private static final Path INFRA = Path.of("..", "infra", "staging");
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
+    /** The port storage-relay listens on, as in compose.staging.yml. */
+    private static final int RELAY_PORT = 8080;
+    /** Every S3 client and signer a test builds, closed at the end. */
+    private static final List<AutoCloseable> CLIENTS = new ArrayList<>();
 
     private static Network network;
     private static GenericContainer<?> seaweedfs;
     private static GenericContainer<?> relay;
+    private static String backendEndpoint;
+    private static String publicEndpoint;
     private static S3Client s3;
-    private static S3Presigner presigner;
     private static DocumentStorage storage;
 
     @BeforeAll
@@ -71,26 +78,27 @@ class StorageRelayTests {
                 .withEnv("DENTASOFT_S3_BUCKET", BUCKET)
                 .withCopyFileToContainer(
                         MountableFile.forHostPath(INFRA.resolve("Caddyfile.almacenamiento")), "/etc/caddy/Caddyfile")
-                .withExposedPorts(8080)
+                .withExposedPorts(RELAY_PORT)
                 // Its health endpoint listens on its loopback only: the 404 of an unknown path says it is up.
-                .waitingFor(Wait.forHttp("/").forPort(8080).forStatusCode(404));
+                .waitingFor(Wait.forHttp("/").forPort(RELAY_PORT).forStatusCode(404));
         relay.start();
 
-        String backendEndpoint =
+        backendEndpoint =
                 "http://" + seaweedfs.getHost() + ":" + seaweedfs.getMappedPort(TestSeaweedFsContainer.S3_PORT);
-        String publicEndpoint = "http://" + relay.getHost() + ":" + relay.getMappedPort(8080);
-        storage = storage(backendEndpoint, publicEndpoint, Duration.ofMinutes(2));
+        publicEndpoint = "http://" + relay.getHost() + ":" + relay.getMappedPort(RELAY_PORT);
+        S3StorageProperties properties = properties(Duration.ofMinutes(2));
+        s3 = S3StorageConfiguration.client(properties);
+        CLIENTS.add(s3);
+        storage = storage(properties);
         s3.createBucket(create -> create.bucket(BUCKET));
     }
 
     @AfterAll
-    static void stop() {
-        if (presigner != null) {
-            presigner.close();
+    static void stop() throws Exception {
+        for (AutoCloseable client : CLIENTS) {
+            client.close();
         }
-        if (s3 != null) {
-            s3.close();
-        }
+        CLIENTS.clear();
         if (relay != null) {
             relay.stop();
         }
@@ -162,17 +170,16 @@ class StorageRelayTests {
     @Test
     void anExpiredUrlDoesNotWorkThroughTheRelay() throws Exception {
         StorageKey key = store(randomBytes(64), "image/jpeg");
-        DocumentStorage shortLived = storage(
-                "http://" + seaweedfs.getHost() + ":" + seaweedfs.getMappedPort(TestSeaweedFsContainer.S3_PORT),
-                "http://" + relay.getHost() + ":" + relay.getMappedPort(8080),
-                Duration.ofSeconds(1));
+        DocumentStorage shortLived = storage(properties(Duration.ofSeconds(15)));
         URI url = asClinic(
                         () -> shortLived.downloadUrl(key, DOWNLOAD_NAME, "image/jpeg", DownloadDisposition.ATTACHMENT))
                 .uri();
+        // It works before it expires: the 403 below is its expiry, not another refusal.
+        assertThat(get(url).statusCode()).isEqualTo(200);
 
         // SeaweedFS decides with its own clock, which may run behind the host's: wait until it refuses the URL,
         // within a margin far above any usual drift, instead of a fixed sleep.
-        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        long deadline = System.nanoTime() + Duration.ofSeconds(45).toNanos();
         int status = get(url).statusCode();
         while (status != 403 && System.nanoTime() < deadline) {
             Thread.sleep(Duration.ofMillis(500));
@@ -182,8 +189,8 @@ class StorageRelayTests {
         assertThat(status).isEqualTo(403);
     }
 
-    private static DocumentStorage storage(String backendEndpoint, String publicEndpoint, Duration ttl) {
-        S3StorageProperties properties = new S3StorageProperties(
+    private static S3StorageProperties properties(Duration ttl) {
+        return new S3StorageProperties(
                 backendEndpoint,
                 publicEndpoint,
                 "us-east-1",
@@ -193,12 +200,13 @@ class StorageRelayTests {
                 true,
                 ttl,
                 DataSize.ofMegabytes(10));
+    }
+
+    private static DocumentStorage storage(S3StorageProperties properties) {
         S3Client client = S3StorageConfiguration.client(properties);
         S3Presigner signer = S3StorageConfiguration.presigner(properties);
-        if (s3 == null) {
-            s3 = client;
-            presigner = signer;
-        }
+        CLIENTS.add(client);
+        CLIENTS.add(signer);
         return new S3DocumentStorage(client, signer, properties);
     }
 

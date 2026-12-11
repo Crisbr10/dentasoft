@@ -58,8 +58,7 @@ class DocumentDownloadLimitTests {
     @AfterEach
     void deleteData() throws SQLException {
         storage.clear();
-        TenancyTestDatabase.deleteClinicsAnd(
-                List.of("document", "patient_contact", "patient", "patient_record_counter", "clinic_membership"));
+        TenancyTestDatabase.deleteClinicsAnd(DocumentDownloadApiTests.TABLES);
         IdentityTestDatabase.deleteUsers(USERS);
     }
 
