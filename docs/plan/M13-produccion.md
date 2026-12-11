@@ -4,6 +4,11 @@
 **Depende de**: todos los módulos anteriores
 **Guía**: Fase 12 del documento de arranque
 
+**Issues pendientes que se cierran en este módulo** (no son tareas del plan, así que `/tarea siguiente` no los elige; hay que trabajarlos con el flujo de `AGENTS.md` antes de M13-T07):
+
+- [#231](https://github.com/Crisbr10/dentasoft/issues/231) · Paquete inicial del frontend por encima del límite de 500 kB
+- [#241](https://github.com/Crisbr10/dentasoft/issues/241) · Las horas del horario de apertura usan el formato del navegador (AM/PM en inglés)
+
 ## Tareas
 
 ### M13-T01 · Revisión de seguridad por módulo
@@ -69,3 +74,4 @@
 - **Criterios de aceptación**:
   - [ ] La clínica trabaja una semana completa con Dentasoft
   - [ ] Incidencias recogidas como issues en GitHub
+  - [ ] Cerrados los issues #231 y #241
