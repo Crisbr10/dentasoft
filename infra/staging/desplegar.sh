@@ -44,7 +44,8 @@ readonly PINNED_PATTERN='^[a-z0-9][a-z0-9._/:-]*(:[0-9a-f]{40}(@sha256:[0-9a-f]{
 readonly PRIVATE_PATTERN='^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)'
 readonly URL_PATTERN='^https://[a-z0-9-]+(\.[a-z0-9-]+)*$'
 readonly REQUIRED=(
-    DENTASOFT_URLS_APP DENTASOFT_URLS_API DENTASOFT_URLS_AUTH STAGING_BIND_ADDRESS DENTASOFT_MAIL_FROM
+    DENTASOFT_URLS_APP DENTASOFT_URLS_API DENTASOFT_URLS_AUTH DENTASOFT_S3_PUBLIC_ENDPOINT STAGING_BIND_ADDRESS
+    DENTASOFT_MAIL_FROM
     DENTASOFT_KC_SMTP_HOST DENTASOFT_KC_SMTP_PORT DENTASOFT_KC_SMTP_AUTH DENTASOFT_KC_SMTP_STARTTLS
     DENTASOFT_KC_SMTP_SSL DENTASOFT_S3_REGION DENTASOFT_S3_BUCKET KC_BOOTSTRAP_ADMIN_USERNAME
     POSTGRES_PASSWORD DENTASOFT_DB_OWNER_PASSWORD DENTASOFT_DB_APP_PASSWORD DENTASOFT_DB_PLATFORM_PASSWORD
@@ -344,7 +345,7 @@ fi
 if [[ "$(value DENTASOFT_KC_SMTP_AUTH)" == true && -z "$(value DENTASOFT_KC_SMTP_PASSWORD)" ]]; then
     problem "SMTP asks for authentication but DENTASOFT_KC_SMTP_PASSWORD is empty."
 fi
-for name in DENTASOFT_URLS_APP DENTASOFT_URLS_API DENTASOFT_URLS_AUTH; do
+for name in DENTASOFT_URLS_APP DENTASOFT_URLS_API DENTASOFT_URLS_AUTH DENTASOFT_S3_PUBLIC_ENDPOINT; do
     [[ "$(value "$name")" =~ $URL_PATTERN ]] ||
         problem "$name must be an https URL with a lowercase hostname and no port or path."
 done
@@ -419,7 +420,7 @@ if [[ -n "$OVERLAP" ]]; then
 else
     ok "the proxy's network $EDGE_SUBNET is not used by another Docker network"
 fi
-for name in DENTASOFT_URLS_APP DENTASOFT_URLS_API DENTASOFT_URLS_AUTH; do
+for name in DENTASOFT_URLS_APP DENTASOFT_URLS_API DENTASOFT_URLS_AUTH DENTASOFT_S3_PUBLIC_ENDPOINT; do
     host=$(value "$name")
     host=${host#https://}
     resolved=$(getent ahostsv4 "$host" 2>/dev/null | awk 'NR==1 {print $1}' || true)

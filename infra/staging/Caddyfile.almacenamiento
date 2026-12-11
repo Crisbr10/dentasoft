@@ -1,0 +1,76 @@
+# Relay between the proxy and SeaweedFS (M05-T03, ADR 0034): the only way a browser reaches a document. The proxy
+# (staging/Caddyfile) terminates TLS for DENTASOFT_S3_PUBLIC_ENDPOINT and forwards here; this relay forwards to the S3
+# API of SeaweedFS, and nothing else.
+#
+# Why a relay and not the proxy itself: SeaweedFS's master, volume and filer ports have no authentication (ADR 0007).
+# The proxy faces the home network and never joins the network storage; this relay does, and the proxy reaches it
+# only, on the internal network storage-relay.
+#
+# It lets through one request only: a GET of one object of the documents' bucket, with exactly the query string the
+# backend's signer writes (S3DocumentStorage, AWS SDK v2), in its order, each parameter once. Anything else answers
+# 404 and never reaches SeaweedFS: listing the bucket, a PUT, a DELETE, a HEAD, another bucket, another S3 operation
+# on the same key (?acl, ?tagging...), a parameter more, less or twice, a URL of more than 5 minutes. SeaweedFS then
+# checks the signature itself: this relay cannot, and only makes sure nothing but a signed download can be asked.
+#
+# StorageRelayTests (backend) checks that a URL the backend signs passes and downloads, through this file. A new
+# version of the SDK that signs other parameters fails that test, not the environment.
+{
+	admin off
+	persist_config off
+	# Plain HTTP on the internal network: the proxy holds the certificate.
+	auto_https off
+	servers {
+		protocols h1
+	}
+	# There are no access logs. Error logs (SeaweedFS does not answer) carry the request's URI: the signature and the
+	# credential are taken out of it, so a URL that still works never reaches a log.
+	log default {
+		format filter {
+			request>uri query {
+				delete X-Amz-Signature
+				delete X-Amz-Credential
+			}
+			request>headers>Referer delete
+		}
+	}
+}
+
+:8080 {
+	# The whole request URI as the client sent it, path and query, against one pattern. The quantifiers are written
+	# {n,m}, never {n}: Caddy would read {name} as a placeholder.
+	@signed expression `{http.request.method} == "GET" && {http.request.uri}.matches(r"^/{$DENTASOFT_S3_BUCKET}/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}/patients/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}\?response-content-disposition=(attachment|inline)%3B%20filename%3D%22[A-Za-z0-9][A-Za-z0-9._-]{0,99}%22&response-content-type=(image%2Fjpeg|image%2Fpng|application%2Fpdf)&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=[0-9]{8,8}T[0-9]{6,6}Z&X-Amz-SignedHeaders=host&X-Amz-Credential=[A-Za-z0-9_-]{1,128}%2F[0-9]{8,8}%2F[a-z0-9-]{1,32}%2Fs3%2Faws4_request&X-Amz-Expires=([1-9]|[1-9][0-9]|[12][0-9][0-9]|300)&X-Amz-Signature=[0-9a-f]{64,64}$")`
+
+	handle @signed {
+		reverse_proxy seaweedfs:8333 {
+			# SeaweedFS checks the signature against the Host the browser used, which the proxy and this relay pass
+			# unchanged. Without forwarding headers it reads that Host and nothing else.
+			header_up -X-Forwarded-For
+			header_up -X-Forwarded-Host
+			header_up -X-Forwarded-Proto
+			# Only the content and the headers of a download go back.
+			header_down -Server
+			header_down -X-Amz-Request-Id
+			header_down -X-Amz-Id-2
+		}
+		header {
+			Referrer-Policy no-referrer
+			X-Content-Type-Options nosniff
+			Cache-Control "private, no-store"
+		}
+	}
+
+	# An image shown by the browser: nothing in it may run or load anything. Not for a PDF: the browser's viewer
+	# needs to run, and it does on the storage's own origin, which has no cookies and no session.
+	@image expression `{http.request.uri}.contains("&response-content-type=image%2F")`
+	header @image Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+
+	handle {
+		respond 404
+	}
+}
+
+# For the container's health check. Loopback only.
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond /healthz "ok" 200
+}

@@ -1,7 +1,7 @@
 # Reverse proxy of the test environment (infra/compose.staging.yml). It is the only service with a
 # port published outside the server; everything else is reached through it.
 #
-# No domain is written here (ADR 0006): the three site addresses are the public URLs of
+# No domain is written here (ADR 0006): the four site addresses are the public URLs of
 # .env.staging. Caddy replaces the {$...} values when it loads this file.
 #
 # HTTPS with Caddy's own certificate authority (`local_certs`): the environment is only reachable
@@ -26,9 +26,15 @@
 	# There are no access logs, but error logs (a backend that does not answer) carry the request's headers, and
 	# X-File-Name holds the original name of an uploaded document, which may hold the patient's name (M05-T02).
 	# The header names are canonical in the log, whatever case the client sent.
+	# The query string of a download URL holds its signature (M05-T03): it is taken out too, so a URL that still works
+	# never reaches a log.
 	log default {
 		format filter {
 			request>headers>X-File-Name delete
+			request>uri query {
+				delete X-Amz-Signature
+				delete X-Amz-Credential
+			}
 		}
 	}
 }
@@ -58,6 +64,14 @@
 		max_size 20MiB
 	}
 	reverse_proxy app:8080
+}
+
+# Downloads of documents (M05-T03, ADR 0034): the URLs the backend signs point here. storage-relay decides what goes
+# on to SeaweedFS (a signed GET of one document, nothing else) and adds the security headers of the download. The
+# Host goes through unchanged: it is part of the signature.
+{$DENTASOFT_S3_PUBLIC_ENDPOINT} {
+	import public_site
+	reverse_proxy storage-relay:8080
 }
 
 # Keycloak: only what browsers and the app need. The administration console and its API (/admin),
