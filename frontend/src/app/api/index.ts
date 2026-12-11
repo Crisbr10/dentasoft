@@ -30,6 +30,7 @@ export type { CreateClinicRequest } from './models/create-clinic-request';
 export type { DeactivationRequest } from './models/deactivation-request';
 export type { DocumentDeactivationRequest } from './models/document-deactivation-request';
 export type { DocumentDetails } from './models/document-details';
+export type { DocumentDownloadUrlResponse } from './models/document-download-url-response';
 export type { DuplicateCheckRequest } from './models/duplicate-check-request';
 export type { Effective } from './models/effective';
 export type { InvitationRequest } from './models/invitation-request';
@@ -203,6 +204,8 @@ export type { ListDocuments$Params as ListDocuments$Params } from './fn/patient-
 export { listDocuments as listDocuments } from './fn/patient-documents-controller/list-documents';
 export type { Upload$Params as Upload$Params } from './fn/patient-documents-controller/upload';
 export { upload as upload } from './fn/patient-documents-controller/upload';
+export type { IssueDocumentDownloadUrl$Params as IssueDocumentDownloadUrl$Params } from './fn/patient-documents-controller/issue-document-download-url';
+export { issueDocumentDownloadUrl as issueDocumentDownloadUrl } from './fn/patient-documents-controller/issue-document-download-url';
 export type { DeactivateDocument$Params as DeactivateDocument$Params } from './fn/patient-documents-controller/deactivate-document';
 export { deactivateDocument as deactivateDocument } from './fn/patient-documents-controller/deactivate-document';
 export type { RevokeConsent$Params as RevokeConsent$Params } from './fn/patient-consents-controller/revoke-consent';

@@ -14,12 +14,18 @@
 #   - generar-env.sh adds the keys of the encrypted fields of patients to a file that lacks them, and only them, never
 #     replaces one, takes the newest version as the active one, and refuses a file that lost one of the two keys;
 #   - generar-env.sh adds the master key of SeaweedFS to a file that lacks it, and only it, and never replaces it;
+#   - generar-env.sh asks for the URL of the downloads on a file that lacks it, and adds only it;
 #   - the image of the proxy starts read-only, with no capabilities, and answers its health endpoint;
+#   - the relay of downloads (storage-relay, M05-T03), with the limits of the Compose file, lets through to SeaweedFS
+#     only a GET of one document with the signed query string, never a list of the bucket, a PUT, a HEAD, an unsigned
+#     GET, another bucket, another S3 operation, a parameter twice or a URL of more than 5 minutes; and neither it
+#     nor the proxy writes the signature of a URL in their logs;
 #   - clamd, with the limits of the Compose file and the clamd.conf of the environment, scans four PDFs of 20 MiB
 #     with compressed content at once, and finds every one clean, none left unchecked;
 #   - the Compose configuration publishes only the proxy (and Keycloak's console on 127.0.0.1), never port 9000,
 #     gives every service a memory limit and a restart policy, pins every image, keeps PostgreSQL, Redis and
-#     SeaweedFS on internal networks, and runs the backend with `prod,staging` behind the proxy's fixed address;
+#     SeaweedFS on internal networks, keeps the proxy off SeaweedFS's network and gives storage-relay the limits of
+#     the proxy, and runs the backend with `prod,staging` behind the proxy's fixed address;
 #   - desplegar.sh --firmas-antivirus, run from a terminal, downloads the signatures once, checks the three databases
 #     in the volume and ends on its own, well before its time limit;
 #   - desplegar.sh never runs for real while another deployment holds the lock of the environment, unless that
@@ -45,6 +51,14 @@ readonly WORK=/home/$ADMIN/dentasoft
 readonly PROJECT=dentasoft-staging
 readonly PINNED_APP=registry.dentasoft.test/dentasoft/dentasoft-backend:0123456789abcdef0123456789abcdef01234567
 readonly PINNED_WEB=registry.dentasoft.test/dentasoft/dentasoft-frontend:89abcdef0123456789abcdef0123456789abcdef
+# A download URL as the backend signs it (S3DocumentStorage), with an invented key and signature: the relay checks its
+# shape, never the signature, which is SeaweedFS's to check.
+readonly SIGNATURE=5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c592
+readonly SIGNED_OBJECT=/documentos/0193a000-0000-7000-8000-000000000001/patients/0193a000-0000-7000-8000-000000000002/0193a000-0000-7000-8000-000000000003
+readonly SIGNED_QUERY="response-content-disposition=attachment%3B%20filename%3D%22radiografia-2026-12-07.pdf%22\
+&response-content-type=application%2Fpdf&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261211T080946Z\
+&X-Amz-SignedHeaders=host&X-Amz-Credential=AKIDPRUEBA%2F20261211%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Expires=120\
+&X-Amz-Signature=$SIGNATURE"
 
 PASSED=0
 SKIPPED=0
@@ -129,14 +143,16 @@ EOF
     # The rest of the test only reads the configuration of the proxy. This starts its image for real, with the
     # limits compose.staging.yml gives it and the Caddyfile of the environment, and asks its health endpoint. The
     # stock binary carries a file capability (cap_net_bind_service, permitted only): it must still start with none.
+    CADDY_IMAGE=$(sed -n 's/^CADDY_IMAGE=//p' "$HERE/imagenes.env")
     step "The proxy starts with the limits of the Compose file"
     docker run -d --name "$RUN_ID-proxy" --read-only --cap-drop ALL --security-opt no-new-privileges:true \
         --memory 64m --tmpfs /config:size=1m --tmpfs /data:size=8m \
         -e DENTASOFT_URLS_APP=https://app.dentasoft.test -e DENTASOFT_URLS_API=https://api.dentasoft.test \
         -e DENTASOFT_URLS_AUTH=https://auth.dentasoft.test --add-host auth.dentasoft.test:127.0.0.1 \
+        -e DENTASOFT_S3_PUBLIC_ENDPOINT=https://s3.dentasoft.test --add-host s3.dentasoft.test:127.0.0.1 \
         --add-host api.dentasoft.test:127.0.0.1 \
         -v "$REPO/infra/staging/Caddyfile:/etc/caddy/Caddyfile:ro" \
-        "$(sed -n 's/^CADDY_IMAGE=//p' "$HERE/imagenes.env")" >/dev/null
+        "$CADDY_IMAGE" >/dev/null
     for _ in $(seq 1 30); do
         ! docker exec "$RUN_ID-proxy" wget -q -O /dev/null http://127.0.0.1:8081/healthz 2>/dev/null || break
         [[ "$(docker inspect --format '{{.State.Running}}' "$RUN_ID-proxy")" == true ]] || break
@@ -183,11 +199,112 @@ EOF
     [[ "$(api_status 20971520)" == 502 ]] || fail "the proxy does not let a body of 20 MiB through to the API"
     [[ "$(api_status 20971521)" == 413 ]] || fail "the proxy lets a body of more than 20 MiB through to the API"
     pass "the API takes bodies up to 20 MiB, the size of a document, and no more"
+    # A download, without storage-relay behind the proxy: 502, and an error logged with the request's URI.
+    [[ "$(docker run --rm --network "container:$RUN_ID-proxy" "$IMAGE" curl -sk -o /dev/null -w '%{http_code}' \
+        --resolve s3.dentasoft.test:8443:127.0.0.1 "https://s3.dentasoft.test:8443$SIGNED_OBJECT?$SIGNED_QUERY" ||
+        true)" == 502 ]] || fail "the proxy does not forward the downloads' site to storage-relay"
+    pass "the downloads' site is forwarded to storage-relay"
     PROXY_LOG=$(docker logs "$RUN_ID-proxy" 2>&1)
     [[ "$PROXY_LOG" == *http.log.error* ]] || fail "the proxy logged no error for a request the backend did not answer"
     [[ "$PROXY_LOG" != *Quelonia* ]] || fail "the proxy logs the header X-File-Name, with the name of a document"
     pass "the proxy's error logs leave out X-File-Name"
+    [[ "$PROXY_LOG" == *X-Amz-Date* ]] || fail "the proxy logged no error for the download"
+    [[ "$PROXY_LOG" != *"$SIGNATURE"* && "$PROXY_LOG" != *AKIDPRUEBA* ]] ||
+        fail "the proxy logs the signature or the credential of a download URL"
+    pass "the proxy's error logs leave out the signature and the credential of a download URL"
     docker rm -f "$RUN_ID-proxy" >/dev/null
+
+    # storage-relay, with the limits compose.staging.yml gives it, in front of a stand-in for SeaweedFS that answers
+    # "upstream" to whatever reaches it, with user metadata as an object could carry: a request the relay refuses
+    # answers 404 and never shows that body.
+    step "storage-relay lets through only a signed download of one document"
+    docker network create --internal "$RUN_ID-red" >/dev/null
+    docker run -d --name "$RUN_ID-seaweedfs" --network "$RUN_ID-red" --network-alias seaweedfs --read-only \
+        --cap-drop ALL --tmpfs /data:size=1m --tmpfs /config:size=1m "$CADDY_IMAGE" \
+        caddy respond --listen :8333 --body upstream --header "X-Amz-Meta-Original-Name: inventado.pdf" >/dev/null
+    docker run -d --name "$RUN_ID-relay" --network "$RUN_ID-red" --read-only --cap-drop ALL \
+        --security-opt no-new-privileges:true --memory 32m --tmpfs /data:size=1m -e DENTASOFT_S3_BUCKET=documentos \
+        -v "$REPO/infra/staging/Caddyfile.almacenamiento:/etc/caddy/Caddyfile:ro" "$CADDY_IMAGE" >/dev/null
+    for _ in $(seq 1 30); do
+        ! docker exec "$RUN_ID-relay" wget -q -O /dev/null http://127.0.0.1:8081/healthz 2>/dev/null || break
+        [[ "$(docker inspect --format '{{.State.Running}}' "$RUN_ID-relay")" == true ]] || break
+        sleep 1
+    done
+    docker exec "$RUN_ID-relay" wget -q -O /dev/null http://127.0.0.1:8081/healthz 2>/dev/null || {
+        OUTPUT=$(docker logs "$RUN_ID-relay" 2>&1 | tail -n 20)
+        fail "storage-relay does not start, or does not answer its health endpoint"
+    }
+    relay_logs=$(docker logs "$RUN_ID-relay" 2>&1)
+    ! grep -q -E '"level":"error"' <<<"$relay_logs" || {
+        OUTPUT=$(docker logs "$RUN_ID-relay" 2>&1 | tail -n 20)
+        fail "storage-relay logs errors when it starts: it lacks a writable path"
+    }
+    pass "read-only, with no capabilities, only /data writable and 32 MiB, it starts without errors"
+    # relay <method> <path and query>: "<status> <body>", sent from the relay's network as SeaweedFS would be reached.
+    relay() {
+        local head=()
+        [[ "$1" != HEAD ]] || head=(-I)
+        docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -m 5 --path-as-is "${head[@]}" -X "$1" \
+            -w ' %{http_code}' "http://$RUN_ID-relay:8080$2" | tail -c 20 || true
+    }
+    [[ "$(relay GET "$SIGNED_OBJECT?$SIGNED_QUERY")" == "upstream 200" ]] ||
+        fail "storage-relay does not let a signed download through"
+    [[ "$(relay GET "$SIGNED_OBJECT?${SIGNED_QUERY/application%2Fpdf/image%2Fjpeg}")" == "upstream 200" ]] ||
+        fail "storage-relay does not let the signed download of an image through"
+    [[ "$(relay GET "$SIGNED_OBJECT?${SIGNED_QUERY/attachment/inline}")" == "upstream 200" ]] ||
+        fail "storage-relay does not let a signed download to be shown (inline) through"
+    pass "a GET of one document with the signed query string reaches SeaweedFS"
+    refused() {
+        local answer
+        answer=$(relay "$2" "$3")
+        [[ "$answer" == *404 && "$answer" != *upstream* ]] || fail "storage-relay lets through $1 (answer: $answer)"
+    }
+    refused "a list of the bucket (ListObjectsV2)" GET "/documentos/?list-type=2"
+    refused "a list of the bucket" GET "/documentos"
+    refused "a list of buckets" GET "/"
+    refused "a PUT" PUT "$SIGNED_OBJECT?$SIGNED_QUERY"
+    refused "a DELETE" DELETE "$SIGNED_OBJECT?$SIGNED_QUERY"
+    refused "a POST" POST "$SIGNED_OBJECT?$SIGNED_QUERY"
+    refused "a HEAD" HEAD "$SIGNED_OBJECT?$SIGNED_QUERY"
+    refused "a GET without a signature" GET "$SIGNED_OBJECT"
+    refused "a GET with the query string but no signature" GET "$SIGNED_OBJECT?${SIGNED_QUERY%&X-Amz-Signature=*}"
+    refused "another S3 operation on the key (?acl)" GET "$SIGNED_OBJECT?acl&$SIGNED_QUERY"
+    refused "another S3 operation on the key (?tagging)" GET "$SIGNED_OBJECT?$SIGNED_QUERY&tagging"
+    refused "two signatures" GET "$SIGNED_OBJECT?$SIGNED_QUERY&X-Amz-Signature=$SIGNATURE"
+    refused "two dispositions" GET "$SIGNED_OBJECT?response-content-disposition=inline&$SIGNED_QUERY"
+    refused "a parameter more" GET "$SIGNED_OBJECT?$SIGNED_QUERY&x-id=GetObject"
+    refused "a URL of more than 5 minutes" GET "$SIGNED_OBJECT?${SIGNED_QUERY/X-Amz-Expires=120/X-Amz-Expires=301}"
+    refused "another response type" GET "$SIGNED_OBJECT?${SIGNED_QUERY/application%2Fpdf/text%2Fhtml}"
+    refused "another bucket" GET "${SIGNED_OBJECT/\/documentos\//\/otro\/}?$SIGNED_QUERY"
+    refused "a key outside the documents of patients" GET "${SIGNED_OBJECT/patients/other}?$SIGNED_QUERY"
+    refused "a path with .." GET "${SIGNED_OBJECT/patients/patients\/..\/patients}?$SIGNED_QUERY"
+    refused "an encoded path" GET "${SIGNED_OBJECT/patients/%70atients}?$SIGNED_QUERY"
+    pass "everything else answers 404 and never reaches SeaweedFS"
+    [[ "$(docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
+        "http://$RUN_ID-relay:8080$SIGNED_OBJECT?${SIGNED_QUERY/application%2Fpdf/image%2Fjpeg}" | tr -d '\r' |
+        grep -c -i -E "^(referrer-policy: no-referrer|x-content-type-options: nosniff|cache-control: private, no-store|content-security-policy: default-src 'none'; style-src 'unsafe-inline'; sandbox)$")" == 4 ]] ||
+        fail "the download of an image lacks Referrer-Policy, nosniff, no-store or its Content-Security-Policy"
+    pass "a download carries Referrer-Policy: no-referrer, nosniff and no-store, and an image a closed CSP"
+    # The stand-in sends the metadata, and a download that answers 200 through the relay no longer carries it.
+    headers=$(docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
+        "http://seaweedfs:8333$SIGNED_OBJECT" | tr -d '\r')
+    grep -q -i '^x-amz-meta-original-name:' <<<"$headers" ||
+        fail "the stand-in for SeaweedFS does not send the user metadata of the object"
+    headers=$(docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
+        "http://$RUN_ID-relay:8080$SIGNED_OBJECT?$SIGNED_QUERY" | tr -d '\r')
+    [[ "$headers" == "HTTP/1.1 200 "* ]] || fail "a signed download does not answer 200 through storage-relay"
+    ! grep -q -i '^x-amz-meta-' <<<"$headers" || fail "a download carries the user metadata of the object"
+    pass "a download leaves out the user metadata of the object"
+    # SeaweedFS stops answering: the relay logs an error, with the URI but without the signature or the credential.
+    docker stop "$RUN_ID-seaweedfs" >/dev/null
+    relay GET "$SIGNED_OBJECT?$SIGNED_QUERY" >/dev/null
+    RELAY_LOG=$(docker logs "$RUN_ID-relay" 2>&1)
+    [[ "$RELAY_LOG" == *http.log.error*X-Amz-Date* ]] || fail "storage-relay logged no error for a download SeaweedFS did not answer"
+    [[ "$RELAY_LOG" != *"$SIGNATURE"* && "$RELAY_LOG" != *AKIDPRUEBA* ]] ||
+        fail "storage-relay logs the signature or the credential of a download URL"
+    pass "storage-relay's error logs leave out the signature and the credential of a download URL"
+    docker rm -f "$RUN_ID-relay" "$RUN_ID-seaweedfs" >/dev/null
+    docker network rm "$RUN_ID-red" >/dev/null
 
     # clamd keeps each document and what it unpacks from it in its tmpfs, which counts in its memory limit. This
     # starts it as compose.staging.yml does, with the clamd.conf of the environment and a one-line signature file
@@ -287,7 +404,7 @@ readonly GENERAR="$WORK/infra/staging/generar-env.sh"
 readonly DESPLEGAR="$WORK/infra/staging/desplegar.sh"
 readonly ENV_FILE="$WORK/infra/.env.staging"
 readonly GENERAR_ARGS=(--url-app https://app.dentasoft.test --url-api https://api.dentasoft.test
-    --url-auth https://auth.dentasoft.test --remitente no-reply@dentasoft.test --smtp-host smtp.dentasoft.test)
+    --url-auth https://auth.dentasoft.test --url-almacenamiento https://s3.dentasoft.test --remitente no-reply@dentasoft.test --smtp-host smtp.dentasoft.test)
 
 # ---------------------------------------------------------------------------------------------------------------
 # Inside, as root: a copy of infra/ with real permissions, an unprivileged administrator that can use Docker, and
@@ -380,7 +497,11 @@ expect_refused "a missing option" "--url-api is required"
 generar --url-api http://api.dentasoft.test
 expect_refused "plain http" "--url-api must be an https URL"
 generar --url-auth https://app.dentasoft.test
-expect_refused "two URLs with the same hostname" "three different hostnames"
+expect_refused "two URLs with the same hostname" "four different hostnames"
+generar --url-almacenamiento https://api.dentasoft.test
+expect_refused "the downloads on the API's hostname" "four different hostnames"
+generar --url-almacenamiento http://s3.dentasoft.test
+expect_refused "plain http for the downloads" "--url-almacenamiento must be an https URL"
 run bash "$GENERAR" "${GENERAR_ARGS[@]}" --direccion-red-local 203.0.113.10
 expect_refused "a public address for the proxy" "must be a private IPv4 address"
 run bash "$GENERAR" "${GENERAR_ARGS[@]}" --direccion-red-local 0.0.0.0
@@ -554,6 +675,23 @@ pass "the master key is never replaced"
 cp -p "$ENV_FILE.completo" "$ENV_FILE"
 rm -f "$ENV_FILE.completo"
 
+step "generar-env.sh adds the URL of the downloads to an existing file, and only it"
+# The file of a server set up before M05-T03: every variable but the public address of the storage.
+cp -p "$ENV_FILE" "$ENV_FILE.completo"
+sed -i '/^DENTASOFT_S3_PUBLIC_ENDPOINT=/d' "$ENV_FILE"
+BEFORE_LINES=$(cat "$ENV_FILE")
+run bash "$GENERAR"
+expect_refused "a file without it, and no option" "--url-almacenamiento is required"
+[[ "$(cat "$ENV_FILE")" == "$BEFORE_LINES" ]] || fail "the refused run changed the file"
+run bash "$GENERAR" --url-almacenamiento https://s3.dentasoft.test
+expect_ok "the URL of the downloads is added"
+expect_output "exactly one variable is added" "1 variable(s) added"
+[[ "$(sed '/^DENTASOFT_S3_PUBLIC_ENDPOINT=/d' "$ENV_FILE")" == "$BEFORE_LINES" ]] || fail "adding the URL changed another line"
+[[ "$(value DENTASOFT_S3_PUBLIC_ENDPOINT)" == https://s3.dentasoft.test ]] || fail "the URL of the downloads was not stored"
+pass "every other line is as it was, and the URL is the one given"
+cp -p "$ENV_FILE.completo" "$ENV_FILE"
+rm -f "$ENV_FILE.completo"
+
 step "Compose configuration"
 compose_config() {
     DENTASOFT_BACKEND_IMAGE=$PINNED_APP DENTASOFT_FRONTEND_IMAGE=$PINNED_WEB \
@@ -570,8 +708,8 @@ has() {
     pass "$1"
 }
 has "the project is dentasoft-staging, apart from a local stack" '.name == "dentasoft-staging"'
-has "the services are the ten of the environment, without Mailpit" \
-    '(.services | keys | sort) == ["app","clamav","freshclam","frontend","keycloak","postgres","proxy","redis","seaweedfs","seaweedfs-init"]'
+has "the services are the eleven of the environment, without Mailpit" \
+    '(.services | keys | sort) == ["app","clamav","freshclam","frontend","keycloak","postgres","proxy","redis","seaweedfs","seaweedfs-init","storage-relay"]'
 has "no service of the environment depends on a profile" '[.services[].profiles // [] | length] | all(. == 0)'
 has "only the proxy and Keycloak publish a port" \
     '[.services | to_entries[] | select(.value.ports != null) | .key] | sort == ["keycloak","proxy"]'
@@ -609,10 +747,20 @@ has "clamd and freshclam are read-only: clamd keeps only the capabilities to dro
      and .services.freshclam.user == "clamav" and .services.freshclam.entrypoint == ["/sbin/tini","--"]'
 has "SeaweedFS receives the master key of its encryption at rest" \
     '.services.seaweedfs.environment.WEED_S3_SSE_KEK | test("^[0-9a-f]{64}$")'
-has "only the backend reaches SeaweedFS" \
-    '[.services | to_entries[] | select(.value.networks | has("storage")) | .key] | sort == ["app","seaweedfs","seaweedfs-init"]'
-has "Keycloak is on edge and data, the frontend and the proxy only on edge" \
-    '(.services.keycloak.networks | keys) == ["data","edge"] and (.services.frontend.networks | keys) == ["edge"] and (.services.proxy.networks | keys) == ["edge"]'
+has "only the backend and storage-relay reach SeaweedFS, never the proxy" \
+    '[.services | to_entries[] | select(.value.networks | has("storage")) | .key] | sort == ["app","seaweedfs","seaweedfs-init","storage-relay"]'
+has "Keycloak is on edge and data, the frontend only on edge, the proxy on edge and storage-relay" \
+    '(.services.keycloak.networks | keys) == ["data","edge"] and (.services.frontend.networks | keys) == ["edge"] and (.services.proxy.networks | keys) == ["edge","storage-relay"]'
+has "the network storage-relay has no route out and holds only the proxy and storage-relay" \
+    '.networks["storage-relay"].internal == true and ([.services | to_entries[] | select(.value.networks | has("storage-relay")) | .key] | sort) == ["proxy","storage-relay"]'
+has "storage-relay publishes nothing, is read-only with only /data writable, has no capabilities, no new privileges and 32 MiB" \
+    '.services["storage-relay"] | .ports == null and .read_only == true and .tmpfs == ["/data:size=1m"] and .cap_drop == ["ALL"]
+     and .security_opt == ["no-new-privileges:true"] and .deploy.resources.limits.memory == "33554432"'
+has "storage-relay runs the image of the proxy with its own Caddyfile and the bucket of documents" \
+    '.services["storage-relay"].image == .services.proxy.image and ([.services["storage-relay"].volumes[] | select(.target == "/etc/caddy/Caddyfile") | .source | endswith("Caddyfile.almacenamiento")] == [true])
+     and .services["storage-relay"].environment.DENTASOFT_S3_BUCKET == .services.app.environment.DENTASOFT_S3_BUCKET'
+has "the backend signs download URLs for the downloads' site of the proxy" \
+    '.services.app.environment.DENTASOFT_S3_PUBLIC_ENDPOINT == "https://s3.dentasoft.test" and .services.proxy.environment.DENTASOFT_S3_PUBLIC_ENDPOINT == "https://s3.dentasoft.test"'
 has "the backend runs with the profiles prod,staging, never local" \
     '.services.app.environment.SPRING_PROFILES_ACTIVE == "prod,staging"'
 has "the proxy has a fixed address, the only one the backend and Keycloak trust" \

@@ -41,7 +41,7 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T03 · Descarga con URL firmada y auditoría
 
-- **Estado**: pendiente
+- **Estado**: en curso
 - **Depende de**: M05-T02
 - **Descripción**: el backend comprueba permisos y devuelve una URL firmada de pocos minutos; cada descarga queda en `audit_log`.
 - **Nota (de M05-T01)**: el nombre de descarga es siempre neutro y generado, del tipo de documento y la fecha (`radiografia-2026-12-07.jpg`), nunca `original_name`: la URL firmada lo lleva dentro ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)). En el entorno de pruebas el navegador no llega a SeaweedFS, que está en una red interna: esta tarea decide cómo llega la descarga y fija `DENTASOFT_S3_PUBLIC_ENDPOINT`.
@@ -63,6 +63,7 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 - **Estado**: pendiente
 - **Depende de**: M05-T03, M04-T06
 - **Descripción**: pestaña de documentos en la ficha del paciente con subida por arrastrar y soltar, filtros por categoría y visor de imágenes y PDF.
+- **Nota (de M05-T03)**: el visor pide la URL con `disposition=INLINE` y muestra el documento desde el origen de las descargas (`DENTASOFT_S3_PUBLIC_ENDPOINT`). La CSP del frontend abre ese origen solo en `img-src` y `frame-src`, y nunca de forma general ([ADR 0034](../adr/0034-descarga-de-documentos-desde-el-navegador.md)). Si el visor necesita leer el PDF con `fetch` (pdf.js), harán falta también `connect-src` y CORS en el relé.
 - **Criterios de aceptación**:
   - [ ] Progreso de subida y estado del análisis visibles
   - [ ] El visor no descarga el fichero completo de golpe si es grande
@@ -71,6 +72,7 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 - **Estado**: pendiente
 - **Depende de**: M05-T02, M05-T03, M01-T06
+- **Nota (de M05-T03)**: el relé del entorno de pruebas solo deja pasar claves `{clínica}/patients/{paciente}/{documento}`. La clave del logo, sin paciente, necesita ampliar su patrón en `infra/staging/Caddyfile.almacenamiento` y sus casos en `infra/staging/probar.sh` ([ADR 0034](../adr/0034-descarga-de-documentos-desde-el-navegador.md)).
 - **Descripción**: `ADMIN_CLINICA` sube, sustituye y quita el logo de su clínica. Es un fichero subido como cualquier otro y pasa por los mismos controles que los documentos: límite de tamaño, tipo real con Apache Tika (solo imágenes), huella SHA-256 y análisis con ClamAV, y descarga solo con URL firmada. No es un documento del paciente: su clave de almacenamiento no lleva paciente. La pantalla de la clínica (M01-T10) lo muestra cuando exista.
 - **Criterios de aceptación**:
   - [ ] Un fichero que no es una imagen, aunque lo parezca por la extensión, se rechaza, y uno infectado no se sirve
@@ -80,6 +82,7 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 - **Estado**: pendiente
 - **Depende de**: M05-T03, M05-T05
+- **Nota (de M05-T03)**: un DICOM no se puede mostrar en el navegador: la URL con `disposition=INLINE` se rechaza para él. El relé del entorno de pruebas solo deja pasar los tipos JPEG, PNG y PDF en `response-content-type`, así que hay que añadir `application/dicom` ([ADR 0034](../adr/0034-descarga-de-documentos-desde-el-navegador.md)).
 - **Descripción**: aceptar ficheros DICOM (`application/dicom`), el formato de las radiografías de muchos equipos. M05-T02 los deja fuera de la lista blanca porque su cabecera lleva datos del paciente (nombre, fecha de nacimiento, identificador), necesitan un visor propio y sus estudios suelen pasar del límite de 20 MB. Esta tarea decide, en un ADR, qué se hace con las etiquetas con datos personales (conservarlas, cifrarlas o anonimizarlas), el visor, el límite de tamaño y si se generan vistas previas en JPEG o PNG.
 - **Criterios de aceptación**:
   - [ ] Un DICOM válido se acepta por su contenido (Apache Tika) y pasa por el antivirus como el resto

@@ -32,7 +32,7 @@ class S3StoragePropertiesTests {
             S3StorageProperties properties = context.getBean(S3StorageProperties.class);
             assertThat(properties.endpointUri()).isEmpty();
             assertThat(properties.pathStyle()).isTrue();
-            assertThat(properties.downloadUrlTtl()).isEqualTo(Duration.ofMinutes(5));
+            assertThat(properties.downloadUrlTtl()).isEqualTo(Duration.ofMinutes(2));
             assertThat(properties.maxObjectSize()).isEqualTo(DataSize.ofMegabytes(100));
         });
     }
@@ -52,11 +52,11 @@ class S3StoragePropertiesTests {
 
     @Test
     void refusesLongLivedDownloadUrls() {
-        runner.withPropertyValues("dentasoft.s3.download-url-ttl=16m")
+        runner.withPropertyValues("dentasoft.s3.download-url-ttl=301s")
                 .run(context -> assertFailsNaming(context.getStartupFailure(), "DENTASOFT_S3_DOWNLOAD_URL_TTL"));
         runner.withPropertyValues("dentasoft.s3.download-url-ttl=0s")
                 .run(context -> assertFailsNaming(context.getStartupFailure(), "DENTASOFT_S3_DOWNLOAD_URL_TTL"));
-        runner.withPropertyValues("dentasoft.s3.download-url-ttl=15m")
+        runner.withPropertyValues("dentasoft.s3.download-url-ttl=5m")
                 .run(context -> assertThat(context).hasNotFailed());
     }
 

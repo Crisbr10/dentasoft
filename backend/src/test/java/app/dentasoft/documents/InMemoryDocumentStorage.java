@@ -10,8 +10,10 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -29,6 +31,11 @@ public class InMemoryDocumentStorage implements DocumentStorage {
 
     /** The stored content and its type. */
     public record Stored(byte[] content, String contentType) {}
+
+    /** What a download URL was asked for. */
+    public record Signed(StorageKey key, String downloadName, String contentType, DownloadDisposition disposition) {}
+
+    private final List<Signed> signed = new CopyOnWriteArrayList<>();
 
     /** Registers it as the storage of the application. */
     @TestConfiguration(proxyBeanMethods = false)
@@ -68,7 +75,9 @@ public class InMemoryDocumentStorage implements DocumentStorage {
     }
 
     @Override
-    public DownloadUrl downloadUrl(StorageKey key, String downloadName, String contentType) {
+    public DownloadUrl downloadUrl(
+            StorageKey key, String downloadName, String contentType, DownloadDisposition disposition) {
+        signed.add(new Signed(key, downloadName, contentType, disposition));
         return new DownloadUrl(
                 URI.create("https://s3.dentasoft.test/" + key.value()),
                 Instant.now().plus(Duration.ofMinutes(5)));
@@ -78,6 +87,11 @@ public class InMemoryDocumentStorage implements DocumentStorage {
         return Map.copyOf(objects);
     }
 
+    /** The download URLs signed, in order. */
+    public List<Signed> signed() {
+        return List.copyOf(signed);
+    }
+
     public void afterStore(Consumer<StorageKey> action) {
         this.afterStore = action;
     }
@@ -85,6 +99,7 @@ public class InMemoryDocumentStorage implements DocumentStorage {
     /** Forgets everything stored and the action after storing. */
     public void clear() {
         objects.clear();
+        signed.clear();
         afterStore = key -> {};
     }
 

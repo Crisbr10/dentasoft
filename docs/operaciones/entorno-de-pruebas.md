@@ -16,8 +16,8 @@ cd ~/dentasoft/infra        # una copia del repositorio
 # 1. Secretos y ajustes: crea .env.staging (modo 600, fuera de Git). No muestra ningún valor.
 bash staging/generar-env.sh \
   --url-app https://app.dentasoft.test --url-api https://api.dentasoft.test \
-  --url-auth https://auth.dentasoft.test --direccion-red-local 192.168.50.10 \
-  --remitente no-reply@dentasoft.test --smtp-host smtp.dentasoft.test --smtp-usuario <usuario>
+  --url-auth https://auth.dentasoft.test --url-almacenamiento https://s3.dentasoft.test \
+  --direccion-red-local 192.168.50.10 --remitente no-reply@dentasoft.test --smtp-host smtp.dentasoft.test --smtp-usuario <usuario>
 
 # 2. Ver qué arrancaría. No cambia nada.
 bash staging/desplegar.sh --backend <imagen> --frontend <imagen> --dry-run
@@ -32,7 +32,8 @@ Después, una sola vez: [guardar los secretos](#secretos), [resolver los nombres
 
 | Servicio | Red | Puerto publicado | Memoria |
 | --- | --- | --- | --- |
-| `proxy` (Caddy) | `edge` | `443` en la dirección de la red de casa | 64 MB |
+| `proxy` (Caddy) | `edge`, `storage-relay` | `443` en la dirección de la red de casa | 64 MB |
+| `storage-relay` (Caddy, descargas de documentos) | `storage-relay`, `storage` | ninguno | 32 MB |
 | `frontend` (imagen propia) | `edge` | ninguno | 64 MB |
 | `app` (backend, perfiles `prod,staging`) | `edge`, `data`, `storage`, `scan` | ninguno | 768 MB |
 | `keycloak` (modo `start`) | `edge`, `data` | `8180` solo en `127.0.0.1` | 1 GB |
@@ -45,7 +46,8 @@ Después, una sola vez: [guardar los secretos](#secretos), [resolver los nombres
 En total, unos 6,7 GB como máximo. `desplegar.sh` compara esa suma con la memoria libre del servidor antes de arrancar.
 
 - **Solo el proxy queda expuesto**, y solo en la dirección de la red de casa: nunca en `0.0.0.0`, así que no responde en la dirección de Tailscale del servidor. Desde fuera se llega a esa misma dirección de casa por una ruta de subred ([«Acceso desde fuera de casa»](#acceso-desde-fuera-de-casa-tailscale)). Docker publica los puertos por delante de `ufw` ([servidor-de-casa.md](servidor-de-casa.md#docker-se-salta-ufw)), por eso ningún otro servicio publica nada fuera de `127.0.0.1`.
-- **`data` y `storage` son redes internas**: PostgreSQL, Redis y SeaweedFS no tienen salida del servidor ni puerto publicado. Los puertos sin autenticación de SeaweedFS (ADR 0007) solo los alcanza el backend.
+- **`data`, `storage` y `storage-relay` son redes internas**: PostgreSQL, Redis y SeaweedFS no tienen salida del servidor ni puerto publicado. A los puertos sin autenticación de SeaweedFS (ADR 0007) solo llegan el backend y `storage-relay`; el proxy nunca.
+- **Las descargas de documentos** (M05-T03, [ADR 0034](../adr/0034-descarga-de-documentos-desde-el-navegador.md)) llegan por el cuarto nombre, `DENTASOFT_S3_PUBLIC_ENDPOINT`. El proxy las pasa a `storage-relay`, y este solo deja llegar a SeaweedFS un GET de un documento con la consulta que firma el backend. A todo lo demás (listar el bucket, subir, borrar, una URL sin firma o de más de 5 minutos) responde 404. Ni el proxy ni el relé guardan la firma de una URL en sus registros.
 - **El antivirus va en dos contenedores** (ADR 0033): `clamav` solo analiza, en la red interna `scan` que comparte únicamente con el backend, y lee las firmas de un volumen de solo lectura; `freshclam` solo las actualiza, cada 2 horas, y es el único con salida a internet, por su propia red `antivirus-egress`. `clamd` usa unos 950 MiB con las firmas cargadas, y `freshclam` casi lo mismo mientras comprueba una descarga. La primera vez, `desplegar.sh` descarga todas las firmas (unos 200 MB) antes de arrancar nada, con un límite de 60 minutos; `bash desplegar.sh --firmas-antivirus` lo hace por adelantado. `clamav` analiza como mucho cuatro documentos a la vez, con 512 MiB de espacio temporal ([ADR 0033](../adr/0033-subida-segura-de-documentos.md)). Mientras el antivirus no responde, los documentos subidos se quedan en `PENDING_SCAN` y no se sirven.
 - **El proxy no registra el nombre de los documentos**: sus registros de errores incluyen las cabeceras de la petición, y el `Caddyfile` quita `X-File-Name`, que lleva el nombre original del fichero. También limita el cuerpo de las peticiones a la API a 20 MiB, el tamaño máximo de un documento.
 - **Ningún servicio publica el puerto 9000**, que en este servidor usan Portainer y MinIO.
@@ -79,9 +81,9 @@ Nunca pegues en un issue, un PR o un chat la salida de `docker compose config` n
 
 ## Nombres y certificado
 
-El proxy sirve tres nombres, los de `DENTASOFT_URLS_APP`, `DENTASOFT_URLS_API` y `DENTASOFT_URLS_AUTH`, con certificados de **la autoridad propia de Caddy** (`tls internal`). Cada dispositivo que use el entorno necesita dos cosas.
+El proxy sirve cuatro nombres, los de `DENTASOFT_URLS_APP`, `DENTASOFT_URLS_API`, `DENTASOFT_URLS_AUTH` y `DENTASOFT_S3_PUBLIC_ENDPOINT` (las descargas de documentos), con certificados de **la autoridad propia de Caddy** (`tls internal`). Cada dispositivo que use el entorno necesita dos cosas.
 
-**1. Resolver los tres nombres a la dirección del servidor.** Mejor en el DNS del router (entradas locales o «DNS estático») que en el fichero `hosts` de cada equipo: vale para todos los dispositivos de la red, también para la tablet, que no tiene fichero `hosts` editable. Elige nombres bajo un dominio que no exista en Internet o que controles.
+**1. Resolver los cuatro nombres a la dirección del servidor.** Mejor en el DNS del router (entradas locales o «DNS estático») que en el fichero `hosts` de cada equipo: vale para todos los dispositivos de la red, también para la tablet, que no tiene fichero `hosts` editable. Elige nombres bajo un dominio que no exista en Internet o que controles.
 
 **2. Confiar en la autoridad de Caddy.** Exporta su certificado raíz (es público, no un secreto):
 
@@ -137,7 +139,7 @@ ssh -L 8180:127.0.0.1:8180 homeserver
 Desde fuera de casa se usan **los mismos nombres, el mismo certificado y las mismas URL**, con Tailscale conectado. El Compose y el proxy no cambian (M03-T08, [ADR 0022](../adr/0022-acceso-al-entorno-de-pruebas-por-tailscale.md)).
 
 - **El servidor hace de *subnet router*** y anuncia dos rutas `/32`: su dirección en la red de casa y la del router. Nunca la red entera.
-- **El dominio de los tres nombres se resuelve con *split DNS***: Tailscale envía sus consultas al DNS del router.
+- **El dominio de los cuatro nombres se resuelve con *split DNS***: Tailscale envía sus consultas al DNS del router.
 - **Las reglas de acceso de la tailnet** dejan pasar solo el 443 del servidor y el 53 del router.
 
 En los ejemplos, `192.168.50.10` es el servidor y `192.168.50.1` el router: usa tus direcciones.
@@ -196,7 +198,7 @@ tailscale debug prefs | grep -A6 '"AdvertiseRoutes"'
 ### 3. Panel de Tailscale
 
 1. *Machines* → el servidor → *Edit route settings*: aprueba las dos rutas `/32`.
-2. *DNS* → *Nameservers* → *Add nameserver* → *Custom*: la dirección del router, con *Restrict to domain* y el dominio de los tres nombres (por ejemplo, `home.arpa`).
+2. *DNS* → *Nameservers* → *Add nameserver* → *Custom*: la dirección del router, con *Restrict to domain* y el dominio de los cuatro nombres (por ejemplo, `home.arpa`).
 
 ### 4. Cada dispositivo
 
@@ -452,6 +454,38 @@ bash despliegue-automatico.sh reanudar
 - Si tarda más de 60 minutos o falla, dice por qué y no arranca nada. Una descarga cortada no cuenta como completa: comprueba que estén las tres bases de firmas (`main`, `daily` y `bytecode`). Vuelve a ejecutarlo más tarde: con las firmas ya en el volumen, termina enseguida. Con `--dry-run` dice qué haría, sin descargar nada.
 - Fusiona el PR y, cuando el automático lo despliegue, comprueba `bash despliegue-automatico.sh estado` (ok, en el commit de la fusión) y `docker compose -p dentasoft-staging ps` (todo healthy, `clamav` y `freshclam` incluidos).
 - Si aun así el despliegue queda en `fallo` por las firmas, no ha arrancado nada nuevo: ejecuta `sudo -u dentasoft-deploy bash desplegar.sh --firmas-antivirus` con el commit de la fusión y termina con `bash despliegue-automatico.sh reanudar`, que reintenta ese mismo commit. Esta tarea no tiene migraciones de datos que deshacer: `V025` solo crea tablas nuevas.
+
+### Antes de fusionar M05-T03: el nombre de las descargas
+
+M05-T03 añade una variable obligatoria, `DENTASOFT_S3_PUBLIC_ENDPOINT`: la URL pública desde la que los navegadores descargan los documentos, con un nombre propio ([ADR 0034](../adr/0034-descarga-de-documentos-desde-el-navegador.md)). Sin ella, `desplegar.sh` falla en sus comprobaciones y el commit queda en `fallo`. Antes de fusionar:
+
+1. **En el DNS del router**, una entrada más con la dirección del servidor, en el mismo dominio que los otros tres nombres (por ejemplo, `s3.home.arpa`). Con Tailscale no hace falta nada más: el *split DNS* ya envía ese dominio al router.
+2. **En el servidor**, con tu usuario (del grupo `dentasoft-deploy`):
+
+```bash
+cd /var/lib/dentasoft-deploy/repo/infra/staging
+bash despliegue-automatico.sh estado                     # anota el commit desplegado
+bash despliegue-automatico.sh pausar "nombre de M05-T03"
+
+# El generar-env.sh de la rama, que es el que conoce la variable.
+sudo -u dentasoft-deploy git fetch --no-tags origin feature/39-M05-T03-descarga-url-firmada
+sudo -u dentasoft-deploy git switch --detach FETCH_HEAD
+sudo -u dentasoft-deploy bash generar-env.sh --url-almacenamiento https://<nombre-de-las-descargas> --dry-run
+                                                         # debe decir: would add  DENTASOFT_S3_PUBLIC_ENDPOINT y
+                                                         # «1 variable(s) would be added»; nada más
+sudo -u dentasoft-deploy bash generar-env.sh --url-almacenamiento https://<nombre-de-las-descargas>
+
+# El clon, como estaba: el automático rechaza un clon con cambios o en otro commit.
+sudo -u dentasoft-deploy git switch --detach <commit-desplegado>
+sudo -u dentasoft-deploy git status --porcelain          # no debe mostrar nada
+bash despliegue-automatico.sh reanudar
+```
+
+- El nombre tiene que ser distinto de los otros tres: `generar-env.sh` lo rechaza si coincide con alguno.
+- La variable de más no molesta a la versión en marcha: su Compose no la usa.
+- El certificado del nombre nuevo lo emite la misma autoridad de Caddy: los dispositivos que ya la tienen importada no necesitan nada más.
+- Fusiona el PR y, cuando el automático lo despliegue, comprueba `bash despliegue-automatico.sh estado` (ok, en el commit de la fusión) y `docker compose -p dentasoft-staging ps` (todo healthy, `storage-relay` incluido). `bash desplegar.sh --dry-run` avisa si el nombre nuevo no resuelve a la dirección del servidor.
+- Esta tarea no tiene migraciones.
 
 ### Desplegar a mano
 

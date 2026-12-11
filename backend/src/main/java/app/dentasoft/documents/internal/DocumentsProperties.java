@@ -9,11 +9,13 @@ import org.springframework.util.unit.DataSize;
  *
  * @param maxSize the largest document: the body the upload route accepts. At most {@code dentasoft.s3.max-object-size}
  * @param uploadsPerMinute uploads per minute and user
+ * @param downloadUrlsPerMinute download URLs per minute and user (M05-T03)
  */
 @ConfigurationProperties("dentasoft.documents")
 record DocumentsProperties(
         @DefaultValue("20MB") DataSize maxSize,
-        @DefaultValue("20") int uploadsPerMinute) {
+        @DefaultValue("20") int uploadsPerMinute,
+        @DefaultValue("120") int downloadUrlsPerMinute) {
 
     DocumentsProperties {
         if (maxSize.toBytes() <= 0) {
@@ -21,6 +23,9 @@ record DocumentsProperties(
         }
         if (uploadsPerMinute <= 0) {
             throw new IllegalArgumentException("dentasoft.documents.uploads-per-minute must be positive");
+        }
+        if (downloadUrlsPerMinute <= 0) {
+            throw new IllegalArgumentException("dentasoft.documents.download-urls-per-minute must be positive");
         }
     }
 }

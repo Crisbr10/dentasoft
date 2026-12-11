@@ -25,7 +25,7 @@ public final class TestSeaweedFsContainer {
 
     public static final String DATA_DIRECTORY = "/data";
 
-    private static final int S3_PORT = 8333;
+    public static final int S3_PORT = 8333;
 
     private static GenericContainer<?> container;
 
@@ -34,25 +34,33 @@ public final class TestSeaweedFsContainer {
     /** The container, started on first use. */
     public static synchronized GenericContainer<?> container() {
         if (container == null) {
-            GenericContainer<?> seaweedfs = new GenericContainer<>(SEAWEEDFS_IMAGE)
-                    .withCommand(
-                            "server",
-                            "-dir=" + DATA_DIRECTORY,
-                            "-s3",
-                            "-s3.port=" + S3_PORT,
-                            "-master.volumeSizeLimitMB=1024",
-                            "-volume.max=0")
-                    .withEnv("AWS_ACCESS_KEY_ID", ACCESS_KEY)
-                    .withEnv("AWS_SECRET_ACCESS_KEY", SECRET_KEY)
-                    .withEnv("WEED_S3_SSE_KEK", SSE_KEK)
-                    .withExposedPorts(S3_PORT)
-                    .waitingFor(Wait.forHttp("/healthz").forPort(S3_PORT).withStartupTimeout(Duration.ofMinutes(2)));
+            GenericContainer<?> seaweedfs = newContainer();
             seaweedfs.start();
             // Stops it at JVM exit even where the Testcontainers reaper (Ryuk) is disabled.
             Runtime.getRuntime().addShutdownHook(new Thread(seaweedfs::stop, "seaweedfs-test-container-stop"));
             container = seaweedfs;
         }
         return container;
+    }
+
+    /**
+     * A container of its own, not started, configured as the shared one: for a test that needs it on a network of its
+     * own ({@code StorageRelayTests}). The caller starts and stops it.
+     */
+    public static GenericContainer<?> newContainer() {
+        return new GenericContainer<>(SEAWEEDFS_IMAGE)
+                .withCommand(
+                        "server",
+                        "-dir=" + DATA_DIRECTORY,
+                        "-s3",
+                        "-s3.port=" + S3_PORT,
+                        "-master.volumeSizeLimitMB=1024",
+                        "-volume.max=0")
+                .withEnv("AWS_ACCESS_KEY_ID", ACCESS_KEY)
+                .withEnv("AWS_SECRET_ACCESS_KEY", SECRET_KEY)
+                .withEnv("WEED_S3_SSE_KEK", SSE_KEK)
+                .withExposedPorts(S3_PORT)
+                .waitingFor(Wait.forHttp("/healthz").forPort(S3_PORT).withStartupTimeout(Duration.ofMinutes(2)));
     }
 
     /** The URL of its S3 API, from the host. */

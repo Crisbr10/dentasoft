@@ -28,6 +28,8 @@ services:
       DENTASOFT_URLS_APP: ${DENTASOFT_URLS_APP:?set DENTASOFT_URLS_APP in .env.staging}
       DENTASOFT_URLS_API: ${DENTASOFT_URLS_API:?set DENTASOFT_URLS_API in .env.staging}
       DENTASOFT_URLS_AUTH: ${DENTASOFT_URLS_AUTH:?set DENTASOFT_URLS_AUTH in .env.staging}
+      # Downloads of documents (M05-T03): forwarded to storage-relay, never to SeaweedFS.
+      DENTASOFT_S3_PUBLIC_ENDPOINT: ${DENTASOFT_S3_PUBLIC_ENDPOINT:?set DENTASOFT_S3_PUBLIC_ENDPOINT in .env.staging}
       # Short while the certificate authority is Caddy's own (see staging/Caddyfile).
       DENTASOFT_HSTS_MAX_AGE: ${DENTASOFT_HSTS_MAX_AGE:-300}
     volumes:
@@ -45,9 +47,14 @@ services:
       edge:
         # Fixed: the backend and Keycloak only believe the forwarding headers of this address.
         ipv4_address: ${STAGING_PROXY_ADDRESS:-172.31.250.2}
+      # Only to reach storage-relay. Never the network storage: see storage-relay below.
+      storage-relay: {}
     depends_on:
       frontend:
         condition: service_healthy
+      # Started, not healthy: if the relay fails, downloads answer 502 and the rest of the environment still serves.
+      storage-relay:
+        condition: service_started
       app:
         condition: service_healthy
       keycloak:
@@ -70,6 +77,40 @@ services:
       resources:
         limits:
           memory: 64m
+    restart: unless-stopped
+
+  # The way from the proxy to SeaweedFS, for downloads only (M05-T03, ADR 0034, staging/Caddyfile.almacenamiento):
+  # a GET of one object with the query string the backend signs, and nothing else. SeaweedFS's other ports have no
+  # authentication, so the proxy, which faces the home network, never joins the network storage: this relay does,
+  # and publishes nothing. Same image as the proxy.
+  storage-relay:
+    image: ${CADDY_IMAGE:?set CADDY_IMAGE in staging/imagenes.env}
+    environment:
+      DENTASOFT_S3_BUCKET: ${DENTASOFT_S3_BUCKET:?set DENTASOFT_S3_BUCKET in .env.staging}
+    volumes:
+      - ./staging/Caddyfile.almacenamiento:/etc/caddy/Caddyfile:ro
+    # Only what Caddy writes on its own: the locks of its (unused) certificate storage. Its configuration is not saved.
+    tmpfs:
+      - /data:size=1m
+    networks: [storage-relay, storage]
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    # As the proxy: no capability, nothing writable but its tmpfs. It listens on 8080.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 32m
     restart: unless-stopped
 
   # The frontend image published to GHCR. It reads its URLs when it starts (ADR 0006).
@@ -120,9 +161,11 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${DENTASOFT_REDIS_PASSWORD:?set DENTASOFT_REDIS_PASSWORD in .env.staging}
-      # The storage of documents (M05-T01, ADR 0032). There is no DENTASOFT_S3_PUBLIC_ENDPOINT yet: the browser cannot
-      # reach SeaweedFS, on the internal network storage, and M05-T03 decides how download URLs reach it.
+      # The storage of documents (M05-T01, ADR 0032). The backend reaches SeaweedFS on the internal network storage;
+      # browsers download through the proxy and storage-relay, at DENTASOFT_S3_PUBLIC_ENDPOINT, for which the backend
+      # signs the URLs (M05-T03, ADR 0034).
       DENTASOFT_S3_ENDPOINT: http://seaweedfs:8333
+      DENTASOFT_S3_PUBLIC_ENDPOINT: ${DENTASOFT_S3_PUBLIC_ENDPOINT:?set DENTASOFT_S3_PUBLIC_ENDPOINT in .env.staging}
       DENTASOFT_S3_REGION: ${DENTASOFT_S3_REGION:?set DENTASOFT_S3_REGION in .env.staging}
       DENTASOFT_S3_BUCKET: ${DENTASOFT_S3_BUCKET:?set DENTASOFT_S3_BUCKET in .env.staging}
       DENTASOFT_S3_ACCESS_KEY: ${DENTASOFT_S3_ACCESS_KEY:?set DENTASOFT_S3_ACCESS_KEY in .env.staging}
@@ -198,8 +241,9 @@ services:
       # `start` builds the optimised server on the first run before it listens.
       start_period: 180s
 
-  # Only the backend and the bucket setup share its network: its master, volume and filer ports
-  # have no authentication (ADR 0007), and nothing else can reach them.
+  # Only the backend, the bucket setup and storage-relay share its network: its master, volume and filer ports
+  # have no authentication (ADR 0007), and nothing else can reach them. storage-relay forwards only signed downloads
+  # to its S3 port (M05-T03).
   seaweedfs:
     networks: [storage]
 
@@ -291,6 +335,9 @@ networks:
     internal: true
   # No route out of the server: SeaweedFS.
   storage:
+    internal: true
+  # No route out of the server: the proxy and storage-relay, and nothing else (M05-T03).
+  storage-relay:
     internal: true
   # No route out of the server: clamd and the backend, the only one that sends it documents.
   scan:

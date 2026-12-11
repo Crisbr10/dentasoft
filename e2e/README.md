@@ -50,7 +50,7 @@ bash infra/e2e/stack.sh test                      # todo, capturas incluidas (es
 ## Reglas al escribir tests
 
 - **Sin esperas fijas** (`waitForTimeout`): se espera a una condición, con `expect(...)` o `expect.poll(...)`.
-- **Los certificados se comprueban**: nada de `ignoreHTTPSErrors`. Chromium confía solo en la CA del proxy del stack.
+- **Los certificados se comprueban**: nada de `ignoreHTTPSErrors`. Chromium confía solo en la CA del proxy del stack, y Node (las peticiones de un test con `page.request`) también, por `NODE_EXTRA_CA_CERTS`.
 - **Un código de OTP por periodo**: se pide siempre a `Authenticator.code()` (`support/totp.ts`), que espera al siguiente periodo si el secreto ya dio un código en este.
 - **Cada intento crea sus datos**, con `attemptId()`: un reintento no se encuentra con lo que dejó el anterior.
 - **Como mucho un reintento, solo en la CI.** Un test que pasa al reintentar queda marcado como *flaky* en el log y en las anotaciones del job: hay que arreglarlo, no subir los reintentos.

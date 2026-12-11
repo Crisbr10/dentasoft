@@ -16,8 +16,8 @@
 # standard input with --smtp-clave-stdin.
 #
 # Usage, on the server, from the administration user, without sudo:
-#   bash generar-env.sh --url-app <URL> --url-api <URL> --url-auth <URL> --direccion-red-local <IPv4> \
-#       --remitente <address> --smtp-host <host> [--smtp-puerto <port>] [--smtp-cifrado ssl|starttls|ninguno] \
+#   bash generar-env.sh --url-app <URL> --url-api <URL> --url-auth <URL> --url-almacenamiento <URL> \
+#       --direccion-red-local <IPv4> --remitente <address> --smtp-host <host> [--smtp-puerto <port>] [--smtp-cifrado ssl|starttls|ninguno] \
 #       [--smtp-usuario <user>] [--smtp-clave-stdin] [--fichero <path>] [--dry-run]
 set -euo pipefail
 export LC_ALL=C LANG=C
@@ -55,6 +55,7 @@ DRY_RUN=0
 URL_APP=""
 URL_API=""
 URL_AUTH=""
+URL_STORAGE=""
 BIND_ADDRESS=""
 MAIL_FROM=""
 SMTP_HOST=""
@@ -72,12 +73,13 @@ WARNINGS=0
 usage() {
     cat <<'EOF'
 Usage, on the server, from the administration user, without sudo:
-  bash generar-env.sh --url-app <URL> --url-api <URL> --url-auth <URL> --direccion-red-local <IPv4> \
-      --remitente <address> --smtp-host <host> [options]
+  bash generar-env.sh --url-app <URL> --url-api <URL> --url-auth <URL> --url-almacenamiento <URL> \
+      --direccion-red-local <IPv4> --remitente <address> --smtp-host <host> [options]
 
   --url-app <URL>              public https URL of the frontend, without a path.
   --url-api <URL>              public https URL of the API, without a path.
   --url-auth <URL>             public https URL of Keycloak, without a path.
+  --url-almacenamiento <URL>   public https URL of the downloads of documents, without a path (M05-T03).
   --direccion-red-local <IPv4> address of this server in the home network: the proxy listens only there.
   --remitente <address>        sender of the emails Keycloak sends.
   --smtp-host <host>           SMTP server.
@@ -199,13 +201,14 @@ read_smtp_password() {
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --url-app | --url-api | --url-auth | --direccion-red-local | --remitente | --smtp-host | --smtp-puerto | \
+        --url-app | --url-api | --url-auth | --url-almacenamiento | --direccion-red-local | --remitente | --smtp-host | --smtp-puerto | \
             --smtp-cifrado | --smtp-usuario | --fichero)
             [[ $# -ge 2 ]] || die "$1 needs a value."
             case $1 in
                 --url-app) URL_APP=$2 ;;
                 --url-api) URL_API=$2 ;;
                 --url-auth) URL_AUTH=$2 ;;
+                --url-almacenamiento) URL_STORAGE=$2 ;;
                 --direccion-red-local) BIND_ADDRESS=$2 ;;
                 --remitente) MAIL_FROM=$2 ;;
                 --smtp-host) SMTP_HOST=$2 ;;
@@ -241,6 +244,7 @@ command -v openssl >/dev/null || die "openssl is required."
 check --url-app "$URL_APP" "$URL_PATTERN" "an https URL with a lowercase hostname and no port or path"
 check --url-api "$URL_API" "$URL_PATTERN" "an https URL with a lowercase hostname and no port or path"
 check --url-auth "$URL_AUTH" "$URL_PATTERN" "an https URL with a lowercase hostname and no port or path"
+check --url-almacenamiento "$URL_STORAGE" "$URL_PATTERN" "an https URL with a lowercase hostname and no port or path"
 check --remitente "$MAIL_FROM" "$ADDRESS_PATTERN" "an email address"
 check --smtp-host "$SMTP_HOST" "$HOST_PATTERN" "a hostname"
 check --smtp-puerto "$SMTP_PORT" '^[0-9]{1,5}$' "a port number"
@@ -287,9 +291,10 @@ echo "File: $ENV_FILE ($([[ "$EXISTS" -eq 1 ]] && echo "exists, mode 600" || ech
 setting DENTASOFT_URLS_APP --url-app "$URL_APP"
 setting DENTASOFT_URLS_API --url-api "$URL_API"
 setting DENTASOFT_URLS_AUTH --url-auth "$URL_AUTH"
-HOSTS=$(printf '%s\n' "$(stored DENTASOFT_URLS_APP)" "$(stored DENTASOFT_URLS_API)" "$(stored DENTASOFT_URLS_AUTH)" |
-    sort -u | wc -l)
-[[ "$HOSTS" -eq 3 ]] || die "the three URLs must have three different hostnames: the proxy tells them apart by name."
+setting DENTASOFT_S3_PUBLIC_ENDPOINT --url-almacenamiento "$URL_STORAGE"
+HOSTS=$(printf '%s\n' "$(stored DENTASOFT_URLS_APP)" "$(stored DENTASOFT_URLS_API)" "$(stored DENTASOFT_URLS_AUTH)" \
+    "$(stored DENTASOFT_S3_PUBLIC_ENDPOINT)" | sort -u | wc -l)
+[[ "$HOSTS" -eq 4 ]] || die "the four URLs must have four different hostnames: the proxy tells them apart by name."
 setting STAGING_BIND_ADDRESS --direccion-red-local "$BIND_ADDRESS"
 setting DENTASOFT_MAIL_FROM --remitente "$MAIL_FROM"
 setting DENTASOFT_KC_SMTP_HOST --smtp-host "$SMTP_HOST"

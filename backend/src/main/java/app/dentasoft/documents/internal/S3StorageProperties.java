@@ -26,7 +26,7 @@ import org.springframework.util.unit.DataSize;
  * @param secretKey the secret key ({@code DENTASOFT_S3_SECRET_KEY})
  * @param pathStyle whether the bucket goes in the path ({@code <endpoint>/<bucket>/<key>}) instead of the host name
  *     ({@code DENTASOFT_S3_PATH_STYLE}). SeaweedFS needs it
- * @param downloadUrlTtl how long a download URL works ({@code DENTASOFT_S3_DOWNLOAD_URL_TTL}), at most 15 minutes
+ * @param downloadUrlTtl how long a download URL works ({@code DENTASOFT_S3_DOWNLOAD_URL_TTL}), 2 minutes by default and at most 5
  * @param maxObjectSize the largest object accepted ({@code DENTASOFT_S3_MAX_OBJECT_SIZE}), at most 5 GB, the limit of
  *     a single S3 upload. Each kind of upload sets its own, lower limit
  */
@@ -39,10 +39,14 @@ record S3StorageProperties(
         @Nullable String accessKey,
         @Nullable String secretKey,
         @DefaultValue("true") boolean pathStyle,
-        @DefaultValue("5m") Duration downloadUrlTtl,
+        @DefaultValue("2m") Duration downloadUrlTtl,
         @DefaultValue("100MB") DataSize maxObjectSize) {
 
-    static final Duration MAX_DOWNLOAD_URL_TTL = Duration.ofMinutes(15);
+    /**
+     * The longest download URL (ADR 0034). The relay of the test environment refuses a longer {@code X-Amz-Expires}
+     * (infra/staging/Caddyfile.almacenamiento): raise both together.
+     */
+    static final Duration MAX_DOWNLOAD_URL_TTL = Duration.ofMinutes(5);
 
     static final DataSize MAX_SINGLE_UPLOAD = DataSize.ofGigabytes(5);
 
@@ -57,7 +61,7 @@ record S3StorageProperties(
                 || downloadUrlTtl.isZero()
                 || downloadUrlTtl.compareTo(MAX_DOWNLOAD_URL_TTL) > 0) {
             throw new IllegalArgumentException(
-                    "DENTASOFT_S3_DOWNLOAD_URL_TTL must be above zero and at most 15 minutes: download URLs are short-lived");
+                    "DENTASOFT_S3_DOWNLOAD_URL_TTL must be above zero and at most 5 minutes: download URLs are short-lived");
         }
         if (maxObjectSize.toBytes() <= 0 || maxObjectSize.compareTo(MAX_SINGLE_UPLOAD) > 0) {
             throw new IllegalArgumentException(

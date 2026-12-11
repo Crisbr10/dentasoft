@@ -128,7 +128,8 @@ public class DocumentRecords {
                 || (roles.contains(ADMIN_ROLE) && QUARANTINE.contains(document.getScanStatus()));
     }
 
-    private static boolean hasClinicalRole() {
+    /** Whether the user has a clinical role in the active clinic: only then are clinical documents theirs to see. */
+    static boolean hasClinicalRole() {
         return activeRoles().stream().anyMatch(CLINICAL_ROLES::contains);
     }
 

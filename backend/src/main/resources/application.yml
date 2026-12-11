@@ -136,6 +136,8 @@ dentasoft:
     max-size: ${DENTASOFT_DOCUMENTS_MAX_SIZE:20MB}
     # Uploads per minute and user (Quotas): 429 past it.
     uploads-per-minute: ${DENTASOFT_DOCUMENTS_UPLOADS_PER_MINUTE:20}
+    # Download URLs per minute and user (Quotas, M05-T03): 429 past it. Room for a screen of thumbnails.
+    download-urls-per-minute: ${DENTASOFT_DOCUMENTS_DOWNLOAD_URLS_PER_MINUTE:120}
   # Antivirus of the uploaded documents (M05-T02, ADR 0033): clamd over TCP. In the test environment it is only on the
   # internal network `scan`, shared with the backend alone.
   clamav:
@@ -172,8 +174,8 @@ dentasoft:
     secret-key: ${DENTASOFT_S3_SECRET_KEY:}
     # Bucket in the path instead of the host name. SeaweedFS needs it; the other providers accept it.
     path-style: ${DENTASOFT_S3_PATH_STYLE:true}
-    # How long a download URL works: at most 15 minutes.
-    download-url-ttl: ${DENTASOFT_S3_DOWNLOAD_URL_TTL:5m}
+    # How long a download URL works: at most 5 minutes (M05-T03).
+    download-url-ttl: ${DENTASOFT_S3_DOWNLOAD_URL_TTL:2m}
     # The largest object stored, at most 5GB. Each kind of upload sets its own, lower limit.
     max-object-size: ${DENTASOFT_S3_MAX_OBJECT_SIZE:100MB}
   # Retention of patient records (M04-T05, ADR 0029): the fewest years a clinic keeps them after the last care. Each
