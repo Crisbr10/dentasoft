@@ -1,0 +1,56 @@
+/* Shared style of the PDF templates (M05-T04, ADR 0035). Only Noto Sans, the embedded font: never a font of the
+   system or of the network. Resources only by relative URI inside templates/pdf/ (PdfResources). */
+@page {
+  size: A4;
+  margin: 20mm 18mm;
+}
+
+html,
+body {
+  font-family: 'Noto Sans';
+  font-size: 10pt;
+  line-height: 1.4;
+  color: #1f2328;
+}
+
+h1 {
+  font-size: 16pt;
+  font-weight: 700;
+  margin: 0 0 6mm;
+}
+
+.clinic {
+  display: block;
+  margin-bottom: 8mm;
+}
+
+.clinic-logo {
+  max-height: 18mm;
+  max-width: 60mm;
+}
+
+.clinic-name {
+  font-weight: 700;
+}
+
+table.data {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+table.data th,
+table.data td {
+  border-bottom: 0.5pt solid #d0d7de;
+  padding: 2mm 1mm;
+  text-align: left;
+}
+
+table.data .amount {
+  text-align: right;
+}
+
+.footer {
+  margin-top: 10mm;
+  font-size: 8pt;
+  color: #57606a;
+}
