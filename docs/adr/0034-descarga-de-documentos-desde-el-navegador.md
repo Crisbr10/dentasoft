@@ -60,7 +60,7 @@ SeaweedFS está en la red interna `storage`. Sus puertos de máster, volumen y f
 - **Duración de la URL**: un PDF pide la máxima, 5 minutos (`lifetime=MAXIMUM`), porque el visor puede seguir leyéndolo mientras está abierto. El backend responde 400 si `MAXIMUM` llega sin `INLINE`, antes de contar la URL en el límite por minuto. Una imagen y una descarga usan la duración por defecto.
 - **Renovación**: 20 segundos antes de que caduque, el visor pide otra URL. Una imagen cambia sin que se note. Un PDF vuelve a cargarse desde la primera página, porque la página no puede leer la posición de un visor de otro origen. Con 5 minutos pasa pocas veces.
   - La duración se cuenta con la que lleva firmada la URL (`X-Amz-Expires`) desde que llega, no con el reloj del equipo: un reloj adelantado haría renovar sin parar, y cada URL se audita. Sin ella se usa `expiresAt` de la respuesta, y una URL sin ninguna de las dos se rechaza.
-  - Entre dos URL pasan al menos 30 segundos y como mucho 5 minutos.
+  - Una renovación programada llega entre 30 segundos y 5 minutos después de la URL anterior. El reintento de una imagen y el del usuario piden la URL al momento.
   - Una imagen que no carga, quizá porque su URL caducó, pide una URL más. Si vuelve a fallar, muestra el error y no pide más hasta que el usuario lo reintenta.
 - **CSP del frontend**: `img-src` y `frame-src` admiten el origen de `DENTASOFT_S3_PUBLIC_ENDPOINT`, y nada más se abre: ni `connect-src` ni `object-src`. La aplican el meta del build (`frontend/scripts/csp.mjs`), la imagen del frontend (`frontend/docker/Caddyfile`, con la variable `DENTASOFT_S3_PUBLIC_ENDPOINT`) y Vercel, donde la cabecera admite cualquier origen `https:` en esas dos directivas y el meta lo restringe al del almacenamiento.
 

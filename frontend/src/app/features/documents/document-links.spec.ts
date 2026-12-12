@@ -61,7 +61,7 @@ describe('DocumentLinks', () => {
   });
 
   it('counts the lifetime signed in the URL, not the clock of the workstation', async () => {
-    // The clock of the workstation is a day ahead: the expiry of the answer looks past.
+    // The expiry of the answer looks long past, as with a clock far off: the signed lifetime counts.
     const link = links.inline('p-1', PDF);
     answer('d-1', `${STORAGE}/bucket/x?X-Amz-Expires=120`, '2000-01-01T00:00:00Z');
     await expect(link).resolves.toMatchObject({ lifetimeMs: 120_000 });
