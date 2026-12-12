@@ -61,13 +61,13 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T05 · Pantallas de documentos
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M05-T03, M04-T06
 - **Descripción**: pestaña de documentos en la ficha del paciente con subida por arrastrar y soltar, filtros por categoría y visor de imágenes y PDF.
 - **Nota (de M05-T03)**: el visor pide la URL con `disposition=INLINE` y muestra el documento desde el origen de las descargas (`DENTASOFT_S3_PUBLIC_ENDPOINT`). La CSP del frontend abre ese origen solo en `img-src` y `frame-src`, y nunca de forma general ([ADR 0034](../adr/0034-descarga-de-documentos-desde-el-navegador.md)). Si el visor necesita leer el PDF con `fetch` (pdf.js), harán falta también `connect-src` y CORS en el relé.
 - **Criterios de aceptación**:
-  - [ ] Progreso de subida y estado del análisis visibles
-  - [ ] El visor no descarga el fichero completo de golpe si es grande
+  - [x] Progreso de subida y estado del análisis visibles
+  - [x] El visor no descarga el fichero completo de golpe si es grande
 
 ### M05-T06 · Logo de la clínica
 
