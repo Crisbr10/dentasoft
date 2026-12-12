@@ -4,6 +4,7 @@ import app.dentasoft.documents.PdfGenerationException;
 import app.dentasoft.documents.PdfGenerationException.Reason;
 import app.dentasoft.documents.PdfGenerator;
 import app.dentasoft.documents.PdfRequest;
+import app.dentasoft.shared.Logging;
 import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FSFontUseCase;
 import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle;
 import com.openhtmltopdf.outputdevice.helper.ExternalResourceControlPriority;
@@ -16,6 +17,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +29,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jsoup.Jsoup;
 import org.jsoup.helper.W3CDom;
@@ -44,7 +47,7 @@ import org.springframework.beans.factory.DisposableBean;
  * only from {@link PdfResources}.
  *
  * <p>Each document runs in a thread of its own pool and the caller waits for it at most {@code
- * dentasoft.pdf.timeout}: no endpoint answers asynchronously, and the render reads neither the database nor the active
+ * dentasoft.pdf.timeout}, queue included: one that never got a renderer fails as busy. No endpoint answers asynchronously, and the render reads neither the database nor the active
  * clinic, so nothing of the request crosses threads. The HTML, the pages and the file have limits, checked before the
  * next step; a document past its time is interrupted, and checked for it between steps.
  */
@@ -89,9 +92,13 @@ final class OpenHtmlToPdfGenerator implements PdfGenerator, DisposableBean {
 
     @Override
     public byte[] generate(PdfRequest request) {
+        AtomicBoolean started = new AtomicBoolean();
         Future<byte[]> rendering;
         try {
-            rendering = executor.submit(() -> render(request));
+            rendering = executor.submit(() -> {
+                started.set(true);
+                return render(request);
+            });
         } catch (RejectedExecutionException e) {
             throw new PdfGenerationException(Reason.BUSY, "Every PDF renderer is busy");
         }
@@ -99,6 +106,15 @@ final class OpenHtmlToPdfGenerator implements PdfGenerator, DisposableBean {
             return rendering.get(properties.timeout().toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             rendering.cancel(true);
+            if (!started.get()) {
+                // It never left the queue: the renderers are overloaded, not the template slow, so it may be retried.
+                log.warn(
+                        "PDF template {} waited longer than {} for a renderer",
+                        request.template(),
+                        properties.timeout());
+                throw new PdfGenerationException(
+                        Reason.BUSY, "No PDF renderer was free within " + properties.timeout());
+            }
             log.warn("PDF template {} took longer than {}", request.template(), properties.timeout());
             throw new PdfGenerationException(Reason.TIMEOUT, "The PDF took longer than " + properties.timeout());
         } catch (InterruptedException e) {
@@ -109,6 +125,8 @@ final class OpenHtmlToPdfGenerator implements PdfGenerator, DisposableBean {
             if (e.getCause() instanceof PdfGenerationException failure) {
                 throw failure;
             }
+            // Only the template and the classes of the failure: its messages may quote the document.
+            log.warn("PDF template {} failed", request.template(), Logging.redacted(e.getCause()));
             throw new PdfGenerationException(Reason.FAILED, "The PDF could not be generated", e.getCause());
         }
     }
@@ -117,7 +135,8 @@ final class OpenHtmlToPdfGenerator implements PdfGenerator, DisposableBean {
         Map<String, Object> variables = new LinkedHashMap<>(request.variables());
         variables.put(PdfRequest.LOGO_VARIABLE, request.logo() != null);
         String html = templates.render(request.template(), request.locale(), variables);
-        if (html.length() > properties.maxHtmlSize().toBytes()) {
+        if (html.getBytes(StandardCharsets.UTF_8).length
+                > properties.maxHtmlSize().toBytes()) {
             throw tooLarge("The HTML of the PDF is larger than " + properties.maxHtmlSize());
         }
         stopIfInterrupted();

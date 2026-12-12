@@ -9,7 +9,7 @@ public class PdfGenerationException extends RuntimeException {
         TIMEOUT,
         /** The HTML, the pages or the file went past their limits ({@code dentasoft.pdf.*}). */
         TOO_LARGE,
-        /** Every renderer is busy and the queue is full: the caller may retry later. */
+        /** Every renderer is busy: the queue is full, or the document waited its whole time in it. The caller may retry later. */
         BUSY,
         /** The template or the renderer failed. */
         FAILED

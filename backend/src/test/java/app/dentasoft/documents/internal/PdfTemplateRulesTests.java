@@ -33,7 +33,8 @@ class PdfTemplateRulesTests {
             MAIN_CODE.resolve("app/dentasoft/documents/internal/PdfTemplates.java");
 
     /** A value written without escaping, or evaluated as an expression. */
-    private static final Pattern UNESCAPED = Pattern.compile("th:utext|data-th-utext|\\[\\(|__");
+    private static final Pattern UNESCAPED =
+            Pattern.compile("th:utext|data-th-utext|\\[\\(|__", Pattern.CASE_INSENSITIVE);
 
     /** Resolvers and resources that make a template of text, a URL or a file. */
     private static final Pattern OTHER_RESOLVERS =
@@ -66,6 +67,8 @@ class PdfTemplateRulesTests {
             strings = {
                 "<p th:utext=\"${name}\"></p>",
                 "<p data-th-utext=\"${name}\"></p>",
+                "<p TH:UTEXT=\"${name}\"></p>",
+                "<p th:uText=\"${name}\"></p>",
                 "<p>[(${name})]</p>",
                 "<p th:text=\"${__${field}__}\"></p>"
             })

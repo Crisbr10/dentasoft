@@ -56,8 +56,11 @@ El motor HTML a PDF es la parte delicada:
 ### Límites (`dentasoft.pdf`)
 
 - Cada documento se genera en un pool propio (`threads`, 2 por defecto) con cola acotada (`queue-capacity`, 16). Con la cola llena falla al momento como `BUSY`.
-- Quien lo pide espera como mucho `timeout` (30 s). Si se pasa, falla como `TIMEOUT` y el documento se interrumpe.
-- Hay límites para el HTML (`max-html-size`, 2 MB, antes de maquetar), las páginas (`max-pages`, 50, antes de escribir) y el fichero (`max-output-size`, 10 MB, mientras se escribe). Si se pasan, falla como `TOO_LARGE`.
+- Quien lo pide espera como mucho `timeout` (30 s), contando la cola:
+  - si el documento no llegó a empezar, falla como `BUSY`, que se puede reintentar;
+  - si empezó, falla como `TIMEOUT` y se interrumpe.
+- Un fallo de la plantilla o del motor (`FAILED`) se registra con el nombre de la plantilla y las clases de la excepción, sin sus mensajes.
+- Hay límites para el HTML (`max-html-size`, 2 MB en bytes UTF-8, antes de maquetar), las páginas (`max-pages`, 50, antes de escribir) y el fichero (`max-output-size`, 10 MB, mientras se escribe). Si se pasan, falla como `TOO_LARGE`.
 - La espera es en el hilo de la petición: ningún endpoint responde de forma asíncrona. El render no lee la base de datos ni la clínica activa, así que nada de la petición pasa a otro hilo.
 
 ## Consecuencias

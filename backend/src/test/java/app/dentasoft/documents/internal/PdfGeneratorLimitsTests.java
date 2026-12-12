@@ -2,6 +2,7 @@ package app.dentasoft.documents.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import app.dentasoft.documents.PdfGenerationException;
 import app.dentasoft.documents.PdfGenerationException.Reason;
@@ -65,15 +66,42 @@ class PdfGeneratorLimitsTests {
     }
 
     @Test
-    void theCallerWaitsNoLongerThanTheTimeout() {
+    void aRenderPastItsTimeIsStoppedAndFreesItsThread() {
+        OpenHtmlToPdfGenerator generator = generator(new PdfProperties(
+                Duration.ofMillis(200), DataSize.ofMegabytes(10), 100_000, DataSize.ofMegabytes(500), 1, 4));
+
+        long start = System.nanoTime();
+        assertReason(() -> generator.generate(rows(20_000)), Reason.TIMEOUT);
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+        await().atMost(Duration.ofSeconds(60))
+                .untilAsserted(
+                        () -> assertThat(generator.executor().getActiveCount()).isZero());
+    }
+
+    @Test
+    void aDocumentThatNeverGotARendererFailsAsBusy() {
         OpenHtmlToPdfGenerator generator = generator(
                 new PdfProperties(Duration.ofMillis(300), DataSize.ofMegabytes(2), 50, DataSize.ofMegabytes(10), 1, 4));
         occupyTheOnlyRenderer(generator);
 
         long start = System.nanoTime();
-        assertReason(() -> generator.generate(rows(1)), Reason.TIMEOUT);
+        assertReason(() -> generator.generate(rows(1)), Reason.BUSY);
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+    }
+
+    @Test
+    void theHtmlLimitCountsBytesNotCharacters() {
+        // 100 rows of 100 «€»: about 12 000 characters of HTML but over 30 000 bytes in UTF-8, around a 20 KB limit.
+        OpenHtmlToPdfGenerator generator =
+                generator(limits(Duration.ofSeconds(30), DataSize.ofKilobytes(20), 500, DataSize.ofMegabytes(10)));
+        List<String> rows =
+                IntStream.range(0, 100).mapToObj(i -> "€".repeat(100)).toList();
+        PdfRequest request =
+                new PdfRequest("test/rows", Locale.forLanguageTag("es-ES"), Map.of("rows", rows), METADATA);
+
+        assertReason(() -> generator.generate(request), Reason.TOO_LARGE);
     }
 
     @Test
