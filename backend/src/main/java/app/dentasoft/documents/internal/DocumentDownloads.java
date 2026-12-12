@@ -7,6 +7,7 @@ import app.dentasoft.documents.DocumentScanStatus;
 import app.dentasoft.documents.DocumentStorage;
 import app.dentasoft.documents.DownloadDisposition;
 import app.dentasoft.documents.DownloadUrl;
+import app.dentasoft.documents.DownloadUrlLifetime;
 import app.dentasoft.documents.StorageKey;
 import app.dentasoft.documents.persistence.Document;
 import app.dentasoft.documents.persistence.DocumentRepository;
@@ -78,14 +79,24 @@ public class DocumentDownloads {
      * @throws DocumentNotFoundException 404 if the patient has no such document the user may see, or it is
      *     deactivated or in quarantine: nothing tells those apart
      * @throws DocumentNotScannedException 409 if the antivirus has not checked it yet
+     * @throws InvalidDownloadUrlRequestException 400 if the longest lifetime is asked for a file to save
      * @throws org.springframework.web.ErrorResponseException 404 if the active clinic has no patient in use with
      *     {@code patientId}
      */
     @AuditedRead(AuditEntityType.DOCUMENT_DOWNLOAD_URL)
     @PreAuthorize(MEMBERS)
     @Transactional(readOnly = true)
-    public DownloadUrl downloadUrl(UUID patientId, @AuditedEntityId UUID documentId, DownloadDisposition disposition) {
+    public DownloadUrl downloadUrl(
+            UUID patientId,
+            @AuditedEntityId UUID documentId,
+            DownloadDisposition disposition,
+            DownloadUrlLifetime lifetime) {
         Objects.requireNonNull(disposition, "disposition");
+        Objects.requireNonNull(lifetime, "lifetime");
+        // Before the quota: a malformed request asks for nothing.
+        if (lifetime == DownloadUrlLifetime.MAXIMUM && disposition != DownloadDisposition.INLINE) {
+            throw new InvalidDownloadUrlRequestException();
+        }
         // First, so a 404 or a 409 counts too: guessing which documents exist costs as much as downloading them.
         requireQuota();
         patients.require(patientId);
@@ -101,7 +112,7 @@ public class DocumentDownloads {
         }
         StorageKey key = StorageKey.forDocument(patientId, document.getContentId());
         return storage.downloadUrl(
-                key, downloadName(document), document.getMediaType().mimeType(), disposition);
+                key, downloadName(document), document.getMediaType().mimeType(), disposition, lifetime);
     }
 
     /** The category and the day it was uploaded, in the clinic's time zone, with the type's extension. */

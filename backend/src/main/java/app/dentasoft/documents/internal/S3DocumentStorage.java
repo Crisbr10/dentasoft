@@ -5,6 +5,7 @@ import app.dentasoft.documents.DocumentStorageException;
 import app.dentasoft.documents.DocumentTooLargeException;
 import app.dentasoft.documents.DownloadDisposition;
 import app.dentasoft.documents.DownloadUrl;
+import app.dentasoft.documents.DownloadUrlLifetime;
 import app.dentasoft.documents.StorageKey;
 import app.dentasoft.documents.StoredObject;
 import app.dentasoft.documents.StoredObjectNotFoundException;
@@ -14,6 +15,7 @@ import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Objects;
@@ -125,8 +127,16 @@ class S3DocumentStorage implements DocumentStorage {
 
     @Override
     public DownloadUrl downloadUrl(
-            StorageKey key, String downloadName, String contentType, DownloadDisposition downloadDisposition) {
+            StorageKey key,
+            String downloadName,
+            String contentType,
+            DownloadDisposition downloadDisposition,
+            DownloadUrlLifetime lifetime) {
         requireActiveClinic(key);
+        Duration duration = switch (Objects.requireNonNull(lifetime, "lifetime")) {
+            case DEFAULT -> properties.downloadUrlTtl();
+            case MAXIMUM -> S3StorageProperties.MAX_DOWNLOAD_URL_TTL;
+        };
         if (downloadName == null || !DOWNLOAD_NAME.matcher(downloadName).matches()) {
             throw new IllegalArgumentException("The download name must be a neutral generated name: ASCII letters and"
                     + " digits, '.', '-' and '_', up to 100, starting with a letter or digit");
@@ -146,7 +156,7 @@ class S3DocumentStorage implements DocumentStorage {
         try {
             PresignedGetObjectRequest presigned = presigner.presignGetObject(GetObjectPresignRequest.builder()
                     .getObjectRequest(get)
-                    .signatureDuration(properties.downloadUrlTtl())
+                    .signatureDuration(duration)
                     .build());
             return new DownloadUrl(presigned.url().toURI(), presigned.expiration());
         } catch (SdkException | URISyntaxException e) {

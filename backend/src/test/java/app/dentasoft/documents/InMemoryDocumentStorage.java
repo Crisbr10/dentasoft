@@ -33,7 +33,12 @@ public class InMemoryDocumentStorage implements DocumentStorage {
     public record Stored(byte[] content, String contentType) {}
 
     /** What a download URL was asked for. */
-    public record Signed(StorageKey key, String downloadName, String contentType, DownloadDisposition disposition) {}
+    public record Signed(
+            StorageKey key,
+            String downloadName,
+            String contentType,
+            DownloadDisposition disposition,
+            DownloadUrlLifetime lifetime) {}
 
     private final List<Signed> signed = new CopyOnWriteArrayList<>();
 
@@ -76,8 +81,12 @@ public class InMemoryDocumentStorage implements DocumentStorage {
 
     @Override
     public DownloadUrl downloadUrl(
-            StorageKey key, String downloadName, String contentType, DownloadDisposition disposition) {
-        signed.add(new Signed(key, downloadName, contentType, disposition));
+            StorageKey key,
+            String downloadName,
+            String contentType,
+            DownloadDisposition disposition,
+            DownloadUrlLifetime lifetime) {
+        signed.add(new Signed(key, downloadName, contentType, disposition, lifetime));
         return new DownloadUrl(
                 URI.create("https://s3.dentasoft.test/" + key.value()),
                 Instant.now().plus(Duration.ofMinutes(5)));

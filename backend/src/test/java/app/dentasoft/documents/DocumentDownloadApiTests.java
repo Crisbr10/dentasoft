@@ -141,8 +141,41 @@ class DocumentDownloadApiTests {
         assertThat(issue(DENTIST, CLINIC_A, patient, report, "INLINE")).hasStatus(HttpStatus.OK);
 
         assertThat(storage.signed())
-                .extracting(InMemoryDocumentStorage.Signed::disposition)
-                .containsExactly(DownloadDisposition.INLINE);
+                .extracting(InMemoryDocumentStorage.Signed::disposition, InMemoryDocumentStorage.Signed::lifetime)
+                .containsExactly(tuple(DownloadDisposition.INLINE, DownloadUrlLifetime.DEFAULT));
+    }
+
+    @Test
+    void thePdfViewerAsksForTheLongestLifetime() throws SQLException {
+        String patient = newPatient(CLINIC_A, DENTIST);
+        UUID report = clean(upload(DENTIST, CLINIC_A, patient, "REPORT"));
+
+        assertThat(issue(DENTIST, CLINIC_A, patient, report, "INLINE&lifetime=MAXIMUM"))
+                .hasStatus(HttpStatus.OK);
+
+        assertThat(storage.signed())
+                .extracting(InMemoryDocumentStorage.Signed::disposition, InMemoryDocumentStorage.Signed::lifetime)
+                .containsExactly(tuple(DownloadDisposition.INLINE, DownloadUrlLifetime.MAXIMUM));
+    }
+
+    /** A file to save is downloaded at once: only the viewer, which may read a PDF in parts, needs longer. */
+    @Test
+    void aFileToSaveNeverGetsTheLongestLifetime() throws SQLException {
+        String patient = newPatient(CLINIC_A, DENTIST);
+        UUID report = clean(upload(DENTIST, CLINIC_A, patient, "REPORT"));
+
+        MvcTestResult result = issue(DENTIST, CLINIC_A, patient, report, "ATTACHMENT&lifetime=MAXIMUM");
+        MvcTestResult byDefault = mvc.post()
+                .uri(documentsPath(patient) + "/" + report + "/download-url?lifetime=MAXIMUM")
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.token(DENTIST).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(byDefault).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(JsonPath.<String>read(body(result), "$.title")).isNotBlank();
+        assertThat(body(result)).doesNotContain("MAXIMUM");
+        assertThat(storage.signed()).isEmpty();
     }
 
     /** Every category has a name the storage accepts: letters, digits and '-' only. */
