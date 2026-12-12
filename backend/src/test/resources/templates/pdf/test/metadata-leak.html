@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!-- A template that tries to put model data in the metadata: the generator replaces them (PdfGeneratorTests). -->
+<html xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <title th:text="${patientName}">Title</title>
+    <meta name="author" th:content="${patientName}" />
+    <meta name="subject" th:content="${patientName}" />
+    <meta name="keywords" th:content="${patientName}" />
+    <meta name="patient" th:content="${patientName}" />
+    <base href="http://evil.test/" />
+    <link rel="stylesheet" href="base.css" />
+  </head>
+  <body>
+    <p th:text="${patientName}">Name</p>
+  </body>
+</html>

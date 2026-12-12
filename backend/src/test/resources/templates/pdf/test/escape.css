@@ -1,0 +1,9 @@
+/* Inside templates/pdf/, but its relative URIs try to leave it: nothing may load (PdfGeneratorTests). */
+@import url('../../outside.css');
+@font-face {
+  font-family: 'Escaped Font';
+  src: url('../../outside.ttf');
+}
+.escaped-background {
+  background-image: url('../../outside.png');
+}

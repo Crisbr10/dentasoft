@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -26,9 +27,26 @@ class NoHardcodedUrlsTests {
 
     private static final Pattern LOCALHOST = Pattern.compile("http://localhost(?=[:/\\s]|$)", Pattern.CASE_INSENSITIVE);
 
+    /**
+     * Files of {@code src/main} that are not the application's text, with the reason. Nothing else is excluded: an
+     * address of the application never goes here.
+     */
+    private static final Map<String, String> EXCLUDED = Map.of(
+            "resources/pdf/fonts/NotoSans-Regular.ttf", "binary font of the PDFs (M05-T04)",
+            "resources/pdf/fonts/NotoSans-Bold.ttf", "binary font of the PDFs (M05-T04)",
+            "resources/pdf/color/sRGB-v4.icc", "binary colour profile of the PDFs (M05-T04)",
+            "resources/pdf/fonts/LICENSE-OFL.txt", "third-party licence, copied verbatim as the OFL requires",
+            "resources/pdf/color/LICENSE-CC0.txt", "third-party licence, copied verbatim");
+
     @Test
     void mainSourcesContainNoFixedDomainOrHttpsUrl() {
         assertThat(violations(Path.of("src/main"))).isEmpty();
+    }
+
+    @Test
+    void everyExcludedFileExists() {
+        assertThat(EXCLUDED.keySet())
+                .allSatisfy(file -> assertThat(Path.of("src/main", file)).isRegularFile());
     }
 
     @Test
@@ -71,6 +89,8 @@ class NoHardcodedUrlsTests {
     private static List<String> violations(Path root) {
         try (Stream<Path> files = Files.walk(root)) {
             return files.filter(Files::isRegularFile)
+                    .filter(file -> !EXCLUDED.containsKey(
+                            root.relativize(file).toString().replace('\\', '/')))
                     .flatMap(file -> violationsIn(root, file))
                     .toList();
         } catch (IOException e) {

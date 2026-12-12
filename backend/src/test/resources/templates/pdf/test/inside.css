@@ -1,0 +1,4 @@
+/* Inside templates/pdf/: the control that shows a loaded style reaches the text of the PDF. */
+body::before {
+  content: 'INSIDE-CSS-LOADED';
+}

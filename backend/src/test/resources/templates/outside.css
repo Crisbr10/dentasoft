@@ -1,0 +1,4 @@
+/* Outside templates/pdf/: a PDF template must never load it (PdfGeneratorTests). */
+body::before {
+  content: 'OUTSIDE-CSS-LOADED';
+}
