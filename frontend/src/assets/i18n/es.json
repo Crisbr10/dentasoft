@@ -777,6 +777,57 @@
       }
     }
   },
+  "documents": {
+    "title": "Documentos",
+    "caption": "Documentos del paciente",
+    "empty": "Este paciente no tiene documentos.",
+    "emptyCategory": "Este paciente no tiene documentos de esta categoría.",
+    "categories": {
+      "RADIOGRAPH": "Radiografía",
+      "PHOTO": "Foto",
+      "REPORT": "Informe",
+      "OTHER": "Otro",
+      "CONSENT": "Consentimiento",
+      "QUOTE": "Presupuesto"
+    },
+    "columns": {
+      "name": "Nombre",
+      "category": "Categoría",
+      "date": "Subido el",
+      "status": "Estado",
+      "actions": "Acciones"
+    },
+    "filter": {
+      "label": "Filtrar documentos",
+      "category": "Categoría",
+      "all": "Todas"
+    },
+    "upload": {
+      "category": "Categoría del documento",
+      "drop": "Arrastra aquí los ficheros o elígelos. Imágenes JPEG o PNG y documentos PDF, de hasta {{max}} MB.",
+      "choose": "Elegir ficheros",
+      "progress": "Subida de {{name}}",
+      "failed": "No se ha podido subir el fichero. Inténtalo de nuevo.",
+      "dismiss": "Quitar aviso",
+      "refused": {
+        "category": "Elige la categoría del documento antes de subirlo.",
+        "empty": "El fichero está vacío.",
+        "tooLarge": "El fichero ocupa más de {{max}} MB.",
+        "type": "Solo se admiten imágenes JPEG o PNG y documentos PDF.",
+        "name": "El nombre del fichero es demasiado largo."
+      }
+    },
+    "scan": {
+      "status": {
+        "PENDING_SCAN": "Pendiente de comprobación",
+        "CLEAN": "Disponible",
+        "INFECTED": "No disponible",
+        "SCAN_FAILED": "No disponible"
+      },
+      "unavailable": "«{{name}}». El documento no ha superado la comprobación y no está disponible.",
+      "stillChecking": "Algún documento sigue en comprobación. Vuelve a abrir la pestaña dentro de un rato para ver si ya está disponible."
+    }
+  },
   "forms": {
     "save": "Guardar",
     "saving": "Guardando…",

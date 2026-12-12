@@ -1,0 +1,154 @@
+<section class="documents" [attr.aria-labelledby]="'documents-title'">
+  <h2 id="documents-title">{{ 'documents.title' | transloco }}</h2>
+
+  @if (uploadCategories().length > 0) {
+    <div class="documents__upload">
+      <mat-form-field class="documents__upload-category">
+        <mat-label>{{ 'documents.upload.category' | transloco }}</mat-label>
+        <mat-select
+          data-upload-category
+          [value]="uploadCategory()"
+          (selectionChange)="uploadCategory.set($event.value)"
+        >
+          @for (option of uploadCategories(); track option) {
+            <mat-option [value]="option">{{
+              'documents.categories.' + option | transloco
+            }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <div
+        class="documents__drop"
+        data-drop-zone
+        [class.documents__drop--over]="dragging()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="dragging.set(false)"
+        (drop)="onDrop($event)"
+      >
+        <p class="documents__drop-text">
+          {{ 'documents.upload.drop' | transloco: { max: maxMegabytes } }}
+        </p>
+        <button mat-stroked-button type="button" (click)="picker.click()">
+          {{ 'documents.upload.choose' | transloco }}
+        </button>
+        <input
+          #picker
+          hidden
+          type="file"
+          multiple
+          data-file-picker
+          [accept]="accept"
+          (change)="onPick(picker)"
+        />
+      </div>
+
+      @for (item of items(); track item.id) {
+        <div class="documents__item" [attr.data-upload]="item.name">
+          <span class="documents__item-name">{{ item.name }}</span>
+          @if (item.refusal; as refusal) {
+            <app-alert kind="error">
+              {{ 'documents.upload.refused.' + refusal | transloco: { max: maxMegabytes } }}
+            </app-alert>
+            <button mat-button type="button" (click)="dismiss(item)">
+              {{ 'documents.upload.dismiss' | transloco }}
+            </button>
+          } @else if (item.failure; as failure) {
+            <app-alert kind="error">
+              @if (failure.kind === 'problem' && (failure.detail || failure.title)) {
+                {{ failure.detail ?? failure.title }}
+              } @else {
+                {{ 'documents.upload.failed' | transloco }}
+              }
+            </app-alert>
+            <button mat-button type="button" (click)="dismiss(item)">
+              {{ 'documents.upload.dismiss' | transloco }}
+            </button>
+          } @else {
+            <mat-progress-bar
+              [mode]="'determinate'"
+              [value]="item.percent"
+              [attr.aria-label]="'documents.upload.progress' | transloco: { name: item.name }"
+            />
+            <span class="documents__item-percent">{{ item.percent }} %</span>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <app-alert kind="warning">
+    @for (name of unavailable(); track $index) {
+      <p class="documents__notice">
+        {{ 'documents.scan.unavailable' | transloco: { name } }}
+      </p>
+    }
+  </app-alert>
+  <app-alert kind="info">
+    @if (stillChecking()) {
+      {{ 'documents.scan.stillChecking' | transloco }}
+    }
+  </app-alert>
+
+  <app-tab-state [notFoundKey]="'patients.recordNotFound'" [state]="state()" (retry)="load()">
+    <app-list-toolbar [labelKey]="'documents.filter.label'">
+      <mat-form-field toolbarFilters class="documents__filter">
+        <mat-label>{{ 'documents.filter.category' | transloco }}</mat-label>
+        <mat-select
+          data-category-filter
+          [value]="category()"
+          (selectionChange)="filterBy($event.value)"
+        >
+          <mat-select-trigger>{{
+            (category() === all ? 'documents.filter.all' : 'documents.categories.' + category())
+              | transloco
+          }}</mat-select-trigger>
+          <mat-option [value]="all">{{ 'documents.filter.all' | transloco }}</mat-option>
+          @for (option of categories(); track option) {
+            <mat-option [value]="option">{{
+              'documents.categories.' + option | transloco
+            }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </app-list-toolbar>
+
+    @if (shown().length === 0) {
+      <app-empty-state
+        [messageKey]="category() === all ? 'documents.empty' : 'documents.emptyCategory'"
+      />
+    } @else {
+      <table class="documents__table">
+        <caption class="cdk-visually-hidden">
+          {{
+            'documents.caption' | transloco
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th [attr.scope]="'col'">{{ 'documents.columns.name' | transloco }}</th>
+            <th [attr.scope]="'col'">{{ 'documents.columns.category' | transloco }}</th>
+            <th [attr.scope]="'col'">{{ 'documents.columns.date' | transloco }}</th>
+            <th [attr.scope]="'col'">{{ 'documents.columns.status' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (document of shown(); track document.id) {
+            <tr [attr.data-document]="document.originalName">
+              <th [attr.scope]="'row'" class="documents__name">{{ document.originalName }}</th>
+              <td>{{ 'documents.categories.' + document.category | transloco }}</td>
+              <td class="documents__date">{{ document.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>
+                <span
+                  class="documents__status"
+                  [class.documents__status--clean]="document.scanStatus === 'CLEAN'"
+                  >{{ 'documents.scan.status.' + document.scanStatus | transloco }}</span
+                >
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </app-tab-state>
+</section>

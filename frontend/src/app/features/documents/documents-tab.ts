@@ -1,0 +1,310 @@
+import { DatePipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { Subscription } from 'rxjs';
+
+import { Api } from '../../api/api';
+import { listDocuments } from '../../api/fn/patient-documents-controller/list-documents';
+import { DocumentDetails } from '../../api/models/document-details';
+import { ActiveClinic } from '../../core/clinic/active-clinic';
+import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
+import { EmptyState } from '../../shared/layout/empty-state';
+import { ListToolbar } from '../../shared/layout/list-toolbar';
+import { LoadState, failedState } from '../../shared/state/load-state';
+import { TabState } from '../../shared/state/tab-state';
+import {
+  ACCEPT_ATTRIBUTE,
+  DocumentCategory,
+  FileRefusal,
+  MAX_UPLOAD_MEGABYTES,
+  refusalOf,
+  uploadableCategories,
+  visibleCategories,
+} from './document-rules';
+import { DocumentUploads } from './document-uploads';
+import { nextScanCheck } from './scan-watch';
+
+/** A file being uploaded, or that could not be. */
+interface UploadItem {
+  readonly id: number;
+  readonly name: string;
+  readonly percent: number;
+  readonly refusal: FileRefusal | 'category' | null;
+  readonly failure: SaveFailure | null;
+}
+
+const ALL = 'ALL';
+type CategoryFilter = DocumentCategory | typeof ALL;
+
+/**
+ * The documents of a patient (M05-T05): the list, filtered by category, and the upload, by
+ * dropping files or choosing them. A new document waits for the antivirus: the tab asks again
+ * after a growing wait until every document is checked, and gives up after a few minutes with a
+ * notice. A document that leaves the list while it waited did not pass the check, or someone
+ * deactivated it; the tab says so without telling which (#250).
+ *
+ * Every member sees the administrative categories, and only the clinical roles the clinical ones,
+ * as the backend lists them; the categories offered to upload follow the same rules. The backend
+ * checks both again.
+ */
+@Component({
+  selector: 'app-documents-tab',
+  imports: [
+    Alert,
+    DatePipe,
+    EmptyState,
+    ListToolbar,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatProgressBarModule,
+    MatSelectModule,
+    TabState,
+    TranslocoPipe,
+  ],
+  templateUrl: './documents-tab.html',
+  styleUrl: './documents-tab.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DocumentsTab {
+  private readonly api = inject(Api);
+  private readonly clinic = inject(ActiveClinic);
+  private readonly uploads = inject(DocumentUploads);
+
+  readonly patientId = input.required<string>();
+
+  protected readonly accept = ACCEPT_ATTRIBUTE;
+  protected readonly maxMegabytes = MAX_UPLOAD_MEGABYTES;
+  protected readonly all = ALL;
+
+  protected readonly categories = computed(() => visibleCategories(this.clinic.roles()));
+  protected readonly uploadCategories = computed(() => uploadableCategories(this.clinic.roles()));
+
+  protected readonly state = signal<LoadState>('loading');
+  protected readonly documents = signal<readonly DocumentDetails[]>([]);
+  protected readonly category = signal<CategoryFilter>(ALL);
+  protected readonly shown = computed(() => {
+    const category = this.category();
+    return category === ALL
+      ? this.documents()
+      : this.documents().filter((document) => document.category === category);
+  });
+
+  protected readonly uploadCategory = signal<DocumentCategory | null>(null);
+  protected readonly dragging = signal(false);
+  protected readonly items = signal<readonly UploadItem[]>([]);
+  private nextItemId = 0;
+  private queue: Promise<void> = Promise.resolve();
+  private readonly running = new Set<Subscription>();
+
+  /** Names of the documents that left the list while they waited for the antivirus. */
+  protected readonly unavailable = signal<readonly string[]>([]);
+  /** The tab stopped asking, and some documents are still waiting. */
+  protected readonly stillChecking = signal(false);
+  private readonly pending = new Map<string, string>();
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private attempt = 0;
+  private waited = 0;
+  private destroyed = false;
+
+  constructor() {
+    effect(() => {
+      this.patientId();
+      untracked(() => void this.load());
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.stopWatching();
+      this.running.forEach((subscription) => subscription.unsubscribe());
+    });
+  }
+
+  protected async load(): Promise<void> {
+    this.stopWatching();
+    this.state.set('loading');
+    try {
+      this.show(await this.list());
+      this.state.set('ready');
+    } catch (error) {
+      this.state.set(failedState(error));
+    }
+  }
+
+  protected filterBy(category: CategoryFilter): void {
+    this.category.set(category);
+  }
+
+  protected onDragOver(event: DragEvent): void {
+    // Without this, the browser opens the dropped file instead of handing it to the page.
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'copy';
+    }
+    this.dragging.set(true);
+  }
+
+  protected onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    this.add([...(event.dataTransfer?.files ?? [])]);
+  }
+
+  protected onPick(input: HTMLInputElement): void {
+    this.add([...(input.files ?? [])]);
+    // The same file can be chosen again after a refusal.
+    input.value = '';
+  }
+
+  protected dismiss(item: UploadItem): void {
+    this.items.update((items) => items.filter((other) => other.id !== item.id));
+  }
+
+  /** Checks each file and uploads the accepted ones, one after another. */
+  private add(files: readonly File[]): void {
+    const category = this.uploadCategory();
+    for (const file of files) {
+      const refusal = category === null ? 'category' : refusalOf(file);
+      const item: UploadItem = {
+        id: this.nextItemId++,
+        name: file.name,
+        percent: 0,
+        refusal,
+        failure: null,
+      };
+      this.items.update((items) => [...items, item]);
+      if (refusal === null && category !== null) {
+        this.queue = this.queue.then(() => this.send(item, category, file));
+      }
+    }
+  }
+
+  private send(item: UploadItem, category: DocumentCategory, file: File): Promise<void> {
+    return new Promise<void>((resolve) => {
+      if (this.destroyed) {
+        resolve();
+        return;
+      }
+      const subscription = this.uploads.upload(this.patientId(), category, file).subscribe({
+        next: (event) => {
+          if (event.kind === 'progress') {
+            this.change(item, { percent: event.percent });
+          }
+        },
+        error: (error: unknown) => {
+          this.running.delete(subscription);
+          this.change(item, { failure: toActionFailure(error) });
+          resolve();
+        },
+        complete: () => {
+          this.running.delete(subscription);
+          this.dismiss(item);
+          void this.refresh();
+          resolve();
+        },
+      });
+      this.running.add(subscription);
+    });
+  }
+
+  private change(item: UploadItem, changes: Partial<UploadItem>): void {
+    this.items.update((items) =>
+      items.map((other) => (other.id === item.id ? { ...other, ...changes } : other)),
+    );
+  }
+
+  /** Reads the list again after an upload, and starts waiting for its scan anew. */
+  private async refresh(): Promise<void> {
+    try {
+      const documents = await this.list();
+      if (this.destroyed) {
+        return;
+      }
+      this.stopWatching();
+      this.show(documents);
+      this.state.set('ready');
+    } catch {
+      // The list stays as it was; the next upload or a reload reads it again.
+    }
+  }
+
+  private list(): Promise<DocumentDetails[]> {
+    return this.api.invoke(listDocuments, { patientId: this.patientId() });
+  }
+
+  /** Shows the list, notes which pending documents left it, and keeps waiting for the rest. */
+  private show(documents: readonly DocumentDetails[]): void {
+    const listed = new Set(documents.map((document) => document.id));
+    const gone = [...this.pending].filter(([id]) => !listed.has(id)).map(([, name]) => name);
+    if (gone.length > 0) {
+      this.unavailable.update((names) => [...names, ...gone]);
+    }
+    this.pending.clear();
+    for (const document of documents) {
+      if (document.scanStatus === 'PENDING_SCAN' && document.id) {
+        this.pending.set(document.id, document.originalName ?? '');
+      }
+    }
+    this.documents.set(documents);
+    if (this.pending.size === 0) {
+      this.stopWatching();
+      this.stillChecking.set(false);
+    } else if (this.timer === null) {
+      this.schedule();
+    }
+  }
+
+  private schedule(): void {
+    const delay = nextScanCheck(this.attempt, this.waited);
+    if (delay === null) {
+      this.timer = null;
+      this.stillChecking.set(true);
+      return;
+    }
+    this.stillChecking.set(false);
+    this.timer = setTimeout(() => void this.check(delay), delay);
+  }
+
+  private async check(delay: number): Promise<void> {
+    this.attempt++;
+    this.waited += delay;
+    let documents: DocumentDetails[] | null = null;
+    try {
+      documents = await this.list();
+    } catch {
+      // A failed check counts as one: the next comes after a longer wait.
+    }
+    if (this.destroyed) {
+      return;
+    }
+    this.timer = null;
+    if (documents) {
+      this.show(documents);
+    }
+    if (this.pending.size > 0 && this.timer === null) {
+      this.schedule();
+    }
+  }
+
+  private stopWatching(): void {
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.attempt = 0;
+    this.waited = 0;
+  }
+}

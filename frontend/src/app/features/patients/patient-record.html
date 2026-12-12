@@ -177,6 +177,13 @@
           </div>
         </ng-template>
       </mat-tab>
+      <mat-tab [label]="'patients.tabs.documents' | transloco">
+        <ng-template matTabContent>
+          <div class="record__tab">
+            <app-documents-tab [patientId]="patient.id ?? ''" />
+          </div>
+        </ng-template>
+      </mat-tab>
       @for (tab of upcomingTabs; track tab) {
         <mat-tab [label]="'patients.tabs.' + tab | transloco" [disabled]="true" />
       }
