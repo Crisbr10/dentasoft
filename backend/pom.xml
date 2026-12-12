@@ -24,6 +24,8 @@
     <shedlock.version>7.11.0</shedlock.version>
     <awssdk.version>2.60.0</awssdk.version>
     <tika.version>3.4.0</tika.version>
+    <openhtmltopdf.version>1.2.5</openhtmltopdf.version>
+    <jsoup.version>1.24.1</jsoup.version>
     <spotless.version>3.11.0</spotless.version>
     <palantir-java-format.version>2.103.0</palantir-java-format.version>
     <jacoco.version>0.8.16</jacoco.version>
@@ -93,6 +95,23 @@
       <groupId>org.apache.tika</groupId>
       <artifactId>tika-core</artifactId>
       <version>${tika.version}</version>
+    </dependency>
+    <!-- PDF generation (M05-T04, ADR 0035). Thymeleaf alone, without the starter, so it never resolves web views: Apache
+         2.0, version from Spring Boot. OpenHTMLtoPDF, the maintained fork on PDFBox 3: LGPL 2.1 or later, used as an
+         unmodified library. jsoup parses the HTML of the templates into a DOM without DTDs or external entities: MIT. -->
+    <dependency>
+      <groupId>org.thymeleaf</groupId>
+      <artifactId>thymeleaf</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.github.openhtmltopdf</groupId>
+      <artifactId>openhtmltopdf-pdfbox</artifactId>
+      <version>${openhtmltopdf.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.jsoup</groupId>
+      <artifactId>jsoup</artifactId>
+      <version>${jsoup.version}</version>
     </dependency>
     <dependency>
       <groupId>com.bucket4j</groupId>
