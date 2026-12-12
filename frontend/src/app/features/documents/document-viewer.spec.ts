@@ -12,7 +12,7 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { DocumentDetails } from '../../api/models/document-details';
 import { RuntimeConfigStore } from '../../core/config/runtime-config';
-import { RENEW_BEFORE_MS, openViewer } from './document-viewer';
+import { MAX_RENEW_MS, MIN_RENEW_MS, RENEW_BEFORE_MS, openViewer } from './document-viewer';
 
 const API = 'https://api.dentasoft.test';
 const STORAGE = 'https://s3.dentasoft.test';
@@ -125,6 +125,44 @@ describe('DocumentViewer', () => {
     );
   });
 
+  it('renews by the lifetime signed in the URL, whatever the clock says', async () => {
+    openViewer(fixture.componentInstance.dialog, { patientId: 'p-1', document: PNG });
+    await settle();
+    // An expiry that looks past, as with a clock that is ahead: the signed 120 s still count.
+    urlRequests('d-2')[0].flush({
+      url: `${STORAGE}/b/foto?X-Amz-Expires=120&sig=1`,
+      expiresAt: '2000-01-01T00:00:00Z',
+    });
+    await settle();
+
+    await vi.advanceTimersByTimeAsync(120_000 - RENEW_BEFORE_MS - 1);
+    expect(urlRequests('d-2')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(urlRequests('d-2')).toHaveLength(1);
+  });
+
+  it('never renews sooner than its shortest wait, however short the URL', async () => {
+    await open(PNG, `${STORAGE}/b/foto?X-Amz-Expires=10&sig=1`, 2);
+
+    // Every URL is audited: never more than one each 30 seconds.
+    expect(MIN_RENEW_MS).toBe(30_000);
+    await vi.advanceTimersByTimeAsync(30_000 - 1);
+    expect(urlRequests('d-2')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(urlRequests('d-2')).toHaveLength(1);
+  });
+
+  it('renews within 5 minutes even when the expiry is far away', async () => {
+    // Years ahead: a wait that long would overflow the timer and fire at once.
+    await open(PNG, `${STORAGE}/b/foto?sig=1`, 3 * 365 * 24 * 60);
+
+    expect(MAX_RENEW_MS).toBe(5 * 60_000 - RENEW_BEFORE_MS);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(urlRequests('d-2')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(MAX_RENEW_MS - 1_000);
+    expect(urlRequests('d-2')).toHaveLength(1);
+  });
+
   it('asks for nothing more once closed', async () => {
     await open(PDF, `${STORAGE}/b/informe?sig=1`, 5);
 
@@ -149,6 +187,9 @@ describe('DocumentViewer', () => {
     await settle();
 
     expect(document.body.textContent).toContain(es.documents.viewer.failed);
+    expect(urlRequests('d-2')).toHaveLength(0);
+    // Once it says it failed, it asks for no more URLs while it stays open.
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
     expect(urlRequests('d-2')).toHaveLength(0);
   });
 

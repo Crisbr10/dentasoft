@@ -24,8 +24,13 @@ export interface ViewerData {
 
 /** How long before a URL expires the viewer asks for the next one. */
 export const RENEW_BEFORE_MS = 20_000;
-/** The shortest wait before renewing, so a URL that is about to expire does not loop. */
-const MIN_RENEW_MS = 5_000;
+/** The shortest wait before renewing: every URL is audited, so the viewer never asks in a loop. */
+export const MIN_RENEW_MS = 30_000;
+/**
+ * The longest wait: no URL lives longer than 5 minutes (ADR 0034). It also keeps a far expiry from
+ * overflowing `setTimeout`, which would fire at once and ask in a loop.
+ */
+export const MAX_RENEW_MS = 5 * 60_000 - RENEW_BEFORE_MS;
 
 /**
  * Shows a document in the browser (M05-T05): an image with `<img>` and a PDF with the browser's
@@ -136,6 +141,8 @@ export class DocumentViewer {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private retriedImage = false;
   private closed = false;
+  /** Counts the requests: the answer of one overtaken by a later one is dropped. */
+  private request = 0;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -148,18 +155,19 @@ export class DocumentViewer {
   }
 
   protected async open(): Promise<void> {
+    this.clearTimer();
     this.failed.set(false);
+    const request = ++this.request;
     try {
       const link = await this.links.inline(this.data.patientId, this.data.document);
-      if (this.closed) {
+      if (this.closed || request !== this.request) {
         return;
       }
       this.link.set(link);
       this.scheduleRenewal(link);
     } catch {
-      if (!this.closed) {
-        this.link.set(null);
-        this.failed.set(true);
+      if (!this.closed && request === this.request) {
+        this.fail();
       }
     }
   }
@@ -171,17 +179,23 @@ export class DocumentViewer {
   /** An image that does not load, maybe because its URL expired: one more URL, then the error. */
   protected onImageError(): void {
     if (this.retriedImage) {
-      this.failed.set(true);
+      this.fail();
       return;
     }
     this.retriedImage = true;
-    this.clearTimer();
     void this.open();
+  }
+
+  /** Shows the error and asks for nothing more until the user tries again. */
+  private fail(): void {
+    this.clearTimer();
+    this.link.set(null);
+    this.failed.set(true);
   }
 
   private scheduleRenewal(link: DocumentLink): void {
     this.clearTimer();
-    const wait = Math.max(link.expiresAt - Date.now() - RENEW_BEFORE_MS, MIN_RENEW_MS);
+    const wait = Math.min(Math.max(link.lifetimeMs - RENEW_BEFORE_MS, MIN_RENEW_MS), MAX_RENEW_MS);
     this.timer = setTimeout(() => void this.open(), wait);
   }
 

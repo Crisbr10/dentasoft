@@ -37,25 +37,48 @@ describe('DocumentLinks', () => {
     http.verify();
   });
 
-  function answer(id: string, url: string): ReturnType<HttpTestingController['expectOne']> {
+  function answer(
+    id: string,
+    url: string,
+    expiresAt: string = new Date(Date.now() + 120_000).toISOString(),
+  ): ReturnType<HttpTestingController['expectOne']> {
     const request = http.expectOne(
       (req) => req.url === `${API}/api/v1/clinic/patients/p-1/documents/${id}/download-url`,
     );
-    request.flush({ url, expiresAt: '2026-12-12T10:05:00Z' });
+    request.flush({ url, expiresAt });
     return request;
   }
 
   it('asks the longest lifetime for a PDF in the viewer', async () => {
     const link = links.inline('p-1', PDF);
-    const request = answer('d-1', `${STORAGE}/bucket/x?X-Amz-Signature=1`);
+    const signed = `${STORAGE}/bucket/x?X-Amz-Expires=300&X-Amz-Signature=1`;
+    const request = answer('d-1', signed);
 
     expect(request.request.method).toBe('POST');
     expect(request.request.params.get('disposition')).toBe('INLINE');
     expect(request.request.params.get('lifetime')).toBe('MAXIMUM');
-    await expect(link).resolves.toEqual({
-      url: `${STORAGE}/bucket/x?X-Amz-Signature=1`,
-      expiresAt: Date.parse('2026-12-12T10:05:00Z'),
-    });
+    await expect(link).resolves.toEqual({ url: signed, lifetimeMs: 300_000 });
+  });
+
+  it('counts the lifetime signed in the URL, not the clock of the workstation', async () => {
+    // The clock of the workstation is a day ahead: the expiry of the answer looks past.
+    const link = links.inline('p-1', PDF);
+    answer('d-1', `${STORAGE}/bucket/x?X-Amz-Expires=120`, '2000-01-01T00:00:00Z');
+    await expect(link).resolves.toMatchObject({ lifetimeMs: 120_000 });
+  });
+
+  it('takes the expiry of the answer when the URL signs no lifetime', async () => {
+    const link = links.inline('p-1', PDF);
+    answer('d-1', `${STORAGE}/bucket/x`, new Date(Date.now() + 60_000).toISOString());
+    const { lifetimeMs } = await link;
+    expect(lifetimeMs).toBeGreaterThan(55_000);
+    expect(lifetimeMs).toBeLessThanOrEqual(60_000);
+  });
+
+  it('refuses a URL whose lifetime is unknown', async () => {
+    const link = links.inline('p-1', PDF);
+    answer('d-1', `${STORAGE}/bucket/x`, '');
+    await expect(link).rejects.toThrow('no lifetime');
   });
 
   it('asks the usual lifetime for an image in the viewer, and for a file to save', async () => {

@@ -6,10 +6,10 @@ import { DocumentDetails } from '../../api/models/document-details';
 import { RuntimeConfigStore } from '../../core/config/runtime-config';
 import { isImage } from './document-rules';
 
-/** A signed URL and when it stops working. Held only while it is used, never stored. */
+/** A signed URL and how long it works from now. Held only while it is used, never stored. */
 export interface DocumentLink {
   readonly url: string;
-  readonly expiresAt: number;
+  readonly lifetimeMs: number;
 }
 
 /**
@@ -65,6 +65,25 @@ export class DocumentLinks {
     if (!URL.canParse(url) || new URL(url).origin !== storage) {
       throw new Error('The download URL does not point to the storage');
     }
-    return { url, expiresAt: Date.parse(response.expiresAt ?? '') || Date.now() };
+    const lifetimeMs = lifetimeOf(new URL(url), response.expiresAt);
+    if (lifetimeMs === null) {
+      throw new Error('The download URL has no lifetime');
+    }
+    return { url, lifetimeMs };
   }
+}
+
+/**
+ * How long the URL works from now. The lifetime signed in it (`X-Amz-Expires`, in seconds) counts
+ * from when it was signed, a moment ago, and needs no clock: a workstation whose clock is off would
+ * otherwise renew it too often, and every URL is audited. The expiry of the answer is the fallback
+ * for a storage that signs otherwise. Null when there is neither.
+ */
+function lifetimeOf(url: URL, expiresAt: string | undefined): number | null {
+  const signed = Number(url.searchParams.get('X-Amz-Expires'));
+  if (Number.isInteger(signed) && signed > 0) {
+    return signed * 1000;
+  }
+  const untilExpiry = Date.parse(expiresAt ?? '') - Date.now();
+  return untilExpiry > 0 ? untilExpiry : null;
 }

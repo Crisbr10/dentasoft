@@ -184,10 +184,14 @@ export class DocumentsTab {
   /** Asks for a URL that saves the file, at the moment of the click, and hands it to the browser. */
   protected async download(document: DocumentDetails): Promise<void> {
     this.downloadFailure.set(null);
+    const generation = this.generation;
     try {
       await this.links.download(this.patientId(), document);
     } catch (error) {
-      this.downloadFailure.set(toActionFailure(error));
+      // A late answer for the patient shown before never reaches this one's tab.
+      if (generation === this.generation) {
+        this.downloadFailure.set(toActionFailure(error));
+      }
     }
   }
 
@@ -358,6 +362,7 @@ export class DocumentsTab {
     this.queue = Promise.resolve();
     this.items.set([]);
     this.unavailable.set([]);
+    this.downloadFailure.set(null);
     this.stillChecking.set(false);
     this.pending.clear();
     this.documents.set([]);

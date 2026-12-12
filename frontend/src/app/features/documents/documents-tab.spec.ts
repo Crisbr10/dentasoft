@@ -335,6 +335,30 @@ describe('DocumentsTab', () => {
       expect(root().querySelector('a[href*="sig=1"]')).toBeNull();
     });
 
+    it("never shows on a patient's tab why a file of the one shown before was not saved", async () => {
+      await render(['ODONTOLOGO'], [CONSENT]);
+
+      // A failure shown, then a late one: neither belongs to the next patient.
+      root().querySelector<HTMLButtonElement>('[data-download]')!.click();
+      await settle();
+      urlRequest('d-2').flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      expect(root().textContent).toContain(es.documents.download.failed);
+      root().querySelector<HTMLButtonElement>('[data-download]')!.click();
+      await settle();
+      const late = urlRequest('d-2');
+
+      fixture.componentRef.setInput('patientId', 'p-2');
+      fixture.detectChanges();
+      await settle();
+      http.expectOne(`${API}/api/v1/clinic/patients/p-2/documents`).flush([]);
+      await settle();
+      late.flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+
+      expect(root().textContent).not.toContain(es.documents.download.failed);
+    });
+
     it('says why a file could not be saved', async () => {
       await render(['ODONTOLOGO'], [CONSENT]);
 
