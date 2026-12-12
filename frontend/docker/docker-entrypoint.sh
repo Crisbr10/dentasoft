@@ -61,6 +61,8 @@ export DENTASOFT_CONFIG_AUTH_URL="$AUTH_URL"
 export DENTASOFT_CONFIG_STORAGE_URL="$STORAGE_URL"
 export DENTASOFT_CSP_CONNECT_SRC="$CONNECT_SRC"
 # Only img-src and frame-src: the document viewer. Never connect-src.
-export DENTASOFT_CSP_STORAGE_SRC="$(origin_of "$STORAGE_URL")"
+# Assigned apart from the export, so a failure of origin_of stops the container (SC2155).
+STORAGE_ORIGIN=$(origin_of "$STORAGE_URL")
+export DENTASOFT_CSP_STORAGE_SRC="$STORAGE_ORIGIN"
 
 exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
