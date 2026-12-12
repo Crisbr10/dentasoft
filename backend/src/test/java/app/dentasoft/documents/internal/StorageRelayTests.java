@@ -6,6 +6,7 @@ import app.dentasoft.TestSeaweedFsContainer;
 import app.dentasoft.documents.DocumentStorage;
 import app.dentasoft.documents.DownloadDisposition;
 import app.dentasoft.documents.DownloadUrl;
+import app.dentasoft.documents.DownloadUrlLifetime;
 import app.dentasoft.documents.StorageKey;
 import app.dentasoft.tenancy.TenantContext;
 import java.io.ByteArrayInputStream;
@@ -19,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -147,6 +149,37 @@ class StorageRelayTests {
                 .contains("inline; filename=\"informe-2026-12-11.pdf\"");
         // The browser's PDF viewer has to run: no CSP for a PDF.
         assertThat(response.headers().firstValue("Content-Security-Policy")).isEmpty();
+    }
+
+    /**
+     * The browser's PDF viewer may read a large PDF in parts, with Range requests on the URL of the viewer, which works
+     * for the longest lifetime (M05-T05): SeaweedFS answers them through the relay, and the relay accepts that lifetime.
+     */
+    @Test
+    void theViewerReadsAPdfInPartsThroughTheRelay() throws Exception {
+        byte[] content = randomBytes(4096);
+        StorageKey key = store(content, "application/pdf");
+        DownloadUrl url = asClinic(() -> storage.downloadUrl(
+                key,
+                "informe-2026-12-11.pdf",
+                "application/pdf",
+                DownloadDisposition.INLINE,
+                DownloadUrlLifetime.MAXIMUM));
+        assertThat(url.uri().getRawQuery()).contains("X-Amz-Expires=300");
+
+        HttpResponse<byte[]> whole = get(url.uri());
+        HttpResponse<byte[]> part = HTTP.send(
+                HttpRequest.newBuilder(url.uri())
+                        .header("Range", "bytes=1000-1999")
+                        .build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+
+        assertThat(whole.statusCode()).isEqualTo(200);
+        assertThat(whole.headers().firstValue("Accept-Ranges")).contains("bytes");
+        assertThat(part.statusCode()).isEqualTo(206);
+        assertThat(part.headers().firstValue("Content-Range")).contains("bytes 1000-1999/4096");
+        assertThat(part.body()).isEqualTo(Arrays.copyOfRange(content, 1000, 2000));
+        assertThat(part.headers().firstValue("Cache-Control")).contains("private, no-store");
     }
 
     /** The relay lets the shape through, and SeaweedFS still checks the signature. */

@@ -86,6 +86,17 @@ test('a dentist downloads a document straight from the storage, and nothing else
     expect((await response?.body())?.toString('base64')).toBe(PNG_BASE64);
   });
 
+  await test.step('a part of it, as a PDF viewer asks for it, goes through the whole chain', async () => {
+    const size = Buffer.from(PNG_BASE64, 'base64').length;
+    const part = await dentist.request.get(issued, { headers: { Range: 'bytes=0-9' } });
+    expect(part.status()).toBe(206);
+    expect(part.headers()['content-range']).toBe(`bytes 0-9/${size}`);
+    expect(part.headers()['accept-ranges']).toBe('bytes');
+    expect((await part.body()).toString('base64')).toBe(
+      Buffer.from(PNG_BASE64, 'base64').subarray(0, 10).toString('base64'),
+    );
+  });
+
   await test.step('SeaweedFS refuses another signature, and the relay anything but a signed download', async () => {
     const forged = issued.replace(/X-Amz-Signature=[0-9a-f]{64}$/, `X-Amz-Signature=${'0'.repeat(64)}`);
     expect(forged).not.toBe(issued);

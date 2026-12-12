@@ -115,6 +115,18 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
         page.getByRole('region', { name: 'Aviso de alergias' }),
       ],
     },
+    {
+      name: 'paciente-documentos',
+      // The tab is part of the record's state, not of its address: it is chosen here.
+      open: async (page) => {
+        await page.goto(recordPath);
+        await page.getByRole('tab', { name: 'Documentos' }).click();
+      },
+      ready: (page) => [
+        heading(page, fullName, 1),
+        page.getByRole('tabpanel', { name: 'Documentos' }).getByText('Este paciente no tiene documentos.'),
+      ],
+    },
     { name: 'configuracion-clinica', open: '/configuracion/clinica', ready: section('Clínica') },
     {
       name: 'configuracion-usuarios',

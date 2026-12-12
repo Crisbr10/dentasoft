@@ -1,0 +1,113 @@
+.documents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+
+  h2 {
+    margin: 0;
+    font: var(--ds-font-section-title);
+  }
+}
+
+.documents__upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+}
+
+// The zone is a plain box: dragging over it only changes its colours (DESIGN.md: no movement).
+.documents__drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-6) var(--ds-space-4);
+  border: var(--ds-border-width) dashed var(--ds-color-border);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface);
+}
+
+.documents__drop--over {
+  border-color: var(--mat-sys-primary);
+  background: var(--ds-color-surface-muted);
+}
+
+.documents__drop-text {
+  margin: 0;
+  color: var(--ds-color-text-secondary);
+}
+
+.documents__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-3);
+
+  mat-progress-bar {
+    flex: 1 1 12rem;
+  }
+
+  app-alert {
+    flex: 1 1 100%;
+  }
+}
+
+.documents__item-name {
+  font-weight: var(--ds-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.documents__item-percent {
+  font-variant-numeric: tabular-nums;
+}
+
+.documents__notice {
+  margin: 0;
+}
+
+.documents__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
+
+  th,
+  td {
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: var(--ds-color-surface-muted);
+    font: var(--ds-font-label);
+  }
+
+  tbody th {
+    font-weight: var(--ds-font-weight-medium);
+  }
+}
+
+.documents__name {
+  overflow-wrap: anywhere;
+}
+
+.documents__date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// Never colour alone: the status is also written.
+.documents__status {
+  font-weight: var(--ds-font-weight-medium);
+}
+
+.documents__status--clean {
+  color: var(--ds-color-success);
+}
+
+.documents__actions {
+  text-align: end;
+  white-space: nowrap;
+}

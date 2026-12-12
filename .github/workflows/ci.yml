@@ -162,6 +162,7 @@ jobs:
         env:
           DENTASOFT_URLS_API: https://api.dentasoft.test
           DENTASOFT_URLS_AUTH: https://auth.dentasoft.test
+          DENTASOFT_S3_PUBLIC_ENDPOINT: https://s3.dentasoft.test
 
   # Pester tests of scripts/. They run on Windows PowerShell 5.1, as the scripts do locally,
   # and with Pester 3.4.0, the version Windows ships and the one the tests' syntax targets.

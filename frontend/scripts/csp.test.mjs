@@ -6,7 +6,18 @@ import { buildMetaCsp, injectMetaCsp } from './csp.mjs';
 const CONFIG = {
   apiUrl: 'https://api.dentasoft.test/base',
   authUrl: 'https://auth.dentasoft.test',
+  storageUrl: 'https://s3.dentasoft.test:8443/bucket',
 };
+
+/** The policy as a map of directive name to its sources. */
+function directives(policy) {
+  return new Map(
+    policy.split('; ').map((directive) => {
+      const [name, ...sources] = directive.split(' ');
+      return [name, sources];
+    }),
+  );
+}
 
 const INDEX = `<!doctype html>
 <html lang="es">
@@ -28,14 +39,54 @@ describe('buildMetaCsp', () => {
     assert.match(policy, /object-src 'none';/);
   });
 
-  it('allows no frames: the token is renewed with the refresh token, not in an iframe', () => {
-    assert.match(buildMetaCsp(CONFIG), /frame-src 'none';/);
+  it('allows frames only from the document downloads: the PDF viewer', () => {
+    assert.deepEqual(directives(buildMetaCsp(CONFIG)).get('frame-src'), [
+      'https://s3.dentasoft.test:8443',
+    ]);
+  });
+
+  it('allows images from the document downloads, besides its own and data: URLs', () => {
+    assert.deepEqual(directives(buildMetaCsp(CONFIG)).get('img-src'), [
+      "'self'",
+      'data:',
+      'https://s3.dentasoft.test:8443',
+    ]);
+  });
+
+  it('names the document downloads in img-src and frame-src only, as an origin', () => {
+    const policy = directives(buildMetaCsp(CONFIG));
+    const withStorage = [...policy]
+      .filter(([, sources]) => sources.some((source) => source.includes('s3.dentasoft.test')))
+      .map(([name]) => name);
+    assert.deepEqual(withStorage, ['img-src', 'frame-src']);
+    assert.deepEqual(policy.get('default-src'), ["'self'"]);
+    assert.deepEqual(policy.get('object-src'), ["'none'"]);
+    assert.doesNotMatch(buildMetaCsp(CONFIG), /\/bucket/);
+  });
+
+  it('adds the document downloads to img-src and frame-src only, even on the API origin', () => {
+    // The origin is also in connect-src then, because it is the API's, never because of the downloads.
+    const policy = directives(
+      buildMetaCsp({
+        apiUrl: 'https://dentasoft.test/api',
+        authUrl: 'https://auth.dentasoft.test',
+        storageUrl: 'https://dentasoft.test/s3',
+      }),
+    );
+    assert.deepEqual(policy.get('connect-src'), [
+      "'self'",
+      'https://dentasoft.test',
+      'https://auth.dentasoft.test',
+    ]);
+    assert.deepEqual(policy.get('img-src'), ["'self'", 'data:', 'https://dentasoft.test']);
+    assert.deepEqual(policy.get('frame-src'), ['https://dentasoft.test']);
   });
 
   it('lists a shared origin once', () => {
     const policy = buildMetaCsp({
       apiUrl: 'https://dentasoft.test/api',
       authUrl: 'https://dentasoft.test/auth',
+      storageUrl: 'https://s3.dentasoft.test',
     });
     assert.match(policy, /connect-src 'self' https:\/\/dentasoft\.test;/);
   });
@@ -44,11 +95,13 @@ describe('buildMetaCsp', () => {
     const policy = buildMetaCsp({
       apiUrl: 'https://api.other.test',
       authUrl: 'https://auth.other.test',
+      storageUrl: 'https://files.other.test',
     });
     assert.match(
       policy,
       /connect-src 'self' https:\/\/api\.other\.test https:\/\/auth\.other\.test;/,
     );
+    assert.match(policy, /frame-src https:\/\/files\.other\.test;/);
     assert.doesNotMatch(policy, /dentasoft\.test/);
   });
 });

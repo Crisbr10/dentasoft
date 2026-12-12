@@ -1,6 +1,6 @@
 # 0034 — Descarga de documentos desde el navegador
 
-Fecha: 2026-12-11 · Estado: aceptada
+Fecha: 2026-12-11 · Estado: aceptada · Actualizada: 2026-12-12 (visor, M05-T05)
 
 Completa los ADR [0032](0032-almacenamiento-de-documentos-en-s3.md) (almacenamiento) y [0033](0033-subida-segura-de-documentos.md) (subida).
 
@@ -24,7 +24,7 @@ SeaweedFS está en la red interna `storage`. Sus puertos de máster, volumen y f
   - `PENDING_SCAN` es un 409: el documento ya sale en el listado, así que decirlo no revela nada.
 - **Nombre neutro**: la categoría (de `messages.properties`) y el día de subida en la zona horaria de la clínica, por ejemplo `radiografia-2026-12-07.pdf`. Nunca es el nombre original.
 - **`INLINE`** es para el visor (M05-T05). Hoy todos los tipos admitidos son imágenes o PDF. Un tipo que el navegador no puede mostrar, como DICOM (M05-T07), tendrá que rechazarlo.
-- **Duración**: 2 minutos por defecto y 5 como máximo (`DENTASOFT_S3_DOWNLOAD_URL_TTL`). La aplicación no arranca con más.
+- **Duración**: 2 minutos por defecto y 5 como máximo (`DENTASOFT_S3_DOWNLOAD_URL_TTL`). La aplicación no arranca con más. El visor de PDF pide la máxima con `lifetime=MAXIMUM`, que solo se admite con `INLINE` (ver «El visor»).
 - **Límite**: 120 URL por minuto y usuario (`dentasoft.documents.download-urls-per-minute`, con `Quotas`, como las subidas). Por encima, 429 con `Retry-After`.
 - **Se audita la emisión de cada URL, no la descarga.**
   - Cada URL emitida deja una fila `READ` de `DOCUMENT_DOWNLOAD_URL`, con el documento como entidad, quién la pidió y cuándo. No guarda el nombre del fichero ni datos del paciente.
@@ -50,11 +50,26 @@ SeaweedFS está en la red interna `storage`. Sus puertos de máster, volumen y f
   - `Content-Disposition` viaja firmada en la URL: ningún proxy la escribe.
 - **Ninguna firma en los logs**: el proxy y el relé quitan `X-Amz-Signature` y `X-Amz-Credential` de la URI en sus registros de errores. El relé también quita `Referer`. Ninguno de los dos tiene registros de acceso.
 
+## El visor (M05-T05)
+
+- **La URL se pide en el momento**: al abrir el visor o al pulsar «Descargar», nunca antes. Vive solo mientras se usa: no se guarda en un estado compartido, en la dirección de la pantalla ni en el historial. Quien la tiene puede descargar el documento hasta que caduca.
+- **El frontend comprueba el origen**: una URL que no apunte al origen de `DENTASOFT_S3_PUBLIC_ENDPOINT` se rechaza, responda lo que responda la API.
+- **`INLINE` solo para el visor**. «Descargar» pide `ATTACHMENT` y entrega la URL al navegador con un enlace temporal: la página no lee el fichero ni crea un `blob`.
+- **El visor no lee el fichero**: una imagen se muestra con `<img>` y un PDF con el visor del propio navegador en un `<iframe>`. Así el navegador puede leer un PDF grande por partes (`Range`): el relé y SeaweedFS responden `206` con `Content-Range`, y lo comprueban `StorageRelayTests` y el e2e.
+- **El `<iframe>` no lleva `sandbox`**: el visor de PDF del navegador no funciona con él. Lo compensa que el almacenamiento solo sirve el documento con una URL firmada, desde un origen sin cookies ni sesión, y que la CSP solo admite marcos de ese origen.
+- **Duración de la URL**: un PDF pide la máxima, 5 minutos (`lifetime=MAXIMUM`), porque el visor puede seguir leyéndolo mientras está abierto. El backend responde 400 si `MAXIMUM` llega sin `INLINE`, antes de contar la URL en el límite por minuto. Una imagen y una descarga usan la duración por defecto.
+- **Renovación**: 20 segundos antes de que caduque, el visor pide otra URL. Una imagen cambia sin que se note. Un PDF vuelve a cargarse desde la primera página, porque la página no puede leer la posición de un visor de otro origen. Con 5 minutos pasa pocas veces.
+  - La duración se cuenta con la que lleva firmada la URL (`X-Amz-Expires`) desde que llega, no con el reloj del equipo: un reloj adelantado haría renovar sin parar, y cada URL se audita. Sin ella se usa `expiresAt` de la respuesta, y una URL sin ninguna de las dos se rechaza.
+  - Una renovación programada llega entre 30 segundos y 5 minutos después de la URL anterior. El reintento de una imagen y el del usuario piden la URL al momento.
+  - Una imagen que no carga, quizá porque su URL caducó, pide una URL más. Si vuelve a fallar, muestra el error y no pide más hasta que el usuario lo reintenta.
+- **CSP del frontend**: `img-src` y `frame-src` admiten el origen de `DENTASOFT_S3_PUBLIC_ENDPOINT`, y nada más se abre: ni `connect-src` ni `object-src`. La aplican el meta del build (`frontend/scripts/csp.mjs`), la imagen del frontend (`frontend/docker/Caddyfile`, con la variable `DENTASOFT_S3_PUBLIC_ENDPOINT`) y Vercel, donde la cabecera admite cualquier origen `https:` en esas dos directivas y el meta lo restringe al del almacenamiento.
+
 ## Consecuencias
 
 - **Si el SDK cambia lo que firma, falla un test, no el entorno**. Por ejemplo, si una versión nueva añade `x-id=GetObject` o cambia el orden. `StorageRelayTests` descarga, a través del `Caddyfile` real del relé y con un SeaweedFS real, una URL emitida por el backend. Hoy (AWS SDK v2 de `pom.xml`) no se añade `x-id`.
 - **Un tipo nuevo o una clave sin paciente necesitan cambiar el relé**. DICOM (M05-T07) y el logo de la clínica (M05-T06), cuya clave no lleva paciente, tendrán que ampliar su patrón.
-- **La CSP del frontend no cambia en esta tarea**. Descargar un adjunto es una navegación, y la CSP no la limita. El visor (M05-T05) abrirá `img-src` y `frame-src` solo al origen de las descargas.
+- **La CSP del frontend solo se abre para el visor** (M05-T05): `img-src` y `frame-src`, al origen de las descargas. Descargar un adjunto es una navegación, y la CSP no la limita. Si algún día el visor leyera el PDF con `fetch` (pdf.js), harían falta `connect-src` y CORS en el relé.
+- **Un PDF abierto mucho rato vuelve a la primera página** cada 5 minutos, al renovar su URL.
 - **Un entorno con `DENTASOFT_S3_DOWNLOAD_URL_TTL` por encima de 5 minutos ya no arranca**. Antes se admitían 15. Ni el entorno de pruebas ni el e2e la fijan.
 - **Un contenedor más**, de 32 MB.
 - **No hay versión de producción todavía**. Cuando se elija proveedor (M13), el navegador llegará directamente a su API pública de S3, y `DENTASOFT_S3_PUBLIC_ENDPOINT` apuntará a ella o quedará vacía. Las comprobaciones del backend y la auditoría no cambian.
@@ -66,3 +81,5 @@ SeaweedFS está en la red interna `storage`. Sus puertos de máster, volumen y f
 - **Filtrar solo por la presencia de `X-Amz-Signature`**: dejaría pasar otras operaciones de S3 sobre la misma clave y parámetros repetidos.
 - **Auditar la descarga en lugar de la emisión**: el backend no la ve. Habría que leer los registros de acceso del almacenamiento, que llevarían la URL firmada.
 - **Una CSP con `sandbox` también en los PDF**: Chrome no muestra un PDF con esa directiva.
+- **Leer el PDF con pdf.js**: necesitaría `connect-src` y CORS en el relé, y cargaría el fichero en la memoria de la página.
+- **Descargar con `fetch` y un `blob`**: el fichero entero pasaría por la memoria de la página, y la CSP tendría que abrir `connect-src` al almacenamiento.

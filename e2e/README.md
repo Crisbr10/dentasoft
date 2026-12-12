@@ -12,6 +12,8 @@ Solo datos inventados: cada ejecución crea su clínica y sus personas, con domi
 | `tests/invitation-flow.spec.ts` | El administrador de plataforma entra con contraseña y OTP, crea una clínica e invita a su administradora. Ella acepta desde el email, con su contraseña y su OTP, e invita a una odontóloga, que acepta igual |
 | `tests/patients-flow.spec.ts` | La odontóloga dueña de una clínica nueva busca un paciente, lo da de alta y abre su ficha, que avisa de «Alergias: no consta». Añade una alergia grave, la alerta de la cabecera la muestra al momento y sigue ahí al volver a encontrarlo |
 | `tests/privacy-legal-texts.spec.ts` | La administradora de una clínica nueva publica en «Privacidad y RGPD» la primera versión del texto legal de una finalidad, con vista previa y confirmación, y la corrige publicando la versión 2, que contiene HTML y se muestra como texto plano. La versión 1 sigue igual entre las anteriores |
+| `tests/document-download.spec.ts` | La odontóloga dueña de una clínica nueva sube dos documentos desde el navegador (CORS con `X-File-Name`) y descarga uno con su URL firmada, directamente del almacenamiento, con las cabeceras de una descarga. Una parte del fichero (`Range`, como la pide un visor de PDF) también pasa por toda la cadena. SeaweedFS rechaza otra firma y el relé, todo lo que no sea una descarga firmada |
+| `tests/documents-screen.spec.ts` | En la pestaña «Documentos» de la ficha, la odontóloga sube una imagen arrastrándola y un PDF de varias páginas eligiéndolo. La respuesta del antivirus llega sola. El visor muestra la imagen y el PDF desde el almacenamiento, la descarga usa un nombre neutro, no hay violaciones de la CSP y la pestaña y el visor pasan axe |
 | `tests/screens.spec.ts` | Etiqueta `@screens`. Una clínica nueva con su administradora y un paciente inventado: abre cada pantalla de la aplicación a 1440×900 y a 1366×768, la captura entera y la pasa por axe (accesibilidad). Ver [Capturas de pantalla y accesibilidad](#capturas-de-pantalla-y-accesibilidad) |
 | `support/totp.spec.ts` | El cálculo del OTP (vectores de la RFC 6238) y la espera al siguiente periodo. No usa navegador |
 
@@ -33,7 +35,7 @@ bash infra/e2e/stack.sh down    # borra los contenedores, los volúmenes y los s
 
 ## Capturas de pantalla y accesibilidad
 
-`tests/screens.spec.ts` (etiqueta `@screens`) abre todas las pantallas que existen (inicio, selector de clínica, listado, alta y ficha de pacientes, las secciones de Configuración de la administradora y la de plataforma) a **1440×900** y a **1366×768**. En cada una espera a que esté lista (su encabezado, sus datos y ningún indicador de carga), la captura entera y la pasa por [axe](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright) (`@axe-core/playwright`, MPL-2.0, solo en estos tests).
+`tests/screens.spec.ts` (etiqueta `@screens`) abre todas las pantallas que existen (inicio, selector de clínica, listado, alta y ficha de pacientes con su pestaña de documentos, las secciones de Configuración de la administradora y la de plataforma) a **1440×900** y a **1366×768**. En cada una espera a que esté lista (su encabezado, sus datos y ningún indicador de carga), la captura entera y la pasa por [axe](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright) (`@axe-core/playwright`, MPL-2.0, solo en estos tests).
 
 ```bash
 bash infra/e2e/stack.sh test --grep @screens      # solo las capturas

@@ -13,6 +13,7 @@ export interface IssueDocumentDownloadUrl$Params {
   patientId: string;
   documentId: string;
   disposition?: 'ATTACHMENT' | 'INLINE';
+  lifetime?: 'DEFAULT' | 'MAXIMUM';
 }
 
 export function issueDocumentDownloadUrl(http: HttpClient, rootUrl: string, params: IssueDocumentDownloadUrl$Params, context?: HttpContext): Observable<StrictHttpResponse<DocumentDownloadUrlResponse>> {
@@ -21,6 +22,7 @@ export function issueDocumentDownloadUrl(http: HttpClient, rootUrl: string, para
     rb.path('patientId', params.patientId, {});
     rb.path('documentId', params.documentId, {});
     rb.query('disposition', params.disposition, {});
+    rb.query('lifetime', params.lifetime, {});
   }
 
   return http.request(

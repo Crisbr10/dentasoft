@@ -168,9 +168,11 @@ describe('provideUserPreferences', () => {
     // The API client behind the preferences takes its URL from config.json: not before it.
     expect(create).not.toHaveBeenCalled();
 
-    TestBed.inject(HttpTestingController)
-      .expectOne(RUNTIME_CONFIG_FILE)
-      .flush({ apiUrl: 'https://api.dentasoft.test', authUrl: 'https://auth.dentasoft.test' });
+    TestBed.inject(HttpTestingController).expectOne(RUNTIME_CONFIG_FILE).flush({
+      apiUrl: 'https://api.dentasoft.test',
+      authUrl: 'https://auth.dentasoft.test',
+      storageUrl: 'https://s3.dentasoft.test',
+    });
     await status.donePromise;
 
     expect(create).toHaveBeenCalledTimes(1);

@@ -119,6 +119,8 @@ services:
     environment:
       DENTASOFT_URLS_API: ${DENTASOFT_URLS_API:?set DENTASOFT_URLS_API in .env.staging}
       DENTASOFT_URLS_AUTH: ${DENTASOFT_URLS_AUTH:?set DENTASOFT_URLS_AUTH in .env.staging}
+      # The document viewer shows images and PDFs from this origin (ADR 0034).
+      DENTASOFT_S3_PUBLIC_ENDPOINT: ${DENTASOFT_S3_PUBLIC_ENDPOINT:?set DENTASOFT_S3_PUBLIC_ENDPOINT in .env.staging}
     networks: [edge]
     read_only: true
     tmpfs:

@@ -46,14 +46,16 @@ pnpm api:gen               # regenera src/app/api desde el OpenAPI del backend l
 
 Ninguna URL ni dominio se escribe en `src/` ([ADR 0006](../docs/adr/0006-dominio-intercambiable.md)); un test (`scripts/no-hardcoded-urls.test.mjs`) detecta URL absolutas (`http`, `https`, `ws`, `wss`), URL sin protocolo (`//host`) y el dominio actual. En los tests solo valen dominios `.test`. Las URL salen de variables de entorno:
 
-| Variable              | Uso                | En desarrollo           |
-| --------------------- | ------------------ | ----------------------- |
-| `DENTASOFT_URLS_API`  | URL base de la API | `http://localhost:8080` |
-| `DENTASOFT_URLS_AUTH` | URL de Keycloak    | `http://localhost:8180` |
+| Variable                       | Uso                                                      | En desarrollo           |
+| ------------------------------ | -------------------------------------------------------- | ----------------------- |
+| `DENTASOFT_URLS_API`           | URL base de la API                                       | `http://localhost:8080` |
+| `DENTASOFT_URLS_AUTH`          | URL de Keycloak                                          | `http://localhost:8180` |
+| `DENTASOFT_S3_PUBLIC_ENDPOINT` | URL de las descargas de documentos, la misma del backend | `http://localhost:8333` |
 
+- **La CSP abre el origen de las descargas solo en `img-src` y `frame-src`**: el visor de documentos muestra las imágenes con `<img>` y los PDF en un `<iframe>`, siempre sobre una URL firmada de ese origen. Nunca en `connect-src` ni en `default-src` ([ADR 0034](../docs/adr/0034-descarga-de-documentos-desde-el-navegador.md)). `scripts/csp.test.mjs` lo verifica.
 - `scripts/runtime-config.mjs` escribe `public/config.json` con esas URL (el fichero no se versiona) y la app lo carga al arrancar. Cambiar de dominio es cambiar las variables y volver a desplegar, sin tocar código.
 - `pnpm start` usa `localhost` si faltan las variables. **`pnpm build` falla si falta alguna**, si no es una URL absoluta o si no usa `https`.
-- **Vercel**: define las dos variables en _Settings → Environment Variables_ para **Production y también para Preview**; si no, los despliegues de vista previa fallan en el build.
+- **Vercel**: define las tres variables en _Settings → Environment Variables_ para **Production y también para Preview**; si no, los despliegues de vista previa fallan en el build.
 - **CI** (M00-T07): el build usará dominios reservados `.test`, por ejemplo `https://api.dentasoft.test`.
 
 ## Login y sesión
@@ -107,9 +109,9 @@ docker build -t dentasoft-frontend:local frontend     # desde la raíz del repos
 bash frontend/docker/probar-imagen.sh                 # construye la imagen y la prueba
 ```
 
-- **Las URL se leen al arrancar, no al compilar** ([ADR 0006](../docs/adr/0006-dominio-intercambiable.md)). La imagen no lleva ningún dominio: el contenedor recibe `DENTASOFT_URLS_API` y `DENTASOFT_URLS_AUTH`, y Caddy responde con ellas `/config.json` y la cabecera `Content-Security-Policy`. La misma imagen vale para cualquier entorno.
+- **Las URL se leen al arrancar, no al compilar** ([ADR 0006](../docs/adr/0006-dominio-intercambiable.md)). La imagen no lleva ningún dominio: el contenedor recibe `DENTASOFT_URLS_API`, `DENTASOFT_URLS_AUTH` y `DENTASOFT_S3_PUBLIC_ENDPOINT`, y Caddy responde con ellas `/config.json` y la cabecera `Content-Security-Policy`. La misma imagen vale para cualquier entorno.
 - **Qué URL acepta**: `https`, con un nombre de host en minúsculas (letras, dígitos, puntos y guiones), sin credenciales, consulta ni fragmento; la misma regla que `scripts/runtime-config.mjs`. Esos valores acaban dentro de un JSON y de una cabecera, así que con cualquier otra cosa el contenedor no arranca. El mensaje nombra la variable y no repite su valor ([`docker/docker-entrypoint.sh`](docker/docker-entrypoint.sh)).
-- **Mismas cabeceras y mismas rutas que en Vercel** ([`docker/Caddyfile`](docker/Caddyfile)): la CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP y CORP, la caché y la vuelta a `index.html`. Aquí la CSP va en una sola capa, en la cabecera, con `connect-src` limitado a los dos orígenes. No se envía la cabecera `Server`. `scripts/container-headers.test.mjs` (dentro de `pnpm test`) falla si `vercel.json` y el `Caddyfile` dejan de coincidir.
+- **Mismas cabeceras y mismas rutas que en Vercel** ([`docker/Caddyfile`](docker/Caddyfile)): la CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP y CORP, la caché y la vuelta a `index.html`. Aquí la CSP va en una sola capa, en la cabecera, con `connect-src` limitado a los dos orígenes, e `img-src` y `frame-src` al de las descargas. No se envía la cabecera `Server`. `scripts/container-headers.test.mjs` (dentro de `pnpm test`) falla si `vercel.json` y el `Caddyfile` dejan de coincidir.
 - **Sin privilegios**: usuario sin root (UID 10001), y funciona con el sistema de ficheros de solo lectura y sin capacidades. Solo escribe en `/tmp`.
 - **`probar-imagen.sh`** arranca el contenedor así y le pregunta por HTTP: `config.json`, las cabeceras, una ruta de la app, un fichero que no existe y las URL que debe rechazar. La CI lo ejecuta en el job `frontend-image`, antes de escanear la imagen con Trivy.
 

@@ -45,5 +45,21 @@ public interface DocumentStorage {
      *
      * @throws IllegalArgumentException if the name or the media type is not valid
      */
-    DownloadUrl downloadUrl(StorageKey key, String downloadName, String contentType, DownloadDisposition disposition);
+    default DownloadUrl downloadUrl(
+            StorageKey key, String downloadName, String contentType, DownloadDisposition disposition) {
+        return downloadUrl(key, downloadName, contentType, disposition, DownloadUrlLifetime.DEFAULT);
+    }
+
+    /**
+     * Like {@link #downloadUrl(StorageKey, String, String, DownloadDisposition)}, working for as long as {@code
+     * lifetime} says.
+     *
+     * @throws IllegalArgumentException if the name or the media type is not valid
+     */
+    DownloadUrl downloadUrl(
+            StorageKey key,
+            String downloadName,
+            String contentType,
+            DownloadDisposition disposition,
+            DownloadUrlLifetime lifetime);
 }

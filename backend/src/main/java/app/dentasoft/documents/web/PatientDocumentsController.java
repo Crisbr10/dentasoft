@@ -4,6 +4,7 @@ import app.dentasoft.documents.DocumentCategory;
 import app.dentasoft.documents.DocumentDetails;
 import app.dentasoft.documents.DownloadDisposition;
 import app.dentasoft.documents.DownloadUrl;
+import app.dentasoft.documents.DownloadUrlLifetime;
 import app.dentasoft.documents.internal.DocumentDownloads;
 import app.dentasoft.documents.internal.DocumentRecords;
 import app.dentasoft.documents.internal.DocumentUploads;
@@ -54,13 +55,17 @@ class PatientDocumentsController {
      * A URL that downloads a clean document for a few minutes, straight from the storage, under a neutral name: as a
      * file ({@code ATTACHMENT}, the default) or to be shown by the browser ({@code INLINE}). Each one issued is
      * audited; the download itself is not (ADR 0034). A POST: it records something and is never cached or prefetched.
+     *
+     * <p>The URL works for the configured time, 2 minutes by default. The PDF viewer asks for {@code lifetime=MAXIMUM},
+     * 5 minutes, with {@code INLINE} only: the browser may read a large PDF in parts on the same URL.
      */
     @PostMapping("/{documentId}/download-url")
     DocumentDownloadUrlResponse issueDocumentDownloadUrl(
             @PathVariable UUID patientId,
             @PathVariable UUID documentId,
-            @RequestParam(defaultValue = "ATTACHMENT") DownloadDisposition disposition) {
-        DownloadUrl url = downloads.downloadUrl(patientId, documentId, disposition);
+            @RequestParam(defaultValue = "ATTACHMENT") DownloadDisposition disposition,
+            @RequestParam(defaultValue = "DEFAULT") DownloadUrlLifetime lifetime) {
+        DownloadUrl url = downloads.downloadUrl(patientId, documentId, disposition, lifetime);
         return new DocumentDownloadUrlResponse(url.uri(), url.expiresAt());
     }
 

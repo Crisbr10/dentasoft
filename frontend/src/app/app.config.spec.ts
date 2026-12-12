@@ -34,9 +34,11 @@ describe('appConfig', () => {
     const status = TestBed.inject(ApplicationInitStatus);
     expect(TestBed.inject(RuntimeConfigStore).peek()).toBeNull();
 
-    TestBed.inject(HttpTestingController)
-      .expectOne(RUNTIME_CONFIG_FILE)
-      .flush({ apiUrl: 'https://api.dentasoft.test', authUrl: 'https://auth.dentasoft.test' });
+    TestBed.inject(HttpTestingController).expectOne(RUNTIME_CONFIG_FILE).flush({
+      apiUrl: 'https://api.dentasoft.test',
+      authUrl: 'https://auth.dentasoft.test',
+      storageUrl: 'https://s3.dentasoft.test',
+    });
 
     await expect(status.donePromise).resolves.toBeUndefined();
   });

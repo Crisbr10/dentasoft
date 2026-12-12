@@ -1,7 +1,7 @@
 # Static server of the frontend image (see ../Dockerfile). Plain HTTP on 8080: TLS belongs to the
 # reverse proxy in front of it, and so does Strict-Transport-Security.
 #
-# The three {$DENTASOFT_...} values are set by docker-entrypoint.sh, which has already checked
+# The five {$DENTASOFT_...} values are set by docker-entrypoint.sh, which has already checked
 # them: Caddy replaces them when it loads this file.
 #
 # The headers and the fallback to index.html mirror vercel.json. scripts/container-headers.test.mjs
@@ -17,7 +17,7 @@
 	encode zstd gzip
 
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {$DENTASOFT_CSP_CONNECT_SRC}; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: {$DENTASOFT_CSP_STORAGE_SRC}; font-src 'self'; connect-src 'self' {$DENTASOFT_CSP_CONNECT_SRC}; frame-src {$DENTASOFT_CSP_STORAGE_SRC}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
@@ -36,7 +36,7 @@
 	handle /config.json {
 		header Content-Type "application/json"
 		header Cache-Control "no-cache"
-		respond `{"apiUrl":"{$DENTASOFT_CONFIG_API_URL}","authUrl":"{$DENTASOFT_CONFIG_AUTH_URL}"}` 200
+		respond `{"apiUrl":"{$DENTASOFT_CONFIG_API_URL}","authUrl":"{$DENTASOFT_CONFIG_AUTH_URL}","storageUrl":"{$DENTASOFT_CONFIG_STORAGE_URL}"}` 200
 	}
 
 	# Files with a content hash in their name never change.

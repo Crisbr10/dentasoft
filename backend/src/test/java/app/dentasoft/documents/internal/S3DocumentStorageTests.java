@@ -9,6 +9,7 @@ import app.dentasoft.documents.DocumentStorageException;
 import app.dentasoft.documents.DocumentTooLargeException;
 import app.dentasoft.documents.DownloadDisposition;
 import app.dentasoft.documents.DownloadUrl;
+import app.dentasoft.documents.DownloadUrlLifetime;
 import app.dentasoft.documents.StorageKey;
 import app.dentasoft.documents.StoredObject;
 import app.dentasoft.documents.StoredObjectNotFoundException;
@@ -25,6 +26,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -174,6 +176,32 @@ class S3DocumentStorageTests {
         assertThat(response.headers().firstValue("Content-Disposition"))
                 .contains("inline; filename=\"" + DOWNLOAD_NAME + "\"");
         assertThat(response.headers().firstValue("Content-Type")).contains("application/pdf");
+    }
+
+    @Test
+    void theLongestLifetimeIsFiveMinutesWhateverTheConfiguredOne() throws Exception {
+        S3StorageProperties usualTtl =
+                properties(TestSeaweedFsContainer.SECRET_KEY, Duration.ofMinutes(2), DataSize.ofMegabytes(10));
+        try (S3Presigner usualPresigner = S3StorageConfiguration.presigner(usualTtl)) {
+            DocumentStorage twoMinutes = new S3DocumentStorage(s3, usualPresigner, usualTtl);
+            StorageKey key = storeSample(CLINIC_A);
+            Instant before = Instant.now();
+
+            DownloadUrl usual = asClinic(
+                    CLINIC_A,
+                    () -> twoMinutes.downloadUrl(
+                            key, DOWNLOAD_NAME, "image/jpeg", DownloadDisposition.INLINE, DownloadUrlLifetime.DEFAULT));
+            DownloadUrl longest = asClinic(
+                    CLINIC_A,
+                    () -> twoMinutes.downloadUrl(
+                            key, DOWNLOAD_NAME, "image/jpeg", DownloadDisposition.INLINE, DownloadUrlLifetime.MAXIMUM));
+
+            assertThat(usual.uri().getRawQuery()).contains("X-Amz-Expires=120");
+            assertThat(longest.uri().getRawQuery()).contains("X-Amz-Expires=300");
+            assertThat(longest.expiresAt())
+                    .isBetween(before.plusSeconds(299), Instant.now().plusSeconds(301));
+            assertThat(get(longest.uri()).statusCode()).isEqualTo(200);
+        }
     }
 
     @Test
@@ -362,7 +390,9 @@ class S3DocumentStorageTests {
 
     @Test
     void offersNoWayToDeleteContent() {
-        assertThat(Arrays.stream(DocumentStorage.class.getMethods()).map(Method::getName))
+        assertThat(Arrays.stream(DocumentStorage.class.getMethods())
+                        .map(Method::getName)
+                        .distinct())
                 .containsExactlyInAnyOrder("store", "open", "downloadUrl");
     }
 

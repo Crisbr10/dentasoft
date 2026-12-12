@@ -66,7 +66,13 @@ describe('apiInterceptor', () => {
         provideHttpClientTesting(),
         {
           provide: RuntimeConfigStore,
-          useValue: { peek: () => ({ apiUrl: API, authUrl: 'https://auth.dentasoft.test' }) },
+          useValue: {
+            peek: () => ({
+              apiUrl: API,
+              authUrl: 'https://auth.dentasoft.test',
+              storageUrl: 'https://s3.dentasoft.test',
+            }),
+          },
         },
         { provide: OidcSecurityService, useValue: { getAccessToken: () => of('token-1') } },
         { provide: Session, useValue: session },

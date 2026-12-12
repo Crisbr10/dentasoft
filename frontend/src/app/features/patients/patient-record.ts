@@ -28,6 +28,7 @@ import { PageHeader } from '../../shared/layout/page-header';
 import { AllergyAlert } from './allergy-alert';
 import { AllergyList } from './allergy-list';
 import { ClinicalChanges } from './clinical-changes';
+import { DocumentsTab } from '../documents/documents-tab';
 import { ConsentsTab } from './consents-tab';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { MedicalHistoryForm } from './medical-history-form';
@@ -58,7 +59,7 @@ const REACTIVATION_REASONS: readonly ReactivationReason[] = [
 ];
 
 /** Sections of the record that later tasks fill in; shown disabled so the layout is stable. */
-const UPCOMING_TABS = ['documents', 'appointments', 'odontogram', 'carePlans'] as const;
+const UPCOMING_TABS = ['appointments', 'odontogram', 'carePlans'] as const;
 
 /**
  * The patient's record (`/pacientes/:id`), a «ficha» page of DESIGN.md «Maquetación»: the header
@@ -77,6 +78,7 @@ const UPCOMING_TABS = ['documents', 'appointments', 'odontogram', 'carePlans'] a
     AllergyList,
     ClinicalChanges,
     ConsentsTab,
+    DocumentsTab,
     DatePipe,
     DetailGrid,
     DetailItem,

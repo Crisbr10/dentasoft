@@ -4,9 +4,10 @@
 # the image (ADR 0006).
 #
 #   DENTASOFT_URLS_API    base URL of the API
-#   DENTASOFT_URLS_AUTH   URL of Keycloak
+#   DENTASOFT_URLS_AUTH            URL of Keycloak
+#   DENTASOFT_S3_PUBLIC_ENDPOINT   URL documents are downloaded from (ADR 0034): the document viewer's images and PDFs
 #
-# Both must be https URLs without credentials, query string or fragment, with a hostname made of lowercase letters,
+# All three must be https URLs without credentials, query string or fragment, with a hostname made of lowercase letters,
 # digits, dots and hyphens: the same rule as scripts/runtime-config.mjs. The values end up inside a JSON document and
 # a response header, so anything else stops the container instead of being served. Messages name the variable and
 # never repeat its value.
@@ -40,8 +41,9 @@ origin_of() {
 
 API_URL=$(checked_url DENTASOFT_URLS_API) || FAILED=1
 AUTH_URL=$(checked_url DENTASOFT_URLS_AUTH) || FAILED=1
+STORAGE_URL=$(checked_url DENTASOFT_S3_PUBLIC_ENDPOINT) || FAILED=1
 if [ "$FAILED" -ne 0 ]; then
-    echo "The frontend does not start without both URLs. See frontend/README.md, section \"Imagen de contenedor\"." >&2
+    echo "The frontend does not start without the three URLs. See frontend/README.md, section \"Imagen de contenedor\"." >&2
     exit 1
 fi
 
@@ -56,6 +58,11 @@ fi
 # Read by docker/Caddyfile when Caddy loads it.
 export DENTASOFT_CONFIG_API_URL="$API_URL"
 export DENTASOFT_CONFIG_AUTH_URL="$AUTH_URL"
+export DENTASOFT_CONFIG_STORAGE_URL="$STORAGE_URL"
 export DENTASOFT_CSP_CONNECT_SRC="$CONNECT_SRC"
+# Only img-src and frame-src: the document viewer. Never connect-src.
+# Assigned apart from the export, so a failure of origin_of stops the container (SC2155).
+STORAGE_ORIGIN=$(origin_of "$STORAGE_URL")
+export DENTASOFT_CSP_STORAGE_SRC="$STORAGE_ORIGIN"
 
 exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile

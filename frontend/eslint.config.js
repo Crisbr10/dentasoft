@@ -75,6 +75,9 @@ module.exports = defineConfig([
             'kind',
             'level',
             'columns',
+            // Which referrer a request sends, never text; Angular takes it on an iframe only as a
+            // static attribute (NG0910).
+            'referrerpolicy',
           ],
         },
       ],

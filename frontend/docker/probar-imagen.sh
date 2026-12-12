@@ -4,7 +4,8 @@
 # removed at the end.
 #
 # It checks that:
-#   - /config.json carries the URLs of the container's variables, and the Content-Security-Policy their origins;
+#   - /config.json carries the URLs of the container's variables, and the Content-Security-Policy their origins:
+#     the API and Keycloak in connect-src, the document downloads in img-src and frame-src only;
 #   - the security headers are sent and the server software is not named;
 #   - an app route answers index.html and a missing file answers 404;
 #   - hashed files are cached for good, config.json and index.html never;
@@ -23,6 +24,8 @@ readonly HERE
 readonly RUN_ID="frontend-prueba-$$"
 readonly API_URL=https://api.dentasoft.test/base
 readonly AUTH_URL=https://auth.dentasoft.test
+# With a port, as in the end-to-end stack: the origin keeps it.
+readonly STORAGE_URL=https://s3.dentasoft.test:8443
 # How the test environment runs it (infra/compose.staging.yml).
 readonly HARDENING=(--read-only --tmpfs "/tmp:size=16m,mode=1777" --cap-drop ALL
     --security-opt no-new-privileges:true --memory 64m)
@@ -135,13 +138,13 @@ if [[ -z "$IMAGE" ]]; then
 fi
 
 step "Runtime configuration and headers"
-start app "DENTASOFT_URLS_API=$API_URL/" "DENTASOFT_URLS_AUTH=$AUTH_URL"
+start app "DENTASOFT_URLS_API=$API_URL/" "DENTASOFT_URLS_AUTH=$AUTH_URL" "DENTASOFT_S3_PUBLIC_ENDPOINT=$STORAGE_URL/"
 wait_healthy app
 pass "starts read-only, without capabilities and within 64 MB"
 
 get /config.json
 expect_status 200 "config.json is served"
-[[ "$BODY" == "{\"apiUrl\":\"$API_URL\",\"authUrl\":\"$AUTH_URL\"}" ]] ||
+[[ "$BODY" == "{\"apiUrl\":\"$API_URL\",\"authUrl\":\"$AUTH_URL\",\"storageUrl\":\"$STORAGE_URL\"}" ]] ||
     fail "config.json is not the URLs of the variables, without the trailing slash: $BODY"
 pass "config.json carries the URLs of the variables, without the trailing slash"
 expect_header content-type application/json "config.json is JSON"
@@ -155,6 +158,11 @@ CSP=$(header content-security-policy)
 [[ "$CSP" == *"connect-src 'self' https://api.dentasoft.test https://auth.dentasoft.test;"* ]] ||
     fail "connect-src does not list the two origins: $CSP"
 pass "connect-src lists the origins of the two URLs and nothing else"
+[[ "$CSP" == *"img-src 'self' data: https://s3.dentasoft.test:8443;"* && "$CSP" == *"frame-src https://s3.dentasoft.test:8443;"* ]] ||
+    fail "img-src and frame-src do not list the origin of the document downloads: $CSP"
+[[ "$(printf '%s' "$CSP" | grep -o 's3\.dentasoft\.test' | wc -l)" -eq 2 ]] ||
+    fail "the origin of the document downloads is in more directives than img-src and frame-src: $CSP"
+pass "img-src and frame-src list the origin of the document downloads, and no other directive does"
 [[ "$CSP" == "default-src 'self';"*"frame-ancestors 'none'; upgrade-insecure-requests" ]] ||
     fail "the policy is not complete: $CSP"
 pass "the policy starts at default-src 'self' and forbids framing"
@@ -192,7 +200,8 @@ fi
 pass "cannot overwrite the files it serves"
 
 step "One origin for both URLs"
-start mismo-origen DENTASOFT_URLS_API=https://dentasoft.test/api DENTASOFT_URLS_AUTH=https://dentasoft.test/auth
+start mismo-origen DENTASOFT_URLS_API=https://dentasoft.test/api DENTASOFT_URLS_AUTH=https://dentasoft.test/auth \
+    "DENTASOFT_S3_PUBLIC_ENDPOINT=$STORAGE_URL"
 wait_healthy mismo-origen
 get /
 [[ "$(header content-security-policy)" == *"connect-src 'self' https://dentasoft.test;"* ]] ||
@@ -217,5 +226,12 @@ refuses "a line break" DENTASOFT_URLS_AUTH segunda-linea \
 segunda-linea"
 refuses "an uppercase hostname" DENTASOFT_URLS_API MAYUSCULAS \
     DENTASOFT_URLS_API=https://MAYUSCULAS.test "DENTASOFT_URLS_AUTH=$AUTH_URL"
+refuses "no document download URL" DENTASOFT_S3_PUBLIC_ENDPOINT "" \
+    "DENTASOFT_URLS_API=$API_URL" "DENTASOFT_URLS_AUTH=$AUTH_URL"
+refuses "a second CSP source for the documents" DENTASOFT_S3_PUBLIC_ENDPOINT otro-origen.test \
+    "DENTASOFT_URLS_API=$API_URL" "DENTASOFT_URLS_AUTH=$AUTH_URL" \
+    "DENTASOFT_S3_PUBLIC_ENDPOINT=https://s3.dentasoft.test https://otro-origen.test"
+refuses "a wildcard for the documents" DENTASOFT_S3_PUBLIC_ENDPOINT "" \
+    "DENTASOFT_URLS_API=$API_URL" "DENTASOFT_URLS_AUTH=$AUTH_URL" "DENTASOFT_S3_PUBLIC_ENDPOINT=https://*.dentasoft.test"
 
 printf '\n%d checks passed.\n' "$PASSED"
