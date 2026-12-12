@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<!-- As many rows as the model brings: for the limits of the generation (PdfGeneratorTests). -->
+<html xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <link rel="stylesheet" href="base.css" />
+  </head>
+  <body>
+    <p th:each="row : ${rows}" th:text="${row}">Row</p>
+  </body>
+</html>

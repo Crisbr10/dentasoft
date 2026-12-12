@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<!-- A fragment outside templates/pdf/: the template resolver refuses its name (PdfGeneratorTests). -->
+<html xmlns:th="http://www.thymeleaf.org">
+  <body>
+    <div th:insert="~{../outside :: leak}"></div>
+  </body>
+</html>

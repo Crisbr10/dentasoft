@@ -41,22 +41,23 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T03 · Descarga con URL firmada y auditoría
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M05-T02
 - **Descripción**: el backend comprueba permisos y devuelve una URL firmada de pocos minutos; cada descarga queda en `audit_log`.
 - **Nota (de M05-T01)**: el nombre de descarga es siempre neutro y generado, del tipo de documento y la fecha (`radiografia-2026-12-07.jpg`), nunca `original_name`: la URL firmada lo lleva dentro ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)). En el entorno de pruebas el navegador no llega a SeaweedFS, que está en una red interna: esta tarea decide cómo llega la descarga y fija `DENTASOFT_S3_PUBLIC_ENDPOINT`.
 - **Criterios de aceptación**:
-  - [ ] Una URL caducada no funciona
-  - [ ] Un usuario de otra clínica no obtiene URL
+  - [x] Una URL caducada no funciona
+  - [x] Un usuario de otra clínica no obtiene URL
 
 ### M05-T04 · Servicio de generación de PDF
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M00-T02
 - **Descripción**: plantillas Thymeleaf con los datos y la identidad visual de la clínica, convertidas a PDF con OpenHTMLtoPDF; textos desde ficheros de mensajes. Lo usan presupuestos (M11) y consentimientos (M12).
+- **Nota (M05-T04)**: `PdfGenerator` genera PDF/A-2u con Noto Sans incrustada. Las plantillas solo salen de `templates/pdf/` y solo llegan a recursos de esa carpeta y al logo de la petición, que llega como bytes. Los valores se escriben siempre escapados, los metadatos no llevan datos del paciente y hay límites de tiempo, HTML, páginas y tamaño (`dentasoft.pdf.*`). Ver el [ADR 0035](../adr/0035-generacion-de-pdf.md).
 - **Criterios de aceptación**:
-  - [ ] PDF/A o, como mínimo, fuentes incrustadas y metadatos correctos
-  - [ ] Plantilla de ejemplo con test de que se genera sin errores
+  - [x] PDF/A o, como mínimo, fuentes incrustadas y metadatos correctos
+  - [x] Plantilla de ejemplo con test de que se genera sin errores
 
 ### M05-T05 · Pantallas de documentos
 
@@ -73,6 +74,7 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 - **Estado**: pendiente
 - **Depende de**: M05-T02, M05-T03, M01-T06
 - **Nota (de M05-T03)**: el relé del entorno de pruebas solo deja pasar claves `{clínica}/patients/{paciente}/{documento}`. La clave del logo, sin paciente, necesita ampliar su patrón en `infra/staging/Caddyfile.almacenamiento` y sus casos en `infra/staging/probar.sh` ([ADR 0034](../adr/0034-descarga-de-documentos-desde-el-navegador.md)).
+- **Nota (de M05-T04)**: el logo se valida con un máximo de ancho y alto en píxeles antes de guardarse, además del tamaño en bytes: una imagen pequeña en bytes con dimensiones enormes agota la memoria al decodificarla para el PDF. Llega al generador como bytes (`PdfRequest.logo`), nunca como URL ([ADR 0035](../adr/0035-generacion-de-pdf.md)).
 - **Descripción**: `ADMIN_CLINICA` sube, sustituye y quita el logo de su clínica. Es un fichero subido como cualquier otro y pasa por los mismos controles que los documentos: límite de tamaño, tipo real con Apache Tika (solo imágenes), huella SHA-256 y análisis con ClamAV, y descarga solo con URL firmada. No es un documento del paciente: su clave de almacenamiento no lleva paciente. La pantalla de la clínica (M01-T10) lo muestra cuando exista.
 - **Criterios de aceptación**:
   - [ ] Un fichero que no es una imagen, aunque lo parezca por la extensión, se rechaza, y uno infectado no se sirve

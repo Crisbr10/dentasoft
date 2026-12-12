@@ -9,3 +9,5 @@
 *.ico binary
 *.pdf binary
 *.jar binary
+*.ttf binary
+*.icc binary

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- Every way a template could reach the network or the disk: none may load anything (PdfGeneratorTests). -->
+<html xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" th:href="${httpCss}" />
+    <link rel="stylesheet" href="http://evil.test/style.css" />
+    <link rel="stylesheet" href="https://evil.test/style.css" />
+    <link rel="stylesheet" th:href="${fileCss}" />
+    <link rel="stylesheet" href="file:/etc/passwd" />
+    <link rel="stylesheet" href="../outside.css" />
+    <link rel="stylesheet" href="test/escape.css" />
+    <link rel="stylesheet" href="data:text/css,body::before{content:'DATA-CSS-LOADED'}" />
+    <style th:inline="css">
+      @import url([[${httpImport}]]);
+      @import [[${fileCss}]];
+      @import url('file:/etc/passwd');
+      @import url('../outside.css');
+      @font-face {
+        font-family: 'Http Font';
+        src: url([[${httpFont}]]);
+      }
+      @font-face {
+        font-family: 'File Font';
+        src: url([[${fileFont}]]);
+      }
+      @font-face {
+        font-family: 'Passwd Font';
+        src: url('file:/etc/passwd');
+      }
+      .http-font {
+        font-family: 'Http Font';
+      }
+      .file-font {
+        font-family: 'File Font';
+      }
+      .passwd-font {
+        font-family: 'Passwd Font';
+      }
+      .http-background {
+        background-image: url([[${httpImage}]]);
+      }
+      .file-background {
+        background-image: url([[${fileImage}]]);
+      }
+      .outside-background {
+        background-image: url('../outside.png');
+      }
+    </style>
+  </head>
+  <body>
+    <p class="http-font">Http font</p>
+    <p class="file-font">File font</p>
+    <p class="passwd-font">Passwd font</p>
+    <div class="http-background">Http background</div>
+    <div class="file-background">File background</div>
+    <div class="outside-background">Outside background</div>
+    <div class="escaped-background">Escaped background</div>
+    <p style="font-family: 'Escaped Font'">Escaped font</p>
+    <img th:src="${httpImage}" alt="" />
+    <img th:src="${fileImage}" alt="" />
+    <img src="file:/etc/passwd" alt="" />
+    <img src="../outside.png" alt="" />
+    <img
+      src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+      alt=""
+    />
+    <object th:data="${httpCss}">Object</object>
+  </body>
+</html>
