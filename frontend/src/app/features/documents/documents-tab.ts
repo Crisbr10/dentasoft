@@ -11,6 +11,8 @@ import {
   untracked,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
@@ -36,7 +38,9 @@ import {
   uploadableCategories,
   visibleCategories,
 } from './document-rules';
+import { DocumentLinks } from './document-links';
 import { DocumentUploads } from './document-uploads';
+import { openViewer } from './document-viewer';
 import { nextScanCheck } from './scan-watch';
 
 /** A file being uploaded, or that could not be. */
@@ -73,6 +77,7 @@ type CategoryFilter = DocumentCategory | typeof ALL;
     ListToolbar,
     MatButtonModule,
     MatFormFieldModule,
+    MatIconModule,
     MatProgressBarModule,
     MatSelectModule,
     TabState,
@@ -86,6 +91,8 @@ export class DocumentsTab {
   private readonly api = inject(Api);
   private readonly clinic = inject(ActiveClinic);
   private readonly uploads = inject(DocumentUploads);
+  private readonly links = inject(DocumentLinks);
+  private readonly dialog = inject(MatDialog);
 
   readonly patientId = input.required<string>();
 
@@ -112,6 +119,9 @@ export class DocumentsTab {
   private nextItemId = 0;
   private queue: Promise<void> = Promise.resolve();
   private readonly running = new Set<Subscription>();
+
+  /** Why the last download could not start. */
+  protected readonly downloadFailure = signal<SaveFailure | null>(null);
 
   /** Names of the documents that left the list while they waited for the antivirus. */
   protected readonly unavailable = signal<readonly string[]>([]);
@@ -164,6 +174,21 @@ export class DocumentsTab {
 
   protected filterBy(category: CategoryFilter): void {
     this.category.set(category);
+  }
+
+  /** Opens the viewer, which asks for its own URL. */
+  protected view(document: DocumentDetails): void {
+    openViewer(this.dialog, { patientId: this.patientId(), document });
+  }
+
+  /** Asks for a URL that saves the file, at the moment of the click, and hands it to the browser. */
+  protected async download(document: DocumentDetails): Promise<void> {
+    this.downloadFailure.set(null);
+    try {
+      await this.links.download(this.patientId(), document);
+    } catch (error) {
+      this.downloadFailure.set(toActionFailure(error));
+    }
   }
 
   protected onDragOver(event: DragEvent): void {

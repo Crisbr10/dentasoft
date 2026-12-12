@@ -77,6 +77,15 @@
     </div>
   }
 
+  <app-alert kind="error">
+    @if (downloadFailure(); as failure) {
+      @if (failure.kind === 'problem' && (failure.detail || failure.title)) {
+        {{ failure.detail ?? failure.title }}
+      } @else {
+        {{ 'documents.download.failed' | transloco }}
+      }
+    }
+  </app-alert>
   <app-alert kind="warning">
     @for (name of unavailable(); track $index) {
       <p class="documents__notice">
@@ -130,6 +139,9 @@
             <th [attr.scope]="'col'">{{ 'documents.columns.category' | transloco }}</th>
             <th [attr.scope]="'col'">{{ 'documents.columns.date' | transloco }}</th>
             <th [attr.scope]="'col'">{{ 'documents.columns.status' | transloco }}</th>
+            <th [attr.scope]="'col'">
+              <span class="cdk-visually-hidden">{{ 'documents.columns.actions' | transloco }}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -144,6 +156,33 @@
                   [class.documents__status--clean]="document.scanStatus === 'CLEAN'"
                   >{{ 'documents.scan.status.' + document.scanStatus | transloco }}</span
                 >
+              </td>
+              <td class="documents__actions">
+                @if (document.scanStatus === 'CLEAN') {
+                  <button
+                    mat-button
+                    type="button"
+                    data-view
+                    [attr.aria-label]="
+                      'documents.viewer.label' | transloco: { name: document.originalName }
+                    "
+                    (click)="view(document)"
+                  >
+                    {{ 'documents.viewer.open' | transloco }}
+                  </button>
+                  <button
+                    mat-button
+                    type="button"
+                    data-download
+                    [attr.aria-label]="
+                      'documents.download.label' | transloco: { name: document.originalName }
+                    "
+                    (click)="download(document)"
+                  >
+                    <mat-icon svgIcon="download" />
+                    {{ 'documents.download.action' | transloco }}
+                  </button>
+                }
               </td>
             </tr>
           }

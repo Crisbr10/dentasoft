@@ -826,6 +826,17 @@
       },
       "unavailable": "«{{name}}». El documento no ha superado la comprobación y no está disponible.",
       "stillChecking": "Algún documento sigue en comprobación. Vuelve a abrir la pestaña dentro de un rato para ver si ya está disponible."
+    },
+    "viewer": {
+      "open": "Ver",
+      "label": "Ver {{name}}",
+      "close": "Cerrar",
+      "failed": "No se ha podido mostrar el documento."
+    },
+    "download": {
+      "action": "Descargar",
+      "label": "Descargar {{name}}",
+      "failed": "No se ha podido descargar el documento. Inténtalo de nuevo."
     }
   },
   "forms": {

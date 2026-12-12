@@ -11,11 +11,13 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { DocumentDetails } from '../../api/models/document-details';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
+import { RuntimeConfigStore } from '../../core/config/runtime-config';
 import { MAX_UPLOAD_BYTES } from './document-rules';
 import { DocumentsTab } from './documents-tab';
 
 const API = 'https://api.dentasoft.test';
 const LIST = `${API}/api/v1/clinic/patients/p-1/documents`;
+const STORAGE = 'https://s3.dentasoft.test';
 
 // Invented documents.
 const RADIOGRAPH: DocumentDetails = {
@@ -57,12 +59,17 @@ describe('DocumentsTab', () => {
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
         { provide: ActiveClinic, useValue: { roles, id: signal('clinic-1') } },
+        {
+          provide: RuntimeConfigStore,
+          useValue: { config: { apiUrl: API, authUrl: API, storageUrl: STORAGE } },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
     http.verify();
   });
@@ -274,6 +281,70 @@ describe('DocumentsTab', () => {
     await settle();
 
     expect(root().textContent).toContain('Solo se admiten imágenes.');
+  });
+
+  describe('viewing and saving', () => {
+    function urlRequest(id: string): TestRequest {
+      return http.expectOne((req) => req.url === `${LIST}/${id}/download-url`);
+    }
+
+    it('offers to view or save a checked document only', async () => {
+      await render(['ODONTOLOGO'], [PENDING, RADIOGRAPH]);
+
+      const actions = [...root().querySelectorAll('tbody tr')].map((row) => [
+        row.querySelector('[data-view]')?.getAttribute('aria-label') ?? null,
+        row.querySelector('[data-download]')?.getAttribute('aria-label') ?? null,
+      ]);
+      expect(actions).toEqual([
+        [null, null],
+        ['Ver panoramica.png', 'Descargar panoramica.png'],
+      ]);
+    });
+
+    it('opens the viewer, which asks for its own URL to show the document', async () => {
+      await render(['ODONTOLOGO'], [RADIOGRAPH]);
+
+      root().querySelector<HTMLButtonElement>('[data-view]')!.click();
+      await settle();
+
+      const request = urlRequest('d-1');
+      expect(request.request.params.get('disposition')).toBe('INLINE');
+      request.flush({ url: `${STORAGE}/b/x?sig=1`, expiresAt: '2030-01-01T00:00:00Z' });
+      await settle();
+      expect(document.querySelector('[data-viewer-image]')).not.toBeNull();
+      expect(location.href).not.toContain('sig=1');
+    });
+
+    it('asks for a URL that saves the file at the moment of the click', async () => {
+      const clicked: string[] = [];
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        clicked.push(this.href);
+      });
+      await render(['ODONTOLOGO'], [CONSENT]);
+
+      root().querySelector<HTMLButtonElement>('[data-download]')!.click();
+      await settle();
+      const request = urlRequest('d-2');
+      expect(request.request.params.get('disposition')).toBe('ATTACHMENT');
+      request.flush({ url: `${STORAGE}/b/y?sig=1`, expiresAt: '2030-01-01T00:00:00Z' });
+      await settle();
+
+      expect(clicked).toEqual([`${STORAGE}/b/y?sig=1`]);
+      expect(root().querySelector('a[href*="sig=1"]')).toBeNull();
+    });
+
+    it('says why a file could not be saved', async () => {
+      await render(['ODONTOLOGO'], [CONSENT]);
+
+      root().querySelector<HTMLButtonElement>('[data-download]')!.click();
+      await settle();
+      urlRequest('d-2').flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+
+      expect(root().textContent).toContain(es.documents.download.failed);
+    });
   });
 
   describe('waiting for the antivirus', () => {

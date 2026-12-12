@@ -106,3 +106,8 @@
 .documents__status--clean {
   color: var(--ds-color-success);
 }
+
+.documents__actions {
+  text-align: end;
+  white-space: nowrap;
+}
