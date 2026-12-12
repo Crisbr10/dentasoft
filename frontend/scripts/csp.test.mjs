@@ -64,6 +64,24 @@ describe('buildMetaCsp', () => {
     assert.doesNotMatch(buildMetaCsp(CONFIG), /\/bucket/);
   });
 
+  it('adds the document downloads to img-src and frame-src only, even on the API origin', () => {
+    // The origin is also in connect-src then, because it is the API's, never because of the downloads.
+    const policy = directives(
+      buildMetaCsp({
+        apiUrl: 'https://dentasoft.test/api',
+        authUrl: 'https://auth.dentasoft.test',
+        storageUrl: 'https://dentasoft.test/s3',
+      }),
+    );
+    assert.deepEqual(policy.get('connect-src'), [
+      "'self'",
+      'https://dentasoft.test',
+      'https://auth.dentasoft.test',
+    ]);
+    assert.deepEqual(policy.get('img-src'), ["'self'", 'data:', 'https://dentasoft.test']);
+    assert.deepEqual(policy.get('frame-src'), ['https://dentasoft.test']);
+  });
+
   it('lists a shared origin once', () => {
     const policy = buildMetaCsp({
       apiUrl: 'https://dentasoft.test/api',
