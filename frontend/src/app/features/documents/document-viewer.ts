@@ -188,6 +188,8 @@ export class DocumentViewer {
 
   /** Shows the error and asks for nothing more until the user tries again. */
   private fail(): void {
+    // A renewal already asking is dropped too: it would start the wait again.
+    this.request++;
     this.clearTimer();
     this.link.set(null);
     this.failed.set(true);

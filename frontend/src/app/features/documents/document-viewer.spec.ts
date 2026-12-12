@@ -193,6 +193,33 @@ describe('DocumentViewer', () => {
     expect(urlRequests('d-2')).toHaveLength(0);
   });
 
+  it('drops a renewal that was asking when the image failed for good', async () => {
+    await open(PNG, `${STORAGE}/b/foto?X-Amz-Expires=120&sig=1`, 2);
+    document.querySelector('[data-viewer-image]')!.dispatchEvent(new Event('error'));
+    await settle();
+    urlRequests('d-2')[0].flush({
+      url: `${STORAGE}/b/foto?X-Amz-Expires=120&sig=2`,
+      expiresAt: new Date(Date.now() + 120_000).toISOString(),
+    });
+    await settle();
+
+    // The renewal starts, and the image fails for good before it answers.
+    await vi.advanceTimersByTimeAsync(120_000 - RENEW_BEFORE_MS);
+    const renewal = urlRequests('d-2');
+    expect(renewal).toHaveLength(1);
+    document.querySelector('[data-viewer-image]')!.dispatchEvent(new Event('error'));
+    await settle();
+    renewal[0].flush({
+      url: `${STORAGE}/b/foto?X-Amz-Expires=120&sig=3`,
+      expiresAt: new Date(Date.now() + 120_000).toISOString(),
+    });
+    await settle();
+
+    expect(document.body.textContent).toContain(es.documents.viewer.failed);
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(urlRequests('d-2')).toHaveLength(0);
+  });
+
   it('says it failed when the backend gives no URL, and tries again when asked', async () => {
     openViewer(fixture.componentInstance.dialog, { patientId: 'p-1', document: PDF });
     await settle();
