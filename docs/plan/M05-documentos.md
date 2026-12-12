@@ -41,13 +41,13 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T03 · Descarga con URL firmada y auditoría
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M05-T02
 - **Descripción**: el backend comprueba permisos y devuelve una URL firmada de pocos minutos; cada descarga queda en `audit_log`.
 - **Nota (de M05-T01)**: el nombre de descarga es siempre neutro y generado, del tipo de documento y la fecha (`radiografia-2026-12-07.jpg`), nunca `original_name`: la URL firmada lo lleva dentro ([ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)). En el entorno de pruebas el navegador no llega a SeaweedFS, que está en una red interna: esta tarea decide cómo llega la descarga y fija `DENTASOFT_S3_PUBLIC_ENDPOINT`.
 - **Criterios de aceptación**:
-  - [ ] Una URL caducada no funciona
-  - [ ] Un usuario de otra clínica no obtiene URL
+  - [x] Una URL caducada no funciona
+  - [x] Un usuario de otra clínica no obtiene URL
 
 ### M05-T04 · Servicio de generación de PDF
 
