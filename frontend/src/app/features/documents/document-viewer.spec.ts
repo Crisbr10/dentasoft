@@ -216,6 +216,8 @@ describe('DocumentViewer', () => {
     await settle();
 
     expect(document.body.textContent).toContain(es.documents.viewer.failed);
+    expect(document.querySelector('[data-viewer-image]')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('sig=3');
     await vi.advanceTimersByTimeAsync(30 * 60_000);
     expect(urlRequests('d-2')).toHaveLength(0);
   });
