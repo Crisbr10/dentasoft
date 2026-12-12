@@ -51,12 +51,13 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T04 · Servicio de generación de PDF
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M00-T02
 - **Descripción**: plantillas Thymeleaf con los datos y la identidad visual de la clínica, convertidas a PDF con OpenHTMLtoPDF; textos desde ficheros de mensajes. Lo usan presupuestos (M11) y consentimientos (M12).
+- **Nota (M05-T04)**: `PdfGenerator` genera PDF/A-2u con Noto Sans incrustada. Las plantillas solo salen de `templates/pdf/` y solo llegan a recursos de esa carpeta y al logo de la petición, que llega como bytes. Los valores se escriben siempre escapados, los metadatos no llevan datos del paciente y hay límites de tiempo, HTML, páginas y tamaño (`dentasoft.pdf.*`). Ver el [ADR 0035](../adr/0035-generacion-de-pdf.md).
 - **Criterios de aceptación**:
-  - [ ] PDF/A o, como mínimo, fuentes incrustadas y metadatos correctos
-  - [ ] Plantilla de ejemplo con test de que se genera sin errores
+  - [x] PDF/A o, como mínimo, fuentes incrustadas y metadatos correctos
+  - [x] Plantilla de ejemplo con test de que se genera sin errores
 
 ### M05-T05 · Pantallas de documentos
 
