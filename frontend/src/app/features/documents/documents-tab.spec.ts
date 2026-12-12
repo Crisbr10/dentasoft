@@ -237,6 +237,27 @@ describe('DocumentsTab', () => {
     fixture.destroy();
   });
 
+  it('never uploads to another patient a file chosen for the one shown before', async () => {
+    await render(['ODONTOLOGO'], []);
+    await openSelect('[data-upload-category]');
+    await pick(es.documents.categories.REPORT);
+
+    drop(pdf('de-ana-1.pdf'), pdf('de-ana-2.pdf'));
+    await settle();
+    const first = http.expectOne((req) => req.method === 'POST');
+    expect(first.request.url).toBe(LIST);
+
+    fixture.componentRef.setInput('patientId', 'p-2');
+    fixture.detectChanges();
+    await settle();
+
+    expect(first.cancelled).toBe(true);
+    http.expectOne(`${API}/api/v1/clinic/patients/p-2/documents`).flush([]);
+    await settle();
+    expect(http.match((req) => req.method === 'POST')).toHaveLength(0);
+    expect(root().querySelector('[data-upload]')).toBeNull();
+  });
+
   it('shows why the backend refused an upload', async () => {
     await render(['ODONTOLOGO'], []);
     await openSelect('[data-upload-category]');
@@ -281,6 +302,39 @@ describe('DocumentsTab', () => {
       expect(root().textContent).toContain(es.documents.scan.status.CLEAN);
       await after(10 * 60_000);
       expect(lists()).toHaveLength(0);
+    });
+
+    it('drops a check overtaken by an upload, and keeps one wait only', async () => {
+      await render(['ODONTOLOGO'], [PENDING]);
+      await openSelect('[data-upload-category]');
+      await pick(es.documents.categories.REPORT);
+
+      await after(2_000);
+      const staleCheck = lists();
+      expect(staleCheck).toHaveLength(1);
+
+      drop(pdf('otro.pdf'));
+      await settle();
+      http
+        .expectOne((req) => req.method === 'POST')
+        .flush(
+          { ...PENDING, id: 'd-4', originalName: 'otro.pdf' },
+          { status: 201, statusText: 'Created' },
+        );
+      await settle();
+      lists()[0].flush([{ ...PENDING, id: 'd-4', originalName: 'otro.pdf' }, PENDING, RADIOGRAPH]);
+      await settle();
+      // The check sent before the upload answers last, with the list as it was then: without
+      // the new document, which must not count as gone.
+      staleCheck[0].flush([PENDING, RADIOGRAPH]);
+      await settle();
+
+      expect(rows()).toEqual(['otro.pdf', 'informe-nuevo.pdf', 'panoramica.png']);
+      expect(root().textContent).not.toContain(es.documents.scan.unavailable.slice(10));
+      // One wait only: the next check comes once, after the first wait of the new watch.
+      await after(2_000);
+      expect(lists()).toHaveLength(1);
+      fixture.destroy();
     });
 
     it('stops asking when the user leaves the tab', async () => {

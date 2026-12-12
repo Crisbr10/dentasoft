@@ -42,6 +42,8 @@ import { nextScanCheck } from './scan-watch';
 /** A file being uploaded, or that could not be. */
 interface UploadItem {
   readonly id: number;
+  /** The patient it was chosen for: never the one shown when its turn comes. */
+  readonly patientId: string;
   readonly name: string;
   readonly percent: number;
   readonly refusal: FileRefusal | 'category' | null;
@@ -117,14 +119,24 @@ export class DocumentsTab {
   protected readonly stillChecking = signal(false);
   private readonly pending = new Map<string, string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Changes whenever the wait starts anew: a check that was asking by then is dropped. */
+  private watch = 0;
   private attempt = 0;
   private waited = 0;
   private destroyed = false;
+  /**
+   * Changes with the patient: an upload waiting its turn, or an answer that arrives later, of the
+   * patient shown before is dropped, so nothing of one patient reaches another's tab.
+   */
+  private generation = 0;
 
   constructor() {
     effect(() => {
       this.patientId();
-      untracked(() => void this.load());
+      untracked(() => {
+        this.forgetPatient();
+        void this.load();
+      });
     });
     inject(DestroyRef).onDestroy(() => {
       this.destroyed = true;
@@ -136,11 +148,17 @@ export class DocumentsTab {
   protected async load(): Promise<void> {
     this.stopWatching();
     this.state.set('loading');
+    const generation = this.generation;
     try {
-      this.show(await this.list());
-      this.state.set('ready');
+      const documents = await this.list();
+      if (generation === this.generation) {
+        this.show(documents);
+        this.state.set('ready');
+      }
     } catch (error) {
-      this.state.set(failedState(error));
+      if (generation === this.generation) {
+        this.state.set(failedState(error));
+      }
     }
   }
 
@@ -176,10 +194,12 @@ export class DocumentsTab {
   /** Checks each file and uploads the accepted ones, one after another. */
   private add(files: readonly File[]): void {
     const category = this.uploadCategory();
+    const patientId = this.patientId();
     for (const file of files) {
       const refusal = category === null ? 'category' : refusalOf(file);
       const item: UploadItem = {
         id: this.nextItemId++,
+        patientId,
         name: file.name,
         percent: 0,
         refusal,
@@ -187,7 +207,10 @@ export class DocumentsTab {
       };
       this.items.update((items) => [...items, item]);
       if (refusal === null && category !== null) {
-        this.queue = this.queue.then(() => this.send(item, category, file));
+        const generation = this.generation;
+        this.queue = this.queue.then(() =>
+          generation === this.generation ? this.send(item, category, file) : undefined,
+        );
       }
     }
   }
@@ -198,7 +221,7 @@ export class DocumentsTab {
         resolve();
         return;
       }
-      const subscription = this.uploads.upload(this.patientId(), category, file).subscribe({
+      const subscription = this.uploads.upload(item.patientId, category, file).subscribe({
         next: (event) => {
           if (event.kind === 'progress') {
             this.change(item, { percent: event.percent });
@@ -228,9 +251,10 @@ export class DocumentsTab {
 
   /** Reads the list again after an upload, and starts waiting for its scan anew. */
   private async refresh(): Promise<void> {
+    const generation = this.generation;
     try {
       const documents = await this.list();
-      if (this.destroyed) {
+      if (this.destroyed || generation !== this.generation) {
         return;
       }
       this.stopWatching();
@@ -275,10 +299,11 @@ export class DocumentsTab {
       return;
     }
     this.stillChecking.set(false);
-    this.timer = setTimeout(() => void this.check(delay), delay);
+    const watch = this.watch;
+    this.timer = setTimeout(() => void this.check(delay, watch), delay);
   }
 
-  private async check(delay: number): Promise<void> {
+  private async check(delay: number, watch: number): Promise<void> {
     this.attempt++;
     this.waited += delay;
     let documents: DocumentDetails[] | null = null;
@@ -287,7 +312,8 @@ export class DocumentsTab {
     } catch {
       // A failed check counts as one: the next comes after a longer wait.
     }
-    if (this.destroyed) {
+    // A newer list (an upload, a reload, another patient) has started the wait anew meanwhile.
+    if (this.destroyed || watch !== this.watch) {
       return;
     }
     this.timer = null;
@@ -299,7 +325,22 @@ export class DocumentsTab {
     }
   }
 
+  /** Cancels everything of the patient shown so far: uploads, notices and the wait for scans. */
+  private forgetPatient(): void {
+    this.generation++;
+    this.running.forEach((subscription) => subscription.unsubscribe());
+    this.running.clear();
+    this.queue = Promise.resolve();
+    this.items.set([]);
+    this.unavailable.set([]);
+    this.stillChecking.set(false);
+    this.pending.clear();
+    this.documents.set([]);
+    this.stopWatching();
+  }
+
   private stopWatching(): void {
+    this.watch++;
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
