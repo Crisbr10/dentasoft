@@ -4,11 +4,14 @@ import { firstValueFrom } from 'rxjs';
 
 /**
  * Public URLs of this deployment. They are never written in the code: the build writes
- * them to config.json from DENTASOFT_URLS_API and DENTASOFT_URLS_AUTH (ADR 0006).
+ * them to config.json from DENTASOFT_URLS_API, DENTASOFT_URLS_AUTH and
+ * DENTASOFT_S3_PUBLIC_ENDPOINT (ADR 0006, ADR 0034).
  */
 export interface RuntimeConfig {
   readonly apiUrl: string;
   readonly authUrl: string;
+  /** Where documents are downloaded from: the only origin the document viewer shows. */
+  readonly storageUrl: string;
 }
 
 export const RUNTIME_CONFIG_FILE = 'config.json';
@@ -49,7 +52,11 @@ export function parseRuntimeConfig(raw: unknown): RuntimeConfig {
     throw new Error(`${RUNTIME_CONFIG_FILE} is not a JSON object`);
   }
   const values = raw as Record<string, unknown>;
-  return { apiUrl: requireUrl(values, 'apiUrl'), authUrl: requireUrl(values, 'authUrl') };
+  return {
+    apiUrl: requireUrl(values, 'apiUrl'),
+    authUrl: requireUrl(values, 'authUrl'),
+    storageUrl: requireUrl(values, 'storageUrl'),
+  };
 }
 
 function requireUrl(values: Record<string, unknown>, key: keyof RuntimeConfig): string {

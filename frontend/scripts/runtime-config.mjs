@@ -1,5 +1,5 @@
 // Generates public/config.json from environment variables (ADR 0006).
-// The app reads the API and Keycloak URLs from that file at startup, so no domain is
+// The app reads the API, Keycloak and document download URLs from that file at startup, so no domain is
 // written in src/. Development defaults to localhost; any other build fails when a
 // variable is missing.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,11 +9,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const VARIABLES = {
   apiUrl: 'DENTASOFT_URLS_API',
   authUrl: 'DENTASOFT_URLS_AUTH',
+  // The origin documents are downloaded from (ADR 0034): the backend signs URLs for it, and
+  // the CSP opens it to the document viewer only (scripts/csp.mjs).
+  storageUrl: 'DENTASOFT_S3_PUBLIC_ENDPOINT',
 };
 
 export const DEV_DEFAULTS = {
   apiUrl: 'http://localhost:8080',
   authUrl: 'http://localhost:8180',
+  storageUrl: 'http://localhost:8333',
 };
 
 const DEFAULT_OUTPUT = resolve(
@@ -28,7 +32,7 @@ const DEFAULT_OUTPUT = resolve(
  *
  * @param {Record<string, string | undefined>} env environment variables
  * @param {{ dev?: boolean }} options `dev` allows localhost defaults and plain http
- * @returns {{ apiUrl: string, authUrl: string }}
+ * @returns {{ apiUrl: string, authUrl: string, storageUrl: string }}
  */
 export function buildRuntimeConfig(env, { dev = false } = {}) {
   const config = {};

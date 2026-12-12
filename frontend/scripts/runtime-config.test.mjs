@@ -9,10 +9,12 @@ import { buildRuntimeConfig, DEV_DEFAULTS, writeRuntimeConfig } from './runtime-
 const CLINIC_A = {
   DENTASOFT_URLS_API: 'https://api.dentasoft-a.test',
   DENTASOFT_URLS_AUTH: 'https://auth.dentasoft-a.test',
+  DENTASOFT_S3_PUBLIC_ENDPOINT: 'https://s3.dentasoft-a.test',
 };
 const CLINIC_B = {
   DENTASOFT_URLS_API: 'https://api.other-domain.test/',
   DENTASOFT_URLS_AUTH: 'https://login.other-domain.test',
+  DENTASOFT_S3_PUBLIC_ENDPOINT: 'https://files.other-domain.test/',
 };
 
 describe('buildRuntimeConfig', () => {
@@ -20,10 +22,12 @@ describe('buildRuntimeConfig', () => {
     assert.deepEqual(buildRuntimeConfig(CLINIC_A), {
       apiUrl: 'https://api.dentasoft-a.test',
       authUrl: 'https://auth.dentasoft-a.test',
+      storageUrl: 'https://s3.dentasoft-a.test',
     });
     assert.deepEqual(buildRuntimeConfig(CLINIC_B), {
       apiUrl: 'https://api.other-domain.test',
       authUrl: 'https://login.other-domain.test',
+      storageUrl: 'https://files.other-domain.test',
     });
   });
 
@@ -32,7 +36,8 @@ describe('buildRuntimeConfig', () => {
       () => buildRuntimeConfig({}),
       (error) =>
         error.message.includes('DENTASOFT_URLS_API is not set') &&
-        error.message.includes('DENTASOFT_URLS_AUTH is not set'),
+        error.message.includes('DENTASOFT_URLS_AUTH is not set') &&
+        error.message.includes('DENTASOFT_S3_PUBLIC_ENDPOINT is not set'),
     );
   });
 
@@ -51,6 +56,7 @@ describe('buildRuntimeConfig', () => {
     assert.deepEqual(buildRuntimeConfig(CLINIC_A, { dev: true }), {
       apiUrl: 'https://api.dentasoft-a.test',
       authUrl: 'https://auth.dentasoft-a.test',
+      storageUrl: 'https://s3.dentasoft-a.test',
     });
   });
 
@@ -81,6 +87,21 @@ describe('buildRuntimeConfig', () => {
     }
   });
 
+  it('checks the document download URL like the others: it ends up in the CSP', () => {
+    assert.throws(
+      () =>
+        buildRuntimeConfig({
+          ...CLINIC_A,
+          DENTASOFT_S3_PUBLIC_ENDPOINT: 'https://s3.dentasoft-a.test https://other.test',
+        }),
+      /DENTASOFT_S3_PUBLIC_ENDPOINT: must/,
+    );
+    assert.throws(
+      () => buildRuntimeConfig({ ...CLINIC_A, DENTASOFT_S3_PUBLIC_ENDPOINT: 'https://*.test' }),
+      /DENTASOFT_S3_PUBLIC_ENDPOINT: must have a hostname/,
+    );
+  });
+
   it('rejects hostnames with characters that would break the CSP', () => {
     for (const value of ['https://a;b.test', 'https://ex%22ample.test', 'https://a,b.test']) {
       assert.throws(
@@ -99,7 +120,11 @@ describe('buildRuntimeConfig', () => {
         },
         { dev: true },
       ),
-      { apiUrl: 'https://api.dentasoft.test:8443/base', authUrl: 'http://localhost:8180' },
+      {
+        apiUrl: 'https://api.dentasoft.test:8443/base',
+        authUrl: 'http://localhost:8180',
+        storageUrl: 'http://localhost:8333',
+      },
     );
   });
 
@@ -125,6 +150,7 @@ describe('writeRuntimeConfig', () => {
       assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), {
         apiUrl: 'https://api.other-domain.test',
         authUrl: 'https://login.other-domain.test',
+        storageUrl: 'https://files.other-domain.test',
       });
     } finally {
       rmSync(dir, { recursive: true, force: true });

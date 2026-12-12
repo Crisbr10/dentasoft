@@ -13,8 +13,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CADDYFILE = readFileSync(resolve(ROOT, 'docker', 'Caddyfile'), 'utf8');
 const VERCEL = JSON.parse(readFileSync(resolve(ROOT, 'vercel.json'), 'utf8'));
 
-const CONFIG = { apiUrl: 'https://api.dentasoft.test', authUrl: 'https://auth.dentasoft.test' };
+const CONFIG = {
+  apiUrl: 'https://api.dentasoft.test',
+  authUrl: 'https://auth.dentasoft.test',
+  storageUrl: 'https://s3.dentasoft.test',
+};
 const CONNECT_SRC_VARIABLE = '{$DENTASOFT_CSP_CONNECT_SRC}';
+const STORAGE_SRC_VARIABLE = '{$DENTASOFT_CSP_STORAGE_SRC}';
 // Only a response header can carry these two directives (see csp.mjs).
 const HEADER_ONLY_DIRECTIVES = "; frame-ancestors 'none'; upgrade-insecure-requests";
 // Strict-Transport-Security belongs to whoever terminates TLS: the reverse proxy, not this image.
@@ -44,17 +49,31 @@ describe('frontend image headers', () => {
     assert.ok(policy.includes(`connect-src 'self' ${CONNECT_SRC_VARIABLE};`));
     const origins = `${new URL(CONFIG.apiUrl).origin} ${new URL(CONFIG.authUrl).origin}`;
     assert.equal(
-      policy.replace(CONNECT_SRC_VARIABLE, origins),
+      policy
+        .replace(CONNECT_SRC_VARIABLE, origins)
+        .replaceAll(STORAGE_SRC_VARIABLE, new URL(CONFIG.storageUrl).origin),
       buildMetaCsp(CONFIG) + HEADER_ONLY_DIRECTIVES,
     );
   });
 
-  it('has the same policy as Vercel, where connect-src cannot name the origins', () => {
+  it('opens the document downloads in img-src and frame-src only', () => {
+    const policy = new Map(caddyHeaders()).get('Content-Security-Policy');
+    const withStorage = policy
+      .split('; ')
+      .filter((directive) => directive.includes(STORAGE_SRC_VARIABLE))
+      .map((directive) => directive.split(' ')[0]);
+    assert.deepEqual(withStorage, ['img-src', 'frame-src']);
+  });
+
+  it('has the same policy as Vercel, where no directive can name the origins', () => {
     const vercelPolicy = vercelHeaders().find(
       (header) => header.key === 'Content-Security-Policy',
     ).value;
     const policy = new Map(caddyHeaders()).get('Content-Security-Policy');
-    assert.equal(policy.replace(CONNECT_SRC_VARIABLE, 'https:'), vercelPolicy);
+    assert.equal(
+      policy.replace(CONNECT_SRC_VARIABLE, 'https:').replaceAll(STORAGE_SRC_VARIABLE, 'https:'),
+      vercelPolicy,
+    );
   });
 
   it('sends every other security header of Vercel with the same value', () => {
@@ -99,5 +118,6 @@ describe('frontend image headers', () => {
     assert.doesNotMatch(CADDYFILE, /https?:\/\//);
     assert.match(CADDYFILE, /"apiUrl":"\{\$DENTASOFT_CONFIG_API_URL\}"/);
     assert.match(CADDYFILE, /"authUrl":"\{\$DENTASOFT_CONFIG_AUTH_URL\}"/);
+    assert.match(CADDYFILE, /"storageUrl":"\{\$DENTASOFT_CONFIG_STORAGE_URL\}"/);
   });
 });

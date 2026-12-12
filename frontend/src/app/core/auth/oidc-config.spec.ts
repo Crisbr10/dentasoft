@@ -9,7 +9,11 @@ import { firstValueFrom } from 'rxjs';
 import { RuntimeConfigStore } from '../config/runtime-config';
 import { BROWSER_LOCATION, CLIENT_ID, buildOidcConfig, provideOidc } from './oidc-config';
 
-const RUNTIME = { apiUrl: 'https://api.dentasoft.test', authUrl: 'https://auth.dentasoft.test' };
+const RUNTIME = {
+  apiUrl: 'https://api.dentasoft.test',
+  authUrl: 'https://auth.dentasoft.test',
+  storageUrl: 'https://s3.dentasoft.test',
+};
 
 describe('buildOidcConfig', () => {
   const config = buildOidcConfig(RUNTIME, 'https://app.dentasoft.test');

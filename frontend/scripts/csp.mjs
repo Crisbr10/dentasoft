@@ -1,5 +1,7 @@
 // Adds a Content-Security-Policy <meta> to the built index.html, limiting connect-src to
-// the API and Keycloak URLs of this build. vercel.json cannot read environment variables,
+// the API and Keycloak URLs of this build, and img-src and frame-src to the origin documents
+// are downloaded from (DENTASOFT_S3_PUBLIC_ENDPOINT, ADR 0034): the viewer shows an image
+// with <img> and a PDF in an <iframe>, both on a signed URL of that origin. vercel.json cannot read environment variables,
 // so its header policy names no domain. The browser enforces both policies: a request
 // must satisfy each one. frame-ancestors only works in the header (see vercel.json).
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -15,20 +17,23 @@ const BROWSER_DIR = resolve(
 );
 
 /**
- * @param {{ apiUrl: string, authUrl: string }} config runtime configuration
+ * @param {{ apiUrl: string, authUrl: string, storageUrl: string }} config runtime configuration
  * @returns {string} the policy for the <meta> element
  */
-export function buildMetaCsp({ apiUrl, authUrl }) {
+export function buildMetaCsp({ apiUrl, authUrl, storageUrl }) {
   const origins = [...new Set([new URL(apiUrl).origin, new URL(authUrl).origin])];
+  const storage = new URL(storageUrl).origin;
   return [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    // The document viewer's images. Never a general source such as https:.
+    `img-src 'self' data: ${storage}`,
     "font-src 'self'",
     `connect-src 'self' ${origins.join(' ')}`,
-    // The token is renewed with the refresh token, never in a Keycloak iframe (M02-T07).
-    "frame-src 'none'",
+    // Only the document viewer's PDF, shown by the browser's own viewer. The token is renewed
+    // with the refresh token, never in a Keycloak iframe (M02-T07).
+    `frame-src ${storage}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

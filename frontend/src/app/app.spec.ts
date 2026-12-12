@@ -25,7 +25,11 @@ const CLINIC_NAME = 'Clínica Prueba Norte';
 
 /** What the deployment and the API answer to a signed-in user with one clinic. */
 const ANSWERS: Readonly<Record<string, unknown>> = {
-  [RUNTIME_CONFIG_FILE]: { apiUrl: API, authUrl: 'https://auth.dentasoft.test' },
+  [RUNTIME_CONFIG_FILE]: {
+    apiUrl: API,
+    authUrl: 'https://auth.dentasoft.test',
+    storageUrl: 'https://s3.dentasoft.test',
+  },
   'assets/i18n/es.json': translations,
   [`${API}/api/v1/me`]: {
     clinics: [
