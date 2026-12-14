@@ -4,7 +4,7 @@
 # there is no Playwright image to keep in step by hand. The base image is pinned by tag and digest
 # and Dependabot updates it: never replace it by hand with a floating tag such as `latest`.
 
-FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+FROM node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
 WORKDIR /e2e
 # Outside any home directory, so the user that runs the tests finds the browser root installed.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
