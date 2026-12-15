@@ -236,17 +236,19 @@ class TenancyMigrationTests {
     }
 
     /**
-     * Opening hours are replaced whole and are not clinical data, so their table is the only one where the
-     * application deletes (V003). Every other table, the test ones included, keeps clinical data's soft delete.
+     * The application deletes only what is not clinical data: opening hours, replaced whole (V003), and the clinic's
+     * logo, removed for real (V026, ADR 0036). Every other table, the test ones included, keeps clinical data's soft
+     * delete.
      */
     @Test
-    void applicationDeletesOnlyOpeningHours() throws SQLException {
+    void applicationDeletesOnlyOpeningHoursAndTheLogo() throws SQLException {
         try (Connection owner = connectAsOwner()) {
             String tables = "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
                     + " WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')"
                     + " AND has_table_privilege('" + APP_USER + "', c.oid, '%s') ORDER BY c.relname";
 
-            assertThat(strings(owner, tables.formatted("DELETE"))).containsExactly("clinic_hours_of_operation");
+            assertThat(strings(owner, tables.formatted("DELETE")))
+                    .containsExactly("clinic_hours_of_operation", "clinic_logo");
             assertThat(strings(owner, tables.formatted("TRUNCATE"))).isEmpty();
         }
     }
