@@ -1,0 +1,231 @@
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconTestingModule } from '@angular/material/icon/testing';
+
+import { es, translocoTesting } from '../../../testing/i18n';
+import { ApiConfiguration } from '../../api/api-configuration';
+import { ClinicLogoState } from '../../api/models/clinic-logo-state';
+import { RuntimeConfigStore } from '../../core/config/runtime-config';
+import { ClinicLogo, LOGO_TYPES } from './clinic-logo';
+
+const API = 'https://api.dentasoft.test';
+const STORAGE = 'https://s3.dentasoft.test';
+const LOGO = `${API}/api/v1/clinic/logo`;
+const LOGO_URL = `${LOGO}/download-url`;
+
+const IN_USE: ClinicLogoState = { active: { id: 'logo-1', width: 300, height: 120 } };
+const SIGNED = `${STORAGE}/documentos/c-1/logo/content-1?X-Amz-Expires=120&X-Amz-Signature=abc`;
+
+describe('ClinicLogo', () => {
+  let fixture: ComponentFixture<ClinicLogo>;
+  let http: HttpTestingController;
+  const texts = es.clinic.logo;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ClinicLogo, MatIconTestingModule, translocoTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ApiConfiguration, useValue: { rootUrl: API } },
+        {
+          provide: RuntimeConfigStore,
+          useValue: { config: { apiUrl: API, authUrl: API, storageUrl: `${STORAGE}/` } },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    TestBed.inject(MatDialog).closeAll();
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  function root(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function text(): string {
+    return root().textContent ?? '';
+  }
+
+  async function expectRequest(method: string, url: string): Promise<TestRequest> {
+    let found: TestRequest[] = [];
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      found = http.match((req) => req.method === method && req.url === url);
+      expect(found.length).toBe(1);
+    });
+    return found[0];
+  }
+
+  async function show(state: ClinicLogoState, canEdit: boolean): Promise<void> {
+    fixture = TestBed.createComponent(ClinicLogo);
+    fixture.componentRef.setInput('canEdit', canEdit);
+    fixture.detectChanges();
+    (await expectRequest('GET', LOGO)).flush(state);
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(root().querySelector('app-form-section')?.childElementCount).toBeGreaterThan(0);
+      expect(
+        root().querySelector('[data-no-logo], [data-logo-pending], [data-logo-refusal], figure'),
+      ).not.toBeNull();
+    });
+  }
+
+  function image(): HTMLImageElement | null {
+    return root().querySelector<HTMLImageElement>('[data-logo-image]');
+  }
+
+  function button(label: string): HTMLButtonElement | undefined {
+    return [...root().querySelectorAll<HTMLButtonElement>('button')].find(
+      (candidate) => candidate.textContent?.trim() === label,
+    );
+  }
+
+  async function dialogButton(selector: string): Promise<HTMLButtonElement> {
+    let found: HTMLButtonElement | undefined;
+    await vi.waitFor(() => {
+      found = [...document.querySelectorAll<HTMLButtonElement>(selector)].at(-1);
+      expect(found?.textContent?.trim()).toBeTruthy();
+    });
+    return found as HTMLButtonElement;
+  }
+
+  function pick(file: File): void {
+    const picker = root().querySelector<HTMLInputElement>('[data-logo-picker]') as HTMLInputElement;
+    Object.defineProperty(picker, 'files', { value: [file], configurable: true });
+    picker.dispatchEvent(new Event('change'));
+  }
+
+  it('shows the logo in use to every member through a signed URL, with its size and an alt text', async () => {
+    await show(IN_USE, false);
+    (await expectRequest('POST', LOGO_URL)).flush({
+      url: SIGNED,
+      expiresAt: '2026-12-15T10:02:00Z',
+    });
+
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(image()?.getAttribute('src')).toBe(SIGNED);
+    });
+    expect(image()?.getAttribute('width')).toBe('300');
+    expect(image()?.getAttribute('height')).toBe('120');
+    expect(image()?.alt).toBe(texts.alt);
+    // Viewing only: nothing to upload or remove.
+    expect(root().querySelector('[data-logo-picker]')).toBeNull();
+    expect(button(texts.remove)).toBeUndefined();
+  });
+
+  it('never shows a URL that does not point to the storage', async () => {
+    await show(IN_USE, false);
+    (await expectRequest('POST', LOGO_URL)).flush({ url: 'https://elsewhere.test/logo.png' });
+
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(text()).toContain(texts.imageError);
+    });
+    expect(image()).toBeNull();
+  });
+
+  it('tells the administrator there is no logo and lets them upload one', async () => {
+    await show({}, true);
+
+    expect(root().querySelector('[data-no-logo]')?.textContent?.trim()).toBe(texts.none);
+    expect(button(texts.upload)).toBeDefined();
+    expect(button(texts.remove)).toBeUndefined();
+    expect(root().querySelector<HTMLInputElement>('[data-logo-picker]')?.accept).toBe(LOGO_TYPES);
+  });
+
+  it('uploads the image as the raw body and watches its checks until the new logo is in use', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await show(IN_USE, true);
+    (await expectRequest('POST', LOGO_URL)).flush({ url: SIGNED });
+    const file = new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' });
+
+    pick(file);
+    const put = await expectRequest('PUT', LOGO);
+    expect(put.request.body).toBe(file);
+    expect(put.request.headers.get('Content-Type')).toBe('application/octet-stream');
+    put.flush({ ...IN_USE, attempt: 'PENDING_SCAN' });
+    await fixture.whenStable();
+
+    // The logo in use stays while the new one is checked.
+    expect(text()).toContain(texts.pendingReplace);
+    expect(image()?.getAttribute('src')).toBe(SIGNED);
+    expect(button(texts.replace)?.disabled).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    (await expectRequest('GET', LOGO)).flush({ active: { id: 'logo-2', width: 60, height: 40 } });
+    const renewed = `${SIGNED}&new=1`;
+    (await expectRequest('POST', LOGO_URL)).flush({ url: renewed });
+
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(image()?.getAttribute('src')).toBe(renewed);
+    });
+    expect(root().querySelector('[data-logo-pending]')).toBeNull();
+    // Nothing else is asked once the check is over.
+    await vi.advanceTimersByTimeAsync(60_000);
+  });
+
+  it('explains why the newest upload was refused, with what to do', async () => {
+    await show({ attempt: 'INVALID_IMAGE' }, true);
+
+    expect(root().querySelector('[data-logo-refusal]')?.textContent?.trim()).toBe(
+      texts.refused.INVALID_IMAGE,
+    );
+    expect(texts.refused.INVALID_IMAGE).toContain('PNG o JPEG en RGB');
+    expect(button(texts.remove)).toBeDefined();
+  });
+
+  it("shows the backend's reason when it refuses the file", async () => {
+    await show({}, true);
+
+    pick(new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }));
+    (await expectRequest('PUT', LOGO)).flush(
+      { title: 'Tipo no admitido', detail: 'El logo debe ser una imagen PNG o JPEG.' },
+      { status: 415, statusText: 'Unsupported Media Type' },
+    );
+
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(text()).toContain('El logo debe ser una imagen PNG o JPEG.');
+    });
+  });
+
+  it('removes the logo after a confirmation', async () => {
+    await show(IN_USE, true);
+    (await expectRequest('POST', LOGO_URL)).flush({ url: SIGNED });
+
+    button(texts.remove)?.click();
+    (await dialogButton('.confirm-dialog__confirm')).click();
+    (await expectRequest('DELETE', LOGO)).flush(null, { status: 204, statusText: 'No Content' });
+
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(root().querySelector('[data-no-logo]')).not.toBeNull();
+    });
+    expect(image()).toBeNull();
+  });
+
+  it('keeps the logo when the removal is cancelled', async () => {
+    await show(IN_USE, true);
+    (await expectRequest('POST', LOGO_URL)).flush({ url: SIGNED });
+
+    button(texts.remove)?.click();
+    (await dialogButton('.confirm-dialog__cancel')).click();
+    await fixture.whenStable();
+
+    expect(http.match((req) => req.method === 'DELETE')).toEqual([]);
+    expect(image()).not.toBeNull();
+  });
+});

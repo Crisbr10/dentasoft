@@ -297,6 +297,34 @@
         "create": "Añadir gabinete",
         "cancelEdit": "Cancelar la edición"
       }
+    },
+    "logo": {
+      "title": "Logo",
+      "intro": "El logo aparece en los documentos que genera la clínica, como los presupuestos. PNG o JPEG; se analiza con el antivirus y se limpia antes de usarse.",
+      "introViewOnly": "El logo aparece en los documentos que genera la clínica, como los presupuestos.",
+      "loadError": "No se ha podido cargar el logo.",
+      "imageError": "No se ha podido mostrar el logo.",
+      "alt": "Logo de la clínica",
+      "none": "La clínica no tiene logo.",
+      "pending": "Analizando el logo nuevo…",
+      "pendingReplace": "Analizando el logo nuevo… Mientras tanto se sigue usando el actual.",
+      "pendingLabel": "Análisis del logo en curso",
+      "stillPending": "El análisis está tardando más de lo normal. Puedes comprobarlo más tarde.",
+      "check": "Comprobar",
+      "refused": {
+        "INFECTED": "El último logo subido no se usa: el antivirus ha encontrado un problema en el fichero.",
+        "SCAN_FAILED": "El último logo subido no se usa: el antivirus no ha podido analizarlo. Vuelve a subirlo.",
+        "INVALID_IMAGE": "El último logo subido no se usa: la imagen no se puede leer. Guárdala como PNG o JPEG en RGB y vuelve a subirla."
+      },
+      "upload": "Subir logo",
+      "replace": "Sustituir logo",
+      "remove": "Quitar logo",
+      "limits": "PNG o JPEG, hasta 2 MB y 2000 × 2000 píxeles.",
+      "removeConfirm": {
+        "title": "Quitar el logo",
+        "message": "Los documentos nuevos saldrán sin logo. El fichero del logo se borra.",
+        "confirm": "Quitar"
+      }
     }
   },
   "clinicUsers": {
@@ -984,6 +1012,7 @@
       "PATIENT_DOCUMENTS": "Documentos del paciente",
       "DOCUMENT_QUARANTINE": "Cuarentena de documentos",
       "DOCUMENT_DOWNLOAD_URL": "Enlace de descarga de documento",
+      "CLINIC_LOGO": "Logo de la clínica",
       "AUDIT_LOG": "Registro de auditoría",
       "AUDIT_LOG_EXPORT": "Exportación del registro de auditoría"
     },
