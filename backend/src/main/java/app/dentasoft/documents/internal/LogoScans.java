@@ -125,12 +125,20 @@ class LogoScans {
     /** Tries again the pending logos whose next try is due, clinic by clinic. */
     void retryDue() {
         for (UUID clinic : clinics.activeClinicIds()) {
+            List<UUID> due;
             try {
-                for (UUID logo : due(clinic)) {
-                    check(clinic, logo);
-                }
+                due = due(clinic);
             } catch (RuntimeException e) {
                 log.warn("Retry of the logo checks of clinic {} failed", clinic, Logging.redacted(e));
+                continue;
+            }
+            // One logo that fails does not hold back the others.
+            for (UUID logo : due) {
+                try {
+                    check(clinic, logo);
+                } catch (RuntimeException e) {
+                    log.warn("Retry of the check of logo {} failed", logo, Logging.redacted(e));
+                }
             }
         }
     }
@@ -166,12 +174,25 @@ class LogoScans {
         if (pending.isEmpty()) {
             return;
         }
-        Checked checked = TenantContext.callAs(clinic, () -> checks(logoId, pending.get()));
+        Checked checked = checksOrNoVerdict(clinic, logoId, pending.get());
         List<ClinicLogo> replaced = new ArrayList<>();
         Optional<ClinicLogoStatus> result = transactions.call(clinic, () -> record(logoId, checked, replaced));
         boolean gone = result.isEmpty()
                 && transactions.call(clinic, () -> logos.findById(logoId)).isEmpty();
         TenantContext.runAs(clinic, () -> afterRecord(logoId, pending.get().contentId(), result, gone, replaced));
+    }
+
+    /**
+     * The checks, or no verdict if they fail in a way nobody expected: recorded as a try all the same, so the logo
+     * waits longer each time and is given up in the end, instead of staying pending for ever.
+     */
+    private Checked checksOrNoVerdict(UUID clinic, UUID logoId, Pending pending) {
+        try {
+            return TenantContext.callAs(clinic, () -> checks(logoId, pending));
+        } catch (RuntimeException e) {
+            log.warn("The checks of logo {} failed", logoId, Logging.redacted(e));
+            return new Checked(null, null);
+        }
     }
 
     /** Scans the file as uploaded and, only if ClamAV found nothing, stores its clean copy. */
@@ -223,7 +244,7 @@ class LogoScans {
             return Optional.of(
                     storage.store(key, new ByteArrayInputStream(png), png.length, DocumentMediaType.PNG.mimeType()));
         } catch (DocumentStorageException notStored) {
-            Optional<byte[]> existing = existing(key);
+            Optional<byte[]> existing = existing(key, png.length);
             if (existing.isPresent() && sha256(existing.get()).equals(sha256(png))) {
                 return Optional.of(new StoredObject(key, png.length, sha256(png)));
             }
@@ -232,9 +253,10 @@ class LogoScans {
         }
     }
 
-    private Optional<byte[]> existing(StorageKey key) {
+    private Optional<byte[]> existing(StorageKey key, int expectedLength) {
         try (InputStream content = storage.open(key)) {
-            return Optional.of(content.readNBytes((int) LogoProperties.HARD_MAX_SIZE.toBytes()));
+            // One byte more than the copy: a longer object is not the same copy.
+            return Optional.of(content.readNBytes(expectedLength + 1));
         } catch (IOException | DocumentStorageException e) {
             return Optional.empty();
         }

@@ -11,8 +11,8 @@ import org.jspecify.annotations.Nullable;
  *     checked, or why it was refused; {@code null} if there is none
  */
 public record ClinicLogoState(
-        @Nullable Active active, @Nullable ClinicLogoStatus attempt) {
+        @Nullable ActiveLogo active, @Nullable ClinicLogoStatus attempt) {
 
     /** The logo in use: its identifier and its size in pixels. */
-    public record Active(UUID id, int width, int height) {}
+    public record ActiveLogo(UUID id, int width, int height) {}
 }

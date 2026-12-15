@@ -203,6 +203,19 @@ class ClinicLogoDownloadTests {
         assertThat(cleanLogo(CLINIC_A)).isEmpty();
     }
 
+    /** The clean copy is a PNG that may be larger than any upload: it is read whole, by its recorded size. */
+    @Test
+    @WithJwtUser(sub = "5f0c2b1e-0000-4000-8000-00000000107c", roles = "ODONTOLOGO")
+    void aCleanCopyLargerThanAnyUploadIsReadWhole() throws SQLException {
+        byte[] large = new byte[11 * 1024 * 1024];
+        java.util.Arrays.fill(large, (byte) 7);
+        Inserted logo = insert(CLINIC_A, "CLEAN", large);
+        store(CLINIC_A, logo.contentId(), large);
+
+        assertThat(cleanLogo(CLINIC_A))
+                .hasValueSatisfying(bytes -> assertThat(bytes).isEqualTo(large));
+    }
+
     private Optional<byte[]> cleanLogo(UUID clinic) {
         return TenantContext.callAs(clinic, () -> logos.cleanLogo());
     }

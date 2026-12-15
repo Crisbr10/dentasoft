@@ -13,12 +13,12 @@ final class LogoStates {
 
     /** @param logos the clinic's logos, newest first */
     static ClinicLogoState of(List<ClinicLogo> logos) {
-        ClinicLogoState.Active active = null;
+        ClinicLogoState.ActiveLogo active = null;
         ClinicLogoStatus attempt = null;
         for (ClinicLogo logo : logos) {
             if (logo.getStatus() == ClinicLogoStatus.CLEAN) {
                 if (active == null) {
-                    active = new ClinicLogoState.Active(logo.getId(), logo.getWidth(), logo.getHeight());
+                    active = new ClinicLogoState.ActiveLogo(logo.getId(), logo.getWidth(), logo.getHeight());
                 }
             } else if (active == null && attempt == null) {
                 attempt = logo.getStatus();

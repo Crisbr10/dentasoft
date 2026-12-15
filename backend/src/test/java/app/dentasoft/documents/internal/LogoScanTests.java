@@ -109,7 +109,9 @@ class LogoScanTests {
 
         assertThat(row.status()).isEqualTo("CLEAN");
         // Only the clean copy is left: a PNG of the same size, without what was hidden in the file.
-        assertThat(keys()).containsExactly(CLINIC_A + "/logo/" + row.contentId());
+        // Deleted once the result is committed, on the listener's thread.
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(keys()).containsExactly(CLINIC_A + "/logo/" + row.contentId()));
         byte[] copy = storage.objects().values().iterator().next().content();
         assertThat(storage.objects().values().iterator().next().contentType()).isEqualTo("image/png");
         assertThat(TestLogos.holdsHiddenContent(copy)).isFalse();
@@ -139,7 +141,9 @@ class LogoScanTests {
         assertThat(row.status()).isEqualTo("INFECTED");
         assertThat(row.signature()).containsIgnoringCase("Eicar");
         assertThat(row.cleanSize()).isNull();
-        assertThat(storage.objects()).isEmpty();
+        // Deleted once the result is committed, on the listener's thread.
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(storage.objects()).isEmpty());
         assertThat(state()).bodyJson().extractingPath("$.active").isNull();
         assertThat(state()).bodyJson().extractingPath("$.attempt").isEqualTo("INFECTED");
     }
@@ -152,7 +156,9 @@ class LogoScanTests {
         Row row = awaitFinal();
 
         assertThat(row.status()).isEqualTo("INVALID_IMAGE");
-        assertThat(storage.objects()).isEmpty();
+        // Deleted once the result is committed, on the listener's thread.
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(storage.objects()).isEmpty());
         assertThat(state()).bodyJson().extractingPath("$.attempt").isEqualTo("INVALID_IMAGE");
     }
 
@@ -168,7 +174,9 @@ class LogoScanTests {
                         && !rows().getFirst().id().equals(first.id())
                         && rows().getFirst().status().equals("CLEAN"));
         Row second = rows().getFirst();
-        assertThat(keys()).containsExactly(CLINIC_A + "/logo/" + second.contentId());
+        // Deleted once the result is committed, on the listener's thread.
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(keys()).containsExactly(CLINIC_A + "/logo/" + second.contentId()));
         assertThat(state())
                 .bodyJson()
                 .extractingPath("$.active.id")
@@ -187,7 +195,9 @@ class LogoScanTests {
                 .until(() -> rows().stream().anyMatch(row -> row.status().equals("INFECTED")));
 
         assertThat(rows()).extracting(Row::id).contains(first.id());
-        assertThat(keys()).containsExactly(CLINIC_A + "/logo/" + first.contentId());
+        // Deleted once the result is committed, on the listener's thread.
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(keys()).containsExactly(CLINIC_A + "/logo/" + first.contentId()));
         assertThat(state())
                 .bodyJson()
                 .extractingPath("$.active.id")
@@ -219,6 +229,33 @@ class LogoScanTests {
 
         assertThat(rows()).isEmpty();
         assertThat(storage.objects()).isEmpty();
+    }
+
+    /** A failure nobody expected still counts as a try: the logo waits longer each time instead of for ever. */
+    @Test
+    void aCheckThatFailsUnexpectedlyIsTriedAgainLater() throws SQLException {
+        UUID logo = insertPending();
+        UUID content = rows().getFirst().contentId();
+        byte[] png = TestLogos.png(8, 8);
+        asClinic(() -> storage.store(
+                StorageKey.forLogoUpload(content), new java.io.ByteArrayInputStream(png), png.length, "image/png"));
+        storage.afterStore(key -> {
+            throw new IllegalStateException("Unexpected");
+        });
+
+        scans.check(CLINIC_A, logo);
+
+        try (Connection connection = inClinicA();
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT status, scan_attempts, next_scan_at > now() FROM clinic_logo WHERE id = ?")) {
+            statement.setObject(1, logo);
+            try (ResultSet row = statement.executeQuery()) {
+                assertThat(row.next()).isTrue();
+                assertThat(row.getString(1)).isEqualTo("PENDING_SCAN");
+                assertThat(row.getInt(2)).isOne();
+                assertThat(row.getBoolean(3)).isTrue();
+            }
+        }
     }
 
     @Test

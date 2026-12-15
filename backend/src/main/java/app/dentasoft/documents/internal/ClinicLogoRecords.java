@@ -91,7 +91,8 @@ class ClinicLogoRecords implements ClinicLogos {
         }
         // Read outside any transaction: the storage may be slow, and no connection waits for it.
         try (InputStream content = storage.open(StorageKey.forLogo(clean.get().contentId()))) {
-            byte[] bytes = content.readNBytes((int) LogoProperties.HARD_MAX_SIZE.toBytes());
+            // The copy is a PNG that may be larger than any upload: read its recorded size, and one byte more.
+            byte[] bytes = content.readNBytes((int) Math.min(clean.get().size() + 1, Integer.MAX_VALUE));
             // Only the bytes the checks stored: anything else in that place is not the clean copy.
             if (bytes.length != clean.get().size()
                     || !sha256(bytes).equals(clean.get().sha256())) {
