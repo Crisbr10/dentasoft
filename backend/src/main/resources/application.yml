@@ -138,6 +138,11 @@ dentasoft:
     uploads-per-minute: ${DENTASOFT_DOCUMENTS_UPLOADS_PER_MINUTE:20}
     # Download URLs per minute and user (Quotas, M05-T03): 429 past it. Room for a screen of thumbnails.
     download-urls-per-minute: ${DENTASOFT_DOCUMENTS_DOWNLOAD_URLS_PER_MINUTE:120}
+    # The clinic's logo (M05-T06, ADR 0036): largest file, and largest image in pixels as its header says.
+    logo:
+      max-size: ${DENTASOFT_DOCUMENTS_LOGO_MAX_SIZE:2MB}
+      max-width: ${DENTASOFT_DOCUMENTS_LOGO_MAX_WIDTH:2000}
+      max-height: ${DENTASOFT_DOCUMENTS_LOGO_MAX_HEIGHT:2000}
   # Limits of the PDF generation (M05-T04, ADR 0035), so a template or data too large never block the server.
   pdf:
     timeout: ${DENTASOFT_PDF_TIMEOUT:30s}
