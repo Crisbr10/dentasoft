@@ -244,6 +244,60 @@ describe('ClinicLogo', () => {
     expect(http.match(() => true)).toEqual([]);
   });
 
+  it('does not watch again when a check that was asking fails after the removal', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await show({ ...IN_USE, attempt: 'PENDING_SCAN' }, true);
+    (await expectRequest('POST', LOGO_URL)).flush({ url: SIGNED });
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    const check = await expectRequest('GET', LOGO);
+    button(texts.remove)?.click();
+    (await dialogButton('.confirm-dialog__confirm')).click();
+    (await expectRequest('DELETE', LOGO)).flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(root().querySelector('[data-no-logo]')).not.toBeNull();
+    });
+
+    check.flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await fixture.whenStable();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(http.match(() => true)).toEqual([]);
+    expect(root().querySelector('[data-no-logo]')).not.toBeNull();
+  });
+
+  it('keeps a new upload when a check that was asking answers after it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await show({ ...IN_USE, attempt: 'INFECTED' }, true);
+    (await expectRequest('POST', LOGO_URL)).flush({ url: SIGNED });
+    pick(new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' }));
+    (await expectRequest('PUT', LOGO)).flush({ ...IN_USE, attempt: 'PENDING_SCAN' });
+    await fixture.whenStable();
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    const check = await expectRequest('GET', LOGO);
+    // A second upload while that check is asking: its answer is the newer state.
+    pick(new File([new Uint8Array([255, 216, 255])], 'logo.jpg', { type: 'image/jpeg' }));
+    (await expectRequest('PUT', LOGO)).flush({ ...IN_USE, attempt: 'INVALID_IMAGE' });
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(root().querySelector('[data-logo-refusal]')?.textContent?.trim()).toBe(
+        texts.refused.INVALID_IMAGE,
+      );
+    });
+
+    check.flush({ ...IN_USE, attempt: 'PENDING_SCAN' });
+    await fixture.whenStable();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(root().querySelector('[data-logo-refusal]')?.textContent?.trim()).toBe(
+      texts.refused.INVALID_IMAGE,
+    );
+    expect(root().querySelector('[data-logo-pending]')).toBeNull();
+    expect(http.match(() => true)).toEqual([]);
+  });
+
   it('keeps the logo when the removal is cancelled', async () => {
     await show(IN_USE, true);
     (await expectRequest('POST', LOGO_URL)).flush({ url: SIGNED });

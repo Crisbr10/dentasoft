@@ -273,7 +273,7 @@ export class ClinicLogo implements OnInit {
     this.failure.set(null);
     try {
       await this.api.invoke(removeClinicLogo, {});
-      this.stopWatching();
+      this.discardChecks();
       this.apply({});
     } catch (error) {
       this.failure.set(toActionFailure(error));
@@ -313,7 +313,7 @@ export class ClinicLogo implements OnInit {
           headers: new HttpHeaders({ 'Content-Type': 'application/octet-stream' }),
         }),
       );
-      this.stopWatching();
+      this.discardChecks();
       this.apply(state);
     } catch (error) {
       this.failure.set(toActionFailure(error));
@@ -340,7 +340,11 @@ export class ClinicLogo implements OnInit {
     }
   }
 
-  private stopWatching(): void {
+  /**
+   * Cancels the next check and ignores the answer of one already asking: unlike the clearTimeout
+   * in watch(), which only reschedules, this is for a change the user made (an upload, a removal).
+   */
+  private discardChecks(): void {
     clearTimeout(this.timer);
     this.generation++;
   }
