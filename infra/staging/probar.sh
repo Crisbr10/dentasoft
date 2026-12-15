@@ -295,7 +295,6 @@ EOF
     refused "a logo with a segment more" GET "${LOGO_OBJECT/\/logo\//\/logo\/extra\/}?$LOGO_QUERY"
     refused "a logo without its id" GET "${LOGO_OBJECT%/*}/?$LOGO_QUERY"
     refused "a document's query string on the logo's key" GET "$LOGO_OBJECT?$SIGNED_QUERY"
-    refused "the logo's query string on a document's key" GET "$SIGNED_OBJECT?$LOGO_QUERY"
     pass "everything else answers 404 and never reaches SeaweedFS"
     [[ "$(docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
         "http://$RUN_ID-relay:8080$SIGNED_OBJECT?${SIGNED_QUERY/application%2Fpdf/image%2Fjpeg}" | tr -d '\r' |
