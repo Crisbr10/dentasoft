@@ -5,7 +5,7 @@ import org.springframework.web.ErrorResponseException;
 
 /**
  * The uploaded logo is refused (M05-T06, ADR 0036): not a PNG or a JPEG by its content, larger in pixels than allowed,
- * an image whose header cannot be read, or another logo of the clinic still being checked.
+ * an image whose header cannot be read, another logo of the clinic still being checked, or an interrupted upload.
  */
 class InvalidLogoUploadException extends ErrorResponseException {
 
@@ -18,7 +18,9 @@ class InvalidLogoUploadException extends ErrorResponseException {
         /** Its header cannot be read as the image its type says. */
         UNREADABLE(HttpStatus.UNPROCESSABLE_CONTENT, "logo-unreadable"),
         /** Another logo of the clinic is still being checked. */
-        PENDING(HttpStatus.CONFLICT, "logo-pending");
+        PENDING(HttpStatus.CONFLICT, "logo-pending"),
+        /** The body ended before its declared length. */
+        INCOMPLETE(HttpStatus.BAD_REQUEST, "logo-incomplete");
 
         private final HttpStatus status;
         private final String key;

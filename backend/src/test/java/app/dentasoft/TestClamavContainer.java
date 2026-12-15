@@ -16,6 +16,10 @@ import org.testcontainers.utility.DockerImageName;
  * and with little memory: it recognizes EICAR by the signature built into ClamAV ({@code Eicar-Signature}), also
  * inside a PDF, and needs one database file to start, which only knows EICAR too.
  *
+ * <p>A second file, a body signature ({@code .ndb}, {@code Dentasoft.Test.EICAR.Body}), finds EICAR anywhere in a file,
+ * such as appended to an image (M05-T06): the built-in one does not look there. It exists only in this test container,
+ * never in the image or the configuration of an environment.
+ *
  * <p>Started once for the whole run and shared.
  */
 public final class TestClamavContainer {
@@ -40,6 +44,14 @@ public final class TestClamavContainer {
                     .withCopyToContainer(
                             Transferable.of(database.getBytes(StandardCharsets.US_ASCII), 0644),
                             "/var/lib/clamav/dentasoft-test.hsb")
+                    // Name:TargetType:Offset:HexSignature; any type (0), anywhere (*).
+                    .withCopyToContainer(
+                            Transferable.of(
+                                    ("Dentasoft.Test.EICAR.Body:0:*:"
+                                                    + HexFormat.of().formatHex(eicar) + "\n")
+                                            .getBytes(StandardCharsets.US_ASCII),
+                                    0644),
+                            "/var/lib/clamav/dentasoft-test.ndb")
                     .withExposedPorts(CLAMD_PORT)
                     .waitingFor(Wait.forLogMessage(".*clamd started.*", 1).withStartupTimeout(Duration.ofMinutes(3)));
             clamav.start();

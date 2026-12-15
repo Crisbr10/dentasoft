@@ -3,7 +3,6 @@ package app.dentasoft.documents;
 import static app.dentasoft.SecurityResponses.assertForbidden;
 import static app.dentasoft.TestPostgresConfiguration.connectAsApplication;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 
 import app.dentasoft.IntegrationTest;
 import app.dentasoft.TestData;
@@ -134,9 +133,11 @@ class ClinicLogoUploadApiTests {
         assertThat(key.value()).isEqualTo(CLINIC_A + "/logo-uploads/" + row.contentId());
         assertThat(storage.objects().get(key).content()).isEqualTo(PNG);
 
+        // The upload is audited with identifiers only; the scan that follows may record its own update.
         assertThat(AuditLogDatabase.entries(CLINIC_A, row.id()))
-                .extracting(StoredEntry::action, StoredEntry::entityType, StoredEntry::actorId)
-                .containsExactly(tuple("CREATE", "CLINIC_LOGO", ADMIN));
+                .first()
+                .extracting(StoredEntry::action, StoredEntry::entityType, StoredEntry::actorId, StoredEntry::details)
+                .containsExactly("CREATE", "CLINIC_LOGO", ADMIN, null);
         assertThat(output.getAll()).contains("Logo " + row.id() + " uploaded as " + key);
     }
 
@@ -276,12 +277,17 @@ class ClinicLogoUploadApiTests {
                 .endsWith("|LOGO_NOT_SAVED");
     }
 
-    /** A refused upload is shown until the next one, which replaces it. */
+    /** A refused upload is shown until the next one, which replaces it and deletes whatever is left of it. */
     @Test
     void aNewUploadReplacesARefusedOne() throws SQLException {
         UUID refused = insertRow("INFECTED");
+        UUID refusedContent = rows(CLINIC_A).getFirst().contentId();
 
         assertThat(upload(ADMIN, CLINIC_A, PNG)).hasStatus(HttpStatus.OK);
+
+        assertThat(deletions.deleted())
+                .extracting(StorageKey::value)
+                .contains(CLINIC_A + "/logo-uploads/" + refusedContent, CLINIC_A + "/logo/" + refusedContent);
 
         assertThat(rows(CLINIC_A))
                 .extracting(LogoRow::id)

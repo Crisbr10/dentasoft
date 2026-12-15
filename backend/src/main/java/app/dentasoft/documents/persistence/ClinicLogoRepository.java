@@ -27,6 +27,11 @@ public interface ClinicLogoRepository extends JpaRepository<ClinicLogo, UUID> {
     List<ClinicLogo> findByStatusAndNextScanAtLessThanEqualOrderByNextScanAt(
             ClinicLogoStatus status, Instant now, Limit limit);
 
+    /** Every logo of the clinic, newest first, locked until the transaction ends: to replace or remove them. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from ClinicLogo l order by l.createdAt desc, l.id desc")
+    List<ClinicLogo> findAllForUpdate();
+
     /** The logo, locked until the transaction ends: for a scan result or a removal. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from ClinicLogo l where l.id = :id")

@@ -9,17 +9,15 @@ import app.dentasoft.documents.internal.InvalidDocumentUploadException.Problem;
 import app.dentasoft.documents.persistence.ClinicLogo;
 import app.dentasoft.documents.persistence.ClinicLogoRepository;
 import app.dentasoft.shared.CurrentUser;
-import app.dentasoft.shared.Logging;
 import app.dentasoft.shared.Quotas;
 import app.dentasoft.tenancy.TenantContext;
 import java.io.ByteArrayInputStream;
-import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.hibernate.id.uuid.UuidVersion7Strategy;
@@ -59,6 +57,7 @@ public class ClinicLogoUploads {
 
     private final DocumentStorage storage;
     private final LogoObjects objects;
+    private final LogoObjectCleanup cleanup;
     private final ClinicLogoRepository logos;
     private final StorageOrphans orphans;
     private final Quotas quotas;
@@ -72,6 +71,7 @@ public class ClinicLogoUploads {
     ClinicLogoUploads(
             DocumentStorage storage,
             LogoObjects objects,
+            LogoObjectCleanup cleanup,
             ClinicLogoRepository logos,
             StorageOrphans orphans,
             Quotas quotas,
@@ -81,6 +81,7 @@ public class ClinicLogoUploads {
             PlatformTransactionManager transactionManager) {
         this.storage = storage;
         this.objects = objects;
+        this.cleanup = cleanup;
         this.logos = logos;
         this.orphans = orphans;
         this.quotas = quotas;
@@ -125,31 +126,15 @@ public class ClinicLogoUploads {
 
     /** Removes the clinic's logo, the one in use and any other, with their objects. Nothing to remove is not an error. */
     public void remove() {
+        // Locked: a scan finishing meanwhile waits, and then finds its logo gone.
         List<ClinicLogo> removed = transaction.execute(status -> {
-            List<ClinicLogo> all = logos.findAllByOrderByCreatedAtDescIdDesc();
+            List<ClinicLogo> all = logos.findAllForUpdate();
             all.forEach(logos::delete);
             return all;
         });
         for (ClinicLogo logo : removed) {
             log.info("Logo {} removed", logo.getId());
-            deleteObjects(logo);
-        }
-    }
-
-    /** Deletes both objects of a logo that is gone; one that cannot be deleted is recorded as an orphan. */
-    void deleteObjects(ClinicLogo logo) {
-        for (StorageKey key :
-                List.of(StorageKey.forLogoUpload(logo.getContentId()), StorageKey.forLogo(logo.getContentId()))) {
-            try {
-                objects.delete(key);
-            } catch (RuntimeException e) {
-                log.warn("Object {} of logo {} could not be deleted", key, logo.getId(), Logging.redacted(e));
-                try {
-                    orphans.logoNotDeleted(key);
-                } catch (RuntimeException notRecorded) {
-                    // StorageOrphans has logged the key already.
-                }
-            }
+            cleanup.deleteAll(logo);
         }
     }
 
@@ -176,30 +161,36 @@ public class ClinicLogoUploads {
     }
 
     /** The whole body: no more than {@code length} bytes are read, and fewer is an interrupted upload. */
-    private static byte[] read(InputStream content, int length) {
+    static byte[] read(InputStream content, int length) {
         try {
             byte[] bytes = content.readNBytes(length);
             if (bytes.length != length) {
-                throw new UncheckedIOException(new EOFException("The upload ended before its declared length"));
+                throw new InvalidLogoUploadException(InvalidLogoUploadException.Problem.INCOMPLETE);
             }
             return bytes;
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not read the logo", e);
+            // The client stopped sending, or the body grew past its limit: nothing is kept.
+            throw new InvalidLogoUploadException(InvalidLogoUploadException.Problem.INCOMPLETE);
         }
     }
 
     /**
-     * The row of the stored logo, and the event that checks it once committed. Earlier refused attempts are deleted:
-     * only the newest is shown. If it fails, the object is recorded as an orphan before the error goes on; another
-     * logo being checked meanwhile is a 409.
+     * The row of the stored logo, and the event that checks it once committed. Earlier refused attempts are deleted,
+     * with their objects once committed: only the newest is shown. If it fails, the stored file is deleted (or
+     * recorded as an orphan) before the error goes on; another logo being checked meanwhile is a 409.
      */
     private ClinicLogo save(StorageKey key, LogoImages.Inspected image, StoredObject stored) {
+        List<ClinicLogo> refused = new ArrayList<>();
+        ClinicLogo saved;
         try {
-            return transaction.execute(status -> {
-                logos.findAllByOrderByCreatedAtDescIdDesc().stream()
+            saved = transaction.execute(status -> {
+                logos.findAllForUpdate().stream()
                         .filter(earlier ->
                                 earlier.getStatus().isFinal() && earlier.getStatus() != ClinicLogoStatus.CLEAN)
-                        .forEach(logos::delete);
+                        .forEach(earlier -> {
+                            logos.delete(earlier);
+                            refused.add(earlier);
+                        });
                 ClinicLogo logo = logos.saveAndFlush(ClinicLogo.uploaded(
                         key.documentId(),
                         image.mediaType(),
@@ -218,6 +209,8 @@ public class ClinicLogoUploads {
             }
             throw e;
         }
+        refused.forEach(cleanup::deleteAll);
+        return saved;
     }
 
     /** The file stored for a row that was not saved: deleted, or else recorded as an orphan. */
