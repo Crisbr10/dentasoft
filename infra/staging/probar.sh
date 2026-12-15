@@ -17,7 +17,8 @@
 #   - generar-env.sh asks for the URL of the downloads on a file that lacks it, and adds only it;
 #   - the image of the proxy starts read-only, with no capabilities, and answers its health endpoint;
 #   - the relay of downloads (storage-relay, M05-T03), with the limits of the Compose file, lets through to SeaweedFS
-#     only a GET of one document with the signed query string, never a list of the bucket, a PUT, a HEAD, an unsigned
+#     only a GET of one document, or of the clean copy of a clinic's logo (M05-T06, never the file as uploaded), with
+#     the signed query string, never a list of the bucket, a PUT, a HEAD, an unsigned
 #     GET, another bucket, another S3 operation, a parameter twice or a URL of more than 5 minutes; and neither it
 #     nor the proxy writes the signature of a URL in their logs;
 #   - clamd, with the limits of the Compose file and the clamd.conf of the environment, scans four PDFs of 20 MiB
@@ -57,6 +58,12 @@ readonly SIGNATURE=5d41402abc4b2a76b9719d911017c5925d41402abc4b2a76b9719d911017c
 readonly SIGNED_OBJECT=/documentos/0193a000-0000-7000-8000-000000000001/patients/0193a000-0000-7000-8000-000000000002/0193a000-0000-7000-8000-000000000003
 readonly SIGNED_QUERY="response-content-disposition=attachment%3B%20filename%3D%22radiografia-2026-12-07.pdf%22\
 &response-content-type=application%2Fpdf&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261211T080946Z\
+&X-Amz-SignedHeaders=host&X-Amz-Credential=AKIDPRUEBA%2F20261211%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Expires=120\
+&X-Amz-Signature=$SIGNATURE"
+# The clean copy of a clinic's logo as the backend signs it (ClinicLogoRecords, M05-T06): inline, image/png, logo.png.
+readonly LOGO_OBJECT=/documentos/0193a000-0000-7000-8000-000000000001/logo/0193a000-0000-7000-8000-000000000004
+readonly LOGO_QUERY="response-content-disposition=inline%3B%20filename%3D%22logo.png%22\
+&response-content-type=image%2Fpng&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=20261211T080946Z\
 &X-Amz-SignedHeaders=host&X-Amz-Credential=AKIDPRUEBA%2F20261211%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Expires=120\
 &X-Amz-Signature=$SIGNATURE"
 
@@ -253,7 +260,9 @@ EOF
         fail "storage-relay does not let the signed download of an image through"
     [[ "$(relay GET "$SIGNED_OBJECT?${SIGNED_QUERY/attachment/inline}")" == "upstream 200" ]] ||
         fail "storage-relay does not let a signed download to be shown (inline) through"
-    pass "a GET of one document with the signed query string reaches SeaweedFS"
+    [[ "$(relay GET "$LOGO_OBJECT?$LOGO_QUERY")" == "upstream 200" ]] ||
+        fail "storage-relay does not let the signed clean copy of a logo through"
+    pass "a GET of one document, or of a logo's clean copy, with the signed query string reaches SeaweedFS"
     refused() {
         local answer
         answer=$(relay "$2" "$3")
@@ -279,6 +288,14 @@ EOF
     refused "a key outside the documents of patients" GET "${SIGNED_OBJECT/patients/other}?$SIGNED_QUERY"
     refused "a path with .." GET "${SIGNED_OBJECT/patients/patients\/..\/patients}?$SIGNED_QUERY"
     refused "an encoded path" GET "${SIGNED_OBJECT/patients/%70atients}?$SIGNED_QUERY"
+    refused "the logo as uploaded, never checked (logo-uploads)" GET "${LOGO_OBJECT/\/logo\//\/logo-uploads\/}?$LOGO_QUERY"
+    refused "a logo as a download (attachment)" GET "$LOGO_OBJECT?${LOGO_QUERY/inline/attachment}"
+    refused "a logo of another type" GET "$LOGO_OBJECT?${LOGO_QUERY/image%2Fpng/image%2Fjpeg}"
+    refused "a logo with another name" GET "$LOGO_OBJECT?${LOGO_QUERY/logo.png/logoxpng}"
+    refused "a logo with a segment more" GET "${LOGO_OBJECT/\/logo\//\/logo\/extra\/}?$LOGO_QUERY"
+    refused "a logo without its id" GET "${LOGO_OBJECT%/*}/?$LOGO_QUERY"
+    refused "a document's query string on the logo's key" GET "$LOGO_OBJECT?$SIGNED_QUERY"
+    refused "the logo's query string on a document's key" GET "$SIGNED_OBJECT?$LOGO_QUERY"
     pass "everything else answers 404 and never reaches SeaweedFS"
     [[ "$(docker run --rm --network "$RUN_ID-red" "$IMAGE" curl -s -D - -o /dev/null \
         "http://$RUN_ID-relay:8080$SIGNED_OBJECT?${SIGNED_QUERY/application%2Fpdf/image%2Fjpeg}" | tr -d '\r' |
