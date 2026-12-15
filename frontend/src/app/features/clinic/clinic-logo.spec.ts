@@ -66,8 +66,13 @@ describe('ClinicLogo', () => {
     let done = false;
     const view = fixture.whenStable().then(() => (done = true));
     // One frame at a time, far below the first wait of the checks (2 s).
-    for (let frame = 0; vi.isFakeTimers() && !done && frame < 30; frame++) {
-      await vi.advanceTimersByTimeAsync(16);
+    if (vi.isFakeTimers()) {
+      for (let frame = 0; !done && frame < 30; frame++) {
+        await vi.advanceTimersByTimeAsync(16);
+      }
+      if (!done) {
+        throw new Error('The view was not stable after 30 frames');
+      }
     }
     await view;
   }
