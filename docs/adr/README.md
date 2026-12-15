@@ -39,6 +39,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0033](0033-subida-segura-de-documentos.md) | Subida segura de documentos | Aceptada |
 | [0034](0034-descarga-de-documentos-desde-el-navegador.md) | Descarga de documentos desde el navegador | Aceptada |
 | [0035](0035-generacion-de-pdf.md) | Generación de PDF | Aceptada |
+| [0036](0036-logo-de-la-clinica.md) | Logo de la clínica | Aceptada |
 
 ## Plantilla
 
