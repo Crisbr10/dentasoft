@@ -2,6 +2,7 @@ package app.dentasoft.documents.web;
 
 import app.dentasoft.documents.ClinicLogoState;
 import app.dentasoft.documents.ClinicLogos;
+import app.dentasoft.documents.DownloadUrl;
 import app.dentasoft.documents.internal.ClinicLogoUploads;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -9,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,6 +44,16 @@ class ClinicLogoController {
     @PutMapping(consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     ClinicLogoState uploadClinicLogo(HttpServletRequest request) throws IOException {
         return uploads.upload(request.getContentLengthLong(), request.getInputStream());
+    }
+
+    /**
+     * A signed URL that shows the logo in use as {@code image/png}, for 2 minutes by default. Not audited: the logo is
+     * not personal data. Limited per user like the URLs of documents.
+     */
+    @PostMapping("/download-url")
+    ClinicLogoDownloadUrlResponse issueClinicLogoDownloadUrl() {
+        DownloadUrl url = logos.downloadUrl();
+        return new ClinicLogoDownloadUrlResponse(url.uri(), url.expiresAt());
     }
 
     /** Removes the logo, with its files: a logo is not clinical data. */
