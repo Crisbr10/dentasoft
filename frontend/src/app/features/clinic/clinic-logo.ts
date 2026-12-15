@@ -34,10 +34,10 @@ import { nextScanCheck } from '../documents/scan-watch';
 /** The types the backend accepts for a logo, by their content: never an SVG. */
 export const LOGO_TYPES = 'image/png,image/jpeg';
 
-/** Why the newest upload is not in use: the antivirus refused it, or it is not a usable image. */
-export type LogoRefusal = 'INFECTED' | 'SCAN_FAILED' | 'INVALID_IMAGE';
+const REFUSALS = ['INFECTED', 'SCAN_FAILED', 'INVALID_IMAGE'] as const;
 
-const REFUSALS: readonly string[] = ['INFECTED', 'SCAN_FAILED', 'INVALID_IMAGE'];
+/** Why the newest upload is not in use: the antivirus refused it, or it is not a usable image. */
+export type LogoRefusal = (typeof REFUSALS)[number];
 
 /**
  * The clinic's logo (M05-T06, ADR 0036), for the documents the clinic generates. Every member sees
@@ -223,10 +223,12 @@ export class ClinicLogo implements OnInit {
   protected readonly pending = computed(() => this.state()?.attempt === 'PENDING_SCAN');
   protected readonly refusal = computed((): LogoRefusal | null => {
     const attempt = this.state()?.attempt;
-    return attempt && REFUSALS.includes(attempt) ? (attempt as LogoRefusal) : null;
+    return REFUSALS.find((refusal) => refusal === attempt) ?? null;
   });
 
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Changes on every upload or removal, so a check that was asking before it is ignored. */
+  private generation = 0;
   private watchAttempt = 0;
   private watchElapsed = 0;
 
@@ -271,7 +273,7 @@ export class ClinicLogo implements OnInit {
     this.failure.set(null);
     try {
       await this.api.invoke(removeClinicLogo, {});
-      clearTimeout(this.timer);
+      this.stopWatching();
       this.apply({});
     } catch (error) {
       this.failure.set(toActionFailure(error));
@@ -311,6 +313,7 @@ export class ClinicLogo implements OnInit {
           headers: new HttpHeaders({ 'Content-Type': 'application/octet-stream' }),
         }),
       );
+      this.stopWatching();
       this.apply(state);
     } catch (error) {
       this.failure.set(toActionFailure(error));
@@ -337,6 +340,11 @@ export class ClinicLogo implements OnInit {
     }
   }
 
+  private stopWatching(): void {
+    clearTimeout(this.timer);
+    this.generation++;
+  }
+
   /** Asks again after a wait that grows, and stops after a few minutes (see scan-watch). */
   private watch(): void {
     clearTimeout(this.timer);
@@ -347,14 +355,20 @@ export class ClinicLogo implements OnInit {
       this.watchElapsed = 0;
       return;
     }
+    const generation = this.generation;
     this.timer = setTimeout(async () => {
       this.watchAttempt++;
       this.watchElapsed += delay;
       try {
-        this.apply(await this.api.invoke(getClinicLogo, {}));
+        const state = await this.api.invoke(getClinicLogo, {});
+        if (generation === this.generation) {
+          this.apply(state);
+        }
       } catch {
         // A failed check is just one more wait.
-        this.watch();
+        if (generation === this.generation) {
+          this.watch();
+        }
       }
     }, delay);
   }

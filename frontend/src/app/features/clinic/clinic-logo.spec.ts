@@ -217,6 +217,33 @@ describe('ClinicLogo', () => {
     expect(image()).toBeNull();
   });
 
+  it('ignores a check that was asking when the logo was removed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await show({ ...IN_USE, attempt: 'PENDING_SCAN' }, true);
+    (await expectRequest('POST', LOGO_URL)).flush({ url: SIGNED });
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    const check = await expectRequest('GET', LOGO);
+    button(texts.remove)?.click();
+    (await dialogButton('.confirm-dialog__confirm')).click();
+    (await expectRequest('DELETE', LOGO)).flush(null, { status: 204, statusText: 'No Content' });
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(root().querySelector('[data-no-logo]')).not.toBeNull();
+    });
+
+    // The answer of the check that was already asking arrives after the removal.
+    check.flush({ ...IN_USE, attempt: 'PENDING_SCAN' });
+    await fixture.whenStable();
+
+    expect(root().querySelector('[data-no-logo]')).not.toBeNull();
+    expect(root().querySelector('[data-logo-pending]')).toBeNull();
+    expect(image()).toBeNull();
+    // And it does not start watching again, nor ask for the removed logo's URL.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(http.match(() => true)).toEqual([]);
+  });
+
   it('keeps the logo when the removal is cancelled', async () => {
     await show(IN_USE, true);
     (await expectRequest('POST', LOGO_URL)).flush({ url: SIGNED });
