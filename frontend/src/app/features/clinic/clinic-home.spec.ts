@@ -24,6 +24,7 @@ const CLINIC = `${API}/api/v1/clinic`;
 const SETTINGS = `${API}/api/v1/clinic/settings`;
 const HOURS = `${API}/api/v1/clinic/hours-of-operation`;
 const LOCATIONS = `${API}/api/v1/clinic/locations`;
+const LOGO = `${API}/api/v1/clinic/logo`;
 
 const DETAILS: ClinicConfigurationDetails = {
   id: 'c-1',
@@ -129,6 +130,7 @@ describe('ClinicHome', () => {
     fixture = TestBed.createComponent(ClinicHome);
     fixture.detectChanges();
     (await expectRequest('GET', CLINIC)).flush(DETAILS);
+    (await expectRequest('GET', LOGO)).flush({});
     (await expectRequest('GET', SETTINGS)).flush(OPTIONS);
     (await expectRequest('GET', HOURS)).flush(WEEK);
     (await expectRequest('GET', LOCATIONS)).flush(page(rooms));
@@ -544,6 +546,7 @@ describe('ClinicHome', () => {
         (await expectRequest('GET', url)).flush(url === CLINIC ? DETAILS : OPTIONS);
       }
       (await expectRequest('GET', HOURS)).flush(WEEK);
+      (await expectRequest('GET', LOGO)).flush({});
     });
 
     it('adds a room and reads the page again', async () => {
@@ -731,6 +734,7 @@ describe('ClinicHome', () => {
       expect(root().querySelector('h2')?.textContent?.trim()).toBe(es.clinic.title);
       expect([...root().querySelectorAll('h3')].map((h) => h.textContent?.trim())).toEqual([
         es.clinic.data.title,
+        es.clinic.logo.title,
         es.clinic.settings.title,
         es.clinic.hours.title,
         es.clinic.locations.title,
@@ -806,6 +810,7 @@ describe('ClinicHome', () => {
       (await expectRequest('GET', CLINIC)).flush(DETAILS);
       (await expectRequest('GET', SETTINGS)).flush(OPTIONS);
       (await expectRequest('GET', HOURS)).flush(WEEK);
+      (await expectRequest('GET', LOGO)).flush({});
       (await expectRequest('GET', LOCATIONS)).flush(page([ROOM_1]));
     });
 
@@ -1040,12 +1045,13 @@ describe('ClinicHome', () => {
       (await expectRequest('GET', CLINIC)).flush(DETAILS);
       (await expectRequest('GET', SETTINGS)).flush({ defaultAppointmentMinutes: 30, version: 0 });
       (await expectRequest('GET', HOURS)).flush([]);
+      (await expectRequest('GET', LOGO)).flush({});
       (await expectRequest('GET', LOCATIONS)).flush(page([]));
       await vi.waitFor(async () => {
         await settle();
         expect(settingsBlock().textContent).toContain(es.clinic.notGiven);
+        expect(rooms().textContent).toContain(es.clinic.locations.list.empty);
       });
-      expect(rooms().textContent).toContain(es.clinic.locations.list.empty);
     });
   });
 
@@ -1055,6 +1061,7 @@ describe('ClinicHome', () => {
     (await expectRequest('GET', CLINIC)).flush(null, { status: 500, statusText: 'Error' });
     (await expectRequest('GET', SETTINGS)).flush(OPTIONS);
     (await expectRequest('GET', HOURS)).flush(WEEK);
+    (await expectRequest('GET', LOGO)).flush({});
     (await expectRequest('GET', LOCATIONS)).flush(page([ROOM_1]));
     await vi.waitFor(async () => {
       await settle();

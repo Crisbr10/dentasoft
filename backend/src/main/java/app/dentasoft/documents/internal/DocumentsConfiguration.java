@@ -6,9 +6,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 
-/** The upload of documents: its limits, the larger body its route accepts and the antivirus (M05-T02, ADR 0033). */
+/**
+ * The upload of documents and of the clinic's logo: their limits, the larger bodies their routes accept and the
+ * antivirus (M05-T02, M05-T06, ADR 0033 and 0036).
+ */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({DocumentsProperties.class, ClamavProperties.class})
+@EnableConfigurationProperties({DocumentsProperties.class, ClamavProperties.class, LogoProperties.class})
 class DocumentsConfiguration {
 
     /** The route of the upload. */
@@ -22,6 +25,15 @@ class DocumentsConfiguration {
                     + ") is larger than dentasoft.s3.max-object-size (" + storage.maxObjectSize() + ")");
         }
         return new RequestBodyLimit(HttpMethod.POST, UPLOAD_PATH, documents.maxSize());
+    }
+
+    /** The route of the upload of the clinic's logo (M05-T06). */
+    static final String LOGO_PATH = "/api/v1/clinic/logo";
+
+    /** The upload of the clinic's logo accepts a body of its size (2 MB by default). */
+    @Bean
+    RequestBodyLimit logoUploadBodyLimit(LogoProperties logo) {
+        return new RequestBodyLimit(HttpMethod.PUT, LOGO_PATH, logo.maxSize());
     }
 
     @Bean

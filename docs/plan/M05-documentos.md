@@ -71,14 +71,15 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T06 · Logo de la clínica
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M05-T02, M05-T03, M01-T06
 - **Nota (de M05-T03)**: el relé del entorno de pruebas solo deja pasar claves `{clínica}/patients/{paciente}/{documento}`. La clave del logo, sin paciente, necesita ampliar su patrón en `infra/staging/Caddyfile.almacenamiento` y sus casos en `infra/staging/probar.sh` ([ADR 0034](../adr/0034-descarga-de-documentos-desde-el-navegador.md)).
 - **Nota (de M05-T04)**: el logo se valida con un máximo de ancho y alto en píxeles antes de guardarse, además del tamaño en bytes: una imagen pequeña en bytes con dimensiones enormes agota la memoria al decodificarla para el PDF. Llega al generador como bytes (`PdfRequest.logo`), nunca como URL ([ADR 0035](../adr/0035-generacion-de-pdf.md)).
 - **Descripción**: `ADMIN_CLINICA` sube, sustituye y quita el logo de su clínica. Es un fichero subido como cualquier otro y pasa por los mismos controles que los documentos: límite de tamaño, tipo real con Apache Tika (solo imágenes), huella SHA-256 y análisis con ClamAV, y descarga solo con URL firmada. No es un documento del paciente: su clave de almacenamiento no lleva paciente. La pantalla de la clínica (M01-T10) lo muestra cuando exista.
 - **Criterios de aceptación**:
-  - [ ] Un fichero que no es una imagen, aunque lo parezca por la extensión, se rechaza, y uno infectado no se sirve
-  - [ ] Test de aislamiento: una clínica no ve, sustituye ni quita el logo de otra
+  - [x] Un fichero que no es una imagen, aunque lo parezca por la extensión, se rechaza, y uno infectado no se sirve (`ClinicLogoUploadApiTests`, `LogoScanTests`)
+  - [x] Test de aislamiento: una clínica no ve, sustituye ni quita el logo de otra (`ClinicLogoIsolationTests`, `ClinicLogoUploadApiTests`, `ClinicLogoDownloadTests`)
+- **Nota (hecha)**: solo PNG y JPEG, 2 MB y 2000 × 2000 px leídos de la cabecera; primero ClamAV y después se vuelve a codificar como PNG sin metadatos; el logo anterior se usa hasta que el nuevo está limpio; quitarlo borra sus objetos; la URL firmada no se audita pero tiene límite. Ver [ADR 0036](../adr/0036-logo-de-la-clinica.md).
 
 ### M05-T07 · Radiografías en formato DICOM
 

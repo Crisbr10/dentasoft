@@ -85,6 +85,14 @@ export type { SearchPatients$Params as SearchPatients$Params } from './fn/patien
 export { searchPatients as searchPatients } from './fn/patients-controller/search-patients';
 export type { FindPatientDuplicates$Params as FindPatientDuplicates$Params } from './fn/patients-controller/find-patient-duplicates';
 export { findPatientDuplicates as findPatientDuplicates } from './fn/patients-controller/find-patient-duplicates';
+export type { GetClinicLogo$Params as GetClinicLogo$Params } from './fn/clinic-logo-controller/get-clinic-logo';
+export { getClinicLogo as getClinicLogo } from './fn/clinic-logo-controller/get-clinic-logo';
+export type { UploadClinicLogo$Params as UploadClinicLogo$Params } from './fn/clinic-logo-controller/upload-clinic-logo';
+export { uploadClinicLogo as uploadClinicLogo } from './fn/clinic-logo-controller/upload-clinic-logo';
+export type { RemoveClinicLogo$Params as RemoveClinicLogo$Params } from './fn/clinic-logo-controller/remove-clinic-logo';
+export { removeClinicLogo as removeClinicLogo } from './fn/clinic-logo-controller/remove-clinic-logo';
+export type { IssueClinicLogoDownloadUrl$Params as IssueClinicLogoDownloadUrl$Params } from './fn/clinic-logo-controller/issue-clinic-logo-download-url';
+export { issueClinicLogoDownloadUrl as issueClinicLogoDownloadUrl } from './fn/clinic-logo-controller/issue-clinic-logo-download-url';
 export type { Get1$Params as Get1$Params } from './fn/locations-controller/get-1';
 export { get1 as get1 } from './fn/locations-controller/get-1';
 export type { Update1$Params as Update1$Params } from './fn/locations-controller/update-1';

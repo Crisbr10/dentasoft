@@ -30,4 +30,12 @@ public final class TestEicar {
         System.arraycopy(tail.getBytes(StandardCharsets.US_ASCII), 0, pdf, head.length() + eicar.length, tail.length());
         return pdf;
     }
+
+    /** {@code image} with the EICAR file appended after its end: still a valid image, infected for ClamAV. */
+    public static byte[] appendedTo(byte[] image) {
+        byte[] eicar = file();
+        byte[] infected = java.util.Arrays.copyOf(image, image.length + eicar.length);
+        System.arraycopy(eicar, 0, infected, image.length, eicar.length);
+        return infected;
+    }
 }

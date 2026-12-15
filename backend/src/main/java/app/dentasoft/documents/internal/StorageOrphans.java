@@ -40,6 +40,34 @@ class StorageOrphans {
         }
     }
 
+    /**
+     * Notes that the object under {@code key}, of the clinic's logo, has no row because it could not be saved (M05-T06).
+     * Never throws but {@link OrphanNotRecordedException}, which the caller ignores.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void logoNotSaved(StorageKey key) {
+        record(StorageOrphan.logoNotSaved(key), key, "has no logo");
+    }
+
+    /**
+     * Notes that the object under {@code key}, of a logo that is gone, could not be deleted (M05-T06). Never throws
+     * but {@link OrphanNotRecordedException}, which the caller ignores.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void logoNotDeleted(StorageKey key) {
+        record(StorageOrphan.logoNotDeleted(key), key, "of a logo that is gone was not deleted");
+    }
+
+    private void record(StorageOrphan orphan, StorageKey key, String what) {
+        try {
+            orphans.saveAndFlush(orphan);
+            log.warn("Stored object {} {}: recorded for deletion", key, what);
+        } catch (RuntimeException e) {
+            log.error("Stored object {} {} and could not be recorded", key, what, Logging.redacted(e));
+            throw new OrphanNotRecordedException(e);
+        }
+    }
+
     /** The orphan could not be recorded: its transaction is rolled back, and the caller ignores it. */
     static final class OrphanNotRecordedException extends RuntimeException {
         OrphanNotRecordedException(Throwable cause) {

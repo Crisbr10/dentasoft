@@ -8,6 +8,7 @@ import app.dentasoft.documents.DownloadDisposition;
 import app.dentasoft.documents.DownloadUrl;
 import app.dentasoft.documents.DownloadUrlLifetime;
 import app.dentasoft.documents.StorageKey;
+import app.dentasoft.documents.TestLogos;
 import app.dentasoft.tenancy.TenantContext;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -197,6 +198,36 @@ class StorageRelayTests {
         HttpResponse<byte[]> response = get(URI.create(other));
 
         assertThat(response.statusCode()).isEqualTo(403);
+    }
+
+    /**
+     * The clean copy of a clinic's logo (M05-T06) as {@link ClinicLogoRecords} signs it: shown, as {@code image/png},
+     * with the closed CSP of an image. The file as uploaded, never checked, is refused even with a valid signature.
+     */
+    @Test
+    void theCleanCopyOfALogoIsShownThroughTheRelayAndTheUploadedFileNever() throws Exception {
+        byte[] png = TestLogos.png(16, 16);
+        UUID content = UUID.randomUUID();
+        StorageKey clean = asClinic(() -> StorageKey.forLogo(content));
+        StorageKey uploaded = asClinic(() -> StorageKey.forLogoUpload(content));
+        asClinic(() -> storage.store(clean, new ByteArrayInputStream(png), png.length, "image/png"));
+        asClinic(() -> storage.store(uploaded, new ByteArrayInputStream(png), png.length, "image/png"));
+
+        HttpResponse<byte[]> shown = get(asClinic(() -> storage.downloadUrl(
+                        clean, ClinicLogoRecords.DOWNLOAD_NAME, "image/png", DownloadDisposition.INLINE))
+                .uri());
+        HttpResponse<byte[]> refused = get(asClinic(() -> storage.downloadUrl(
+                        uploaded, ClinicLogoRecords.DOWNLOAD_NAME, "image/png", DownloadDisposition.INLINE))
+                .uri());
+
+        assertThat(shown.statusCode()).isEqualTo(200);
+        assertThat(shown.body()).isEqualTo(png);
+        assertThat(shown.headers().firstValue("Content-Type")).contains("image/png");
+        assertThat(shown.headers().firstValue("Content-Disposition")).contains("inline; filename=\"logo.png\"");
+        assertThat(shown.headers().firstValue("Content-Security-Policy"))
+                .contains("default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        assertThat(refused.statusCode()).isEqualTo(404);
+        assertThat(refused.body()).isEmpty();
     }
 
     /** Criterion of M05-T03: «Una URL caducada no funciona», through the relay as a browser reaches it. */

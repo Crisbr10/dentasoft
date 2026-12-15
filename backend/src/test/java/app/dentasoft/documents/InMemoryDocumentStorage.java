@@ -92,6 +92,11 @@ public class InMemoryDocumentStorage implements DocumentStorage {
                 Instant.now().plus(Duration.ofMinutes(5)));
     }
 
+    /** Deletes the object, as the deletion of the logo's objects does (M05-T06): not part of {@link DocumentStorage}. */
+    public void remove(StorageKey key) {
+        objects.remove(key);
+    }
+
     public Map<StorageKey, Stored> objects() {
         return Map.copyOf(objects);
     }

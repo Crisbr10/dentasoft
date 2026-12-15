@@ -6,8 +6,14 @@
 # The proxy faces the home network and never joins the network storage; this relay does, and the proxy reaches it
 # only, on the internal network storage-relay.
 #
-# It lets through one request only: a GET of one object of the documents' bucket, with exactly the query string the
-# backend's signer writes (S3DocumentStorage, AWS SDK v2), in its order, each parameter once. Anything else answers
+# It lets through two requests only, both a GET of one object of the documents' bucket with exactly the query string
+# the backend's signer writes (S3DocumentStorage, AWS SDK v2), in its order, each parameter once:
+#
+#   - a document of a patient, {clinic}/patients/{patient}/{document} (M05-T03);
+#   - the clean copy of a clinic's logo, {clinic}/logo/{content} (M05-T06), shown only: inline, as image/png and named
+#     logo.png, as ClinicLogoRecords signs it. Never {clinic}/logo-uploads/..., the file as uploaded, never checked.
+#
+# Anything else answers
 # 404 and never reaches SeaweedFS: listing the bucket, a PUT, a DELETE, a HEAD, another bucket, another S3 operation
 # on the same key (?acl, ?tagging...), a parameter more, less or twice, a URL of more than 5 minutes. SeaweedFS then
 # checks the signature itself: this relay cannot, and only makes sure nothing but a signed download can be asked.
@@ -36,10 +42,10 @@
 }
 
 :8080 {
-	# The whole request URI as the client sent it, path and query, against one pattern. The quantifiers are written
-	# {n,m}, never {n}: Caddy would read {name} as a placeholder. X-Amz-Expires stops at 300, the longest URL the backend
+	# The whole request URI as the client sent it, path and query, against two patterns: a document, or the logo.
+	# The quantifiers are written {n,m}, never {n}: Caddy would read {name} as a placeholder. X-Amz-Expires stops at 300, the longest URL the backend
 	# signs (DENTASOFT_S3_DOWNLOAD_URL_TTL, at most 5 minutes): raise both together.
-	@signed expression `{http.request.method} == "GET" && {http.request.uri}.matches(r"^/{$DENTASOFT_S3_BUCKET}/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}/patients/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}\?response-content-disposition=(attachment|inline)%3B%20filename%3D%22[A-Za-z0-9][A-Za-z0-9._-]{0,99}%22&response-content-type=(image%2Fjpeg|image%2Fpng|application%2Fpdf)&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=[0-9]{8,8}T[0-9]{6,6}Z&X-Amz-SignedHeaders=host&X-Amz-Credential=[A-Za-z0-9_-]{1,128}%2F[0-9]{8,8}%2F[a-z0-9-]{1,32}%2Fs3%2Faws4_request&X-Amz-Expires=([1-9]|[1-9][0-9]|[12][0-9][0-9]|300)&X-Amz-Signature=[0-9a-f]{64,64}$")`
+	@signed expression `{http.request.method} == "GET" && ({http.request.uri}.matches(r"^/{$DENTASOFT_S3_BUCKET}/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}/patients/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}\?response-content-disposition=(attachment|inline)%3B%20filename%3D%22[A-Za-z0-9][A-Za-z0-9._-]{0,99}%22&response-content-type=(image%2Fjpeg|image%2Fpng|application%2Fpdf)&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=[0-9]{8,8}T[0-9]{6,6}Z&X-Amz-SignedHeaders=host&X-Amz-Credential=[A-Za-z0-9_-]{1,128}%2F[0-9]{8,8}%2F[a-z0-9-]{1,32}%2Fs3%2Faws4_request&X-Amz-Expires=([1-9]|[1-9][0-9]|[12][0-9][0-9]|300)&X-Amz-Signature=[0-9a-f]{64,64}$") || {http.request.uri}.matches(r"^/{$DENTASOFT_S3_BUCKET}/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}/logo/[0-9a-f]{8,8}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{4,4}-[0-9a-f]{12,12}\?response-content-disposition=inline%3B%20filename%3D%22logo\.png%22&response-content-type=image%2Fpng&X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=[0-9]{8,8}T[0-9]{6,6}Z&X-Amz-SignedHeaders=host&X-Amz-Credential=[A-Za-z0-9_-]{1,128}%2F[0-9]{8,8}%2F[a-z0-9-]{1,32}%2Fs3%2Faws4_request&X-Amz-Expires=([1-9]|[1-9][0-9]|[12][0-9][0-9]|300)&X-Amz-Signature=[0-9a-f]{64,64}$"))`
 
 	handle @signed {
 		reverse_proxy seaweedfs:8333 {

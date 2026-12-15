@@ -37,4 +37,31 @@ class StorageKeyTests {
 
         assertThat(key).isEqualTo(same).hasSameHashCodeAs(same).isNotEqualTo(otherClinic);
     }
+
+    @Test
+    void theLogosKeysHaveNoPatient() {
+        StorageKey upload = TenantContext.callAs(CLINIC, () -> StorageKey.forLogoUpload(DOCUMENT));
+        StorageKey logo = TenantContext.callAs(CLINIC, () -> StorageKey.forLogo(DOCUMENT));
+
+        assertThat(upload.value()).isEqualTo(CLINIC + "/logo-uploads/" + DOCUMENT);
+        assertThat(logo.value()).isEqualTo(CLINIC + "/logo/" + DOCUMENT);
+        assertThat(upload.isLogo()).isTrue();
+        assertThat(logo.isLogo()).isTrue();
+        assertThat(upload).isNotEqualTo(logo);
+        assertThatThrownBy(logo::patientId).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void aDocumentsKeyIsNotTheLogos() {
+        StorageKey key = TenantContext.callAs(CLINIC, () -> StorageKey.forDocument(PATIENT, DOCUMENT));
+
+        assertThat(key.isLogo()).isFalse();
+        assertThat(key.patientId()).isEqualTo(PATIENT);
+    }
+
+    @Test
+    void theLogosKeysNeedAnActiveClinic() {
+        assertThatThrownBy(() -> StorageKey.forLogo(DOCUMENT)).isInstanceOf(NoActiveClinicException.class);
+        assertThatThrownBy(() -> StorageKey.forLogoUpload(DOCUMENT)).isInstanceOf(NoActiveClinicException.class);
+    }
 }

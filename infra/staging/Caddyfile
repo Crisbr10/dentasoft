@@ -57,7 +57,7 @@
 }
 
 # API. Bodies up to 20 MiB, the size of a document (dentasoft.documents.max-size): the backend limits each route
-# again, to 1 MB but for the upload of documents.
+# again, to 1 MB but for the upload of documents and of the clinic's logo (2 MB).
 {$DENTASOFT_URLS_API} {
 	import public_site
 	request_body {

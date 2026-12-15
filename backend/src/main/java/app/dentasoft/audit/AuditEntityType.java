@@ -57,6 +57,11 @@ public enum AuditEntityType {
      * itself is not recorded: the storage does not tell the backend.
      */
     DOCUMENT_DOWNLOAD_URL,
+    /**
+     * The clinic's logo: its upload, scan result and removal (M05-T06, ADR 0036). Replacing it records the new logo's
+     * update to clean and the previous one's deletion. Its signed URLs are not recorded: it is not personal data.
+     */
+    CLINIC_LOGO,
     /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
     AUDIT_LOG,
     /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */
