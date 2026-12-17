@@ -24,13 +24,14 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 
 ### M06-T01 · Modelo de citas sin solapes
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M04-T01, M02-T06, M01-T06
 - **Descripción**: migraciones con RLS y restricciones de exclusión de PostgreSQL (`btree_gist` + `tstzrange`) para impedir solapes del mismo profesional o gabinete entre citas activas.
 - **Criterios de aceptación**:
-  - [ ] Dos citas solapadas del mismo profesional fallan en la base de datos aunque la app no lo compruebe
-  - [ ] Citas canceladas no bloquean el hueco
-  - [ ] Cada cita guarda su tipo de visita (`visit_type`), obligatorio
+  - [x] Dos citas solapadas del mismo profesional fallan en la base de datos aunque la app no lo compruebe
+  - [x] Citas canceladas no bloquean el hueco
+  - [x] Cada cita guarda su tipo de visita (`visit_type`), obligatorio
+- **Nota (hecha)**: migración V027. Las canceladas y las no presentadas liberan el hueco; 12 horas como máximo por cita; paciente, profesional y gabinete se referencian con `tenant_id`; el solape responde 409 sin datos de la otra cita. Ver [ADR 0037](../adr/0037-citas-sin-solapes.md).
 
 ### M06-T02 · API de citas y estados
 
@@ -45,6 +46,10 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - [ ] Recuentos de citas en un intervalo agrupados por tipo de visita y estado, sin datos personales (por ejemplo, primeras visitas de la semana)
 - **Nota (de M06-T01)**: una cita no presentada libera su hueco. Sin la regla de la hora de inicio, cualquiera podría liberar un hueco futuro marcando la cita como no presentada.
 - **Nota (de M06-T01)**: toda escritura de una cita pasa por `AppointmentWriter`, que convierte el solape en el 409 `appointment-slot-taken`. Esta tarea crea `appointment_status_history`. `plan_item_id` se añade con M10, cuando exista su tabla ([ADR 0037](../adr/0037-citas-sin-solapes.md)).
+- **Nota (de la revisión de M06-T01)**: al añadir el servicio que escribe citas,
+  - un test impide escribir citas sin pasar por `AppointmentWriter`;
+  - un interbloqueo (`40P01`) ya no puede darse por «franja ocupada» sin más: la transacción escribirá también el historial. Se reintenta la transacción entera o se distinguen los dos casos, y se registra solo el código SQLSTATE;
+  - el test de la exportación cubre también citas canceladas y no presentadas, y el orden por hora de inicio.
 - **Nota (de M04-T05)**: una cita atendida pasa a ser la «última asistencia» del paciente para su plazo de conservación: `GET /api/v1/clinic/patients/{id}/retention` debe añadir la fuente `APPOINTMENT_ATTENDED` (ADR 0029).
 - **Nota**: es la primera tarea que publica eventos importantes. Hay que activar el registro de publicaciones de eventos de Spring Modulith (`spring-modulith-starter-jpa`): sin él, si un listener falla, el evento se pierde y no se reintenta (ADR 0013).
 
