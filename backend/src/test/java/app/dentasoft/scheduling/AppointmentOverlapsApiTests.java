@@ -1,0 +1,235 @@
+package app.dentasoft.scheduling;
+
+import static app.dentasoft.scheduling.AgendaFixture.CLINIC_A;
+import static app.dentasoft.scheduling.AgendaFixture.RECEPTIONIST;
+import static app.dentasoft.scheduling.AgendaFixture.TEN;
+import static app.dentasoft.scheduling.AgendaFixture.assertConflict;
+import static app.dentasoft.scheduling.AgendaFixture.read;
+import static app.dentasoft.scheduling.AgendaFixture.special;
+import static app.dentasoft.scheduling.AgendaFixture.text;
+import static app.dentasoft.scheduling.AgendaFixture.with;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.tenancy.TenancyTestDatabase;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.web.context.WebApplicationContext;
+
+/**
+ * Which appointments may overlap (M06-T02, ADR 0038): never in a room, and with the same practitioner only as a special
+ * case, with its reason.
+ */
+@IntegrationTest
+@AutoConfigureMockMvc
+class AppointmentOverlapsApiTests {
+
+    private static final String PRACTITIONER_BUSY = "appointment-practitioner-busy";
+    private static final String ROOM_BUSY = "appointment-room-busy";
+    private static final Instant QUARTER_PAST = TEN.plus(Duration.ofMinutes(15));
+    private static final Instant NOON = TEN.plus(Duration.ofHours(2));
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private WebApplicationContext context;
+
+    private AgendaFixture agenda;
+
+    @BeforeEach
+    void seed() throws SQLException {
+        agenda = new AgendaFixture(mvc, context);
+        agenda.seed();
+    }
+
+    @AfterEach
+    void deleteData() throws SQLException {
+        agenda.delete();
+    }
+
+    /** The whole body: nothing of the other appointment is in it. */
+    @Test
+    void anOverlapOfThePractitionerIsRefusedAndMayBeMarked() {
+        agenda.booked(with(agenda.booking(TEN), "reason", "Motivo inventado Okapi"));
+
+        MvcTestResult refused = agenda.book(with(agenda.booking(QUARTER_PAST), "locationId", agenda.otherRoom));
+
+        assertThat(refused)
+                .hasStatus(HttpStatus.CONFLICT)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson()
+                .isStrictlyEqualTo("""
+                        {
+                          "type": "urn:dentasoft:problem:appointment-practitioner-busy",
+                          "title": "Franja ocupada",
+                          "status": 409,
+                          "detail": "El profesional ya tiene una cita en esa franja. Elige otra hora u otro profesional, o marca la cita como caso especial."
+                        }""");
+    }
+
+    @Test
+    void aSpecialCaseOverlapsThePractitionerAndSaysWhyWhoAndWhen() throws SQLException {
+        agenda.booked(agenda.booking(TEN));
+        Instant before = Instant.now();
+
+        MvcTestResult booked = agenda.book(special(with(agenda.booking(QUARTER_PAST), "locationId", agenda.otherRoom)));
+
+        assertThat(booked).hasStatus(HttpStatus.CREATED);
+        assertThat(AgendaFixture.<String>read(booked, "$.specialCase.reason")).isEqualTo("Motivo inventado Narval");
+        assertThat(AgendaFixture.<String>read(booked, "$.specialCase.markedBy")).isEqualTo(RECEPTIONIST.toString());
+        assertThat(Instant.parse(read(booked, "$.specialCase.markedAt")))
+                .isBetween(before.minusSeconds(1), Instant.now());
+        UUID id = UUID.fromString(read(booked, "$.id"));
+        assertThat(TenancyTestDatabase.storedRow("appointment", CLINIC_A, id).orElseThrow())
+                .doesNotContain("Narval");
+        assertThat(subtypes(id)).containsExactly("APPOINTMENT_SPECIAL_CASE_MARKED");
+        assertThat(AuditLogDatabase.actions(CLINIC_A, id)).containsExactlyInAnyOrder("CREATE", "UPDATE");
+    }
+
+    @Test
+    void aSpecialCaseNeverOverlapsInTheRoom() {
+        agenda.booked(agenda.booking(TEN));
+
+        assertConflict(
+                agenda.book(
+                        special(with(agenda.booking(QUARTER_PAST), "practitionerRoleId", agenda.otherPractitioner))),
+                ROOM_BUSY);
+        // Both at once: marking it would not be enough, so it says the room.
+        assertConflict(agenda.book(agenda.booking(QUARTER_PAST)), ROOM_BUSY);
+        assertConflict(agenda.book(special(agenda.booking(QUARTER_PAST))), ROOM_BUSY);
+    }
+
+    /** The database ignores the marked ones: only the application refuses this. */
+    @Test
+    void anAppointmentThatOverlapsOnlyASpecialCaseMustBeMarkedToo() {
+        agenda.booked(special(agenda.booking(TEN)));
+        Map<String, Object> third = with(agenda.booking(QUARTER_PAST), "locationId", agenda.otherRoom);
+
+        assertConflict(agenda.book(third), PRACTITIONER_BUSY);
+        String elsewhere = agenda.booked(with(agenda.booking(NOON), "locationId", agenda.otherRoom));
+        assertConflict(
+                agenda.move(elsewhere, 0, with(agenda.slot(QUARTER_PAST), "locationId", agenda.otherRoom)),
+                PRACTITIONER_BUSY);
+
+        assertThat(agenda.book(special(third))).hasStatus(HttpStatus.CREATED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "\"\"", "\"   \""})
+    void aSpecialCaseNeedsItsReason(String reason) throws SQLException {
+        Map<String, Object> marked = new java.util.HashMap<>();
+        marked.put("reason", reason.equals("null") ? null : reason.substring(1, reason.length() - 1));
+
+        MvcTestResult refused = agenda.book(with(agenda.booking(TEN), "specialCase", marked));
+
+        assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(AgendaFixture.<List<String>>read(refused, "$.errors[*].field"))
+                .containsExactly("specialCase.reason");
+        assertThat(TenancyTestDatabase.countRows("appointment", CLINIC_A)).isZero();
+    }
+
+    /** Its time, its length or its practitioner: any of them clears the mark, and the audit log says so. */
+    @Test
+    void movingASpecialCaseClearsItsMark() throws SQLException {
+        String later = agenda.booked(special(agenda.booking(TEN)));
+        String longer = agenda.booked(special(agenda.booking(NOON)));
+        String withAnother = agenda.booked(special(agenda.booking(NOON.plus(Duration.ofHours(2)))));
+
+        MvcTestResult moved = agenda.move(later, 0, agenda.slot(QUARTER_PAST));
+        MvcTestResult lengthened =
+                agenda.move(longer, 0, with(agenda.slot(NOON), "endsAt", NOON.plus(Duration.ofHours(1))));
+        MvcTestResult given = agenda.move(
+                withAnother,
+                0,
+                with(agenda.slot(NOON.plus(Duration.ofHours(2))), "practitionerRoleId", agenda.otherPractitioner));
+
+        for (MvcTestResult result : List.of(moved, lengthened, given)) {
+            assertThat(result).hasStatus(HttpStatus.OK);
+            assertThat(AgendaFixture.<Object>read(result, "$.specialCase")).isNull();
+        }
+        assertThat(subtypes(UUID.fromString(later)))
+                .containsExactly("APPOINTMENT_SPECIAL_CASE_MARKED", "APPOINTMENT_SPECIAL_CASE_CLEARED");
+        // One entry for the move, not a second one without its subtype.
+        assertThat(AuditLogDatabase.actions(CLINIC_A, UUID.fromString(later)))
+                .containsExactlyInAnyOrder("CREATE", "UPDATE", "UPDATE");
+    }
+
+    @Test
+    void movingASpecialCaseOverAnotherAppointmentNeedsItsReasonAgain() throws SQLException {
+        agenda.booked(with(agenda.booking(TEN), "locationId", null));
+        String marked = agenda.booked(special(agenda.booking(TEN)));
+
+        assertConflict(agenda.move(marked, 0, agenda.slot(QUARTER_PAST)), PRACTITIONER_BUSY);
+        MvcTestResult confirmed = agenda.move(
+                marked, 0, with(agenda.slot(QUARTER_PAST), "specialCase", Map.of("reason", "Motivo inventado Tapir")));
+
+        assertThat(confirmed).hasStatus(HttpStatus.OK);
+        assertThat(AgendaFixture.<String>read(confirmed, "$.specialCase.reason"))
+                .isEqualTo("Motivo inventado Tapir");
+        assertThat(subtypes(UUID.fromString(marked)))
+                .containsExactly("APPOINTMENT_SPECIAL_CASE_MARKED", "APPOINTMENT_SPECIAL_CASE_MARKED");
+    }
+
+    /** Only the room changes: nothing new to confirm, neither for the marked one nor for the one it overlaps. */
+    @Test
+    void anotherRoomAloneKeepsTheMarkAndAsksForNone() {
+        String ordinary = agenda.booked(with(agenda.booking(TEN), "locationId", null));
+        String marked = agenda.booked(special(agenda.booking(TEN)));
+
+        MvcTestResult byMove = agenda.move(marked, 0, with(agenda.slot(TEN), "locationId", agenda.otherRoom));
+        MvcTestResult byRoom = agenda.assignRoom(marked, 1, null);
+        MvcTestResult ofTheOrdinary = agenda.move(ordinary, 0, with(agenda.slot(TEN), "locationId", agenda.otherRoom));
+
+        assertThat(AgendaFixture.<String>read(byMove, "$.specialCase.reason")).isEqualTo("Motivo inventado Narval");
+        assertThat(AgendaFixture.<String>read(byRoom, "$.specialCase.reason")).isEqualTo("Motivo inventado Narval");
+        assertThat(ofTheOrdinary).as(text(ofTheOrdinary)).hasStatus(HttpStatus.OK);
+    }
+
+    @Test
+    void anAppointmentGetsItsRoomLater() {
+        agenda.booked(agenda.booking(TEN));
+        String without = agenda.booked(
+                with(with(agenda.booking(TEN), "practitionerRoleId", agenda.otherPractitioner), "locationId", null));
+
+        assertConflict(agenda.assignRoom(without, 0, agenda.room), ROOM_BUSY);
+        MvcTestResult assigned = agenda.assignRoom(without, 0, agenda.otherRoom);
+        assertThat(AgendaFixture.<String>read(assigned, "$.locationId")).isEqualTo(agenda.otherRoom.toString());
+        assertThat(AgendaFixture.<Object>read(agenda.assignRoom(without, 1, null), "$.locationId"))
+                .isNull();
+    }
+
+    @Test
+    void anAppointmentMayBeMarkedWithoutOverlappingAnything() {
+        String ordinary = agenda.booked(agenda.booking(TEN));
+
+        MvcTestResult marked = agenda.move(ordinary, 0, special(agenda.slot(TEN)));
+
+        assertThat(AgendaFixture.<String>read(marked, "$.specialCase.reason")).isEqualTo("Motivo inventado Narval");
+    }
+
+    private static List<String> subtypes(UUID appointment) throws SQLException {
+        return AuditLogDatabase.entries(CLINIC_A, appointment).stream()
+                .map(StoredEntry::details)
+                .filter(java.util.Objects::nonNull)
+                .map(details -> details.replaceFirst("^\\{\"subtype\": \"([A-Z_]+)\"}$", "$1"))
+                .toList();
+    }
+}

@@ -191,7 +191,16 @@ class EnumValuesApiTests {
                             + "/download-url",
                     "lifetime",
                     "DEFAULT",
-                    true));
+                    true),
+            new EnumInput(HttpMethod.POST, "/api/v1/clinic/appointments", "visitType", "CHECK_UP", false),
+            new EnumInput(
+                    HttpMethod.POST,
+                    "/api/v1/clinic/appointments/" + UUID.randomUUID() + "/status",
+                    "status",
+                    "CONFIRMED",
+                    false),
+            new EnumInput(HttpMethod.GET, "/api/v1/clinic/appointments", "status", "CONFIRMED", true),
+            new EnumInput(HttpMethod.GET, "/api/v1/clinic/appointments", "visitType", "CHECK_UP", true));
 
     @Autowired
     private MockMvcTester mvc;
