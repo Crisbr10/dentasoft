@@ -97,6 +97,10 @@ Lista, del más antiguo al más reciente: todos los documentos del paciente, cl�
 
 Solo es el registro: los ficheros no van en el JSON, ni tampoco la clave de almacenamiento ni el resumen del contenido, que son referencias internas de la clínica.
 
+### `appointments`
+
+Lista, por hora de inicio: todas las citas del paciente, también las canceladas y las no presentadas ([ADR 0037](../adr/0037-citas-sin-solapes.md)). Cada cita: `id`, `startsAt`, `endsAt`, `status`, `visitType`, `reason` y `notes` (descifrados), `practitionerRoleId`, `locationId`, `createdAt`, `createdBy` y `updatedAt`.
+
 ## Módulos nuevos
 
 Cada módulo que guarde datos de un paciente aporta su sección implementando `app.dentasoft.patients.PatientDataExportSection`, con las tablas que cubre. `PatientExportCoverageTests` busca en el esquema las tablas con `patient_id`, y las que dependen de ellas, y falla si alguna no está cubierta.

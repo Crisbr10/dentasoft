@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Configuration;
             "app.dentasoft.tenancy",
             "app.dentasoft.identity",
             "app.dentasoft.patients",
-            "app.dentasoft.documents"
+            "app.dentasoft.documents",
+            "app.dentasoft.scheduling"
         })
 class EntityPackagesConfiguration {}
