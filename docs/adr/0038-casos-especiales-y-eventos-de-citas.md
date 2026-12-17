@@ -72,8 +72,8 @@ Las citas publican `AppointmentCreated`, `AppointmentMoved`, `AppointmentCancell
 
 Se activa el registro de publicaciones de Spring Modulith (`spring-modulith-starter-jpa`), que guarda una fila por evento y listener en la misma transacción:
 
-- **Limpieza**: una publicación terminada se borra al momento (`completion-mode: delete`). Solo queda lo que está en marcha o ha fallado.
-- **Reintentos**: `EventPublicationRetries` repite lo fallido cada 5 minutos, en una sola réplica, hasta 10 intentos. Después queda como abandonada. Lo que una réplica deja a medias al pararse cuenta como fallido a los 30 minutos.
+- **Limpieza**: `EventPublicationRetries` borra cada 5 minutos las publicaciones terminadas. No se usa `completion-mode: delete`, que las borra al momento, porque también borra las abandonadas: se perdería el único rastro de lo que no se hizo.
+- **Reintentos**: `EventPublicationRetries` repite lo fallido cada 5 minutos, en una sola réplica, hasta 10 reintentos. Después queda como abandonada, y su fila no se borra. Lo que una réplica deja a medias al pararse cuenta como fallido a los 30 minutos.
 - **Log**: Modulith escribe el mensaje de la excepción del listener a nivel `INFO`, así que su logger está en `WARN`. `SqlLoggingConfigurationTests` impide bajarlo.
 
 ### Excepción: `event_publication` no tiene `tenant_id`
