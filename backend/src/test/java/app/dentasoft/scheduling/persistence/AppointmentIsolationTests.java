@@ -67,7 +67,6 @@ class AppointmentIsolationTests extends TenantIsolationTest<Appointment> {
     protected void modify(Appointment appointment) {
         appointment.moveTo(
                 appointment.getPractitionerRoleId(),
-                appointment.getLocationId(),
                 appointment.getStartsAt().plus(Duration.ofHours(1)),
                 appointment.getEndsAt().plus(Duration.ofHours(1)));
     }
