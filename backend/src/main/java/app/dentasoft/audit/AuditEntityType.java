@@ -62,6 +62,8 @@ public enum AuditEntityType {
      * update to clean and the previous one's deletion. Its signed URLs are not recorded: it is not personal data.
      */
     CLINIC_LOGO,
+    /** An appointment of a patient: its creation and changes (M06-T01, ADR 0037). */
+    APPOINTMENT,
     /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
     AUDIT_LOG,
     /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */
