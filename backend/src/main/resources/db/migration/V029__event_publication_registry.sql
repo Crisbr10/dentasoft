@@ -6,7 +6,7 @@
 -- reads and writes the table, so it has no tenant_id and no Row Level Security. It is the one table of `public`
 -- without them besides Flyway's, and RowLevelSecurityGuardTests treats it as an explicit exception: these columns and
 -- exactly these grants. In return, an event only carries identifiers, never personal or clinical data
--- (EventPublicationRegistryTests), and no endpoint reads the table.
+-- (AppointmentEventsTests), and no endpoint reads the table.
 --
 -- To undo it by hand: DROP TABLE event_publication;
 

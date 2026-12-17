@@ -110,7 +110,7 @@
 - **Estado**: pendiente
 - **Depende de**: M04-T05, M06-T02
 - **Descripción**: decidir y aplicar qué se hace con los datos de un paciente cuando vence su plazo de conservación (`eligibleFrom`, M04-T05): borrado o anonimización, sus excepciones (por ejemplo, una reclamación abierta) y quién lo confirma. Nada se borra sin una confirmación explícita ni sin una copia del derecho de acceso.
-- **Nota (de M04-T05)**: la fecha se calcula desde la última asistencia. Hasta que haya agenda, la última asistencia es el último cambio clínico o el alta del paciente; con M06 cuentan también las citas atendidas (`APPOINTMENT_ATTENDED`). Ver el [ADR 0029](../adr/0029-baja-conservacion-y-exportacion-de-pacientes.md).
+- **Nota (de M04-T05)**: la fecha se calcula desde la última asistencia. La última asistencia es la más reciente entre el último cambio clínico, el alta del paciente y, desde M06-T02, sus citas atendidas (`APPOINTMENT_ATTENDED`). Ver el [ADR 0029](../adr/0029-baja-conservacion-y-exportacion-de-pacientes.md).
 - **Criterios de aceptación**:
   - [ ] Ningún dato se borra ni se anonimiza antes de `eligibleFrom`
   - [ ] Cada borrado o anonimización queda auditado y es comprobable
