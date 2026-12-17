@@ -75,3 +75,4 @@
   - [ ] La clínica trabaja una semana completa con Dentasoft
   - [ ] Incidencias recogidas como issues en GitHub
   - [ ] Cerrados los issues #231 y #241
+  - [ ] Antes de empezar se ha comprobado si la clínica trabaja con DICOM; si es así, se ha revisado M05-T07 (aplazada)
