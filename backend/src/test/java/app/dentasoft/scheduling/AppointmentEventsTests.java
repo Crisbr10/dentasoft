@@ -224,7 +224,7 @@ class AppointmentEventsTests {
                 PreparedStatement statement = connection.prepareStatement("UPDATE event_publication SET status = ?,"
                         + " publication_date = now() - make_interval(secs => ?),"
                         + " last_resubmission_date = now() - make_interval(secs => ?)"
-                        + " WHERE listener_id LIKE '%AppointmentEventsProbe%'")) {
+                        + " WHERE listener_id LIKE '%AppointmentEventsProbe%' AND status <> 'COMPLETED'")) {
             statement.setString(1, status);
             statement.setDouble(2, since.toSeconds());
             statement.setDouble(3, since.toSeconds());
