@@ -9,16 +9,16 @@
 
 | Tabla | Campos principales |
 | --- | --- |
-| `appointment` | `tenant_id`, `patient_id`, `practitioner_role_id`, `treatment_room_id`, `starts_at`, `ends_at`, `status`, `visit_type`, `reason`, `plan_item_id` (opcional), `notes` |
+| `appointment` | `tenant_id`, `patient_id`, `practitioner_role_id`, `location_id` (gabinete), `starts_at`, `ends_at`, `status`, `visit_type`, `reason`, `plan_item_id` (opcional), `notes` |
 | `appointment_status_history` | `tenant_id`, `appointment_id`, `from_status`, `to_status`, `changed_at`, `changed_by` |
 | `availability` | `tenant_id`, `practitioner_role_id`, día de la semana, franjas, vigencia |
-| `schedule_block` | `tenant_id`, `practitioner_role_id` o `treatment_room_id`, intervalo, motivo (vacaciones, formación…) |
+| `schedule_block` | `tenant_id`, `practitioner_role_id` o `location_id`, intervalo, motivo (vacaciones, formación…) |
 
 `practitioner_role_id` apunta a la ficha del profesional en la clínica (`practitioner_role`, M02-T06, ADR 0017). Las citas nuevas solo se dan con profesionales activos (`ActivePractitioners` de `identity`); las ya dadas conservan el suyo aunque se desactive.
 
-Tipos de visita (`visit_type`): `primera_visita`, `revision`, `tratamiento`, `urgencia` y `otra`. Es un dato estructurado para filtrar y contar; `reason` sigue siendo texto libre.
+Tipos de visita (`visit_type`): `FIRST_VISIT` (primera visita), `CHECK_UP` (revisión), `TREATMENT` (tratamiento), `EMERGENCY` (urgencia) y `OTHER` (otra). Es un dato estructurado para filtrar y contar; `reason` sigue siendo texto libre.
 
-Estados: `programada` → `confirmada` → `en_sala` → `en_curso` → `finalizada`; además `no_presentada` y `cancelada`.
+Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en sala) → `IN_PROGRESS` (en curso) → `FULFILLED` (finalizada); además `NO_SHOW` (no presentada) y `CANCELLED` (cancelada), que liberan el hueco.
 
 ## Tareas
 
@@ -39,9 +39,12 @@ Estados: `programada` → `confirmada` → `en_sala` → `en_curso` → `finaliz
 - **Descripción**: crear, mover, cambiar de estado y cancelar citas con transiciones válidas e historial; eventos `CitaCreada`, `CitaMovida`, `CitaCancelada`, `CitaFinalizada`.
 - **Criterios de aceptación**:
   - [ ] Una transición no permitida devuelve 409 con `ProblemDetail`
+  - [ ] Una cita solo puede pasar a no presentada (`NO_SHOW`) cuando ya ha llegado su hora de inicio, con su test
   - [ ] Eventos publicados en el registro de eventos de Spring Modulith
   - [ ] Listado de citas paginado y filtrable por intervalo de fechas, profesional, gabinete, paciente, estado y tipo de visita
   - [ ] Recuentos de citas en un intervalo agrupados por tipo de visita y estado, sin datos personales (por ejemplo, primeras visitas de la semana)
+- **Nota (de M06-T01)**: una cita no presentada libera su hueco. Sin la regla de la hora de inicio, cualquiera podría liberar un hueco futuro marcando la cita como no presentada.
+- **Nota (de M06-T01)**: toda escritura de una cita pasa por `AppointmentWriter`, que convierte el solape en el 409 `appointment-slot-taken`. Esta tarea crea `appointment_status_history`. `plan_item_id` se añade con M10, cuando exista su tabla ([ADR 0037](../adr/0037-citas-sin-solapes.md)).
 - **Nota (de M04-T05)**: una cita atendida pasa a ser la «última asistencia» del paciente para su plazo de conservación: `GET /api/v1/clinic/patients/{id}/retention` debe añadir la fuente `APPOINTMENT_ATTENDED` (ADR 0029).
 - **Nota**: es la primera tarea que publica eventos importantes. Hay que activar el registro de publicaciones de eventos de Spring Modulith (`spring-modulith-starter-jpa`): sin él, si un listener falla, el evento se pierde y no se reintenta (ADR 0013).
 
@@ -82,5 +85,5 @@ Estados: `programada` → `confirmada` → `en_sala` → `en_curso` → `finaliz
 - **Depende de**: M06-T02
 - **Descripción**: actualización en vivo de los estados de las citas del día entre puestos (Server-Sent Events repartidos con Redis Pub/Sub para funcionar con varias réplicas).
 - **Criterios de aceptación**:
-  - [ ] Cambiar una cita a `en_sala` se ve en otro navegador en menos de 2 segundos
+  - [ ] Cambiar una cita a `ARRIVED` (en sala) se ve en otro navegador en menos de 2 segundos
   - [ ] Funciona con dos instancias del backend
