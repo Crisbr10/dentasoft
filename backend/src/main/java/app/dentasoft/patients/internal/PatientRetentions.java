@@ -4,6 +4,7 @@ import app.dentasoft.audit.AuditEntityType;
 import app.dentasoft.audit.AuditedEntityId;
 import app.dentasoft.audit.AuditedRead;
 import app.dentasoft.patients.LastCareSource;
+import app.dentasoft.patients.PatientAttendances;
 import app.dentasoft.patients.persistence.AllergyVersionRepository;
 import app.dentasoft.patients.persistence.MedicalHistoryVersionRepository;
 import app.dentasoft.patients.persistence.Patient;
@@ -14,6 +15,7 @@ import app.dentasoft.tenancy.TenantContext;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -25,8 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
  * The retention period of the active clinic's patients (M04-T05, ADR 0029): their last care and the date from which
  * their records could be deleted. Nothing is deleted nor anonymised here: that is M04-T08.
  *
- * <p>Until there is an agenda (M06), the last care is the latest of the patient's last clinical change (medical history
- * or allergies) and their admission. The law counts from the discharge of each care process, which is never before its
+ * <p>The last care is the latest of the patient's last attended appointment ({@link PatientAttendances}), their last
+ * clinical change (medical history or allergies) and their admission. The law counts from the discharge of each care process, which is never before its
  * last record, so this can only put the date later, never earlier.
  *
  * <p>Only {@code ADMIN_CLINICA}, for active and deactivated patients alike. It shows dates, never clinical content.
@@ -39,6 +41,7 @@ public class PatientRetentions {
     private final PatientRepository patients;
     private final MedicalHistoryVersionRepository medicalHistoryVersions;
     private final AllergyVersionRepository allergyVersions;
+    private final List<PatientAttendances> attendances;
     private final ClinicRetention retention;
     private final ClinicDirectory clinics;
 
@@ -46,11 +49,13 @@ public class PatientRetentions {
             PatientRepository patients,
             MedicalHistoryVersionRepository medicalHistoryVersions,
             AllergyVersionRepository allergyVersions,
+            List<PatientAttendances> attendances,
             ClinicRetention retention,
             ClinicDirectory clinics) {
         this.patients = patients;
         this.medicalHistoryVersions = medicalHistoryVersions;
         this.allergyVersions = allergyVersions;
+        this.attendances = attendances;
         this.retention = retention;
         this.clinics = clinics;
     }
@@ -73,19 +78,25 @@ public class PatientRetentions {
                         medicalHistoryVersions.findLastChangeOfPatient(id), allergyVersions.findLastChangeOfPatient(id))
                 .flatMap(Optional::stream)
                 .max(Instant::compareTo);
+        Instant lastCare = patient.getCreatedAt();
+        LastCareSource source = LastCareSource.PATIENT_CREATED;
         // A clinical change at the very instant of the admission still counts as clinical.
-        boolean clinical = lastClinicalChange
-                .filter(change -> !change.isBefore(patient.getCreatedAt()))
-                .isPresent();
-        Instant lastCare = clinical ? lastClinicalChange.orElseThrow() : patient.getCreatedAt();
+        if (lastClinicalChange.isPresent() && !lastClinicalChange.get().isBefore(lastCare)) {
+            lastCare = lastClinicalChange.get();
+            source = LastCareSource.CLINICAL_RECORD;
+        }
+        Optional<Instant> lastAttendance = attendances.stream()
+                .map(attendance -> attendance.lastOf(id))
+                .flatMap(Optional::stream)
+                .max(Instant::compareTo);
+        if (lastAttendance.isPresent() && lastAttendance.get().isAfter(lastCare)) {
+            lastCare = lastAttendance.get();
+            source = LastCareSource.APPOINTMENT_ATTENDED;
+        }
         ZoneId zone = clinics.timeZone(TenantContext.current()).orElse(DEFAULT_ZONE);
         LocalDate lastCareDate = lastCare.atZone(zone).toLocalDate();
         int years = retention.effectiveYears();
-        return new PatientRetentionDetails(
-                lastCareDate,
-                clinical ? LastCareSource.CLINICAL_RECORD : LastCareSource.PATIENT_CREATED,
-                years,
-                lastCareDate.plusYears(years));
+        return new PatientRetentionDetails(lastCareDate, source, years, lastCareDate.plusYears(years));
     }
 
     /**

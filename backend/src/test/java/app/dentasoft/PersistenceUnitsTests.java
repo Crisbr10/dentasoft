@@ -36,6 +36,10 @@ class PersistenceUnitsTests {
             "app.dentasoft.platform.persistence.PlatformClinic",
             "app.dentasoft.platform.persistence.PlatformClinicSettings");
 
+    /** Spring Modulith's own entity (ADR 0038), outside the scanned packages. */
+    private static final String EVENT_PUBLICATION =
+            "org.springframework.modulith.events.jpa.updating.DefaultJpaEventPublication";
+
     @Autowired
     private EntityManagerFactory mainUnit;
 
@@ -74,6 +78,7 @@ class PersistenceUnitsTests {
     @Test
     void everyEntityBelongsToExactlyOneUnit() {
         Set<String> scanned = scannedEntities();
+        scanned.add(EVENT_PUBLICATION);
         Set<String> inBoth = new HashSet<>(names(mainUnit));
         inBoth.retainAll(names(platformUnit));
         Set<String> inAny = new HashSet<>(names(mainUnit));

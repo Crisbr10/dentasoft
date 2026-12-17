@@ -18,6 +18,8 @@ import org.springframework.context.annotation.Configuration;
             "app.dentasoft.identity",
             "app.dentasoft.patients",
             "app.dentasoft.documents",
-            "app.dentasoft.scheduling"
+            "app.dentasoft.scheduling",
+            // Spring Modulith's event publications (V029, ADR 0038), not a module's data.
+            "org.springframework.modulith.events.jpa.updating"
         })
 class EntityPackagesConfiguration {}

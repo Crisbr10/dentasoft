@@ -68,6 +68,11 @@
       <groupId>org.springframework.modulith</groupId>
       <artifactId>spring-modulith-starter-core</artifactId>
     </dependency>
+    <!-- The registry of event publications: an event whose listener fails is kept and given again (ADR 0038). -->
+    <dependency>
+      <groupId>org.springframework.modulith</groupId>
+      <artifactId>spring-modulith-starter-jpa</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -175,13 +180,6 @@
     <dependency>
       <groupId>org.springframework.modulith</groupId>
       <artifactId>spring-modulith-starter-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <!-- @ApplicationModuleListener, for the test proving listeners do not inherit the active clinic (M01-T02).
-         Test-only until a module publishes events. -->
-    <dependency>
-      <groupId>org.springframework.modulith</groupId>
-      <artifactId>spring-modulith-events-api</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- Runs test classes in a fixed order from a test, to prove one leaves no logging state to the next (#130).

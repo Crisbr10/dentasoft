@@ -9,8 +9,8 @@
 
 | Tabla | Campos principales |
 | --- | --- |
-| `appointment` | `tenant_id`, `patient_id`, `practitioner_role_id`, `location_id` (gabinete), `starts_at`, `ends_at`, `status`, `visit_type`, `reason`, `plan_item_id` (opcional), `notes` |
-| `appointment_status_history` | `tenant_id`, `appointment_id`, `from_status`, `to_status`, `changed_at`, `changed_by` |
+| `appointment` | `tenant_id`, `patient_id`, `practitioner_role_id`, `location_id` (gabinete, opcional), `starts_at`, `ends_at`, `status`, `visit_type`, `reason`, `notes`, `special_case` con su motivo, autor y fecha, `plan_item_id` (opcional, con M10) |
+| `appointment_status_history` | `tenant_id`, `appointment_id`, `from_status` (vacío al crear), `to_status`, `created_at`, `created_by` |
 | `availability` | `tenant_id`, `practitioner_role_id`, día de la semana, franjas, vigencia |
 | `schedule_block` | `tenant_id`, `practitioner_role_id` o `location_id`, intervalo, motivo (vacaciones, formación…) |
 
@@ -35,15 +35,15 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 
 ### M06-T02 · API de citas y estados
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M06-T01
-- **Descripción**: crear, mover, cambiar de estado y cancelar citas con transiciones válidas e historial; eventos `CitaCreada`, `CitaMovida`, `CitaCancelada`, `CitaFinalizada`.
+- **Descripción**: crear, mover, cambiar de estado y cancelar citas con transiciones válidas e historial; eventos `AppointmentCreated`, `AppointmentMoved`, `AppointmentCancelled` y `AppointmentFulfilled`.
 - **Criterios de aceptación**:
-  - [ ] Una transición no permitida devuelve 409 con `ProblemDetail`
-  - [ ] Una cita solo puede pasar a no presentada (`NO_SHOW`) cuando ya ha llegado su hora de inicio, con su test
-  - [ ] Eventos publicados en el registro de eventos de Spring Modulith
-  - [ ] Listado de citas paginado y filtrable por intervalo de fechas, profesional, gabinete, paciente, estado y tipo de visita
-  - [ ] Recuentos de citas en un intervalo agrupados por tipo de visita y estado, sin datos personales (por ejemplo, primeras visitas de la semana)
+  - [x] Una transición no permitida devuelve 409 con `ProblemDetail`
+  - [x] Una cita solo puede pasar a no presentada (`NO_SHOW`) cuando ya ha llegado su hora de inicio, con su test
+  - [x] Eventos publicados en el registro de eventos de Spring Modulith
+  - [x] Listado de citas paginado y filtrable por intervalo de fechas, profesional, gabinete, paciente, estado y tipo de visita
+  - [x] Recuentos de citas en un intervalo agrupados por tipo de visita y estado, sin datos personales (por ejemplo, primeras visitas de la semana)
 - **Nota (de M06-T01)**: una cita no presentada libera su hueco. Sin la regla de la hora de inicio, cualquiera podría liberar un hueco futuro marcando la cita como no presentada.
 - **Nota (de M06-T01)**: toda escritura de una cita pasa por `AppointmentWriter`, que convierte el solape en el 409 `appointment-slot-taken`. Esta tarea crea `appointment_status_history`. `plan_item_id` se añade con M10, cuando exista su tabla ([ADR 0037](../adr/0037-citas-sin-solapes.md)).
 - **Nota (de la revisión de M06-T01)**: al añadir el servicio que escribe citas,
@@ -52,6 +52,8 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - el test de la exportación cubre también citas canceladas y no presentadas, y el orden por hora de inicio.
 - **Nota (de M04-T05)**: una cita atendida pasa a ser la «última asistencia» del paciente para su plazo de conservación: `GET /api/v1/clinic/patients/{id}/retention` debe añadir la fuente `APPOINTMENT_ATTENDED` (ADR 0029).
 - **Nota**: es la primera tarea que publica eventos importantes. Hay que activar el registro de publicaciones de eventos de Spring Modulith (`spring-modulith-starter-jpa`): sin él, si un listener falla, el evento se pierde y no se reintenta (ADR 0013).
+- **Nota (decidida por Cristhian al planificar)**: el gabinete es opcional, y un solape del mismo profesional se permite si la cita se marca como caso especial, con motivo. Migraciones V028 y V029. Ver [ADR 0038](../adr/0038-casos-especiales-y-eventos-de-citas.md).
+- **Nota**: cambiar el motivo, las notas o el tipo de visita de una cita ya dada no entra en esta tarea.
 
 ### M06-T03 · Disponibilidad y búsqueda de huecos
 
@@ -83,6 +85,7 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - [ ] Mover una cita a un hueco ocupado muestra el error sin perder el cambio visual
   - [ ] La agenda abre con la vista, el profesional y el gabinete de las preferencias del usuario (`GET /api/v1/clinic/preferences`, M02-T10)
   - [ ] La clínica fija su vista de agenda por defecto, que se aplica cuando el usuario no ha elegido. Hasta entonces es «día», fija en `UserPreferences.DEFAULT_AGENDA_VIEW` (M02-T10)
+- **Nota (de M06-T02)**: el 409 `appointment-practitioner-busy` permite ofrecer «marcar como caso especial» con motivo; `appointment-room-busy`, no. El listado devuelve identificadores, no nombres: la pantalla tiene que resolver paciente, profesional y gabinete. Antes de dar citas desde la pantalla hay que decidir qué pasa al repetir una petición cuya respuesta se perdió (#266).
 
 ### M06-T06 · Sala de espera en tiempo real
 

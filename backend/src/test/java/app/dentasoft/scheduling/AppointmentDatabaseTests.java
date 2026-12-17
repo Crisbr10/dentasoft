@@ -3,9 +3,12 @@ package app.dentasoft.scheduling;
 import static app.dentasoft.TestPostgresConfiguration.connectAsApplication;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.groups.Tuple.tuple;
 
 import app.dentasoft.IntegrationTest;
 import app.dentasoft.TestData;
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -28,7 +31,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.util.PSQLException;
 
 /**
- * What the database itself guarantees for appointments (V027, ADR 0037), whatever the application does: plain SQL as
+ * What the database itself guarantees for appointments (V027 and V028, ADR 0037 and ADR 0038), whatever the application does: plain SQL as
  * the application's role, so nothing checks an overlap before PostgreSQL.
  */
 @IntegrationTest
@@ -37,6 +40,7 @@ class AppointmentDatabaseTests {
     private static final UUID CLINIC_A = TestData.CLINIC_A.id();
     private static final UUID CLINIC_B = TestData.CLINIC_B.id();
 
+    private static final UUID USER = id(99);
     private static final UUID PATIENT = id(1);
     private static final UUID PRACTITIONER = id(2);
     private static final UUID OTHER_PRACTITIONER = id(3);
@@ -64,7 +68,8 @@ class AppointmentDatabaseTests {
 
     @AfterEach
     void deleteData() throws SQLException {
-        TenancyTestDatabase.deleteClinicsAnd(List.of("appointment", "patient", "practitioner_role", "location"));
+        TenancyTestDatabase.deleteClinicsAnd(
+                List.of("appointment_status_history", "appointment", "patient", "practitioner_role", "location"));
     }
 
     /** Starting before, starting later, inside, around, and exactly the same interval as 10:00 to 11:00. */
@@ -154,6 +159,122 @@ class AppointmentDatabaseTests {
                 "UPDATE appointment SET starts_at = " + at("10:30") + " WHERE id = " + quoted(moved));
     }
 
+    /** Without a room nothing clashes in it, but the practitioner is still busy. */
+    @Test
+    void anAppointmentMayHaveNoRoomYet() throws SQLException {
+        insert(with(appointment("10:00", "11:00"), "location_id", "NULL"));
+        Map<String, String> other = with(appointment("10:00", "11:00"), "location_id", "NULL");
+        other.put("practitioner_role_id", quoted(OTHER_PRACTITIONER));
+        insert(other);
+
+        assertRejected(
+                EXCLUSION_VIOLATION,
+                PRACTITIONER_OVERLAP,
+                insertSql(with(appointment("10:30", "11:30"), "location_id", "NULL")));
+    }
+
+    /** The mark lets it overlap the practitioner's, whichever of the two has it, and never the room's. */
+    @Test
+    void aSpecialCaseOverlapsThePractitionerButNeverTheRoom() throws SQLException {
+        insert(appointment("10:00", "11:00"));
+
+        insert(with(specialCase(appointment("10:00", "11:00")), "location_id", quoted(OTHER_ROOM)));
+        insert(with(specialCase(appointment("10:00", "11:00")), "location_id", "NULL"));
+        assertRejected(EXCLUSION_VIOLATION, ROOM_OVERLAP, insertSql(specialCase(appointment("10:30", "11:30"))));
+    }
+
+    @Test
+    void theMarkIsNotClearedOverATakenSlot() throws SQLException {
+        insert(appointment("10:00", "11:00"));
+        UUID marked = insert(with(specialCase(appointment("10:00", "11:00")), "location_id", "NULL"));
+
+        assertRejected(
+                EXCLUSION_VIOLATION,
+                PRACTITIONER_OVERLAP,
+                "UPDATE appointment SET special_case = false, special_case_reason = NULL, special_case_marked_by = NULL,"
+                        + " special_case_marked_at = NULL WHERE id = " + quoted(marked));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"special_case_reason", "special_case_marked_at", "special_case_marked_by"})
+    void aSpecialCaseNeedsItsReasonItsAuthorAndItsTime(String column) {
+        assertRejected(
+                CHECK_VIOLATION,
+                "appointment_special_case_check",
+                insertSql(with(specialCase(appointment("10:00", "11:00")), column, "NULL")));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            quoteCharacter = '"',
+            value = {
+                "special_case_reason, 'v1:YWJj'",
+                "special_case_marked_at, now()",
+                "special_case_marked_by, '5f0c2b1e-0000-4000-8000-0000000a0099'"
+            })
+    void anOrdinaryAppointmentHasNothingOfASpecialCase(String column, String value) {
+        assertRejected(
+                CHECK_VIOLATION,
+                "appointment_special_case_check",
+                insertSql(with(appointment("10:00", "11:00"), column, value)));
+    }
+
+    @Test
+    void theReasonOfASpecialCaseIsEncrypted() {
+        assertRejected(
+                CHECK_VIOLATION,
+                "appointment_special_case_reason_encrypted_check",
+                insertSql(with(specialCase(appointment("10:00", "11:00")), "special_case_reason", "'dolor'")));
+    }
+
+    @Test
+    void nobodyMarksASpecialCaseInAnotherUsersName() {
+        assertRejected(
+                INSUFFICIENT_PRIVILEGE,
+                null,
+                insertSql(with(specialCase(appointment("10:00", "11:00")), "special_case_marked_by", quoted(id(98)))));
+    }
+
+    /** Marking, marking again and clearing: one entry each, with its subtype, its user and nothing of the reason. */
+    @Test
+    void theDatabaseRecordsEveryChangeOfTheMark() throws SQLException {
+        UUID marked = insert(specialCase(appointment("10:00", "11:00")));
+        update(CLINIC_A, "UPDATE appointment SET notes = 'v1:YWJj' WHERE id = " + quoted(marked));
+        // The same reason encrypted again: not a new mark.
+        update(CLINIC_A, "UPDATE appointment SET special_case_reason = 'v1:eHl6' WHERE id = " + quoted(marked));
+        update(
+                CLINIC_A,
+                "UPDATE appointment SET special_case_reason = 'v1:ZGVm', special_case_marked_at = now() WHERE id = "
+                        + quoted(marked));
+        update(
+                CLINIC_A,
+                "UPDATE appointment SET special_case = false, special_case_reason = NULL, special_case_marked_by = NULL,"
+                        + " special_case_marked_at = NULL WHERE id = " + quoted(marked));
+
+        assertThat(AuditLogDatabase.entries(CLINIC_A, marked))
+                .extracting(StoredEntry::action, StoredEntry::actorId, StoredEntry::details)
+                .containsExactly(
+                        tuple("UPDATE", USER, "{\"subtype\": \"APPOINTMENT_SPECIAL_CASE_MARKED\"}"),
+                        tuple("UPDATE", USER, "{\"subtype\": \"APPOINTMENT_SPECIAL_CASE_MARKED\"}"),
+                        tuple("UPDATE", USER, "{\"subtype\": \"APPOINTMENT_SPECIAL_CASE_CLEARED\"}"));
+    }
+
+    @Test
+    void theHistoryOfStatusesIsOnlyAddedTo() throws SQLException {
+        UUID appointment = insert(appointment("10:00", "11:00"));
+        update(CLINIC_A, historySql(CLINIC_A, appointment, "NULL", "'SCHEDULED'"));
+
+        assertRejected(INSUFFICIENT_PRIVILEGE, null, "UPDATE appointment_status_history SET to_status = 'CONFIRMED'");
+        assertRejected(INSUFFICIENT_PRIVILEGE, null, "DELETE FROM appointment_status_history");
+        assertRejected(
+                CHECK_VIOLATION,
+                "appointment_status_history_change_check",
+                historySql(CLINIC_A, appointment, "'ARRIVED'", "'ARRIVED'"));
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> update(CLINIC_B, historySql(CLINIC_B, appointment, "NULL", "'SCHEDULED'")))
+                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(FOREIGN_KEY_VIOLATION));
+    }
+
     /** The second writer waits for the first, and is refused only if the first commits. */
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
@@ -212,7 +333,7 @@ class AppointmentDatabaseTests {
                 "status",
                 "patient_id",
                 "practitioner_role_id",
-                "location_id",
+                "special_case",
                 "starts_at",
                 "ends_at"
             })
@@ -295,6 +416,21 @@ class AppointmentDatabaseTests {
         return columns;
     }
 
+    /** {@code columns} marked as a special case by {@link #USER}, with an invented encrypted reason. */
+    private static Map<String, String> specialCase(Map<String, String> columns) {
+        columns.put("special_case", "true");
+        columns.put("special_case_reason", "'v1:YWJj'");
+        columns.put("special_case_marked_by", quoted(USER));
+        columns.put("special_case_marked_at", "now()");
+        return columns;
+    }
+
+    private static String historySql(UUID clinic, UUID appointment, String from, String to) {
+        return "INSERT INTO appointment_status_history (id, tenant_id, appointment_id, from_status, to_status,"
+                + " created_at, updated_at) VALUES (gen_random_uuid(), " + quoted(clinic) + ", " + quoted(appointment)
+                + ", " + from + ", " + to + ", now(), now())";
+    }
+
     private static Map<String, String> with(Map<String, String> columns, String column, String value) {
         columns.put(column, value);
         return columns;
@@ -348,12 +484,14 @@ class AppointmentDatabaseTests {
         }
     }
 
-    /** A transaction of the application in {@code clinic}, as the application opens one. */
+    /** A transaction of the application in {@code clinic}, as the application opens one for {@link #USER}. */
     private static Connection inClinic(UUID clinic) throws SQLException {
         Connection connection = connectAsApplication();
         connection.setAutoCommit(false);
-        try (PreparedStatement statement = connection.prepareStatement("SELECT set_config('app.tenant_id', ?, true)")) {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT set_config('app.tenant_id', ?, true), set_config('app.user_id', ?, true)")) {
             statement.setString(1, clinic.toString());
+            statement.setString(2, USER.toString());
             statement.execute();
         }
         return connection;

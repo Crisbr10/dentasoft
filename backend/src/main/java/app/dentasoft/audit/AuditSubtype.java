@@ -23,5 +23,14 @@ public enum AuditSubtype {
      * or null when the clinic had or has none and the platform's minimum applies. Written by the database ({@code
      * clinic_settings_retention_audit}, V023), never by the application.
      */
-    CLINIC_RETENTION_CHANGED
+    CLINIC_RETENTION_CHANGED,
+    /**
+     * An appointment was marked as a special case, or marked again, so it may overlap others of its practitioner
+     * (M06-T02, ADR 0038); the reason is not recorded. Written by the database ({@code
+     * appointment_special_case_insert_audit} and {@code appointment_special_case_update_audit}, V028), never by the
+     * application.
+     */
+    APPOINTMENT_SPECIAL_CASE_MARKED,
+    /** An appointment is no longer a special case. Written by the database, as the previous one. */
+    APPOINTMENT_SPECIAL_CASE_CLEARED
 }

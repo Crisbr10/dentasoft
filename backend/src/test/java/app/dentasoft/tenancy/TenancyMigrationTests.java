@@ -248,7 +248,7 @@ class TenancyMigrationTests {
                     + " AND has_table_privilege('" + APP_USER + "', c.oid, '%s') ORDER BY c.relname";
 
             assertThat(strings(owner, tables.formatted("DELETE")))
-                    .containsExactly("clinic_hours_of_operation", "clinic_logo");
+                    .containsExactly("clinic_hours_of_operation", "clinic_logo", "event_publication");
             assertThat(strings(owner, tables.formatted("TRUNCATE"))).isEmpty();
         }
     }

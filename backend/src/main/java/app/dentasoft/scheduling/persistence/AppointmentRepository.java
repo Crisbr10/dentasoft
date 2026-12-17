@@ -1,16 +1,65 @@
 package app.dentasoft.scheduling.persistence;
 
+import app.dentasoft.scheduling.AppointmentStatus;
+import app.dentasoft.scheduling.VisitType;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 
 /**
  * The active clinic's appointments: Hibernate and Row Level Security only ever show its own. Appointments are never
- * deleted (V027), and this repository is audited ({@code @AuditedEntity}): no bulk updates. Write them through {@code
- * AppointmentWriter}, which turns an overlap into a 409.
+ * deleted (V027), and this repository is audited ({@code @AuditedEntity}): no bulk updates. Only {@code
+ * AppointmentWriter} writes them, as it also checks what the database does not.
  */
-public interface AppointmentRepository extends JpaRepository<Appointment, UUID> {
+public interface AppointmentRepository extends JpaRepository<Appointment, UUID>, JpaSpecificationExecutor<Appointment> {
+
+    /** The properties a list of appointments may be sorted by. */
+    Set<String> SORTABLE = Set.of("startsAt", "status", "visitType");
+
+    /** The same statuses and interval as the exclusion constraints (V027), leaving out one appointment. */
+    String KEEPS_SLOT_AND_OVERLAPS = " AND a.status NOT IN (app.dentasoft.scheduling.AppointmentStatus.CANCELLED,"
+            + " app.dentasoft.scheduling.AppointmentStatus.NO_SHOW)"
+            + " AND a.startsAt < :endsAt AND a.endsAt > :startsAt AND a.id <> :except";
 
     /** Every appointment of the patient, oldest first, whatever its status: for the patient's data export. */
     List<Appointment> findAllByPatientIdOrderByStartsAtAscIdAsc(UUID patientId);
+
+    /**
+     * Whether the room has an appointment that keeps its slot and overlaps the interval, whose end is not included.
+     *
+     * @param except the appointment that is changing, which does not clash with itself; any other id for a new one
+     */
+    @Query("SELECT count(a) > 0 FROM Appointment a WHERE a.locationId = :locationId" + KEEPS_SLOT_AND_OVERLAPS)
+    boolean existsActiveInRoom(UUID locationId, Instant startsAt, Instant endsAt, UUID except);
+
+    /** As {@link #existsActiveInRoom}, for a practitioner: special cases count too. */
+    @Query("SELECT count(a) > 0 FROM Appointment a WHERE a.practitionerRoleId = :practitionerRoleId"
+            + KEEPS_SLOT_AND_OVERLAPS)
+    boolean existsActiveWithPractitioner(UUID practitionerRoleId, Instant startsAt, Instant endsAt, UUID except);
+
+    /** How many appointments start in the period, by visit type and status; combinations without any are left out. */
+    @Query("SELECT a.visitType AS visitType, a.status AS status, count(a) AS total FROM Appointment a"
+            + " WHERE a.startsAt >= :from AND a.startsAt < :to GROUP BY a.visitType, a.status"
+            + " ORDER BY a.visitType, a.status")
+    List<StatusCount> countByVisitTypeAndStatus(Instant from, Instant to);
+
+    /** When the patient's last appointment with one of {@code statuses} started. */
+    @Query("SELECT max(a.startsAt) FROM Appointment a WHERE a.patientId = :patientId AND a.status IN :statuses")
+    Optional<Instant> findLastStartOfPatient(UUID patientId, Collection<AppointmentStatus> statuses);
+
+    /** One row of {@link #countByVisitTypeAndStatus}. */
+    interface StatusCount {
+
+        VisitType getVisitType();
+
+        AppointmentStatus getStatus();
+
+        long getTotal();
+    }
 }

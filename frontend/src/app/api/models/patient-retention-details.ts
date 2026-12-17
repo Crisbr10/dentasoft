@@ -4,6 +4,6 @@
 export interface PatientRetentionDetails {
   eligibleFrom?: string;
   lastCareDate?: string;
-  lastCareSource?: 'CLINICAL_RECORD' | 'PATIENT_CREATED';
+  lastCareSource?: 'APPOINTMENT_ATTENDED' | 'CLINICAL_RECORD' | 'PATIENT_CREATED';
   retentionYears?: number;
 }

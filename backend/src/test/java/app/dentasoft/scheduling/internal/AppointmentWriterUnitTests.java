@@ -7,7 +7,6 @@ import java.sql.SQLException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.util.PSQLException;
 import org.postgresql.util.ServerErrorMessage;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,22 +18,25 @@ import org.springframework.dao.DataIntegrityViolationException;
 class AppointmentWriterUnitTests {
 
     @ParameterizedTest
-    @ValueSource(strings = {"appointment_practitioner_overlap_excl", "appointment_location_overlap_excl"})
-    void recognisesBothOverlapsAlsoInABatchedWrite(String constraint) {
+    @CsvSource({
+        "appointment_practitioner_overlap_excl, PRACTITIONER_BUSY",
+        "appointment_location_overlap_excl, ROOM_BUSY"
+    })
+    void tellsWhichOverlapAlsoInABatchedWrite(String constraint, AppointmentProblem problem) {
         PSQLException error = serverError("23P01", constraint);
         BatchUpdateException batch = new BatchUpdateException("Batch entry 0 was aborted", "23P01", new int[0]);
         batch.setNextException(error);
 
-        assertThat(AppointmentWriter.isSlotTaken(translated(error))).isTrue();
-        assertThat(AppointmentWriter.isSlotTaken(translated(batch))).isTrue();
+        assertThat(AppointmentWriter.overlap(translated(error))).contains(problem);
+        assertThat(AppointmentWriter.overlap(translated(batch))).contains(problem);
     }
 
-    /** Two overlapping writes that wait for each other: PostgreSQL aborts one with a deadlock, without a constraint. */
+    /** The locks are always taken in the same order: a deadlock would be a defect, never a busy slot. */
     @Test
-    void aDeadlockBetweenTwoWritesIsATakenSlot() {
+    void aDeadlockIsNotAnOverlap() {
         PSQLException deadlock = new PSQLException(new ServerErrorMessage("SERROR\0C40P01\0Mdeadlock detected\0"));
 
-        assertThat(AppointmentWriter.isSlotTaken(translated(deadlock))).isTrue();
+        assertThat(AppointmentWriter.overlap(translated(deadlock))).isEmpty();
     }
 
     @ParameterizedTest
@@ -44,9 +46,9 @@ class AppointmentWriterUnitTests {
         "23503, appointment_patient_fkey",
         "23514, appointment_duration_check"
     })
-    void anyOtherRefusedWriteIsNotATakenSlot(String sqlState, String constraint) {
-        assertThat(AppointmentWriter.isSlotTaken(translated(serverError(sqlState, constraint))))
-                .isFalse();
+    void anyOtherRefusedWriteIsNotAnOverlap(String sqlState, String constraint) {
+        assertThat(AppointmentWriter.overlap(translated(serverError(sqlState, constraint))))
+                .isEmpty();
     }
 
     private static PSQLException serverError(String sqlState, String constraint) {
