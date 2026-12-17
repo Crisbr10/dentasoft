@@ -123,11 +123,12 @@ CREATE TRIGGER appointment_special_case_insert_audit
     WHEN (NEW.special_case AND current_user = 'dentasoft_app')
 EXECUTE FUNCTION audit_appointment_special_case();
 
+-- A mark is its author and its time, which the application always writes together with the reason. The reason alone is
+-- no change: saving the appointment encrypts it again into another text, whoever saves it.
 CREATE TRIGGER appointment_special_case_update_audit
-    AFTER UPDATE OF special_case, special_case_reason, special_case_marked_by, special_case_marked_at
+    AFTER UPDATE OF special_case, special_case_marked_by, special_case_marked_at
     ON appointment
     FOR EACH ROW
     WHEN ((OLD.special_case_marked_at IS DISTINCT FROM NEW.special_case_marked_at
-        OR OLD.special_case_marked_by IS DISTINCT FROM NEW.special_case_marked_by
-        OR OLD.special_case_reason IS DISTINCT FROM NEW.special_case_reason) AND current_user = 'dentasoft_app')
+        OR OLD.special_case_marked_by IS DISTINCT FROM NEW.special_case_marked_by) AND current_user = 'dentasoft_app')
 EXECUTE FUNCTION audit_appointment_special_case();

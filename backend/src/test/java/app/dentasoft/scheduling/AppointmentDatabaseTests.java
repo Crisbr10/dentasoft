@@ -240,6 +240,8 @@ class AppointmentDatabaseTests {
     void theDatabaseRecordsEveryChangeOfTheMark() throws SQLException {
         UUID marked = insert(specialCase(appointment("10:00", "11:00")));
         update(CLINIC_A, "UPDATE appointment SET notes = 'v1:YWJj' WHERE id = " + quoted(marked));
+        // The same reason encrypted again: not a new mark.
+        update(CLINIC_A, "UPDATE appointment SET special_case_reason = 'v1:eHl6' WHERE id = " + quoted(marked));
         update(
                 CLINIC_A,
                 "UPDATE appointment SET special_case_reason = 'v1:ZGVm', special_case_marked_at = now() WHERE id = "

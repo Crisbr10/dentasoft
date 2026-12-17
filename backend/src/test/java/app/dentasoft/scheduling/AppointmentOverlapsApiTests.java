@@ -1,6 +1,7 @@
 package app.dentasoft.scheduling;
 
 import static app.dentasoft.scheduling.AgendaFixture.CLINIC_A;
+import static app.dentasoft.scheduling.AgendaFixture.DENTIST;
 import static app.dentasoft.scheduling.AgendaFixture.RECEPTIONIST;
 import static app.dentasoft.scheduling.AgendaFixture.TEN;
 import static app.dentasoft.scheduling.AgendaFixture.assertConflict;
@@ -27,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -201,6 +203,42 @@ class AppointmentOverlapsApiTests {
         assertThat(AgendaFixture.<String>read(byMove, "$.specialCase.reason")).isEqualTo("Motivo inventado Narval");
         assertThat(AgendaFixture.<String>read(byRoom, "$.specialCase.reason")).isEqualTo("Motivo inventado Narval");
         assertThat(ofTheOrdinary).as(text(ofTheOrdinary)).hasStatus(HttpStatus.OK);
+    }
+
+    /**
+     * Whoever marked it, anyone works with it, and that is no new mark: saving it writes its reason again, encrypted
+     * into another text, which the database must not take for a change.
+     */
+    @Test
+    void anyoneWorksWithASpecialCaseAnotherUserMarked() throws SQLException {
+        String marked = agenda.booked(special(agenda.booking(TEN)));
+        Map<String, Object> room = new java.util.HashMap<>();
+        room.put("locationId", agenda.otherRoom);
+        room.put("version", 1);
+
+        MvcTestResult arrived = agenda.send(
+                HttpMethod.POST,
+                "/" + marked + "/status",
+                DENTIST,
+                CLINIC_A,
+                Map.of("status", "ARRIVED", "version", 0));
+        MvcTestResult assigned = agenda.send(HttpMethod.PUT, "/" + marked + "/location", DENTIST, CLINIC_A, room);
+
+        assertThat(arrived).as(text(arrived)).hasStatus(HttpStatus.OK);
+        assertThat(assigned).as(text(assigned)).hasStatus(HttpStatus.OK);
+        assertThat(AgendaFixture.<String>read(assigned, "$.specialCase.markedBy"))
+                .isEqualTo(RECEPTIONIST.toString());
+        assertThat(AgendaFixture.<String>read(assigned, "$.specialCase.reason")).isEqualTo("Motivo inventado Narval");
+        assertThat(subtypes(UUID.fromString(marked))).containsExactly("APPOINTMENT_SPECIAL_CASE_MARKED");
+
+        // Moving it clears the mark, and that is the dentist's change.
+        Map<String, Object> slot = with(agenda.slot(QUARTER_PAST), "version", 2);
+        MvcTestResult moved = agenda.send(HttpMethod.POST, "/" + marked + "/move", DENTIST, CLINIC_A, slot);
+        assertThat(AgendaFixture.<Object>read(moved, "$.specialCase")).isNull();
+        assertThat(AuditLogDatabase.entries(CLINIC_A, UUID.fromString(marked)))
+                .filteredOn(entry -> entry.details() != null)
+                .extracting(StoredEntry::actorId)
+                .containsExactly(RECEPTIONIST, DENTIST);
     }
 
     @Test
