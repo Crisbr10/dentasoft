@@ -47,7 +47,7 @@ Los recordatorios de citas, las caducidades o los reintentos de envío son proce
 
 - **Si un listener falla, el evento se pierde**: no hay reintentos. Su trabajo se deshace y nadie vuelve a ejecutarlo.
   - Para tener reintentos hay que activar el registro de publicaciones de eventos de Spring Modulith (`spring-modulith-starter-jpa`), que guarda cada publicación hasta que el listener termina.
-  - La primera tarea que publica eventos importantes es M06-T02, y lo tiene anotado.
+  - **Hecho en M06-T02**: el registro está activo y lo fallido se reintenta ([ADR 0038](0038-casos-especiales-y-eventos-de-citas.md)).
 - Una tarea programada que trabaja con datos de clínicas tiene dos partes:
   - `@Scheduled` y `@SchedulerLock` para ejecutarse una sola vez.
   - `ClinicBatch` para recorrer las clínicas activas.

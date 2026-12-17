@@ -1,6 +1,6 @@
 # 0037 — Citas sin solapes en la base de datos
 
-Fecha: 2026-12-17 · Estado: aceptada
+Fecha: 2026-12-17 · Estado: aceptada, modificada por [0038](0038-casos-especiales-y-eventos-de-citas.md) (gabinete opcional, casos especiales y códigos del 409)
 
 ## Contexto
 

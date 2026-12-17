@@ -99,7 +99,10 @@ Solo es el registro: los ficheros no van en el JSON, ni tampoco la clave de alma
 
 ### `appointments`
 
-Lista, por hora de inicio: todas las citas del paciente, también las canceladas y las no presentadas ([ADR 0037](../adr/0037-citas-sin-solapes.md)). Cada cita: `id`, `startsAt`, `endsAt`, `status`, `visitType`, `reason` y `notes` (descifrados), `practitionerRoleId`, `locationId`, `createdAt`, `createdBy` y `updatedAt`.
+Lista, por hora de inicio: todas las citas del paciente, también las canceladas y las no presentadas ([ADR 0037](../adr/0037-citas-sin-solapes.md)). Cada cita: `id`, `startsAt`, `endsAt`, `status`, `visitType`, `reason` y `notes` (descifrados), `practitionerRoleId`, `locationId` (`null` si no tiene gabinete), `createdAt`, `createdBy` y `updatedAt`. Además:
+
+- `specialCase`: `null`, o el motivo (descifrado) por el que se marcó como caso especial, con `reason`, `markedBy` y `markedAt` ([ADR 0038](../adr/0038-casos-especiales-y-eventos-de-citas.md)).
+- `statusHistory`: todos los estados que ha tenido, del más antiguo al más reciente, con `fromStatus` (`null` al crear la cita), `toStatus`, `changedAt` y `changedBy`.
 
 ## Módulos nuevos
 

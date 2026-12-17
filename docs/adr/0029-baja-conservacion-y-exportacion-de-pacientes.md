@@ -44,7 +44,7 @@ M04-T05 decide qué pasa cuando un paciente deja de serlo y cómo se le entregan
 - **El plazo de la clínica nunca se borra por omisión.** `PUT /api/v1/clinic/settings` sin el plazo, o con `null`, conserva el guardado. Así, un cliente que solo cambia otros ajustes no puede acortarlo sin querer. Volver al mínimo de la plataforma es una acción explícita: `POST /api/v1/clinic/settings/retention-reset`, solo para `ADMIN_CLINICA` y con la versión leída.
 - **Cada cambio del plazo queda auditado** con el valor anterior y el nuevo (`null` si se aplica el mínimo). Lo escribe la propia base de datos (V023), igual que los cambios de roles (V018), porque la aplicación no puede escribir `audit_log.details`. Un cambio sin usuario identificado se rechaza.
 - **Dentasoft no borra ni anonimiza nada en esta fase.** Solo calcula desde qué fecha se podría: `eligibleFrom` = última asistencia + plazo, en la zona horaria de la clínica. El borrado o la anonimización llegarán en otra tarea (M04-T08).
-- **La última asistencia, mientras no haya agenda**, es la fecha más reciente entre el último cambio clínico (`medical_history_version` y `allergy_version`) y el alta del paciente. `lastCareSource` dice de cuál de las dos sale: `CLINICAL_RECORD` o `PATIENT_CREATED`. M06 añadirá `APPOINTMENT_ATTENDED`.
+- **La última asistencia, mientras no haya agenda**, es la fecha más reciente entre el último cambio clínico (`medical_history_version` y `allergy_version`) y el alta del paciente. `lastCareSource` dice de cuál de las dos sale: `CLINICAL_RECORD` o `PATIENT_CREATED`. Desde M06-T02 cuenta también la última cita atendida, con la fuente `APPOINTMENT_ATTENDED` ([ADR 0038](0038-casos-especiales-y-eventos-de-citas.md)).
   - La ley cuenta el plazo desde el alta de cada proceso asistencial, y el alta de un proceso nunca es anterior a su último registro. Por eso esta aproximación solo puede retrasar la fecha, nunca adelantarla.
 
 ### Exportación (derecho de acceso)
@@ -65,7 +65,7 @@ M04-T05 decide qué pasa cuando un paciente deja de serlo y cómo se le entregan
 - **Una baja por error se deshace sin pérdida.** Además, el historial de bajas y reactivaciones lo garantiza la base de datos, no solo la aplicación.
 - **La recepción puede dar de baja, pero no deshacerlo**: tiene que pedírselo al administrador.
 - **Una clínica cuyo administrador no es clínico** necesita que un odontólogo o un higienista tenga también `ADMIN_CLINICA` para exportar.
-- **Tras M06, la fecha de última asistencia puede cambiar**, porque las citas atendidas pasarán a contar.
+- **La fecha de última asistencia puede cambiar**: desde M06-T02 cuentan también las citas atendidas (`APPOINTMENT_ATTENDED`, [ADR 0038](0038-casos-especiales-y-eventos-de-citas.md)).
 - **Cada módulo nuevo con `patient_id` tiene que añadir su sección** a la exportación, o el test de cobertura falla.
 
 ## Alternativas descartadas
