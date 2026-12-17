@@ -83,8 +83,9 @@ Clave de almacenamiento: `{tenant_id}/patients/{patient_id}/{document_id}`. El b
 
 ### M05-T07 · Radiografías en formato DICOM
 
-- **Estado**: pendiente
+- **Estado**: aplazado
 - **Depende de**: M05-T03, M05-T05
+- **Nota (aplazada, 2026-12-17)**: el tratamiento de los datos personales de la cabecera, el visor, el límite de tamaño y las vistas previas se deciden con ficheros de muestra, sin datos reales de pacientes, de los equipos de la primera clínica. Ninguna otra tarea depende de esta. Hay que revisarla antes de M13-T07 «Puesta en marcha de la primera clínica» si esa clínica trabaja con DICOM. El issue #224 sigue abierto.
 - **Nota (de M05-T03)**: un DICOM no se puede mostrar en el navegador: la URL con `disposition=INLINE` se rechaza para él. El relé del entorno de pruebas solo deja pasar los tipos JPEG, PNG y PDF en `response-content-type`, así que hay que añadir `application/dicom` ([ADR 0034](../adr/0034-descarga-de-documentos-desde-el-navegador.md)).
 - **Descripción**: aceptar ficheros DICOM (`application/dicom`), el formato de las radiografías de muchos equipos. M05-T02 los deja fuera de la lista blanca porque su cabecera lleva datos del paciente (nombre, fecha de nacimiento, identificador), necesitan un visor propio y sus estudios suelen pasar del límite de 20 MB. Esta tarea decide, en un ADR, qué se hace con las etiquetas con datos personales (conservarlas, cifrarlas o anonimizarlas), el visor, el límite de tamaño y si se generan vistas previas en JPEG o PNG.
 - **Criterios de aceptación**:
