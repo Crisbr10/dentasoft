@@ -35,15 +35,15 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 
 ### M06-T02 · API de citas y estados
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M06-T01
 - **Descripción**: crear, mover, cambiar de estado y cancelar citas con transiciones válidas e historial; eventos `AppointmentCreated`, `AppointmentMoved`, `AppointmentCancelled` y `AppointmentFulfilled`.
 - **Criterios de aceptación**:
-  - [ ] Una transición no permitida devuelve 409 con `ProblemDetail`
-  - [ ] Una cita solo puede pasar a no presentada (`NO_SHOW`) cuando ya ha llegado su hora de inicio, con su test
-  - [ ] Eventos publicados en el registro de eventos de Spring Modulith
-  - [ ] Listado de citas paginado y filtrable por intervalo de fechas, profesional, gabinete, paciente, estado y tipo de visita
-  - [ ] Recuentos de citas en un intervalo agrupados por tipo de visita y estado, sin datos personales (por ejemplo, primeras visitas de la semana)
+  - [x] Una transición no permitida devuelve 409 con `ProblemDetail`
+  - [x] Una cita solo puede pasar a no presentada (`NO_SHOW`) cuando ya ha llegado su hora de inicio, con su test
+  - [x] Eventos publicados en el registro de eventos de Spring Modulith
+  - [x] Listado de citas paginado y filtrable por intervalo de fechas, profesional, gabinete, paciente, estado y tipo de visita
+  - [x] Recuentos de citas en un intervalo agrupados por tipo de visita y estado, sin datos personales (por ejemplo, primeras visitas de la semana)
 - **Nota (de M06-T01)**: una cita no presentada libera su hueco. Sin la regla de la hora de inicio, cualquiera podría liberar un hueco futuro marcando la cita como no presentada.
 - **Nota (de M06-T01)**: toda escritura de una cita pasa por `AppointmentWriter`, que convierte el solape en el 409 `appointment-slot-taken`. Esta tarea crea `appointment_status_history`. `plan_item_id` se añade con M10, cuando exista su tabla ([ADR 0037](../adr/0037-citas-sin-solapes.md)).
 - **Nota (de la revisión de M06-T01)**: al añadir el servicio que escribe citas,
@@ -85,7 +85,7 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - [ ] Mover una cita a un hueco ocupado muestra el error sin perder el cambio visual
   - [ ] La agenda abre con la vista, el profesional y el gabinete de las preferencias del usuario (`GET /api/v1/clinic/preferences`, M02-T10)
   - [ ] La clínica fija su vista de agenda por defecto, que se aplica cuando el usuario no ha elegido. Hasta entonces es «día», fija en `UserPreferences.DEFAULT_AGENDA_VIEW` (M02-T10)
-- **Nota (de M06-T02)**: el 409 `appointment-practitioner-busy` permite ofrecer «marcar como caso especial» con motivo; `appointment-room-busy`, no. El listado devuelve identificadores, no nombres: la pantalla tiene que resolver paciente, profesional y gabinete.
+- **Nota (de M06-T02)**: el 409 `appointment-practitioner-busy` permite ofrecer «marcar como caso especial» con motivo; `appointment-room-busy`, no. El listado devuelve identificadores, no nombres: la pantalla tiene que resolver paciente, profesional y gabinete. Antes de dar citas desde la pantalla hay que decidir qué pasa al repetir una petición cuya respuesta se perdió (#266).
 
 ### M06-T06 · Sala de espera en tiempo real
 
