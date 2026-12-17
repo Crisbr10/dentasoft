@@ -57,7 +57,8 @@ class SqlLoggingConfigurationTests {
      * Loggers that write SQL statements, their parameter values or the values they read; the entities Hibernate
      * flushes ({@code EntityPrinter}, at {@code DEBUG} on its event and core loggers); the request and response bodies
      * Spring MVC reads and writes; and the requests, signing steps and wire traffic of the AWS SDK and its Apache
-     * HttpClient 5, which carry the content of documents.
+     * HttpClient 5, which carry the content of documents; and Spring Modulith's event registry, which writes the
+     * message of a listener's exception.
      */
     static final Set<String> SENSITIVE = Set.of(
             "org.hibernate.SQL",
@@ -71,6 +72,7 @@ class SqlLoggingConfigurationTests {
             "org.postgresql",
             "software.amazon.awssdk",
             "org.apache.hc.client5.http",
+            "org.springframework.modulith.events",
             SQL_ERRORS);
 
     /** Spring Boot's predefined groups that hold any of {@link #SENSITIVE}. */

@@ -45,6 +45,21 @@ spring:
     hibernate:
       # The schema belongs to Flyway; Hibernate never changes it.
       ddl-auto: none
+  modulith:
+    events:
+      # A finished publication is deleted at once, so the table only keeps what is under way or failed (ADR 0038).
+      completion-mode: delete
+      resubmission:
+        # Then it stays in the table as abandoned. EventPublicationRetries tries again every
+        # dentasoft.events.retry-interval.
+        abandon-after-attempts: 10
+      staleness:
+        # What a replica that stopped left halfway counts as failed, and so is tried again. Longer than any listener
+        # takes, or it would run twice at once.
+        check-interval: 5m
+        published: 30m
+        processing: 30m
+        resubmitted: 30m
   data:
     redis:
       # Short timeouts: if Redis stalls, rate limiting falls back to the per-instance limit quickly
@@ -209,6 +224,9 @@ logging:
     # exception still reaches the caller; one nobody handles is logged without messages (RedactedException).
     # SqlLoggingConfigurationTests keeps this and the loggers that write SQL or its parameters quiet.
     org.hibernate.orm.jdbc.error: error
+    # Spring Modulith logs the exception message of a listener that fails at INFO, and the whole exception at DEBUG.
+    # The failure is already logged without messages by the asynchronous executor.
+    org.springframework.modulith.events: warn
 
 # OpenAPI and Swagger UI are off unless a non-production profile turns them on.
 springdoc:

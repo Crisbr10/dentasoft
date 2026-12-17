@@ -26,7 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Guard for the multi-clinic rule of AGENTS.md, run on the schema after all migrations: every table except Flyway's
- * history is isolated by clinic (see {@link TenantIsolationInspector}), or by user when it is listed in
+ * history and the event publications ({@link #EVENT_PUBLICATIONS}) is isolated by clinic (see {@link TenantIsolationInspector}), or by user when it is listed in
  * {@link #USER_ISOLATED_TABLES}, and the application role cannot escape Row Level Security. A new table that skips
  * {@code enable_tenant_isolation}, or brings a policy of its own, fails here.
  */
@@ -34,6 +34,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 class RowLevelSecurityGuardTests {
 
     private static final String SCHEMA = "public";
+
+    /**
+     * Spring Modulith's registry (V029, ADR 0038): its library defines the columns, so it has no {@code tenant_id}. It
+     * only keeps the identifiers of events that are under way or failed.
+     */
+    private static final String EVENT_PUBLICATIONS = "event_publication";
 
     /** {@code app.user_id} as PostgreSQL prints it in a policy expression. */
     private static final String CURRENT_USER = "(NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid";
@@ -211,7 +217,7 @@ class RowLevelSecurityGuardTests {
                 connection,
                 SCHEMA,
                 TENANT_COLUMN_EXCEPTIONS,
-                Set.of(flyway.getConfiguration().getTable()),
+                Set.of(flyway.getConfiguration().getTable(), EVENT_PUBLICATIONS),
                 ALLOWED_POLICIES,
                 APPLICATION_READ_POLICIES,
                 APPLICATION_INSERT_POLICIES,
@@ -221,6 +227,34 @@ class RowLevelSecurityGuardTests {
         assertThat(inspector.problems())
                 .as("tables not isolated by clinic; create them as described in docs/plan/M01-clinicas-multitenant.md")
                 .isEmpty();
+    }
+
+    /** Without isolation, its columns and grants are exactly these, and the platform's role has none. */
+    @Test
+    void theEventPublicationsHaveExactColumnsAndGrants() throws SQLException {
+        List<String> columns = new ArrayList<>();
+        try (PreparedStatement statement = connection.prepareStatement(
+                        "SELECT attname FROM pg_attribute"
+                                + " WHERE attrelid = 'public.event_publication'::regclass AND attnum > 0 AND NOT attisdropped");
+                ResultSet rows = statement.executeQuery()) {
+            while (rows.next()) {
+                columns.add(rows.getString(1));
+            }
+        }
+        assertThat(columns)
+                .containsExactlyInAnyOrder(
+                        "id",
+                        "listener_id",
+                        "event_type",
+                        "serialized_event",
+                        "publication_date",
+                        "completion_date",
+                        "status",
+                        "completion_attempts",
+                        "last_resubmission_date");
+        assertThat(privilegesOn("public." + EVENT_PUBLICATIONS, APP_USER))
+                .containsExactlyInAnyOrder("SELECT", "INSERT", "UPDATE", "DELETE");
+        assertThat(privilegesOn("public." + EVENT_PUBLICATIONS, PLATFORM_USER)).isEmpty();
     }
 
     /** A table outside {@code public} escapes the check above: only the listed schemas may exist. */
@@ -281,13 +315,7 @@ class RowLevelSecurityGuardTests {
         }
 
         for (Map.Entry<String, Set<String>> role : SCHEDULER_TABLE_PRIVILEGES.entrySet()) {
-            Set<String> granted = new HashSet<>();
-            for (String privilege : TABLE_PRIVILEGES) {
-                if (hasPrivilege("has_table_privilege", role.getKey(), "scheduler.shedlock", privilege)) {
-                    granted.add(privilege);
-                }
-            }
-            assertThat(granted)
+            assertThat(privilegesOn("scheduler.shedlock", role.getKey()))
                     .as("privileges of %s on scheduler.shedlock", role.getKey())
                     .isEqualTo(role.getValue());
             assertThat(hasPrivilege("has_schema_privilege", role.getKey(), "scheduler", "CREATE"))
@@ -330,6 +358,16 @@ class RowLevelSecurityGuardTests {
     }
 
     /** {@code function} is one of PostgreSQL's privilege functions: never a value from outside the test. */
+    private Set<String> privilegesOn(String table, String role) throws SQLException {
+        Set<String> granted = new HashSet<>();
+        for (String privilege : TABLE_PRIVILEGES) {
+            if (hasPrivilege("has_table_privilege", role, table, privilege)) {
+                granted.add(privilege);
+            }
+        }
+        return granted;
+    }
+
     private boolean hasPrivilege(String function, String role, String object, String privilege) throws SQLException {
         try (PreparedStatement statement =
                 connection.prepareStatement("SELECT %s(?, ?, ?)".formatted(privilegeFunction(function)))) {
