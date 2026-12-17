@@ -33,7 +33,15 @@ describe('DocumentViewer', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.useFakeTimers({
+      toFake: [
+        'setTimeout',
+        'clearTimeout',
+        'requestAnimationFrame',
+        'cancelAnimationFrame',
+        'Date',
+      ],
+    });
     vi.setSystemTime(new Date('2026-12-12T10:00:00Z'));
     TestBed.configureTestingModule({
       imports: [Host, translocoTesting()],
@@ -57,9 +65,27 @@ describe('DocumentViewer', () => {
     http.verify();
   });
 
+  /**
+   * Waits for the view. Angular schedules change detection with a timer that races an animation
+   * frame; with fake timers neither fires alone, so the timers already due are run first (a bare
+   * whenStable hung in the CI, where no real frame came). The clock stays still: the tests below
+   * measure the waits to the millisecond.
+   */
+  async function stable(): Promise<void> {
+    let done = false;
+    const view = fixture.whenStable().then(() => (done = true));
+    for (let turn = 0; !done && turn < 30; turn++) {
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    if (!done) {
+      throw new Error('The view was not stable after 30 turns');
+    }
+    await view;
+  }
+
   async function settle(): Promise<void> {
     for (let i = 0; i < 5; i++) {
-      await fixture.whenStable();
+      await stable();
       fixture.detectChanges();
     }
   }
