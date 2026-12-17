@@ -26,9 +26,11 @@ import app.dentasoft.tenancy.TenancyTestDatabase;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -119,6 +121,56 @@ class AppointmentsApiTests {
         assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(AgendaFixture.<List<String>>read(refused, "$.errors[*].field"))
                 .containsExactlyInAnyOrder("patientId", "practitionerRoleId", "startsAt", "endsAt", "visitType");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"reason, 500", "notes, 2000", "specialCase.reason, 500"})
+    void textsHaveALimitAndOnlyKeepLineBreaks(String field, int max) {
+        String longest = "a\n" + "ñ".repeat(max - 2);
+
+        MvcTestResult created = agenda.book(withText(field, longest));
+        assertThat(created).as(text(created)).hasStatus(HttpStatus.CREATED);
+        assertThat(AgendaFixture.<String>read(created, "$." + field)).isEqualTo(longest);
+        for (String invalid : List.of(longest + "a", "a\u0007b")) {
+            MvcTestResult refused = agenda.book(withText(field, invalid));
+            assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST);
+            assertThat(AgendaFixture.<List<String>>read(refused, "$.errors[*].field"))
+                    .containsExactly(field);
+        }
+    }
+
+    private Map<String, Object> withText(String field, String text) {
+        Map<String, Object> body = agenda.booking(TEN);
+        return field.equals("specialCase.reason")
+                ? with(body, "specialCase", Map.of("reason", text))
+                : with(body, field, text);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            value = {
+                "POST, /move, null",
+                "POST, /move, -1",
+                "PUT, /location, null",
+                "PUT, /location, -1",
+                "POST, /status, null",
+                "POST, /status, -1"
+            },
+            nullValues = "null")
+    void everyChangeNeedsTheVersionItWasMadeOn(String method, String path, @Nullable Integer version) {
+        String id = agenda.booked(agenda.booking(TEN));
+        Map<String, Object> body = with(agenda.slot(TEN.plusSeconds(7200)), "version", version);
+        if (path.equals("/status")) {
+            body = with(new HashMap<>(Map.of("status", "CONFIRMED")), "version", version);
+        } else if (path.equals("/location")) {
+            body = with(new HashMap<>(), "version", version);
+        }
+
+        MvcTestResult refused = agenda.send(HttpMethod.valueOf(method), "/" + id + path, RECEPTIONIST, CLINIC_A, body);
+
+        assertThat(refused).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(AgendaFixture.<List<String>>read(refused, "$.errors[*].field"))
+                .containsExactly("version");
     }
 
     /** Inactive or of another clinic is the same answer. What an appointment already has may be inactive. */

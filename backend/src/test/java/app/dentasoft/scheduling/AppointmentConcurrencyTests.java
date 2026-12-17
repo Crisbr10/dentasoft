@@ -1,13 +1,19 @@
 package app.dentasoft.scheduling;
 
 import static app.dentasoft.scheduling.AgendaFixture.TEN;
+import static app.dentasoft.scheduling.AgendaFixture.assertConflict;
 import static app.dentasoft.scheduling.AgendaFixture.special;
 import static app.dentasoft.scheduling.AgendaFixture.text;
 import static app.dentasoft.scheduling.AgendaFixture.with;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestPostgresConfiguration;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -60,7 +66,6 @@ class AppointmentConcurrencyTests {
      */
     @Test
     void anOrdinaryAppointmentNeverSlipsInNextToASpecialCase() throws Exception {
-        int refused = 0;
         for (int round = 0; round < ROUNDS; round++) {
             Instant start = TEN.plus(Duration.ofDays(round));
             Map<String, Object> marked = special(agenda.booking(start));
@@ -70,14 +75,38 @@ class AppointmentConcurrencyTests {
 
             assertThat(status(results.get(0))).as(text(results.get(0))).isEqualTo(201);
             if (status(results.get(1)) == 409) {
-                refused++;
                 assertThat(text(results.get(1))).contains("appointment-practitioner-busy");
             } else {
                 assertThat(status(results.get(1))).as(text(results.get(1))).isEqualTo(201);
                 assertThat(createdAt(results.get(1))).isLessThan(createdAt(results.get(0)));
             }
         }
-        assertThat(refused).as("rounds in which the marked one was first").isBetween(0, ROUNDS);
+    }
+
+    /**
+     * The same two, always in the order that matters: the marked one has checked the agenda and waits to write its row
+     * (the test holds the table), so the other cannot see it yet. Only the advisory lock makes it wait and see it.
+     */
+    @Test
+    void anOrdinaryAppointmentWaitsForTheSpecialCaseBeingWritten() throws Exception {
+        Map<String, Object> ordinary = with(agenda.booking(TEN), "locationId", agenda.otherRoom);
+        CompletableFuture<MvcTestResult> marked;
+        CompletableFuture<MvcTestResult> second;
+        try (Connection holder = TestPostgresConfiguration.connectAsOwner()) {
+            holder.setAutoCommit(false);
+            try (Statement statement = holder.createStatement()) {
+                // Reads go on, writes wait.
+                statement.execute("LOCK TABLE appointment IN SHARE ROW EXCLUSIVE MODE");
+            }
+            marked = CompletableFuture.supplyAsync(() -> agenda.book(special(agenda.booking(TEN))));
+            awaitWaiting(1);
+            second = CompletableFuture.supplyAsync(() -> agenda.book(ordinary));
+            awaitWaiting(2);
+            holder.rollback();
+        }
+
+        assertThat(status(marked.get(30, TimeUnit.SECONDS))).isEqualTo(201);
+        assertConflict(second.get(30, TimeUnit.SECONDS), "appointment-practitioner-busy");
     }
 
     @Test
@@ -115,6 +144,25 @@ class AppointmentConcurrencyTests {
 
             assertThat(results).extracting(AppointmentConcurrencyTests::status).containsExactly(200, 200);
         }
+    }
+
+    /** Waits, polling {@code pg_locks}, until {@code count} transactions wait for the table or an advisory lock. */
+    private static void awaitWaiting(int count) throws Exception {
+        Instant limit = Instant.now().plusSeconds(20);
+        try (Connection connection = TestPostgresConfiguration.connectAsOwner();
+                PreparedStatement waiting = connection.prepareStatement("SELECT count(DISTINCT pid) FROM pg_locks"
+                        + " WHERE NOT granted AND locktype IN ('relation', 'advisory')")) {
+            while (Instant.now().isBefore(limit)) {
+                try (ResultSet rows = waiting.executeQuery()) {
+                    rows.next();
+                    if (rows.getInt(1) >= count) {
+                        return;
+                    }
+                }
+                Thread.sleep(20);
+            }
+        }
+        throw new AssertionError("fewer than " + count + " transactions waited");
     }
 
     private Map<String, Object> place(Instant start, boolean second) {
