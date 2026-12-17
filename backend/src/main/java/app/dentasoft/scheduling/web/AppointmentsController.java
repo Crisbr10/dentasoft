@@ -34,6 +34,9 @@ import org.springframework.web.bind.annotation.RestController;
  * The active clinic's appointments (M06-T02). An overlap is a 409 whose type says whether marking the appointment as a
  * special case allows it ({@code appointment-practitioner-busy}) or nothing does ({@code appointment-room-busy}).
  * Authorization lives in {@link Appointments}.
+ *
+ * <p>The generated client names its functions after these methods and numbers the repeated ones, so a plain {@code list}
+ * here would rename those of other controllers.
  */
 @RestController
 @RequestMapping(AppointmentsController.PATH)
@@ -54,7 +57,7 @@ class AppointmentsController {
      * @param to only those that start before this instant (ISO 8601)
      */
     @GetMapping
-    PagedModel<AppointmentSummary> list(
+    PagedModel<AppointmentSummary> listAppointments(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) @Nullable Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) @Nullable Instant to,
             @RequestParam(required = false) @Nullable UUID practitionerRoleId,
@@ -76,25 +79,26 @@ class AppointmentsController {
      * @param to those that start before this instant (ISO 8601)
      */
     @GetMapping("/counts")
-    List<AppointmentCount> counts(
+    List<AppointmentCount> countAppointments(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
         return appointments.counts(from, to);
     }
 
     @GetMapping("/{id}")
-    AppointmentDetails get(@PathVariable UUID id) {
+    AppointmentDetails getAppointment(@PathVariable UUID id) {
         return appointments.get(id);
     }
 
     /** Every status the appointment has had, oldest first. */
     @GetMapping("/{id}/status-history")
-    List<AppointmentStatusEntry> statusHistory(@PathVariable UUID id) {
+    List<AppointmentStatusEntry> getAppointmentStatusHistory(@PathVariable UUID id) {
         return appointments.statusHistory(id);
     }
 
     @PostMapping
-    ResponseEntity<AppointmentDetails> create(@Valid @RequestBody AppointmentRequest body, HttpServletRequest request) {
+    ResponseEntity<AppointmentDetails> createAppointment(
+            @Valid @RequestBody AppointmentRequest body, HttpServletRequest request) {
         AppointmentDetails appointment = appointments.book(body.toBooking());
         // Relative, with the context path: never built from the request's Host header.
         URI uri = URI.create(request.getContextPath() + PATH + "/" + appointment.id());
@@ -103,19 +107,21 @@ class AppointmentsController {
 
     /** Gives the appointment another time, practitioner or room. */
     @PostMapping("/{id}/move")
-    AppointmentDetails move(@PathVariable UUID id, @Valid @RequestBody AppointmentMoveRequest body) {
+    AppointmentDetails moveAppointment(@PathVariable UUID id, @Valid @RequestBody AppointmentMoveRequest body) {
         return appointments.move(id, body.version(), body.toSlot());
     }
 
     /** Gives the appointment a room, another one or none; it stays a special case if it was. */
     @PutMapping("/{id}/location")
-    AppointmentDetails assignRoom(@PathVariable UUID id, @Valid @RequestBody AppointmentLocationRequest body) {
+    AppointmentDetails assignAppointmentRoom(
+            @PathVariable UUID id, @Valid @RequestBody AppointmentLocationRequest body) {
         return appointments.assignRoom(id, body.version(), body.locationId());
     }
 
     /** Changes the status; {@code CANCELLED} cancels the appointment. A change that is not allowed is a 409. */
     @PostMapping("/{id}/status")
-    AppointmentDetails changeStatus(@PathVariable UUID id, @Valid @RequestBody AppointmentStatusRequest body) {
+    AppointmentDetails changeAppointmentStatus(
+            @PathVariable UUID id, @Valid @RequestBody AppointmentStatusRequest body) {
         return appointments.changeStatus(
                 id, body.version(), body.status(), SpecialCaseRequest.reasonOf(body.specialCase()));
     }
