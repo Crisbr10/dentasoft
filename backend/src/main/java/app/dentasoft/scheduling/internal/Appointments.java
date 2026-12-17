@@ -1,0 +1,207 @@
+package app.dentasoft.scheduling.internal;
+
+import app.dentasoft.audit.AuditEntityType;
+import app.dentasoft.audit.AuditedEntityId;
+import app.dentasoft.audit.AuditedListRead;
+import app.dentasoft.audit.AuditedRead;
+import app.dentasoft.scheduling.AppointmentCount;
+import app.dentasoft.scheduling.AppointmentDetails;
+import app.dentasoft.scheduling.AppointmentDetails.SpecialCase;
+import app.dentasoft.scheduling.AppointmentStatus;
+import app.dentasoft.scheduling.AppointmentStatusEntry;
+import app.dentasoft.scheduling.AppointmentSummary;
+import app.dentasoft.scheduling.persistence.Appointment;
+import app.dentasoft.scheduling.persistence.AppointmentRepository;
+import app.dentasoft.scheduling.persistence.AppointmentStatusChangeRepository;
+import app.dentasoft.shared.PageLimits;
+import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The active clinic's agenda (M06-T02, ADR 0038). Whoever works with it reads it, gives appointments, changes them and
+ * marks special cases: every role but {@code FACTURACION}.
+ */
+@Service
+@PreAuthorize("hasAnyRole('ADMIN_CLINICA', 'ODONTOLOGO', 'HIGIENISTA', 'RECEPCION')")
+public class Appointments {
+
+    private final AppointmentRepository appointments;
+    private final AppointmentStatusChangeRepository history;
+    private final AppointmentWriter writer;
+
+    Appointments(
+            AppointmentRepository appointments, AppointmentStatusChangeRepository history, AppointmentWriter writer) {
+        this.appointments = appointments;
+        this.history = history;
+        this.writer = writer;
+    }
+
+    /** @throws AppointmentException if the active clinic has no appointment with {@code id} */
+    @AuditedRead(AuditEntityType.APPOINTMENT)
+    @Transactional(readOnly = true)
+    public AppointmentDetails get(@AuditedEntityId UUID id) {
+        return details(find(id));
+    }
+
+    /**
+     * Every status the appointment has had, oldest first.
+     *
+     * @throws AppointmentException if the active clinic has no appointment with {@code id}
+     */
+    @AuditedRead(AuditEntityType.APPOINTMENT)
+    @Transactional(readOnly = true)
+    public List<AppointmentStatusEntry> statusHistory(@AuditedEntityId UUID id) {
+        find(id);
+        return history.findAllByAppointmentIdOrderByCreatedAtAscIdAsc(id).stream()
+                .map(change -> new AppointmentStatusEntry(
+                        change.getFromStatus(), change.getToStatus(), change.getCreatedAt(), change.getCreatedBy()))
+                .toList();
+    }
+
+    /** @throws AppointmentException if the period ends before it begins */
+    @AuditedListRead(AuditEntityType.APPOINTMENT)
+    @Transactional(readOnly = true)
+    public Page<AppointmentSummary> list(AppointmentFilter filter, Pageable pageable) {
+        if (filter.from() != null && filter.to() != null) {
+            requirePeriod(filter.from(), filter.to());
+        }
+        Pageable requested = PageLimits.bounded(pageable, AppointmentRepository.SORTABLE);
+        // The id last: rows that tie have no fixed order, so pages could overlap.
+        Pageable bounded = PageRequest.of(
+                requested.getPageNumber(),
+                requested.getPageSize(),
+                requested.getSort().and(Sort.by("id")));
+        return appointments.findAll(matching(filter), bounded).map(Appointments::summary);
+    }
+
+    /**
+     * How many appointments start in the period, by visit type and status. No personal data, so it is not a read to
+     * audit.
+     *
+     * @throws AppointmentException if the period ends before it begins
+     */
+    @Transactional(readOnly = true)
+    public List<AppointmentCount> counts(Instant from, Instant to) {
+        requirePeriod(from, to);
+        return appointments.countByVisitTypeAndStatus(from, to).stream()
+                .map(row -> new AppointmentCount(row.getVisitType(), row.getStatus(), row.getTotal()))
+                .toList();
+    }
+
+    @Transactional
+    public AppointmentDetails book(Booking booking) {
+        return details(writer.book(booking));
+    }
+
+    /** @param version the one the client read */
+    @Transactional
+    public AppointmentDetails move(UUID id, long version, Slot slot) {
+        return details(writer.move(id, version, slot));
+    }
+
+    /**
+     * @param version the one the client read
+     * @param locationId the room, or {@code null} to leave it without one
+     */
+    @Transactional
+    public AppointmentDetails assignRoom(UUID id, long version, @Nullable UUID locationId) {
+        return details(writer.assignRoom(id, version, locationId));
+    }
+
+    /** @param version the one the client read */
+    @Transactional
+    public AppointmentDetails changeStatus(
+            UUID id, long version, AppointmentStatus status, @Nullable String specialCaseReason) {
+        return details(writer.changeStatus(id, version, status, specialCaseReason));
+    }
+
+    private Appointment find(UUID id) {
+        return appointments.findById(id).orElseThrow(() -> new AppointmentException(AppointmentProblem.NOT_FOUND));
+    }
+
+    private static void requirePeriod(Instant from, Instant to) {
+        if (to.isBefore(from)) {
+            throw new AppointmentException(AppointmentProblem.INVALID_PERIOD);
+        }
+    }
+
+    private static Specification<Appointment> matching(AppointmentFilter filter) {
+        return (appointment, query, criteria) -> {
+            List<Predicate> all = new ArrayList<>();
+            if (filter.from() != null) {
+                all.add(criteria.greaterThanOrEqualTo(appointment.get("startsAt"), filter.from()));
+            }
+            if (filter.to() != null) {
+                all.add(criteria.lessThan(appointment.get("startsAt"), filter.to()));
+            }
+            if (filter.practitionerRoleId() != null) {
+                all.add(criteria.equal(appointment.get("practitionerRoleId"), filter.practitionerRoleId()));
+            }
+            if (filter.locationId() != null) {
+                all.add(criteria.equal(appointment.get("locationId"), filter.locationId()));
+            }
+            if (filter.patientId() != null) {
+                all.add(criteria.equal(appointment.get("patientId"), filter.patientId()));
+            }
+            if (filter.status() != null) {
+                all.add(criteria.equal(appointment.get("status"), filter.status()));
+            }
+            if (filter.visitType() != null) {
+                all.add(criteria.equal(appointment.get("visitType"), filter.visitType()));
+            }
+            return criteria.and(all.toArray(Predicate[]::new));
+        };
+    }
+
+    private static AppointmentSummary summary(Appointment appointment) {
+        return new AppointmentSummary(
+                appointment.getId(),
+                appointment.getPatientId(),
+                appointment.getPractitionerRoleId(),
+                appointment.getLocationId(),
+                appointment.getStartsAt(),
+                appointment.getEndsAt(),
+                appointment.getStatus(),
+                appointment.getVisitType(),
+                appointment.isSpecialCase(),
+                appointment.getVersion());
+    }
+
+    private static AppointmentDetails details(Appointment appointment) {
+        return new AppointmentDetails(
+                appointment.getId(),
+                appointment.getPatientId(),
+                appointment.getPractitionerRoleId(),
+                appointment.getLocationId(),
+                appointment.getStartsAt(),
+                appointment.getEndsAt(),
+                appointment.getStatus(),
+                appointment.getVisitType(),
+                appointment.getReason(),
+                appointment.getNotes(),
+                specialCase(appointment),
+                appointment.getVersion());
+    }
+
+    /** {@code null} for an ordinary appointment. The database keeps the three values together (V028). */
+    static @Nullable SpecialCase specialCase(Appointment appointment) {
+        String reason = appointment.getSpecialCaseReason();
+        UUID markedBy = appointment.getSpecialCaseMarkedBy();
+        Instant markedAt = appointment.getSpecialCaseMarkedAt();
+        return reason == null || markedBy == null || markedAt == null
+                ? null
+                : new SpecialCase(reason, markedBy, markedAt);
+    }
+}
