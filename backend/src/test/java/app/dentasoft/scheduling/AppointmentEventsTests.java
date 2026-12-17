@@ -30,10 +30,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.modulith.events.config.StalenessProperties;
+import org.springframework.modulith.events.core.EventPublicationRegistry;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
@@ -62,6 +66,13 @@ class AppointmentEventsTests {
     private EventPublicationRetries retries;
 
     @Autowired
+    private EventPublicationRegistry registry;
+
+    /** The one of {@code application.yml}. */
+    @Autowired
+    private StalenessProperties staleness;
+
+    @Autowired
     private JsonMapper json;
 
     private AgendaFixture agenda;
@@ -70,6 +81,8 @@ class AppointmentEventsTests {
     void seed() throws SQLException {
         agenda = new AgendaFixture(mvc, context);
         agenda.seed();
+        // The other tests of this context share the probe: what they published has to be over first.
+        await().atMost(TIMEOUT).untilAsserted(() -> assertThat(stored()).isEmpty());
         probe.received().clear();
     }
 
@@ -85,7 +98,7 @@ class AppointmentEventsTests {
     }
 
     @Test
-    void everyChangeThatOthersNeedHasItsEvent() {
+    void everyChangeThatOthersNeedHasItsEvent() throws SQLException {
         String id = agenda.booked(agenda.booking(TEN));
         assertThat(agenda.move(id, 0, agenda.slot(TEN.plusSeconds(3600)))).hasStatusOk();
         // Neither the room alone nor a status in between.
@@ -104,8 +117,11 @@ class AppointmentEventsTests {
                         new AppointmentFulfilled(CLINIC_A, UUID.fromString(id)),
                         new AppointmentCreated(CLINIC_A, UUID.fromString(cancelled)),
                         new AppointmentCancelled(CLINIC_A, UUID.fromString(cancelled)));
-        // Nothing accumulates: each publication is deleted when its listener finishes.
+        // Nothing accumulates: the next run of the retries deletes the finished ones.
         await().atMost(TIMEOUT).untilAsserted(() -> assertThat(stored()).isEmpty());
+        assertThat(finished()).isPositive();
+        retries.deleteCompleted();
+        assertThat(finished()).isZero();
     }
 
     @Test
@@ -149,6 +165,73 @@ class AppointmentEventsTests {
                 .doesNotContain(AppointmentEventsProbe.MESSAGE);
     }
 
+    /**
+     * An event is not retried for ever, and one that is given up never disappears: its row is the only trace of what
+     * was not done.
+     */
+    @Test
+    void anEventThatAlwaysFailsIsAbandonedAndItsRowStays() throws SQLException {
+        probe.failing(true);
+        agenda.booked(agenda.booking(TEN));
+        for (int attempt = 1; attempt <= 10; attempt++) {
+            awaitStored("FAILED", attempt);
+            retries.retry();
+        }
+        awaitStored("ABANDONED", 11);
+
+        // Nothing gives it again by itself, nor deletes it, even if the listener works by then.
+        probe.failing(false);
+        retries.deleteCompleted();
+        retries.retry();
+
+        await().during(Duration.ofSeconds(1))
+                .atMost(TIMEOUT)
+                .until(() -> probe.received().isEmpty());
+        awaitStored("ABANDONED", 11);
+    }
+
+    /** A replica that stopped in the middle leaves its event under way: after 30 minutes it counts as failed. */
+    @ParameterizedTest
+    @ValueSource(strings = {"PUBLISHED", "PROCESSING", "RESUBMITTED"})
+    void anEventLeftHalfwayIsGivenAgain(String status) throws SQLException {
+        probe.failing(true);
+        String id = agenda.booked(agenda.booking(TEN));
+        awaitStored("FAILED", 1);
+        probe.failing(false);
+
+        leaveUnderWay(status, Duration.ofMinutes(29));
+        registry.markStalePublicationsFailed(staleness);
+        awaitStored(status, 1);
+
+        leaveUnderWay(status, Duration.ofMinutes(31));
+        registry.markStalePublicationsFailed(staleness);
+        retries.retry();
+
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(probe.received())
+                        .containsExactly(new AppointmentCreated(CLINIC_A, UUID.fromString(id))));
+    }
+
+    private static void awaitStored(String status, int attempts) {
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(stored())
+                        .extracting(Publication::status, Publication::attempts)
+                        .containsExactly(tuple(status, attempts)));
+    }
+
+    private static void leaveUnderWay(String status, Duration since) throws SQLException {
+        try (Connection connection = TestPostgresConfiguration.connectAsOwner();
+                PreparedStatement statement = connection.prepareStatement("UPDATE event_publication SET status = ?,"
+                        + " publication_date = now() - make_interval(secs => ?),"
+                        + " last_resubmission_date = now() - make_interval(secs => ?)"
+                        + " WHERE listener_id LIKE '%AppointmentEventsProbe%'")) {
+            statement.setString(1, status);
+            statement.setDouble(2, since.toSeconds());
+            statement.setDouble(3, since.toSeconds());
+            assertThat(statement.executeUpdate()).isEqualTo(1);
+        }
+    }
+
     /** The table has no clinic nor isolation: no appointment event may ever carry anything but identifiers. */
     @Test
     void everyAppointmentEventIsMadeOfIdentifiers() {
@@ -159,17 +242,28 @@ class AppointmentEventsTests {
                         .containsExactly(tuple("clinicId", UUID.class), tuple("appointmentId", UUID.class)));
     }
 
-    private record Publication(String type, String event, String status) {}
+    private record Publication(String type, String event, String status, int attempts) {}
 
+    private static int finished() throws SQLException {
+        try (Connection connection = TestPostgresConfiguration.connectAsOwner();
+                PreparedStatement statement = connection.prepareStatement("SELECT count(*) FROM event_publication"
+                        + " WHERE listener_id LIKE '%AppointmentEventsProbe%' AND status = 'COMPLETED'");
+                ResultSet count = statement.executeQuery()) {
+            count.next();
+            return count.getInt(1);
+        }
+    }
+
+    /** The unfinished ones. */
     private static List<Publication> stored() throws SQLException {
         try (Connection connection = TestPostgresConfiguration.connectAsOwner();
-                PreparedStatement statement =
-                        connection.prepareStatement("SELECT event_type, serialized_event, status FROM event_publication"
-                                + " WHERE listener_id LIKE '%AppointmentEventsProbe%' ORDER BY publication_date");
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT event_type, serialized_event, status, completion_attempts FROM event_publication"
+                                + " WHERE listener_id LIKE '%AppointmentEventsProbe%' AND status <> 'COMPLETED' ORDER BY publication_date");
                 ResultSet rows = statement.executeQuery()) {
             List<Publication> found = new ArrayList<>();
             while (rows.next()) {
-                found.add(new Publication(rows.getString(1), rows.getString(2), rows.getString(3)));
+                found.add(new Publication(rows.getString(1), rows.getString(2), rows.getString(3), rows.getInt(4)));
             }
             return found;
         }

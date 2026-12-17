@@ -47,11 +47,12 @@ spring:
       ddl-auto: none
   modulith:
     events:
-      # A finished publication is deleted at once, so the table only keeps what is under way or failed (ADR 0038).
-      completion-mode: delete
+      # Not "delete", which also deletes an abandoned publication, the only trace of what was not done (ADR 0038).
+      # EventPublicationRetries deletes the finished ones every dentasoft.events.retry-interval.
+      completion-mode: update
       resubmission:
-        # Then it stays in the table as abandoned. EventPublicationRetries tries again every
-        # dentasoft.events.retry-interval.
+        # Ten more after the first one; then it stays in the table as abandoned. EventPublicationRetries tries again
+        # every dentasoft.events.retry-interval.
         abandon-after-attempts: 10
       staleness:
         # What a replica that stopped left halfway counts as failed, and so is tried again. Longer than any listener

@@ -102,7 +102,9 @@ class AppointmentsApiTests {
         "2030-03-04T10:00:00Z, 2030-03-04T09:00:00Z",
         "2030-03-04T10:00:00Z, 2030-03-04T22:00:01Z",
         "+999999999-01-01T10:00:00Z, +999999999-01-01T11:00:00Z",
-        "0203-03-04T10:00:00Z, 0203-03-04T11:00:00Z"
+        "0203-03-04T10:00:00Z, 0203-03-04T11:00:00Z",
+        "1999-12-31T23:59:59Z, 2000-01-01T01:00:00Z",
+        "2099-12-31T23:00:00Z, 2100-01-01T00:00:01Z"
     })
     void anInvalidIntervalIsABadRequest(String startsAt, String endsAt) {
         Map<String, Object> body = with(agenda.booking(TEN), "startsAt", startsAt);
@@ -112,6 +114,14 @@ class AppointmentsApiTests {
                 .bodyJson()
                 .extractingPath("$.title")
                 .isEqualTo("Horario de la cita no válido");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2000-01-01T00:00:00Z, 2000-01-01T01:00:00Z", "2099-12-31T23:00:00Z, 2100-01-01T00:00:00Z"})
+    void theFirstAndTheLastIntervalAreValid(String startsAt, String endsAt) {
+        Map<String, Object> body = with(agenda.booking(TEN), "startsAt", startsAt);
+
+        assertThat(agenda.book(with(body, "endsAt", endsAt))).hasStatus(HttpStatus.CREATED);
     }
 
     @Test

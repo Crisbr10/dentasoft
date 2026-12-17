@@ -1,6 +1,6 @@
 -- Registry of event publications (M06-T02, ADR 0038): Spring Modulith stores here, in the transaction that publishes
--- an event, one row per transactional listener that must receive it, and deletes it once the listener finishes
--- (spring.modulith.events.completion-mode: delete). What stays is what failed, to be tried again.
+-- an event, one row per transactional listener that must receive it. EventPublicationRetries deletes the finished
+-- ones. What stays is what failed, to be tried again, and what was abandoned after the last retry.
 --
 -- The columns and the hash index are the ones of Spring Modulith 2.2 for PostgreSQL (schema version 2): its library
 -- reads and writes the table, so it has no tenant_id and no Row Level Security. It is the one table of `public`
