@@ -450,7 +450,9 @@ class PatientExportApiTests {
                         "$.retention.retentionYears",
                         "$.retention.eligibleFrom",
                         // The documents module pins the fields of each document (DocumentRecordsApiTests).
-                        "$.documents")));
+                        "$.documents",
+                        // The scheduling module pins the fields of each appointment (AppointmentWriterTests).
+                        "$.appointments")));
         // The document opens with its version, as documented.
         assertThat(body(result)).startsWith("{\"formatVersion\":1,\"generatedAt\":");
     }
