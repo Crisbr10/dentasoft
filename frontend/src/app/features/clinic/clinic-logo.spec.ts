@@ -9,6 +9,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 
 import { es, translocoTesting } from '../../../testing/i18n';
+import { stable } from '../../../testing/stable';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ClinicLogoState } from '../../api/models/clinic-logo-state';
 import { RuntimeConfigStore } from '../../core/config/runtime-config';
@@ -55,26 +56,6 @@ describe('ClinicLogo', () => {
 
   function text(): string {
     return root().textContent ?? '';
-  }
-
-  /**
-   * Waits for the view. Angular schedules change detection with a timer that races an animation
-   * frame; with fake timers neither fires alone, so they are run first (a bare whenStable hung in
-   * the CI, where no real frame came).
-   */
-  async function stable(): Promise<void> {
-    let done = false;
-    const view = fixture.whenStable().then(() => (done = true));
-    // One frame at a time, far below the first wait of the checks (2 s).
-    if (vi.isFakeTimers()) {
-      for (let frame = 0; !done && frame < 30; frame++) {
-        await vi.advanceTimersByTimeAsync(16);
-      }
-      if (!done) {
-        throw new Error('The view was not stable after 30 frames');
-      }
-    }
-    await view;
   }
 
   async function expectRequest(method: string, url: string): Promise<TestRequest> {
@@ -178,7 +159,7 @@ describe('ClinicLogo', () => {
     expect(put.request.body).toBe(file);
     expect(put.request.headers.get('Content-Type')).toBe('application/octet-stream');
     put.flush({ ...IN_USE, attempt: 'PENDING_SCAN' });
-    await stable();
+    await stable(fixture);
 
     // The logo in use stays while the new one is checked.
     expect(text()).toContain(texts.pendingReplace);
@@ -258,7 +239,7 @@ describe('ClinicLogo', () => {
 
     // The answer of the check that was already asking arrives after the removal.
     check.flush({ ...IN_USE, attempt: 'PENDING_SCAN' });
-    await stable();
+    await stable(fixture);
 
     expect(root().querySelector('[data-no-logo]')).not.toBeNull();
     expect(root().querySelector('[data-logo-pending]')).toBeNull();
@@ -286,7 +267,7 @@ describe('ClinicLogo', () => {
     });
 
     check.flush(null, { status: 503, statusText: 'Service Unavailable' });
-    await stable();
+    await stable(fixture);
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(http.match(() => true)).toEqual([]);
@@ -301,7 +282,7 @@ describe('ClinicLogo', () => {
     (await expectRequest('POST', LOGO_URL)).flush({ url: SIGNED });
     pick(new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' }));
     (await expectRequest('PUT', LOGO)).flush({ ...IN_USE, attempt: 'PENDING_SCAN' });
-    await stable();
+    await stable(fixture);
 
     await vi.advanceTimersByTimeAsync(2_000);
     const check = await expectRequest('GET', LOGO);
@@ -316,7 +297,7 @@ describe('ClinicLogo', () => {
     });
 
     check.flush({ ...IN_USE, attempt: 'PENDING_SCAN' });
-    await stable();
+    await stable(fixture);
     await vi.advanceTimersByTimeAsync(60_000);
 
     expect(root().querySelector('[data-logo-refusal]')?.textContent?.trim()).toBe(
@@ -332,7 +313,7 @@ describe('ClinicLogo', () => {
 
     button(texts.remove)?.click();
     (await dialogButton('.confirm-dialog__cancel')).click();
-    await stable();
+    await stable(fixture);
 
     expect(http.match((req) => req.method === 'DELETE')).toEqual([]);
     expect(image()).not.toBeNull();

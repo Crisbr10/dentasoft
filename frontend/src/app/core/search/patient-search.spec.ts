@@ -49,8 +49,11 @@ describe('PatientSearch', () => {
   let clinicId: ReturnType<typeof signal<string | null>>;
 
   beforeEach(async () => {
-    // Only what the wait of the search uses (rxjs timer): Angular's own scheduler keeps real time.
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    // What the wait of the search uses (rxjs timer), and the frames, so no test depends on a real
+    // one. Angular's own scheduler keeps its real setTimeout, so a bare whenStable ends.
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
     clinicId = signal<string | null>('a');
     TestBed.configureTestingModule({
       imports: [PatientSearch, translocoTesting(), MatIconTestingModule],

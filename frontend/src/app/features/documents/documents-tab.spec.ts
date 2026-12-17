@@ -8,6 +8,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { es, translocoTesting } from '../../../testing/i18n';
+import { stable } from '../../../testing/stable';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { DocumentDetails } from '../../api/models/document-details';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
@@ -81,7 +82,7 @@ describe('DocumentsTab', () => {
   /** Lets pending promises run and renders, without waiting on timers. */
   async function settle(): Promise<void> {
     for (let i = 0; i < 5; i++) {
-      await fixture.whenStable();
+      await stable(fixture);
       fixture.detectChanges();
     }
   }
@@ -214,7 +215,9 @@ describe('DocumentsTab', () => {
   });
 
   it('uploads a dropped file with its progress, then lists it as pending', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+    });
     await render(['ODONTOLOGO'], [RADIOGRAPH]);
     await openSelect('[data-upload-category]');
     await pick(es.documents.categories.REPORT);
@@ -372,7 +375,11 @@ describe('DocumentsTab', () => {
   });
 
   describe('waiting for the antivirus', () => {
-    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    beforeEach(() =>
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+      }),
+    );
 
     async function after(ms: number): Promise<void> {
       await vi.advanceTimersByTimeAsync(ms);
