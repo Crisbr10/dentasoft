@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Predicate;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import org.jspecify.annotations.Nullable;
@@ -85,41 +86,59 @@ class S3PatientStorage implements PatientStorage {
     public void deleteAllOf(UUID patientId) {
         Objects.requireNonNull(patientId, "patientId");
         String prefix = patientPrefix(TenantContext.current(), patientId);
-        String bucket = properties.requiredBucket();
-        @Nullable String keyMarker = null;
-        @Nullable String versionMarker = null;
         try {
-            do {
-                ListObjectVersionsResponse page = s3.listObjectVersions(ListObjectVersionsRequest.builder()
-                        .bucket(bucket)
-                        .prefix(prefix)
-                        .maxKeys(pageSize)
-                        .keyMarker(keyMarker)
-                        .versionIdMarker(versionMarker)
-                        .build());
-                List<ObjectIdentifier> batch = new ArrayList<>(
-                        page.versions().size() + page.deleteMarkers().size());
-                for (ObjectVersion version : page.versions()) {
-                    batch.add(identifier(prefix, version.key(), version.versionId()));
-                }
-                for (DeleteMarkerEntry marker : page.deleteMarkers()) {
-                    batch.add(identifier(prefix, marker.key(), marker.versionId()));
-                }
-                delete(bucket, batch, patientId);
-                if (!Boolean.TRUE.equals(page.isTruncated())) {
-                    return;
-                }
-                keyMarker = page.nextKeyMarker();
-                versionMarker = page.nextVersionIdMarker();
-                if (keyMarker == null) {
-                    throw new DocumentStorageException(
-                            "The storage did not say where the next page of the objects of patient " + patientId
-                                    + " starts");
-                }
-            } while (true);
+            deleteVersions(prefix, key -> key.startsWith(prefix), "the objects of patient " + patientId);
         } catch (SdkException e) {
             throw new DocumentStorageException("Could not delete the objects of patient " + patientId, e);
         }
+    }
+
+    @Override
+    public void withdrawDestruction(UUID erasureId) {
+        Objects.requireNonNull(erasureId, "erasureId");
+        String key = erasureKey(TenantContext.current(), erasureId);
+        try {
+            deleteVersions(key, key::equals, "the record of erasure " + erasureId);
+        } catch (SdkException e) {
+            throw new DocumentStorageException("Could not withdraw the record of erasure " + erasureId, e);
+        }
+    }
+
+    /**
+     * Deletes every version and delete marker listed under the prefix whose key the filter accepts, page by page. A
+     * key the listing returns outside the prefix stops everything: nothing else is deleted.
+     */
+    private void deleteVersions(String prefix, Predicate<String> accepted, String what) {
+        String bucket = properties.requiredBucket();
+        @Nullable String keyMarker = null;
+        @Nullable String versionMarker = null;
+        do {
+            ListObjectVersionsResponse page = s3.listObjectVersions(ListObjectVersionsRequest.builder()
+                    .bucket(bucket)
+                    .prefix(prefix)
+                    .maxKeys(pageSize)
+                    .keyMarker(keyMarker)
+                    .versionIdMarker(versionMarker)
+                    .build());
+            List<ObjectIdentifier> batch = new ArrayList<>(
+                    page.versions().size() + page.deleteMarkers().size());
+            for (ObjectVersion version : page.versions()) {
+                add(batch, prefix, accepted, version.key(), version.versionId());
+            }
+            for (DeleteMarkerEntry marker : page.deleteMarkers()) {
+                add(batch, prefix, accepted, marker.key(), marker.versionId());
+            }
+            delete(bucket, batch, what);
+            if (!Boolean.TRUE.equals(page.isTruncated())) {
+                return;
+            }
+            keyMarker = page.nextKeyMarker();
+            versionMarker = page.nextVersionIdMarker();
+            if (keyMarker == null) {
+                throw new DocumentStorageException(
+                        "The storage did not say where the next page of " + what + " starts");
+            }
+        } while (true);
     }
 
     @Override
@@ -202,15 +221,22 @@ class S3PatientStorage implements PatientStorage {
                 .getBytes(StandardCharsets.UTF_8);
     }
 
-    private static ObjectIdentifier identifier(String prefix, @Nullable String key, @Nullable String versionId) {
+    private static void add(
+            List<ObjectIdentifier> batch,
+            String prefix,
+            Predicate<String> accepted,
+            @Nullable String key,
+            @Nullable String versionId) {
         if (key == null || !key.startsWith(prefix)) {
             throw new DocumentStorageException(
                     "The storage listed an object outside the prefix that was asked for:" + " nothing else is deleted");
         }
-        return ObjectIdentifier.builder().key(key).versionId(versionId).build();
+        if (accepted.test(key)) {
+            batch.add(ObjectIdentifier.builder().key(key).versionId(versionId).build());
+        }
     }
 
-    private void delete(String bucket, List<ObjectIdentifier> batch, UUID patientId) {
+    private void delete(String bucket, List<ObjectIdentifier> batch, String what) {
         if (batch.isEmpty()) {
             return;
         }
@@ -218,7 +244,7 @@ class S3PatientStorage implements PatientStorage {
                 request.bucket(bucket).delete(delete -> delete.objects(batch).quiet(true)));
         if (response.hasErrors() && !response.errors().isEmpty()) {
             throw new DocumentStorageException("The storage could not delete "
-                    + response.errors().size() + " of " + batch.size() + " objects of patient " + patientId);
+                    + response.errors().size() + " of " + batch.size() + " versions of " + what);
         }
     }
 }

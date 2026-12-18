@@ -187,10 +187,11 @@ public class PatientErasures {
      * blocking period and the legal holds), then their objects in the storage, and only their records stay, in the
      * database and in the storage (ADR 0039).
      *
-     * <p>Per patient, in this order and in one transaction: the rows, the objects under {@code
-     * {clinic}/patients/{patient}/}, and the record of the destruction in the storage. A failure at any step rolls the
-     * database back, so nobody is left half destroyed and the administrator repeats the confirmation: deleting what is
-     * not there is not an error, and the record is stored again over the old one.
+     * <p>In one transaction for the whole batch, and in this order: every patient's rows, then every record of the
+     * destruction in the storage, and the objects under {@code {clinic}/patients/{patient}/} last of all. A failure at
+     * any step rolls the database back and withdraws the records already stored, so nobody is left half destroyed and
+     * the administrator repeats the confirmation: deleting what is not there is not an error. Only a failed deletion
+     * can have deleted a file of a patient who stays blocked (ADR 0039).
      *
      * @throws PatientNotFoundException if the active clinic has no such blocked patient, or they were destroyed
      * @throws PatientNotDestroyableException if one of them cannot be destroyed yet
@@ -210,15 +211,40 @@ public class PatientErasures {
             erasures.add(this.erasures.findByPatientId(id).orElseThrow());
         }
         // Then the records, and the objects last of all: a failure before the deletions loses no file, and the
-        // transaction gives every row back. A failed deletion leaves records of patients still blocked, which a later
-        // destruction rewrites (ADR 0039).
-        for (PatientErasure erasure : erasures) {
-            inStorage(erasure, () -> storage.storeDestruction(destruction(erasure)));
-        }
-        for (PatientErasure erasure : erasures) {
-            inStorage(erasure, () -> storage.deleteAllOf(erasure.getPatientId()));
+        // transaction gives every row back. Whatever fails, the records go too: a patient who stays blocked must have
+        // no record a reapplication after a restore could apply (ADR 0039).
+        try {
+            for (PatientErasure erasure : erasures) {
+                inStorage(erasure, () -> storage.storeDestruction(destruction(erasure)));
+            }
+            for (PatientErasure erasure : erasures) {
+                inStorage(erasure, () -> storage.deleteAllOf(erasure.getPatientId()));
+            }
+        } catch (RuntimeException e) {
+            withdrawRecords(erasures);
+            throw e;
         }
         return erasures.stream().map(ErasureRecord::of).toList();
+    }
+
+    /**
+     * Withdraws the records of a batch whose destruction rolls back, each one even if another fails: a record that
+     * stays is in the log, with identifiers, to be deleted by hand.
+     */
+    private void withdrawRecords(List<PatientErasure> erasures) {
+        for (PatientErasure erasure : erasures) {
+            try {
+                storage.withdrawDestruction(erasure.getId());
+            } catch (RuntimeException e) {
+                log.error(
+                        "The record of erasure {} (patient {}) could not be withdrawn after its destruction rolled"
+                                + " back: delete {} by hand",
+                        erasure.getId(),
+                        erasure.getPatientId(),
+                        "{clinic}/erasures/" + erasure.getId() + ".json",
+                        Logging.redacted(e));
+            }
+        }
     }
 
     private static PatientStorage.Destruction destruction(PatientErasure erasure) {

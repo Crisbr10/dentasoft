@@ -465,7 +465,7 @@ class PatientErasuresApiTests {
     /** A failure of the storage while deleting the objects undoes the destruction: the patient stays blocked. */
     @Test
     void nobodyIsDestroyedIfTheStorageFailsDeletingTheirObjects() throws SQLException {
-        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingDeletion(true), true);
+        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingDeletion(true));
     }
 
     /**
@@ -474,16 +474,14 @@ class PatientErasuresApiTests {
      */
     @Test
     void nobodyIsDestroyedIfTheStorageFailsStoringTheRecord() throws SQLException {
-        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingRecords(true), false);
+        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingRecords(true));
     }
 
     /**
-     * @param recordsStored whether the records were stored before the failure: they go before the objects, so a failed
-     *     deletion leaves the records of patients still blocked, which a later destruction or a reapplication after a
-     *     restore completes (ADR 0039)
+     * The records already stored are withdrawn: a patient who stays blocked has no record that a reapplication after
+     * a restore could apply (ADR 0039).
      */
-    private void assertTheStorageFailureRollsTheDestructionBack(Runnable failure, boolean recordsStored)
-            throws SQLException {
+    private void assertTheStorageFailureRollsTheDestructionBack(Runnable failure) throws SQLException {
         String patient = oldPatient("Ana");
         addAllergy(patient);
         String other = oldPatient("Bea");
@@ -514,7 +512,7 @@ class PatientErasuresApiTests {
         // No object was deleted: the deletion is the last step of all.
         assertThat(patientStorage.erased()).isEmpty();
         assertThat(documents.objects()).containsKey(object);
-        assertThat(patientStorage.recordKeys()).hasSize(recordsStored ? 2 : 0);
+        assertThat(patientStorage.recordKeys()).isEmpty();
         assertThat(JsonPath.<List<Boolean>>read(body(get(ERASURES + "/blocked", ADMIN, CLINIC_A)), "$[*].destroyable"))
                 .containsExactly(true, true);
 

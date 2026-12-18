@@ -30,6 +30,13 @@ public interface PatientStorage {
     void storeDestruction(Destruction destruction);
 
     /**
+     * Withdraws the record of a destruction that did not happen, because its transaction rolled back: every version of
+     * {@code {clinic}/erasures/{erasure}.json} goes, so a reapplication after a restore never applies it, and nothing
+     * else. Having nothing to withdraw is not an error. Not authorized.
+     */
+    void withdrawDestruction(UUID erasureId);
+
+    /**
      * What stays of a destroyed patient: identifiers, dates and who confirmed each phase, never personal data. The
      * clinic is the active one.
      */

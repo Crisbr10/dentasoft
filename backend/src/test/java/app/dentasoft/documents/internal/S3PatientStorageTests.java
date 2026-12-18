@@ -240,6 +240,8 @@ class S3PatientStorageTests {
                 .isThrownBy(() -> patients.deleteAllOf(UUID.randomUUID()));
         assertThatExceptionOfType(NoActiveClinicException.class)
                 .isThrownBy(() -> patients.storeDestruction(destruction(UUID.randomUUID(), UUID.randomUUID())));
+        assertThatExceptionOfType(NoActiveClinicException.class)
+                .isThrownBy(() -> patients.withdrawDestruction(UUID.randomUUID()));
     }
 
     /** Identifiers and dates only, in the active clinic's folder of records, encrypted at rest. */
@@ -323,6 +325,48 @@ class S3PatientStorageTests {
         });
 
         assertThat(exists(CLINIC_A + "/erasures/" + erasure + ".json")).isTrue();
+    }
+
+    /**
+     * A destruction whose transaction rolled back withdraws its record: every version of that key goes, and nothing
+     * else, not even a key that only starts like it.
+     */
+    @Test
+    void withdrawsEveryVersionOfTheRecordAndNothingElse() {
+        UUID erasure = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        String key = CLINIC_A + "/erasures/" + erasure + ".json";
+        String lookalike = key + ".old";
+        put(VERSIONED_BUCKET, lookalike);
+
+        asClinic(CLINIC_A, () -> {
+            versionedPatients.storeDestruction(destruction(erasure, UUID.randomUUID()));
+            versionedPatients.storeDestruction(destruction(erasure, UUID.randomUUID()));
+            versionedPatients.storeDestruction(destruction(other, UUID.randomUUID()));
+            return null;
+        });
+        assertThat(versionsUnder(VERSIONED_BUCKET, key))
+                .as("what the bucket keeps before")
+                .hasSize(3);
+
+        asClinic(CLINIC_B, () -> {
+            versionedPatients.withdrawDestruction(erasure);
+            return null;
+        });
+        assertThat(versionsUnder(VERSIONED_BUCKET, key))
+                .as("another clinic withdraws nothing")
+                .hasSize(3);
+
+        asClinic(CLINIC_A, () -> {
+            versionedPatients.withdrawDestruction(erasure);
+            versionedPatients.withdrawDestruction(UUID.randomUUID());
+            return null;
+        });
+
+        assertThat(versionsUnder(VERSIONED_BUCKET, key))
+                .containsExactly(versionsUnder(VERSIONED_BUCKET, lookalike).toArray(String[]::new));
+        assertThat(versionsUnder(VERSIONED_BUCKET, CLINIC_A + "/erasures/" + other + ".json"))
+                .hasSize(1);
     }
 
     private static Destruction destruction(UUID erasure, UUID patient) {

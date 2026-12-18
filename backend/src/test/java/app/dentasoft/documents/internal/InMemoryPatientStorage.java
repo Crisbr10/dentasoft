@@ -70,6 +70,11 @@ public class InMemoryPatientStorage implements PatientStorage {
                 S3PatientStorage.destructionJson(clinic, destruction));
     }
 
+    @Override
+    public void withdrawDestruction(UUID erasureId) {
+        records.remove(S3PatientStorage.erasureKey(TenantContext.current(), erasureId));
+    }
+
     /** The record stored for the erasure of the clinic, as JSON, or {@code null} if there is none. */
     public @Nullable String record(UUID clinic, UUID erasure) {
         byte[] json = records.get(S3PatientStorage.erasureKey(clinic, erasure));
