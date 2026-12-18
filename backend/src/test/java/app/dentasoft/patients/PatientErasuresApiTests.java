@@ -1,0 +1,471 @@
+package app.dentasoft.patients;
+
+import static app.dentasoft.SecurityResponses.assertForbidden;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
+
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
+import app.dentasoft.TestPostgresConfiguration;
+import app.dentasoft.TestTokens;
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.shared.ApiSecurity;
+import app.dentasoft.tenancy.TenancyTestDatabase;
+import app.dentasoft.tenancy.TenantContext;
+import app.dentasoft.tenancy.persistence.ClinicSettings;
+import app.dentasoft.tenancy.persistence.ClinicSettingsRepository;
+import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Blocking patients whose retention period has expired and their legal holds, through {@code
+ * /api/v1/clinic/patient-erasures} and {@code /api/v1/clinic/patients/{id}/legal-holds}, with real tokens (M04-T08, ADR
+ * 0039).
+ *
+ * <ul>
+ *   <li>A patient is a candidate once their retention period has expired, in use or deactivated, without an active
+ *       legal hold and without an appointment to come.
+ *   <li>Blocking is all or nothing, only on an administrator's confirmation, and the blocked patient disappears for the
+ *       clinic: record, search, retention, appointments.
+ *   <li>Only {@code ADMIN_CLINICA}; nothing crosses clinics.
+ * </ul>
+ *
+ * <p>Every value is invented. Dates in the past are written straight to the database as its owner.
+ */
+@IntegrationTest
+@AutoConfigureMockMvc
+class PatientErasuresApiTests {
+
+    private static final String PATIENTS = "/api/v1/clinic/patients";
+    private static final String ERASURES = "/api/v1/clinic/patient-erasures";
+
+    private static final UUID CLINIC_A = TestData.CLINIC_A.id();
+    private static final UUID CLINIC_B = TestData.CLINIC_B.id();
+    private static final UUID ADMIN = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000e8a1");
+    private static final UUID RECEPTIONIST = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000e8a2");
+    private static final UUID DENTIST = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000e8a3");
+    private static final UUID HYGIENIST = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000e8a4");
+    private static final UUID BILLING = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000e8a5");
+    private static final UUID ADMIN_B = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000e8b1");
+    private static final List<UUID> USERS = List.of(ADMIN, RECEPTIONIST, DENTIST, HYGIENIST, BILLING, ADMIN_B);
+    private static final Map<String, UUID> NOT_ADMINS =
+            Map.of("ODONTOLOGO", DENTIST, "HIGIENISTA", HYGIENIST, "RECEPCION", RECEPTIONIST, "FACTURACION", BILLING);
+
+    private static final UUID PRACTITIONER = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000e8c1");
+    private static final UUID ROOM = UUID.fromString("5f0c2b1e-0000-4000-8000-00000000e8c2");
+
+    /** Admitted long ago: with the platform's 15 years, due since 2020. */
+    private static final Instant LONG_AGO = Instant.parse("2005-01-15T10:00:00Z");
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private ClinicSettingsRepository settings;
+
+    @Autowired
+    private TransactionTemplate transaction;
+
+    @BeforeEach
+    void seed() throws SQLException {
+        TenancyTestDatabase.insertClinic(TestData.CLINIC_A, "ACTIVE");
+        TenancyTestDatabase.insertClinic(TestData.CLINIC_B, "ACTIVE");
+        for (UUID user : USERS) {
+            IdentityTestDatabase.insertUser(user);
+        }
+        IdentityTestDatabase.insertMembership(CLINIC_A, ADMIN, ClinicRole.ADMIN_CLINICA, true);
+        IdentityTestDatabase.insertMembership(CLINIC_A, RECEPTIONIST, ClinicRole.RECEPCION, true);
+        IdentityTestDatabase.insertMembership(CLINIC_A, DENTIST, ClinicRole.ODONTOLOGO, true);
+        IdentityTestDatabase.insertMembership(CLINIC_A, HYGIENIST, ClinicRole.HIGIENISTA, true);
+        IdentityTestDatabase.insertMembership(CLINIC_A, BILLING, ClinicRole.FACTURACION, true);
+        IdentityTestDatabase.insertMembership(CLINIC_B, ADMIN_B, ClinicRole.ADMIN_CLINICA, true);
+        for (UUID clinic : List.of(CLINIC_A, CLINIC_B)) {
+            TenantContext.runAs(
+                    clinic,
+                    () -> transaction.executeWithoutResult(
+                            status -> settings.save(new ClinicSettings(ClinicSettings.DEFAULT_APPOINTMENT_MINUTES))));
+        }
+        owner(
+                CLINIC_A,
+                "INSERT INTO practitioner_role (id, tenant_id, display_name, specialty, agenda_color, created_at,"
+                        + " updated_at) VALUES (?, ?, 'Dra. Pruebas', 'DENTAL_HYGIENE', '#1E88E5', now(), now())",
+                PRACTITIONER,
+                CLINIC_A);
+        owner(
+                CLINIC_A,
+                "INSERT INTO location (id, tenant_id, name, created_at, updated_at)"
+                        + " VALUES (?, ?, 'Gabinete 1', now(), now())",
+                ROOM,
+                CLINIC_A);
+    }
+
+    @AfterEach
+    void deleteData() throws SQLException {
+        TenancyTestDatabase.deleteClinicsAnd(List.of(
+                "appointment_status_history",
+                "appointment",
+                "practitioner_role",
+                "location",
+                "patient_legal_hold",
+                "patient_erasure",
+                "patient_status_change",
+                "patient",
+                "patient_record_counter",
+                "clinic_settings",
+                "clinic_membership"));
+        IdentityTestDatabase.deleteUsers(USERS);
+    }
+
+    // Candidates
+
+    @Test
+    void candidatesAreThePatientsDueInUseOrNotWithoutHoldsOrAppointmentsToCome() throws SQLException {
+        String active = oldPatient("Ana");
+        String deactivated = oldPatient("Bea");
+        deactivate(deactivated);
+        newPatient("Carla");
+        String held = oldPatient("Dora");
+        placeHold(held);
+        String booked = oldPatient("Eva");
+        appointment(booked, Instant.now().plus(3, ChronoUnit.DAYS), "SCHEDULED");
+
+        MvcTestResult result = get(ERASURES + "/candidates", ADMIN, CLINIC_A);
+
+        assertThat(result).hasStatusOk();
+        assertThat(JsonPath.<List<String>>read(body(result), "$[*].patientId")).containsExactly(active, deactivated);
+        assertThat(JsonPath.<List<Boolean>>read(body(result), "$[*].active")).containsExactly(true, false);
+        assertThat(JsonPath.<List<String>>read(body(result), "$[*].eligibleFrom"))
+                .containsExactly("2020-01-15", "2020-01-15");
+        assertThat(JsonPath.<List<Integer>>read(body(result), "$[*].retentionYears"))
+                .containsExactly(15, 15);
+    }
+
+    /** An attended appointment puts the last care later: a patient seen ten years ago is not due yet. */
+    @Test
+    void aRecentAttendedAppointmentKeepsThePatientOffTheList() throws SQLException {
+        String patient = oldPatient("Ana");
+        appointment(patient, Instant.now().minus(3650, ChronoUnit.DAYS), "FULFILLED");
+
+        assertThat(JsonPath.<List<String>>read(body(get(ERASURES + "/candidates", ADMIN, CLINIC_A)), "$[*].patientId"))
+                .isEmpty();
+        assertThat(block(ADMIN, CLINIC_A, patient)).hasStatus(HttpStatus.CONFLICT);
+    }
+
+    // Blocking
+
+    @Test
+    void aBlockedPatientDisappearsForTheClinic() throws SQLException {
+        String patient = oldPatient("Ana");
+        String past = appointment(patient, Instant.parse("2010-03-01T10:00:00Z"), "FULFILLED");
+
+        MvcTestResult blocked = block(ADMIN, CLINIC_A, patient);
+
+        assertThat(blocked).hasStatusOk();
+        assertThat(JsonPath.<String>read(body(blocked), "$[0].patientId")).isEqualTo(patient);
+        assertThat(JsonPath.<String>read(body(blocked), "$[0].legalBasis")).isEqualTo("RETENTION_EXPIRED");
+        assertThat(JsonPath.<String>read(body(blocked), "$[0].lastCareDate")).isEqualTo("2010-03-01");
+        assertThat(JsonPath.<String>read(body(blocked), "$[0].eligibleFrom")).isEqualTo("2025-03-01");
+        assertThat(JsonPath.<String>read(body(blocked), "$[0].blockedBy")).isEqualTo(ADMIN.toString());
+
+        assertThat(get(PATIENTS + "/" + patient, ADMIN, CLINIC_A)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get(PATIENTS + "/" + patient + "/retention", ADMIN, CLINIC_A))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(JsonPath.<List<String>>read(
+                        body(send(mvc.post().uri(PATIENTS + "/search"), ADMIN, CLINIC_A, "{\"status\":\"ALL\"}")),
+                        "$.content[*].id"))
+                .doesNotContain(patient);
+        assertThat(JsonPath.<List<String>>read(
+                        body(get("/api/v1/clinic/appointments?patientId=" + patient, ADMIN, CLINIC_A)),
+                        "$.content[*].id"))
+                .isEmpty();
+        assertThat(get("/api/v1/clinic/appointments/" + past, ADMIN, CLINIC_A)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(send(mvc.post().uri(PATIENTS + "/" + patient + "/reactivation"), ADMIN, CLINIC_A, """
+                        {"reason":"PATIENT_RETURNED"}"""))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(JsonPath.<List<String>>read(body(get(ERASURES + "/candidates", ADMIN, CLINIC_A)), "$[*].patientId"))
+                .isEmpty();
+
+        // Deactivated with its own reason, and recorded without personal data.
+        assertThat(owner(
+                        CLINIC_A,
+                        "SELECT action || ' ' || reason FROM patient_status_change WHERE patient_id = ?",
+                        id(patient)))
+                .containsExactly("DEACTIVATED RETENTION_EXPIRED");
+        String erasure = JsonPath.read(body(blocked), "$[0].id");
+        assertThat(AuditLogDatabase.entries(CLINIC_A, UUID.fromString(erasure)))
+                .extracting(StoredEntry::actorId, StoredEntry::action, StoredEntry::entityType, StoredEntry::details)
+                .containsExactly(tuple(ADMIN, "CREATE", "PATIENT_ERASURE", null));
+    }
+
+    @Test
+    void blockingADeactivatedPatientKeepsTheirDeactivation() throws SQLException {
+        String patient = oldPatient("Bea");
+        deactivate(patient);
+
+        assertThat(block(ADMIN, CLINIC_A, patient)).hasStatusOk();
+
+        assertThat(owner(
+                        CLINIC_A,
+                        "SELECT action || ' ' || reason FROM patient_status_change WHERE patient_id = ?",
+                        id(patient)))
+                .containsExactly("DEACTIVATED PATIENT_REQUEST");
+    }
+
+    @Test
+    void blockingIsAllOrNothing() throws SQLException {
+        String due = oldPatient("Ana");
+        String recent = newPatient("Carla");
+
+        MvcTestResult refused = block(ADMIN, CLINIC_A, due, recent);
+
+        assertThat(refused).hasStatus(HttpStatus.CONFLICT);
+        assertThat(refused).bodyJson().extractingPath("$.title").isEqualTo("Paciente no elegible");
+        assertThat(get(PATIENTS + "/" + due, ADMIN, CLINIC_A)).hasStatusOk();
+        assertThat(owner(CLINIC_A, "SELECT id::text FROM patient_erasure")).isEmpty();
+    }
+
+    @Test
+    void aHeldPatientOrOneWithAnAppointmentToComeIsNotBlocked() throws SQLException {
+        String held = oldPatient("Dora");
+        placeHold(held);
+        String booked = oldPatient("Eva");
+        appointment(booked, Instant.now().plus(1, ChronoUnit.HOURS), "CONFIRMED");
+
+        assertThat(block(ADMIN, CLINIC_A, held)).hasStatus(HttpStatus.CONFLICT);
+        assertThat(block(ADMIN, CLINIC_A, booked)).hasStatus(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void anotherClinicNeitherListsNorBlocksThePatient() throws SQLException {
+        String patient = oldPatient("Ana");
+
+        assertThat(JsonPath.<List<String>>read(
+                        body(get(ERASURES + "/candidates", ADMIN_B, CLINIC_B)), "$[*].patientId"))
+                .isEmpty();
+        assertThat(block(ADMIN_B, CLINIC_B, patient)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(get(PATIENTS + "/" + patient, ADMIN, CLINIC_A)).hasStatusOk();
+    }
+
+    @Test
+    void onlyTheClinicsAdministratorListsAndBlocks() throws SQLException {
+        String patient = oldPatient("Ana");
+
+        NOT_ADMINS.forEach((role, user) -> {
+            assertForbidden(get(ERASURES + "/candidates", user, CLINIC_A));
+            assertForbidden(block(user, CLINIC_A, patient));
+            assertForbidden(get(PATIENTS + "/" + patient + "/legal-holds", user, CLINIC_A));
+            assertForbidden(send(mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds"), user, CLINIC_A, HOLD));
+        });
+        assertThat(get(PATIENTS + "/" + patient, ADMIN, CLINIC_A)).hasStatusOk();
+    }
+
+    @Test
+    void aBlockNeedsAtLeastOnePatient() {
+        assertThat(send(mvc.post().uri(ERASURES + "/blocks"), ADMIN, CLINIC_A, "{\"patientIds\":[]}"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    // Legal holds
+
+    private static final String HOLD = """
+            {"reason":"JUDICIAL_PROCEEDING","note":"Procedimiento inventado 123/2026"}""";
+
+    @Test
+    void aHoldIsPlacedListedAndReleasedOnce() throws SQLException {
+        String patient = oldPatient("Ana");
+
+        MvcTestResult placed = send(mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds"), ADMIN, CLINIC_A, HOLD);
+
+        assertThat(placed).hasStatus(HttpStatus.CREATED);
+        String hold = JsonPath.read(body(placed), "$.id");
+        assertThat(JsonPath.<String>read(body(placed), "$.note")).isEqualTo("Procedimiento inventado 123/2026");
+        assertThat(owner(CLINIC_A, "SELECT note FROM patient_legal_hold WHERE id = ?", id(hold)))
+                .singleElement()
+                .asString()
+                .startsWith("v")
+                .doesNotContain("inventado");
+
+        MvcTestResult released = send(
+                mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds/" + hold + "/release"), ADMIN, CLINIC_A, "");
+        assertThat(released).hasStatusOk();
+        assertThat(JsonPath.<String>read(body(released), "$.releasedBy")).isEqualTo(ADMIN.toString());
+        assertThat(send(
+                        mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds/" + hold + "/release"),
+                        ADMIN,
+                        CLINIC_A,
+                        ""))
+                .hasStatus(HttpStatus.CONFLICT);
+
+        MvcTestResult listed = get(PATIENTS + "/" + patient + "/legal-holds", ADMIN, CLINIC_A);
+        assertThat(JsonPath.<List<String>>read(body(listed), "$[*].reason")).containsExactly("JUDICIAL_PROCEEDING");
+        // Released: the patient is a candidate again.
+        assertThat(JsonPath.<List<String>>read(body(get(ERASURES + "/candidates", ADMIN, CLINIC_A)), "$[*].patientId"))
+                .containsExactly(patient);
+    }
+
+    @Test
+    void aHoldNeedsAReasonAndANote() throws SQLException {
+        String patient = oldPatient("Ana");
+
+        assertThat(send(mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds"), ADMIN, CLINIC_A, """
+                        {"reason":"CLAIM","note":"  "}"""))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(send(mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds"), ADMIN, CLINIC_A, """
+                        {"note":"Reclamación inventada"}"""))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    /** A blocked patient, not yet destroyed, can still be held: the hold stops the destruction. */
+    @Test
+    void aBlockedPatientCanStillBeHeld() throws SQLException {
+        String patient = oldPatient("Ana");
+        assertThat(block(ADMIN, CLINIC_A, patient)).hasStatusOk();
+
+        assertThat(send(mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds"), ADMIN, CLINIC_A, HOLD))
+                .hasStatus(HttpStatus.CREATED);
+        assertThat(JsonPath.<List<String>>read(
+                        body(get(PATIENTS + "/" + patient + "/legal-holds", ADMIN, CLINIC_A)), "$[*].reason"))
+                .containsExactly("JUDICIAL_PROCEEDING");
+    }
+
+    @Test
+    void anotherClinicNeitherSeesNorPlacesHolds() throws SQLException {
+        String patient = oldPatient("Ana");
+        placeHold(patient);
+
+        assertThat(get(PATIENTS + "/" + patient + "/legal-holds", ADMIN_B, CLINIC_B))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(send(mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds"), ADMIN_B, CLINIC_B, HOLD))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    // Data
+
+    /** An invented patient of clinic A, admitted long ago. */
+    private String oldPatient(String name) throws SQLException {
+        String patient = newPatient(name);
+        owner(CLINIC_A, "UPDATE patient SET created_at = ? WHERE id = ?", Timestamp.from(LONG_AGO), id(patient));
+        return patient;
+    }
+
+    private String newPatient(String name) {
+        MvcTestResult created = send(mvc.post().uri(PATIENTS), RECEPTIONIST, CLINIC_A, """
+                {"givenName":"%s","familyName":"Prueba"}""".formatted(name));
+        assertThat(created).hasStatus(HttpStatus.CREATED);
+        return JsonPath.read(body(created), "$.id");
+    }
+
+    private void deactivate(String patient) {
+        assertThat(send(mvc.post().uri(PATIENTS + "/" + patient + "/deactivation"), ADMIN, CLINIC_A, """
+                        {"reason":"PATIENT_REQUEST"}"""))
+                .hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    private void placeHold(String patient) {
+        assertThat(send(mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds"), ADMIN, CLINIC_A, HOLD))
+                .hasStatus(HttpStatus.CREATED);
+    }
+
+    /** An appointment of an hour from {@code start}, written as the owner, and its id. */
+    private static String appointment(String patient, Instant start, String status) throws SQLException {
+        UUID id = UUID.randomUUID();
+        owner(
+                CLINIC_A,
+                "INSERT INTO appointment (id, tenant_id, patient_id, practitioner_role_id, location_id, starts_at,"
+                        + " ends_at, status, visit_type, created_at, updated_at)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CHECK_UP', now(), now())",
+                id,
+                CLINIC_A,
+                id(patient),
+                PRACTITIONER,
+                ROOM,
+                Timestamp.from(start),
+                Timestamp.from(start.plus(1, ChronoUnit.HOURS)),
+                status);
+        return id.toString();
+    }
+
+    private static UUID id(String id) {
+        return UUID.fromString(id);
+    }
+
+    /** Runs {@code sql} as the owner in {@code clinic}: the rows of a query, as text, or none. */
+    private static List<String> owner(UUID clinic, String sql, Object... parameters) throws SQLException {
+        try (Connection connection = TestPostgresConfiguration.connectAsOwner()) {
+            try (PreparedStatement statement =
+                    connection.prepareStatement("SELECT set_config('app.tenant_id', ?, false)")) {
+                statement.setString(1, clinic.toString());
+                statement.execute();
+            }
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                for (int i = 0; i < parameters.length; i++) {
+                    statement.setObject(i + 1, parameters[i]);
+                }
+                List<String> rows = new ArrayList<>();
+                if (statement.execute()) {
+                    try (ResultSet result = statement.getResultSet()) {
+                        while (result.next()) {
+                            rows.add(result.getString(1));
+                        }
+                    }
+                }
+                return rows;
+            }
+        }
+    }
+
+    // Requests
+
+    private MvcTestResult block(UUID user, UUID clinic, String... patients) {
+        return send(mvc.post().uri(ERASURES + "/blocks"), user, clinic, """
+                {"patientIds":[%s]}""".formatted(String.join(
+                ",",
+                List.of(patients).stream().map(patient -> "\"" + patient + "\"").toList())));
+    }
+
+    private MvcTestResult get(String uri, UUID user, UUID clinic) {
+        return mvc.get()
+                .uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, TestTokens.token(user).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, clinic.toString())
+                .exchange();
+    }
+
+    private static MvcTestResult send(
+            MockMvcTester.MockMvcRequestBuilder request, UUID user, UUID clinic, String body) {
+        return request.header(HttpHeaders.AUTHORIZATION, TestTokens.token(user).bearer())
+                .header(ApiSecurity.CLINIC_HEADER, clinic.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .exchange();
+    }
+
+    private static String body(MvcTestResult result) {
+        return new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
+    }
+}
