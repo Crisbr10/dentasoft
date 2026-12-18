@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.dentasoft.IntegrationTest;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -12,17 +13,25 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Destroying a patient deletes every table with their data (M04-T08, ADR 0039): a new table with a {@code patient_id},
- * or one that references such a table, fails here until {@code destroy_patient} deletes its rows. The tables are read
- * from the migrated schema, and the deletions from the function the database holds, never from lists kept by hand.
+ * or one that references such a table, fails here until {@code delete_patient_rows}, the function {@code
+ * destroy_patient} and {@code reapply_patient_destruction} call, deletes its rows. The tables are read from the
+ * migrated schema, and the deletions from the function the database holds, never from lists kept by hand.
  */
 @IntegrationTest
 class PatientDestructionCoverageTests {
 
-    /** What destroy_patient keeps on purpose: the record of the erasure, with no personal data and no foreign key. */
+    /** What a destruction keeps on purpose: the record of the erasure, with no personal data and no foreign key. */
     private static final Set<String> KEPT = Set.of("patient_erasure");
+
+    /** The deletions are one function that destroy_patient and reapply_patient_destruction both call. */
+    private static final String DELETE_PATIENT_ROWS =
+            "SELECT pg_get_functiondef('public.delete_patient_rows(uuid, uuid)'::regprocedure)";
 
     private static final String DESTROY_PATIENT =
             "SELECT pg_get_functiondef('public.destroy_patient(uuid)'::regprocedure)";
+
+    private static final String REAPPLY_PATIENT_DESTRUCTION =
+            "SELECT pg_get_functiondef('public.reapply_patient_destruction(jsonb)'::regprocedure)";
 
     private static final Pattern DELETE = Pattern.compile("DELETE FROM public\\.(\\w+)");
 
@@ -47,7 +56,7 @@ class PatientDestructionCoverageTests {
                         "appointment",
                         "appointment_status_history");
         assertThat(deleted)
-                .as("tables with a patient's data that destroy_patient does not delete")
+                .as("tables with a patient's data that delete_patient_rows does not delete")
                 .containsAll(patientTables.stream()
                         .filter(table -> !KEPT.contains(table))
                         .toList());
@@ -63,9 +72,25 @@ class PatientDestructionCoverageTests {
                           AND confrelid = 'public.patient'::regclass""")).isEmpty();
     }
 
+    /**
+     * Both ways of destroying a patient, the application's and the one after a restore, delete through the same
+     * function and never on their own: a table deleted in only one of them would be left behind by the other.
+     */
+    @Test
+    void bothWaysOfDestroyingAPatientDeleteThroughTheSameFunction() throws SQLException {
+        for (String function : List.of(DESTROY_PATIENT, REAPPLY_PATIENT_DESTRUCTION)) {
+            String definition =
+                    PatientExportCoverageTests.query(function).iterator().next();
+            assertThat(definition)
+                    .as(function)
+                    .contains("public.delete_patient_rows(")
+                    .doesNotContain("DELETE FROM");
+        }
+    }
+
     private static Set<String> deletedTables() throws SQLException {
         String definition =
-                PatientExportCoverageTests.query(DESTROY_PATIENT).iterator().next();
+                PatientExportCoverageTests.query(DELETE_PATIENT_ROWS).iterator().next();
         Set<String> tables = new TreeSet<>();
         Matcher matcher = DELETE.matcher(definition);
         while (matcher.find()) {

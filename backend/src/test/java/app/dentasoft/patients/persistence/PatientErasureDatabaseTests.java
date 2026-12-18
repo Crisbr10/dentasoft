@@ -59,6 +59,7 @@ class PatientErasureDatabaseTests {
     private static final String NOT_IN_PREREQUISITE_STATE = "55000";
     private static final String INTEGRITY_CONSTRAINT_VIOLATION = "23000";
     private static final String CHECK_VIOLATION = "23514";
+    private static final String INVALID_PARAMETER_VALUE = "22023";
 
     /** Every table that holds a row of the patient, children first. */
     private static final List<String> PATIENT_TABLES = List.of(
@@ -155,6 +156,7 @@ class PatientErasureDatabaseTests {
     void destroysEveryRowOfThePatientAndKeepsOnlyTheRecord() throws SQLException {
         block(PATIENT);
         setBlockingMonths(1);
+        int known = auditKnown();
 
         destroy(CLINIC_A, PATIENT);
 
@@ -169,7 +171,7 @@ class PatientErasureDatabaseTests {
                         "SELECT patient_id || ' ' || blocking_months || ' ' || destroyed_by || ' '"
                                 + " || (destroyed_at IS NOT NULL) FROM patient_erasure"))
                 .containsExactly(PATIENT + " 1 " + USER + " true");
-        assertThat(AuditLogDatabase.entries(CLINIC_A, PATIENT))
+        assertThat(auditAfter(known))
                 .extracting(StoredEntry::actorType, StoredEntry::actorId, StoredEntry::action, StoredEntry::details)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(
                         "USER",
@@ -296,6 +298,139 @@ class PatientErasureDatabaseTests {
                 .containsExactly("true dentasoft_owner search_path=pg_catalog, pg_temp");
     }
 
+    /**
+     * After a restore, the records of the storage destroy again what the copy brought back (V030, M04-T08): here the
+     * copy was made after the patient was blocked, so it has the patient and its open record.
+     */
+    @Test
+    void reappliedDestructionDeletesTheRowsOfAPatientBlockedInTheRestoredCopy() throws SQLException {
+        block(PATIENT);
+        int known = auditKnown();
+
+        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isTrue();
+
+        assertOnlyTheRecordOfThePatientIsLeft();
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT blocking_months || ' ' || destroyed_by || ' ' || (destroyed_at IS NOT NULL)"
+                                + " FROM patient_erasure WHERE patient_id = '" + PATIENT + "'"))
+                .containsExactly("1 " + id(97) + " true");
+        assertThat(auditAfter(known))
+                .extracting(StoredEntry::actorType, StoredEntry::actorId, StoredEntry::action, StoredEntry::details)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(
+                        "SYSTEM",
+                        null,
+                        "DELETE",
+                        "{\"erasure\": \"" + ERASURE + "\", \"subtype\": \"PATIENT_DESTRUCTION_REAPPLIED\","
+                                + " \"legalBasis\": \"RETENTION_EXPIRED\"}"));
+    }
+
+    /** A copy made before the block has the patient, in use, and no record: the record is stored as destroyed. */
+    @Test
+    void reappliedDestructionAlsoDestroysAPatientThatWasNotBlockedYetInTheRestoredCopy() throws SQLException {
+        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isTrue();
+
+        assertOnlyTheRecordOfThePatientIsLeft();
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT id || ' ' || last_care_date || ' ' || retention_years || ' ' || eligible_from || ' '"
+                                + " || blocked_by || ' ' || blocking_months || ' ' || destroyed_by"
+                                + " FROM patient_erasure WHERE patient_id = '" + PATIENT + "'"))
+                .containsExactly(ERASURE + " 2010-03-01 15 2025-03-01 " + USER + " 1 " + id(97));
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT (blocked_at = '2026-10-01T09:00:00Z') || ' ' || (destroyed_at = '2026-12-01T09:00:00Z')"
+                                + " FROM patient_erasure WHERE patient_id = '" + PATIENT + "'"))
+                .containsExactly("true true");
+    }
+
+    @Test
+    void reappliedDestructionIsIdempotent() throws SQLException {
+        block(PATIENT);
+        String record = destructionRecord(CLINIC_A, PATIENT);
+        int known = auditKnown();
+
+        assertThat(reapply(record)).isTrue();
+        assertThat(reapply(record)).isFalse();
+
+        assertOnlyTheRecordOfThePatientIsLeft();
+        assertThat(auditAfter(known)).hasSize(1);
+    }
+
+    /** What destroy_patient already destroyed is not touched again, nor entered twice in the audit log. */
+    @Test
+    void reappliedDestructionLeavesAnAlreadyDestroyedPatientAlone() throws SQLException {
+        block(PATIENT);
+        setBlockingMonths(1);
+        destroy(CLINIC_A, PATIENT);
+        int known = auditKnown();
+
+        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isFalse();
+
+        assertThat(asOwner(CLINIC_A, "SELECT destroyed_by FROM patient_erasure WHERE patient_id = '" + PATIENT + "'"))
+                .containsExactly(USER.toString());
+        assertThat(auditAfter(known)).isEmpty();
+    }
+
+    /** The record's clinic is the only one it can touch: another clinic's patient with the same id stays. */
+    @Test
+    void reappliedDestructionOnlyTouchesTheClinicOfItsRecord() throws SQLException {
+        block(PATIENT);
+
+        assertThat(reapply(destructionRecord(id(96), CLINIC_B, PATIENT))).isTrue();
+
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+        assertThat(rowsOf("appointment", PATIENT)).isOne();
+        assertThat(rowsOf("patient", OTHER_PATIENT)).isOne();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"erasureId", "clinicId", "patientId", "legalBasis", "blockingMonths", "destroyedBy"})
+    void anIncompleteRecordIsRefused(String field) throws SQLException {
+        String record = destructionRecord(CLINIC_A, PATIENT)
+                .replaceAll("\"" + field + "\":(\"[^\"]*\"|[0-9]+)", "\"" + field + "\":null");
+
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> reapply(record))
+                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INVALID_PARAMETER_VALUE));
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    /** Only the owner runs them: the application cannot destroy a patient but through destroy_patient. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "SELECT reapply_patient_destruction('{}'::jsonb)",
+                "SELECT delete_patient_rows('%1$s', '%2$s')",
+            })
+    void theApplicationCannotRunTheOwnersFunctions(String sql) throws SQLException {
+        assertRejected(INSUFFICIENT_PRIVILEGE, CLINIC_A, sql.formatted(CLINIC_A, PATIENT));
+
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT has_function_privilege('dentasoft_app', 'destroy_patient(uuid)', 'EXECUTE')::text"))
+                .containsExactly("true");
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT has_function_privilege('dentasoft_app', 'reapply_patient_destruction(jsonb)',"
+                                + " 'EXECUTE')::text || has_function_privilege('dentasoft_app',"
+                                + " 'delete_patient_rows(uuid, uuid)', 'EXECUTE')::text"))
+                .containsExactly("falsefalse");
+    }
+
+    /** The helper only the owner and destroy_patient run has a fixed search_path too, and runs as its caller. */
+    @Test
+    void theOwnersFunctionsHaveAFixedSearchPath() throws SQLException {
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT string_agg(proname || ' ' || prosecdef || ' ' || pg_get_userbyid(proowner) || ' '"
+                                + " || array_to_string(proconfig, ','), '; ' ORDER BY proname) FROM pg_proc"
+                                + " WHERE proname IN ('delete_patient_rows', 'reapply_patient_destruction')"))
+                .containsExactly("delete_patient_rows false dentasoft_owner search_path=pg_catalog, pg_temp;"
+                        + " reapply_patient_destruction false dentasoft_owner search_path=pg_catalog, pg_temp");
+    }
+
     @Test
     void aBlockedPatientNeverChangesAgain() throws SQLException {
         block(PATIENT);
@@ -354,6 +489,26 @@ class PatientErasureDatabaseTests {
                 .containsExactly("true " + USER);
     }
 
+    /**
+     * The application cannot record a destruction that did not happen: whatever it sends as destroyed is dropped, so
+     * only destroy_patient completes the record.
+     */
+    @Test
+    void theApplicationCannotRecordADestruction() throws SQLException {
+        inClinic(
+                CLINIC_A,
+                erasure(PATIENT, LAST_CARE + ", 15, '2025-03-01'")
+                        .replace("created_at, updated_at)", "destroyed_at, destroyed_by, blocking_months, created_at,"
+                                + " updated_at)")
+                        .replace("now(), now())", "now(), '" + USER + "', 1, now(), now())"));
+
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT (destroyed_at IS NULL AND destroyed_by IS NULL AND blocking_months IS NULL)::text"
+                                + " FROM patient_erasure"))
+                .containsExactly("true");
+    }
+
     @Test
     void aPatientWithAnActiveLegalHoldIsNotBlocked() throws SQLException {
         inClinic(CLINIC_A, """
@@ -370,6 +525,55 @@ class PatientErasureDatabaseTests {
                 CLINIC_A,
                 "UPDATE patient_erasure SET blocked_at = blocked_at - interval '2 months' WHERE patient_id = '"
                         + patient + "' RETURNING id");
+    }
+
+    /** How many audit entries are about {@link #PATIENT} now: the log is append-only, so it outlives every test. */
+    private static int auditKnown() throws SQLException {
+        return AuditLogDatabase.entries(CLINIC_A, PATIENT).size();
+    }
+
+    /** The audit entries about {@link #PATIENT} written after {@code known} existed. */
+    private static List<StoredEntry> auditAfter(int known) throws SQLException {
+        List<StoredEntry> all = AuditLogDatabase.entries(CLINIC_A, PATIENT);
+        return all.subList(known, all.size());
+    }
+
+    /** What the storage keeps of a destruction: the record {@code PatientStorage} writes, with these values. */
+    private static String destructionRecord(UUID clinic, UUID patient) {
+        return destructionRecord(ERASURE, clinic, patient);
+    }
+
+    private static String destructionRecord(UUID erasure, UUID clinic, UUID patient) {
+        return """
+                {"erasureId":"%s","clinicId":"%s","patientId":"%s","legalBasis":"RETENTION_EXPIRED",\
+                "lastCareDate":"2010-03-01","retentionYears":15,"eligibleFrom":"2025-03-01",\
+                "blockedAt":"2026-10-01T09:00:00Z","blockedBy":"%s","blockingMonths":1,\
+                "destroyedAt":"2026-12-01T09:00:00Z","destroyedBy":"%s"}""".formatted(erasure, clinic, patient, USER, id(97));
+    }
+
+    /** reapply_patient_destruction as the owner, as the operator runs it: without a clinic, the record has it. */
+    private static boolean reapply(String record) throws SQLException {
+        try (Connection connection = connectAsOwner();
+                PreparedStatement statement =
+                        connection.prepareStatement("SELECT reapply_patient_destruction(?::jsonb)")) {
+            statement.setString(1, record);
+            try (ResultSet result = statement.executeQuery()) {
+                result.next();
+                return result.getBoolean(1);
+            }
+        }
+    }
+
+    /** Every table of the patient is empty and only the record of the erasure stays; the other patient is intact. */
+    private static void assertOnlyTheRecordOfThePatientIsLeft() throws SQLException {
+        for (String table : PATIENT_TABLES) {
+            assertThat(rowsOf(table, PATIENT)).as(table).isZero();
+        }
+        assertThat(rowsOf("patient", OTHER_PATIENT)).isOne();
+        assertThat(rowsOf("patient_contact", OTHER_PATIENT)).isOne();
+        assertThat(rowsOf("storage_orphan", OTHER_PATIENT)).isOne();
+        assertThat(asOwner(CLINIC_A, "SELECT count(*)::text FROM patient_erasure WHERE patient_id = '" + PATIENT + "'"))
+                .containsExactly("1");
     }
 
     private static String[] blocking(UUID patient) {
