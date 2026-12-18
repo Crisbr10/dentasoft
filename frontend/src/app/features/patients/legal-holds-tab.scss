@@ -1,0 +1,108 @@
+// The holds of a patient (M04-T08): a table, and below it the form to place one. Widths are the
+// grid's and the container's (DESIGN.md «Maquetación»); nothing here sets one.
+
+:host {
+  display: block;
+}
+
+.legal-holds {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ds-space-4);
+
+  h2 {
+    margin: 0;
+    font: var(--ds-font-section-title);
+  }
+
+  h3 {
+    margin: 0 0 var(--ds-space-3);
+    font: var(--ds-font-subsection-title);
+  }
+}
+
+.legal-holds__intro {
+  margin: 0;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+// A wide table scrolls inside its box, not the page.
+.legal-holds__scroll {
+  overflow-x: auto;
+}
+
+.legal-holds__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
+
+  th,
+  td {
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  thead th {
+    background: var(--ds-color-surface-muted);
+    font: var(--ds-font-label);
+  }
+
+  tbody th {
+    font-weight: var(--ds-font-weight-medium);
+  }
+}
+
+.legal-holds__caption {
+  padding-block-end: var(--ds-space-2);
+  text-align: start;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+// Plain text with its line breaks: the note is interpolated, never read as HTML.
+.legal-holds__note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.legal-holds__date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// Never colour alone: the status is also written.
+.legal-holds__status {
+  font-weight: var(--ds-font-weight-medium);
+}
+
+.legal-holds__status--active {
+  color: var(--ds-color-warning);
+}
+
+.legal-holds__actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.legal-holds__label {
+  margin: 0 0 var(--ds-space-1);
+  font: var(--ds-font-label);
+}
+
+.legal-holds__reasons {
+  display: flex;
+  flex-direction: column;
+}
+
+.legal-holds__outcome {
+  margin: 0;
+
+  &:empty {
+    display: none;
+  }
+}

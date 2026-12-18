@@ -30,6 +30,7 @@ import { AllergyList } from './allergy-list';
 import { ClinicalChanges } from './clinical-changes';
 import { DocumentsTab } from '../documents/documents-tab';
 import { ConsentsTab } from './consents-tab';
+import { LegalHoldsTab } from './legal-holds-tab';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { MedicalHistoryForm } from './medical-history-form';
 import { PatientForm } from './patient-form';
@@ -67,8 +68,8 @@ const UPCOMING_TABS = ['appointments', 'odontogram', 'carePlans'] as const;
  * and one tab per section, each with its own loading, empty, failed and forbidden states. The URL
  * has the id and nothing else; the way back to the list is the breadcrumb, and the list keeps its
  * own search in memory (`PatientSearchState`). The sections depend on the role: the medical
- * history and the allergies, and the alert, only for the clinical roles; the backend refuses the
- * rest anyway.
+ * history and the allergies, and the alert, only for the clinical roles, and the legal holds only
+ * for ADMIN_CLINICA; the backend refuses the rest anyway.
  */
 @Component({
   selector: 'app-patient-record',
@@ -83,6 +84,7 @@ const UPCOMING_TABS = ['appointments', 'odontogram', 'carePlans'] as const;
     DetailGrid,
     DetailItem,
     FailureMessage,
+    LegalHoldsTab,
     MatButtonModule,
     MatTabsModule,
     MedicalHistoryForm,

@@ -184,6 +184,16 @@
           </div>
         </ng-template>
       </mat-tab>
+      <!-- Only an administrator places or lifts a legal hold; the backend refuses the rest anyway. -->
+      @if (isAdmin()) {
+        <mat-tab [label]="'patients.tabs.legalHolds' | transloco">
+          <ng-template matTabContent>
+            <div class="record__tab">
+              <app-legal-holds-tab [patientId]="patient.id ?? ''" />
+            </div>
+          </ng-template>
+        </mat-tab>
+      }
       @for (tab of upcomingTabs; track tab) {
         <mat-tab [label]="'patients.tabs.' + tab | transloco" [disabled]="true" />
       }
