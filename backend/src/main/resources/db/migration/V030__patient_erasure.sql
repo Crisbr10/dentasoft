@@ -29,6 +29,7 @@
 --   audit_clinic_settings_erasure_blocking(); ALTER TABLE clinic_settings DROP COLUMN erasure_blocking_months;
 --   DROP TRIGGER patient_blocked_guard ON patient; DROP FUNCTION guard_blocked_patient();
 --   DROP TRIGGER patient_erasure_not_early ON patient_erasure; DROP FUNCTION require_expired_retention();
+--   DROP FUNCTION patient_is_blocked(uuid, uuid) (remove the restrictions of Appointment and Document first);
 --   DROP TABLE patient_erasure; DROP TABLE patient_legal_hold;
 --   restore patient_status_change_reason_check without RETENTION_EXPIRED (no row may use it), and V017's GRANT UPDATE
 --   on patient; ALTER TABLE patient DROP COLUMN blocked_at;
@@ -127,7 +128,11 @@ REVOKE UPDATE ON patient_erasure FROM dentasoft_app;
 
 SELECT enable_tenant_isolation('patient_erasure');
 
--- Nothing is blocked before its retention period expires, counted in the clinic's time zone.
+-- Nothing is blocked before its retention period expires, and the database does not take the application's word for
+-- it: it works out the patient's last care again (the same sources as PatientRetentions: admission, last change of the
+-- medical history or allergies, last attended appointment), as a day in the clinic's time zone, and refuses a record
+-- whose dates do not match it, whose period is shorter than the clinic's, or that is not yet due. When and by whom are
+-- the transaction's: now() and app.user_id, whatever the application sent.
 CREATE FUNCTION require_expired_retention()
     RETURNS trigger
     LANGUAGE plpgsql
@@ -135,10 +140,46 @@ CREATE FUNCTION require_expired_retention()
 AS
 $$
 DECLARE
-    v_today date;
+    v_actor     uuid := NULLIF(current_setting('app.user_id', true), '')::uuid;
+    v_zone      text;
+    v_clinic    smallint;
+    v_last_care timestamptz;
 BEGIN
-    SELECT (NEW.blocked_at AT TIME ZONE c.timezone)::date INTO v_today FROM public.clinic c WHERE c.id = NEW.tenant_id;
-    IF v_today IS NULL OR NEW.eligible_from > v_today THEN
+    IF v_actor IS NULL THEN
+        RAISE EXCEPTION 'a patient is blocked by a user (app.user_id)'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    NEW.blocked_at := now();
+    NEW.blocked_by := v_actor;
+
+    SELECT c.timezone INTO v_zone FROM public.clinic c WHERE c.id = NEW.tenant_id;
+    SELECT s.retention_years INTO v_clinic FROM public.clinic_settings s WHERE s.tenant_id = NEW.tenant_id;
+    SELECT greatest(p.created_at,
+                    (SELECT max(v.created_at)
+                     FROM public.medical_history_version v
+                              JOIN public.medical_history m ON m.tenant_id = v.tenant_id AND m.id = v.medical_history_id
+                     WHERE m.tenant_id = p.tenant_id AND m.patient_id = p.id),
+                    (SELECT max(v.created_at)
+                     FROM public.allergy_version v
+                              JOIN public.allergy a ON a.tenant_id = v.tenant_id AND a.id = v.allergy_id
+                     WHERE a.tenant_id = p.tenant_id AND a.patient_id = p.id),
+                    (SELECT max(a.starts_at)
+                     FROM public.appointment a
+                     WHERE a.tenant_id = p.tenant_id AND a.patient_id = p.id
+                       AND a.status IN ('IN_PROGRESS', 'FULFILLED')))
+    INTO v_last_care
+    FROM public.patient p
+    WHERE p.tenant_id = NEW.tenant_id AND p.id = NEW.patient_id AND p.blocked_at IS NULL;
+
+    IF v_zone IS NULL OR v_last_care IS NULL THEN
+        RAISE EXCEPTION 'patient % is not an unblocked patient of the active clinic', NEW.patient_id
+            USING ERRCODE = 'no_data_found';
+    END IF;
+    IF NEW.last_care_date <> (v_last_care AT TIME ZONE v_zone)::date
+        OR NEW.retention_years < coalesce(v_clinic, 5)
+        OR NEW.eligible_from <> (NEW.last_care_date + make_interval(years => NEW.retention_years))::date
+        OR NEW.eligible_from > (NEW.blocked_at AT TIME ZONE v_zone)::date
+    THEN
         RAISE EXCEPTION 'patient % is blocked before its retention period expires', NEW.patient_id
             USING ERRCODE = 'check_violation';
     END IF;
@@ -152,8 +193,8 @@ CREATE TRIGGER patient_erasure_not_early
     FOR EACH ROW
 EXECUTE FUNCTION require_expired_retention();
 
--- A patient is blocked once, with its record in patient_erasure, and a blocked patient never changes: not reactivated,
--- not unblocked, not edited. Only destroy_patient deletes it.
+-- A patient is blocked once, in the transaction that wrote its record in patient_erasure and at the record's time, and
+-- a blocked patient never changes: not reactivated, not unblocked, not edited. Only destroy_patient deletes it.
 CREATE FUNCTION guard_blocked_patient()
     RETURNS trigger
     LANGUAGE plpgsql
@@ -165,24 +206,25 @@ BEGIN
         RAISE EXCEPTION 'patient % is blocked and cannot change', OLD.id
             USING ERRCODE = 'integrity_constraint_violation';
     END IF;
-    IF NEW.blocked_at IS NOT NULL AND NOT EXISTS (SELECT 1
-                                                  FROM public.patient_erasure e
-                                                  WHERE e.tenant_id = NEW.tenant_id
-                                                    AND e.patient_id = NEW.id
-                                                    AND e.blocked_at = NEW.blocked_at)
+    IF NOT EXISTS (SELECT 1
+                   FROM public.patient_erasure e
+                   WHERE e.tenant_id = NEW.tenant_id
+                     AND e.patient_id = NEW.id
+                     AND e.blocked_at = now())
     THEN
         RAISE EXCEPTION 'patient % is blocked without its row in patient_erasure', NEW.id
             USING ERRCODE = 'integrity_constraint_violation';
     END IF;
-    IF NEW.blocked_at IS NOT NULL AND EXISTS (SELECT 1
-                                              FROM public.patient_legal_hold h
-                                              WHERE h.tenant_id = NEW.tenant_id
-                                                AND h.patient_id = NEW.id
-                                                AND h.released_at IS NULL)
+    IF EXISTS (SELECT 1
+               FROM public.patient_legal_hold h
+               WHERE h.tenant_id = NEW.tenant_id
+                 AND h.patient_id = NEW.id
+                 AND h.released_at IS NULL)
     THEN
         RAISE EXCEPTION 'patient % has an active legal hold', NEW.id
             USING ERRCODE = 'integrity_constraint_violation';
     END IF;
+    NEW.blocked_at := now();
     RETURN NEW;
 END;
 $$;
@@ -193,6 +235,23 @@ CREATE TRIGGER patient_blocked_guard
     FOR EACH ROW
     WHEN (OLD.blocked_at IS NOT NULL OR NEW.blocked_at IS NOT NULL)
 EXECUTE FUNCTION guard_blocked_patient();
+
+-- Whether a patient of the clinic is blocked: the Hibernate restriction of the entities that hang from a patient in
+-- other modules (Appointment, Document) calls it, so their rows disappear with the patient. SECURITY INVOKER, under the
+-- clinic's Row Level Security. One lookup of the patient's unique key per row.
+CREATE FUNCTION patient_is_blocked(p_tenant_id uuid, p_patient_id uuid)
+    RETURNS boolean
+    LANGUAGE sql
+    STABLE
+    SET search_path = pg_catalog, pg_temp
+AS
+$$
+SELECT EXISTS (SELECT 1
+               FROM public.patient p
+               WHERE p.tenant_id = p_tenant_id AND p.id = p_patient_id AND p.blocked_at IS NOT NULL)
+$$;
+REVOKE EXECUTE ON FUNCTION patient_is_blocked(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION patient_is_blocked(uuid, uuid) TO dentasoft_app;
 
 -- 4. The clinic's blocking period.
 

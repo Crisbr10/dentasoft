@@ -51,7 +51,8 @@ class PatientErasureDatabaseTests {
     private static final UUID HOLD = id(13);
 
     private static final String ENCRYPTED = "'v1:YWJj'";
-    private static final String BLOCKED_AT = "date_trunc('second', now()) - interval '2 months'";
+    /** The patient's last care: the attended appointment of the fixture, later than its admission and records. */
+    private static final String LAST_CARE = "'2010-03-01'";
 
     private static final String INSUFFICIENT_PRIVILEGE = "42501";
     private static final String NO_DATA_FOUND = "P0002";
@@ -93,14 +94,14 @@ class PatientErasureDatabaseTests {
                 """
                 INSERT INTO medical_history_version (id, tenant_id, medical_history_id, record_version, change,
                                                      conditions, created_at, updated_at)
-                VALUES ('%s', '%s', '%s', 0, 'CREATED', %s, now(), now())""".formatted(id(20), CLINIC_A, HISTORY, ENCRYPTED),
+                VALUES ('%s', '%s', '%s', 0, 'CREATED', %s, '2008-05-05T10:00:00Z', now())""".formatted(id(20), CLINIC_A, HISTORY, ENCRYPTED),
                 """
                 INSERT INTO allergy (id, tenant_id, patient_id, substance, severity, created_at, updated_at)
                 VALUES ('%s', '%s', '%s', %s, 'MILD', now(), now())""".formatted(ALLERGY, CLINIC_A, PATIENT, ENCRYPTED),
                 """
                 INSERT INTO allergy_version (id, tenant_id, allergy_id, record_version, change, substance, severity,
                                              created_at, updated_at)
-                VALUES ('%s', '%s', '%s', 0, 'CREATED', %s, 'MILD', now(), now())""".formatted(id(21), CLINIC_A, ALLERGY, ENCRYPTED),
+                VALUES ('%s', '%s', '%s', 0, 'CREATED', %s, 'MILD', '2008-05-05T10:00:00Z', now())""".formatted(id(21), CLINIC_A, ALLERGY, ENCRYPTED),
                 """
                 INSERT INTO consent_text (id, tenant_id, purpose, language, text_version, body, created_at, updated_at)
                 VALUES ('%s', '%s', 'APPOINTMENT_REMINDERS', 'es', 1, 'Texto', now(), now())""".formatted(TEXT, CLINIC_A),
@@ -318,9 +319,38 @@ class PatientErasureDatabaseTests {
                 "UPDATE patient SET deleted_at = now(), blocked_at = now(), version = 1 WHERE id = '" + PATIENT + "'");
     }
 
+    /** The database works the dates out again: a wrong last care, a short period or an early day are refused. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "'2009-01-01', 15, '2024-01-01'",
+                "'2010-03-01', 15, '2020-01-01'",
+                "'2010-03-01', 4, '2014-03-01'",
+                "'2010-03-01', 20, '2030-03-01'"
+            })
+    void aPatientIsNotBlockedBeforeItsRetentionExpires(String dates) {
+        assertRejected(CHECK_VIOLATION, CLINIC_A, erasure(PATIENT, dates));
+    }
+
     @Test
-    void aPatientIsNotBlockedBeforeItsRetentionExpires() {
-        assertRejected(CHECK_VIOLATION, CLINIC_A, erasure(PATIENT, "current_date + 2", "now()"));
+    void aPatientIsNotBlockedWithAShorterPeriodThanTheClinics() throws SQLException {
+        inClinic(CLINIC_A, "UPDATE clinic_settings SET retention_years = 20");
+
+        assertRejected(CHECK_VIOLATION, CLINIC_A, erasure(PATIENT, LAST_CARE + ", 15, '2025-03-01'"));
+    }
+
+    /** When and by whom are the database's: the transaction's time and user, whatever the application sends. */
+    @Test
+    void theRecordTakesTheTransactionsTimeAndUser() throws SQLException {
+        inClinic(
+                CLINIC_A,
+                erasure(PATIENT, LAST_CARE + ", 15, '2025-03-01'")
+                        .replace("'" + USER + "', now(), now())", "'" + id(98) + "', now(), now())"));
+
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT (blocked_at > now() - interval '1 minute') || ' ' || blocked_by FROM patient_erasure"))
+                .containsExactly("true " + USER);
     }
 
     @Test
@@ -332,25 +362,29 @@ class PatientErasureDatabaseTests {
         assertRejected(INTEGRITY_CONSTRAINT_VIOLATION, CLINIC_A, blocking(PATIENT));
     }
 
-    /** Blocks {@code patient} as the application does: its record, its deactivation and the block, together. */
+    /** Blocks {@code patient} as the application does, then moves the block two months back, as the owner. */
     private void block(UUID patient) throws SQLException {
         inClinic(CLINIC_A, blocking(patient));
+        asOwner(
+                CLINIC_A,
+                "UPDATE patient_erasure SET blocked_at = blocked_at - interval '2 months' WHERE patient_id = '"
+                        + patient + "' RETURNING id");
     }
 
     private static String[] blocking(UUID patient) {
         return new String[] {
-            erasure(patient, "'2020-01-01'", BLOCKED_AT),
+            erasure(patient, LAST_CARE + ", 15, '2025-03-01'"),
             deactivation(patient),
-            "UPDATE patient SET deleted_at = " + BLOCKED_AT + ", blocked_at = " + BLOCKED_AT
-                    + ", version = 1 WHERE id = '" + patient + "'"
+            "UPDATE patient SET deleted_at = now(), blocked_at = '2000-01-01', version = 1 WHERE id = '" + patient + "'"
         };
     }
 
-    private static String erasure(UUID patient, String eligibleFrom, String blockedAt) {
+    /** @param dates the last care, the years and the day the period ends, as SQL */
+    private static String erasure(UUID patient, String dates) {
         return """
                 INSERT INTO patient_erasure (id, tenant_id, patient_id, legal_basis, last_care_date, retention_years,
                                              eligible_from, blocked_at, blocked_by, created_at, updated_at)
-                VALUES ('%s', '%s', '%s', 'RETENTION_EXPIRED', '2005-01-01', 15, %s, %s, '%s', now(), now())""".formatted(ERASURE, CLINIC_A, patient, eligibleFrom, blockedAt, USER);
+                VALUES ('%s', '%s', '%s', 'RETENTION_EXPIRED', %s, '2000-01-01', '%s', now(), now())""".formatted(ERASURE, CLINIC_A, patient, dates, USER);
     }
 
     private static String deactivation(UUID patient) {
@@ -368,7 +402,8 @@ class PatientErasureDatabaseTests {
         return """
                 INSERT INTO patient (id, tenant_id, record_number, given_name, family_name, name_search,
                                      national_id, national_id_hash, created_at, updated_at)
-                VALUES ('%s', '%s', %d, 'Paciente', 'Prueba', 'paciente prueba', %s, '%s', now(), now())""".formatted(
+                VALUES ('%s', '%s', %d, 'Paciente', 'Prueba', 'paciente prueba', %s, '%s', '2005-01-01T10:00:00Z',
+                        now())""".formatted(
                         id,
                         CLINIC_A,
                         recordNumber,
