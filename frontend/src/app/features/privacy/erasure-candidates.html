@@ -1,0 +1,102 @@
+<app-form-section [level]="3" [title]="'privacy.candidates.title' | transloco">
+  <p class="privacy-block__hint">{{ 'privacy.candidates.intro' | transloco }}</p>
+
+  <app-tab-state [emptyKey]="'privacy.candidates.empty'" [state]="state()" (retry)="load()">
+    @if (candidates().length > 0) {
+      <div class="privacy-table-wrapper">
+        <table class="privacy-table">
+          <caption class="privacy-table__caption">
+            {{
+              'privacy.candidates.caption' | transloco
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th [attr.scope]="'col'" class="privacy-table__select">
+                <mat-checkbox
+                  data-select-all
+                  [aria-label]="'privacy.candidates.selectAll' | transloco"
+                  [checked]="allSelected()"
+                  [indeterminate]="someSelected()"
+                  [disabled]="working()"
+                  (change)="toggleAll($event.checked)"
+                />
+              </th>
+              <th [attr.scope]="'col'">{{ 'privacy.candidates.record' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.candidates.name' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.candidates.lastCare' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.candidates.eligibleFrom' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.candidates.status' | transloco }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (candidate of candidates(); track candidate.patientId) {
+              <tr [attr.data-candidate]="candidate.patientId">
+                <td class="privacy-table__select">
+                  <mat-checkbox
+                    [aria-label]="
+                      'privacy.candidates.selectOne'
+                        | transloco
+                          : {
+                              name: ('patients.list.name' | transloco: name(candidate)),
+                              record: candidate.recordNumber,
+                            }
+                    "
+                    [checked]="isSelected(candidate)"
+                    [disabled]="working()"
+                    (change)="toggle(candidate, $event.checked)"
+                  />
+                </td>
+                <td class="privacy-table__number">{{ candidate.recordNumber }}</td>
+                <th [attr.scope]="'row'">
+                  {{ 'patients.list.name' | transloco: name(candidate) }}
+                </th>
+                <td class="privacy-table__number">
+                  {{ candidate.lastCareDate | date: 'dd/MM/yyyy' }}
+                </td>
+                <td class="privacy-table__number">
+                  {{ candidate.eligibleFrom | date: 'dd/MM/yyyy' }}
+                </td>
+                <td>
+                  <span
+                    class="privacy-badge"
+                    [class.privacy-badge--success]="candidate.active"
+                    [class.privacy-badge--muted]="!candidate.active"
+                  >
+                    {{
+                      (candidate.active
+                        ? 'privacy.candidates.active'
+                        : 'privacy.candidates.deactivated'
+                      ) | transloco
+                    }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="privacy-block__toolbar">
+        <p class="privacy-block__count" role="status">
+          {{ 'privacy.candidates.selected' | transloco: { count: selected().size } }}
+        </p>
+        <button
+          mat-stroked-button
+          type="button"
+          data-block
+          [disabled]="selected().size === 0 || working()"
+          (click)="block()"
+        >
+          {{ (working() ? 'privacy.candidates.blocking' : 'privacy.candidates.block') | transloco }}
+        </button>
+      </div>
+    }
+  </app-tab-state>
+  <app-failure-message [failure]="failure()" />
+  <app-alert kind="success">
+    @if (done(); as count) {
+      {{ 'privacy.candidates.done' | transloco: { count: count } }}
+    }
+  </app-alert>
+</app-form-section>
