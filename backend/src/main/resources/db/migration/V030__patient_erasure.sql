@@ -584,12 +584,12 @@ BEGIN
     ELSE
         -- The copy is older than the block: what it knows of the patient must not contradict the record. No care after
         -- the record's last care. The clinic's zone and retention period may have changed since the copy: the care is
-        -- compared with a day of margin (the same instant can fall on the next day in another zone), and the years only
-        -- with the legal minimum (the clinic may have lowered them to 15 since). A patient the copy does not have yet
+        -- compared with two days of margin (zones go from UTC-12 to UTC+14, so the same instant can fall two days
+        -- later in another one), and the years only with the legal minimum (the clinic may have lowered them to 15). A patient the copy does not have yet
         -- (or a clinic it does not have) has nothing to contradict it, and nothing to delete.
         SELECT c.timezone INTO v_zone FROM public.clinic c WHERE c.id = v_tenant;
         v_copy_care := public.patient_last_care(v_tenant, v_patient);
-        IF (v_copy_care IS NOT NULL AND (v_copy_care AT TIME ZONE coalesce(v_zone, 'UTC'))::date > v_last_care + 1)
+        IF (v_copy_care IS NOT NULL AND (v_copy_care AT TIME ZONE coalesce(v_zone, 'UTC'))::date > v_last_care + 2)
             OR v_years < 15
         THEN
             RAISE EXCEPTION 'the restored copy contradicts the destruction record of patient %', v_patient

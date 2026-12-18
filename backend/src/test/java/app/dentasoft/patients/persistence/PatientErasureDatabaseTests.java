@@ -506,21 +506,35 @@ class PatientErasureDatabaseTests {
     }
 
     /**
-     * The clinic may have changed its time zone after the copy was taken: the same care can fall on the next day in
-     * the copy's zone, and the record is still reapplied.
+     * The clinic may have changed its time zone after the copy was taken: the same care can fall up to two days later
+     * in the copy's zone (from UTC-12 to UTC+14), and the record is still reapplied. The record says 2010-03-01: a
+     * care at 2010-03-02T12:00Z is 2010-03-03 in Pacific/Kiritimati (UTC+14).
      */
     @Test
-    void aRecordWhoseLastCareIsADayEarlierInTheCopysZoneIsReapplied() throws SQLException {
-        asOwner(
-                CLINIC_A,
-                "UPDATE clinic SET timezone = 'Pacific/Kiritimati' WHERE id = '" + CLINIC_A + "' RETURNING id");
-        asOwner(
-                CLINIC_A,
-                "UPDATE patient SET created_at = '2010-03-01T12:00:00Z' WHERE id = '" + PATIENT + "' RETURNING id");
+    void aRecordWhoseLastCareIsTwoDaysEarlierInTheCopysZoneIsReapplied() throws SQLException {
+        careInKiritimati("2010-03-02T12:00:00Z");
 
         assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(REAPPLIED);
 
         assertThat(rowsOf("patient", PATIENT)).isZero();
+    }
+
+    /** Three days is no change of zone: 2010-03-03T12:00Z is 2010-03-04 in Pacific/Kiritimati. */
+    @Test
+    void aRecordWhoseLastCareIsThreeDaysEarlierInTheCopysZoneIsRefused() throws SQLException {
+        careInKiritimati("2010-03-03T12:00:00Z");
+
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> reapply(destructionRecord(CLINIC_A, PATIENT)))
+                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INTEGRITY_CONSTRAINT_VIOLATION));
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    private static void careInKiritimati(String care) throws SQLException {
+        asOwner(
+                CLINIC_A,
+                "UPDATE clinic SET timezone = 'Pacific/Kiritimati' WHERE id = '" + CLINIC_A + "' RETURNING id");
+        asOwner(CLINIC_A, "UPDATE patient SET created_at = '" + care + "' WHERE id = '" + PATIENT + "' RETURNING id");
     }
 
     /** A copy made after the block has the record of the block: the storage's must say the same. */
