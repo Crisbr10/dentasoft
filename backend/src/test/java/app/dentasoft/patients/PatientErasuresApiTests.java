@@ -10,6 +10,9 @@ import app.dentasoft.TestPostgresConfiguration;
 import app.dentasoft.TestTokens;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.documents.InMemoryDocumentStorage;
+import app.dentasoft.documents.StorageKey;
+import app.dentasoft.documents.internal.InMemoryPatientStorage;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.shared.ApiSecurity;
@@ -18,6 +21,7 @@ import app.dentasoft.tenancy.TenantContext;
 import app.dentasoft.tenancy.persistence.ClinicSettings;
 import app.dentasoft.tenancy.persistence.ClinicSettingsRepository;
 import com.jayway.jsonpath.JsonPath;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -35,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -52,6 +57,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       legal hold and without an appointment to come.
  *   <li>Blocking is all or nothing, only on an administrator's confirmation, and the blocked patient disappears for the
  *       clinic: record, search, retention, appointments.
+ *   <li>Destroying also deletes the patient's objects in the storage and leaves a record of the destruction there; if
+ *       the storage fails, nothing is destroyed.
  *   <li>Only {@code ADMIN_CLINICA}; nothing crosses clinics.
  * </ul>
  *
@@ -59,6 +66,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @IntegrationTest
 @AutoConfigureMockMvc
+@Import(InMemoryPatientStorage.Configuration.class)
 class PatientErasuresApiTests {
 
     private static final String PATIENTS = "/api/v1/clinic/patients";
@@ -90,6 +98,12 @@ class PatientErasuresApiTests {
 
     @Autowired
     private TransactionTemplate transaction;
+
+    @Autowired
+    private InMemoryDocumentStorage documents;
+
+    @Autowired
+    private InMemoryPatientStorage patientStorage;
 
     @BeforeEach
     void seed() throws SQLException {
@@ -126,6 +140,8 @@ class PatientErasuresApiTests {
 
     @AfterEach
     void deleteData() throws SQLException {
+        documents.clear();
+        patientStorage.clear();
         TenancyTestDatabase.deleteClinicsAnd(List.of(
                 "appointment_status_history",
                 "appointment",
@@ -309,10 +325,50 @@ class PatientErasuresApiTests {
         assertThat(JsonPath.<List<Boolean>>read(body(listed), "$[*].destroyable"))
                 .containsExactly(true);
 
+        List<StorageKey> objects = List.of(storeDocument(CLINIC_A, patient), storeDocument(CLINIC_A, patient));
+        StorageKey others = storeDocument(CLINIC_A, UUID.randomUUID().toString());
+
         MvcTestResult destroyed = destroy(ADMIN, CLINIC_A, patient);
 
         assertThat(destroyed).hasStatusOk();
         assertThat(JsonPath.<String>read(body(destroyed), "$[0].id")).isEqualTo(erasure);
+        // The objects of the patient are gone, only theirs; and the record of the destruction is in the storage.
+        assertThat(documents.objects().keySet()).containsExactly(others).doesNotContainAnyElementsOf(objects);
+        assertThat(patientStorage.erased()).containsExactly(id(patient));
+        assertThat(patientStorage.recordKeys()).containsExactly(CLINIC_A + "/erasures/" + erasure + ".json");
+        assertThat(JsonPath.<Map<String, Object>>read(patientStorage.record(CLINIC_A, id(erasure)), "$"))
+                .containsOnlyKeys(
+                        "erasureId",
+                        "clinicId",
+                        "patientId",
+                        "legalBasis",
+                        "lastCareDate",
+                        "retentionYears",
+                        "eligibleFrom",
+                        "blockedAt",
+                        "blockedBy",
+                        "blockingMonths",
+                        "destroyedAt",
+                        "destroyedBy")
+                .containsEntry("erasureId", erasure)
+                .containsEntry("clinicId", CLINIC_A.toString())
+                .containsEntry("patientId", patient)
+                .containsEntry("legalBasis", "RETENTION_EXPIRED")
+                .containsEntry("retentionYears", 15)
+                .containsEntry("eligibleFrom", "2020-01-15")
+                .containsEntry("blockedBy", ADMIN.toString())
+                .containsEntry("blockingMonths", 1)
+                .containsEntry("destroyedBy", ADMIN.toString());
+        String record = patientStorage.record(CLINIC_A, id(erasure));
+        assertThat(Instant.parse(JsonPath.read(record, "$.destroyedAt")))
+                .isEqualTo(Instant.parse(JsonPath.read(body(destroyed), "$[0].destroyedAt")));
+        assertThat(Instant.parse(JsonPath.read(record, "$.blockedAt")))
+                .isEqualTo(Instant.parse(JsonPath.read(body(destroyed), "$[0].blockedAt")));
+        assertThat(record).doesNotContain("Ana").doesNotContain("Prueba").doesNotContain("Tapir");
+        // It is the record reapply_patient_destruction reads after a restore: it parses, and the database already has
+        // it.
+        assertThat(owner(CLINIC_A, "SELECT reapply_patient_destruction(?::jsonb)", record))
+                .containsExactly("f");
         assertThat(JsonPath.<String>read(body(destroyed), "$[0].destroyedBy")).isEqualTo(ADMIN.toString());
         assertThat(JsonPath.<Integer>read(body(destroyed), "$[0].blockingMonths"))
                 .isEqualTo(1);
@@ -391,6 +447,58 @@ class PatientErasuresApiTests {
                         id(inUse),
                         id(blocked)))
                 .containsExactly(inUse, blocked);
+    }
+
+    /** A failure of the storage while deleting the objects undoes the destruction: the patient stays blocked. */
+    @Test
+    void nobodyIsDestroyedIfTheStorageFailsDeletingTheirObjects() throws SQLException {
+        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingDeletion(true));
+    }
+
+    /** The same if the objects went but the record could not be stored: the administrator repeats the destruction. */
+    @Test
+    void nobodyIsDestroyedIfTheStorageFailsStoringTheRecord() throws SQLException {
+        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingRecords(true));
+    }
+
+    private void assertTheStorageFailureRollsTheDestructionBack(Runnable failure) throws SQLException {
+        String patient = oldPatient("Ana");
+        addAllergy(patient);
+        String other = oldPatient("Bea");
+        assertThat(block(ADMIN, CLINIC_A, patient, other)).hasStatusOk();
+        setBlockingMonths(1);
+        blockedMonthsAgo(patient, 2);
+        blockedMonthsAgo(other, 2);
+        StorageKey object = storeDocument(CLINIC_A, other);
+        failure.run();
+
+        MvcTestResult failed = destroy(ADMIN, CLINIC_A, patient, other);
+
+        assertThat(failed).hasStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+        // A problem without what the storage said, nor who: the cause is in the log, with identifiers.
+        assertThat(body(failed))
+                .doesNotContain("Made to fail")
+                .doesNotContain(patient)
+                .doesNotContain(other);
+        // All or nothing: both patients stay blocked, with every row, and nothing is marked destroyed.
+        assertThat(owner(CLINIC_A, "SELECT count(*) FROM patient WHERE blocked_at IS NOT NULL"))
+                .containsExactly("2");
+        assertThat(owner(CLINIC_A, "SELECT count(*) FROM allergy")).containsExactly("1");
+        assertThat(owner(CLINIC_A, "SELECT count(*) FROM patient_erasure WHERE destroyed_at IS NOT NULL"))
+                .containsExactly("0");
+        assertThat(AuditLogDatabase.entries(CLINIC_A, id(patient)))
+                .filteredOn(entry -> "DELETE".equals(entry.action()))
+                .isEmpty();
+        assertThat(patientStorage.recordKeys()).isEmpty();
+        assertThat(JsonPath.<List<Boolean>>read(body(get(ERASURES + "/blocked", ADMIN, CLINIC_A)), "$[*].destroyable"))
+                .containsExactly(true, true);
+
+        // Repeating it once the storage works again destroys them: what is not there any more is no error.
+        patientStorage.clear();
+        assertThat(destroy(ADMIN, CLINIC_A, patient, other)).hasStatusOk();
+        assertThat(owner(CLINIC_A, "SELECT count(*) FROM patient")).containsExactly("0");
+        assertThat(documents.objects()).doesNotContainKey(object);
+        assertThat(patientStorage.recordKeys()).hasSize(2);
     }
 
     // Legal holds
@@ -537,6 +645,15 @@ class PatientErasuresApiTests {
                 Timestamp.from(start.plus(1, ChronoUnit.HOURS)),
                 status);
         return id.toString();
+    }
+
+    /** A document's content of {@code patient} in the storage, as an upload leaves it. */
+    private StorageKey storeDocument(UUID clinic, String patient) {
+        byte[] content = {1, 2, 3};
+        StorageKey key = TenantContext.callAs(clinic, () -> StorageKey.forDocument(id(patient), UUID.randomUUID()));
+        TenantContext.runAs(
+                clinic, () -> documents.store(key, new ByteArrayInputStream(content), content.length, "image/png"));
+        return key;
     }
 
     private static UUID id(String id) {

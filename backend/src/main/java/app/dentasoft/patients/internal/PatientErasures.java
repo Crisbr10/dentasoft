@@ -3,6 +3,7 @@ package app.dentasoft.patients.internal;
 import app.dentasoft.audit.AuditEntityType;
 import app.dentasoft.audit.AuditedListRead;
 import app.dentasoft.patients.PatientAttendances;
+import app.dentasoft.patients.PatientStorage;
 import app.dentasoft.patients.internal.PatientRetentions.PatientRetentionDetails;
 import app.dentasoft.patients.persistence.Patient;
 import app.dentasoft.patients.persistence.PatientErasure;
@@ -11,6 +12,7 @@ import app.dentasoft.patients.persistence.PatientLegalHoldRepository;
 import app.dentasoft.patients.persistence.PatientRepository;
 import app.dentasoft.patients.persistence.PatientStatusChange;
 import app.dentasoft.patients.persistence.PatientStatusChangeRepository;
+import app.dentasoft.shared.Logging;
 import app.dentasoft.tenancy.ClinicRetention;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -19,10 +21,13 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,6 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PatientErasures {
 
+    private static final Logger log = LoggerFactory.getLogger(PatientErasures.class);
+
     private static final String ADMIN = "hasRole('ADMIN_CLINICA')";
 
     private final PatientRepository patients;
@@ -49,6 +56,7 @@ public class PatientErasures {
     private final PatientStatusChangeRepository statusChanges;
     private final PatientRetentions retentions;
     private final List<PatientAttendances> attendances;
+    private final PatientStorage storage;
     private final ClinicRetention clinic;
     private final JdbcClient jdbc;
 
@@ -59,6 +67,7 @@ public class PatientErasures {
             PatientStatusChangeRepository statusChanges,
             PatientRetentions retentions,
             List<PatientAttendances> attendances,
+            PatientStorage storage,
             ClinicRetention clinic,
             JdbcClient jdbc) {
         this.patients = patients;
@@ -67,6 +76,7 @@ public class PatientErasures {
         this.statusChanges = statusChanges;
         this.retentions = retentions;
         this.attendances = attendances;
+        this.storage = storage;
         this.clinic = clinic;
         this.jdbc = jdbc;
     }
@@ -173,26 +183,61 @@ public class PatientErasures {
     }
 
     /**
-     * Destroys the blocked patients, all or none: their rows go, and only their records stay (V030's {@code
-     * destroy_patient}, which checks again the blocking period and the legal holds).
+     * Destroys the blocked patients, all or none: their rows go (V030's {@code destroy_patient}, which checks again the
+     * blocking period and the legal holds), then their objects in the storage, and only their records stay, in the
+     * database and in the storage (ADR 0039).
+     *
+     * <p>Per patient, in this order and in one transaction: the rows, the objects under {@code
+     * {clinic}/patients/{patient}/}, and the record of the destruction in the storage. A failure at any step rolls the
+     * database back, so nobody is left half destroyed and the administrator repeats the confirmation: deleting what is
+     * not there is not an error, and the record is stored again over the old one.
      *
      * @throws PatientNotFoundException if the active clinic has no such blocked patient, or they were destroyed
      * @throws PatientNotDestroyableException if one of them cannot be destroyed yet
+     * @throws RuntimeException if the storage fails; nothing is destroyed
      */
     @PreAuthorize(ADMIN)
     @Transactional
     public List<ErasureRecord> destroy(Collection<UUID> patientIds) {
-        List<UUID> ids = patientIds.stream().distinct().sorted().toList();
-        for (UUID id : ids) {
+        List<ErasureRecord> destroyed = new ArrayList<>();
+        for (UUID id : patientIds.stream().distinct().sorted().toList()) {
             try {
                 jdbc.sql("SELECT destroy_patient(?)").param(id).query().singleRow();
             } catch (DataAccessException e) {
                 throw translated(e);
             }
+            PatientErasure erasure = erasures.findByPatientId(id).orElseThrow();
+            eraseFromStorage(erasure);
+            destroyed.add(ErasureRecord.of(erasure));
         }
-        return ids.stream()
-                .map(id -> erasures.findByPatientId(id).map(ErasureRecord::of).orElseThrow())
-                .toList();
+        return destroyed;
+    }
+
+    /** The patient's objects and the record of their destruction, which {@code destroy_patient} just completed. */
+    private void eraseFromStorage(PatientErasure erasure) {
+        try {
+            storage.deleteAllOf(erasure.getPatientId());
+            storage.storeDestruction(new PatientStorage.Destruction(
+                    erasure.getId(),
+                    erasure.getPatientId(),
+                    erasure.getLegalBasis(),
+                    erasure.getLastCareDate(),
+                    erasure.getRetentionYears(),
+                    erasure.getEligibleFrom(),
+                    erasure.getBlockedAt(),
+                    erasure.getBlockedBy(),
+                    Objects.requireNonNull(erasure.getBlockingMonths()),
+                    Objects.requireNonNull(erasure.getDestroyedAt()),
+                    Objects.requireNonNull(erasure.getDestroyedBy())));
+        } catch (RuntimeException e) {
+            // Identifiers only: what the exception says may name the storage's answer.
+            log.error(
+                    "The storage of patient {} (erasure {}) could not be erased: nothing is destroyed",
+                    erasure.getPatientId(),
+                    erasure.getId(),
+                    Logging.redacted(e));
+            throw e;
+        }
     }
 
     /** destroy_patient's refusals (V030): no such blocked patient, or not yet. */
