@@ -9,7 +9,8 @@
 #   - Nothing here names a host, an address or a domain: they are parameters (ADR 0006).
 #   - The keys that encrypt patient fields (DENTASOFT_CRYPTO_*, ADR 0026) and the master key of the documents in
 #     SeaweedFS (DENTASOFT_S3_SSE_KEK, ADR 0032) are generated like the other secrets, but they cannot be replaced:
-#     keep them in the password manager, as they are in no backup.
+#     keep them in the password manager, as they are in no backup. So is the key that signs the destruction records
+#     of patients (DENTASOFT_ERASURE_RECORD_KEY, ADR 0039): without it, no record can be reapplied after a restore.
 #
 # The SMTP password is the only secret that is not random: it comes from the email provider. It is never an
 # argument (it would stay in the shell history): the script asks for it without showing it, or reads one line from
@@ -48,6 +49,7 @@ readonly SECRETS=(
     DENTASOFT_S3_ACCESS_KEY:10
     DENTASOFT_S3_SECRET_KEY:20
     DENTASOFT_S3_SSE_KEK:32
+    DENTASOFT_ERASURE_RECORD_KEY:32
 )
 
 ENV_FILE="$HERE/../.env.staging"
@@ -364,6 +366,10 @@ echo "Copy the file into the password manager from your own terminal. Its values
 if [[ " ${ADDED[*]} " == *" DENTASOFT_CRYPTO_"* ]]; then
     echo "Do it now: the keys DENTASOFT_CRYPTO_* are in no backup of the database, and without them the encrypted" \
         "fields of patients cannot be read again, not even from a restored backup (ADR 0026)."
+fi
+if [[ " ${ADDED[*]} " == *" DENTASOFT_ERASURE_RECORD_KEY "* ]]; then
+    echo "Do it now: DENTASOFT_ERASURE_RECORD_KEY, the key that signs the destruction records of patients, is in no" \
+        "backup, and without it no destruction can be reapplied after a restore (ADR 0039)."
 fi
 if [[ " ${ADDED[*]} " == *" DENTASOFT_S3_SSE_KEK "* ]]; then
     echo "Do it now: DENTASOFT_S3_SSE_KEK, the master key of the documents in SeaweedFS, is in no backup, and" \

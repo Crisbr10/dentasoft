@@ -74,8 +74,9 @@ En total, unos 6,7 GB como máximo. `desplegar.sh` compara esa suma con la memor
 - La contraseña de SMTP es el único secreto que no es aleatorio: la da el proveedor de correo. Nunca es un argumento: el script la pide sin mostrarla, o lee una línea de la entrada estándar con `--smtp-clave-stdin`.
 - **Las claves de los campos cifrados** (`DENTASOFT_CRYPTO_FIELD_KEYS`, `DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY` y `DENTASOFT_CRYPTO_BLIND_INDEX_KEY`, [ADR 0026](../adr/0026-cifrado-de-campos-sensibles.md)) son distintas de una contraseña: **una clave perdida no se puede volver a poner**, porque lo que cifró ya no se lee, ni en la base ni en ninguna copia. El script las añade si faltan las tres, nunca cambia una que ya está y se niega a seguir si el fichero tiene la de los campos y no la del índice ciego, o al revés: esa línea se ha perdido y está en el gestor de contraseñas.
 - **La clave maestra de los documentos** (`DENTASOFT_S3_SSE_KEK`, [ADR 0032](../adr/0032-almacenamiento-de-documentos-en-s3.md)) es igual: SeaweedFS cifra con ella cada documento, y **sin ella no se lee ninguno**, ni en el servidor ni en una copia. El script la añade si falta y nunca la cambia. `desplegar.sh` no despliega sin ella ni con un valor que no sean 64 dígitos hexadecimales.
+- **La clave de las constancias de destrucción** (`DENTASOFT_ERASURE_RECORD_KEY`, [ADR 0039](../adr/0039-supresion-de-pacientes-al-vencer-la-conservacion.md)) firma cada constancia de destrucción de un paciente, y `reaplicar-destrucciones.sh` rechaza las que no tengan una firma válida con ella. El script la añade si falta y nunca la cambia; `desplegar.sh` no despliega sin ella ni con un valor que no sean 64 dígitos hexadecimales.
 
-**Guárdalos en el gestor de contraseñas** después de generarlos: abre el fichero en el servidor (`less ~/dentasoft/infra/.env.staging`) y copia su contenido a una nota segura. Si se pierde el fichero y el volumen de PostgreSQL sigue ahí, las contraseñas nuevas no coincidirían con las de la base de datos, y los campos cifrados no se podrían leer. Las claves `DENTASOFT_CRYPTO_*` y `DENTASOFT_S3_SSE_KEK` no van en las copias: restaurar una copia exige sacarlas del gestor ([copias-y-monitorizacion.md](copias-y-monitorizacion.md#las-claves-de-los-campos-cifrados)).
+**Guárdalos en el gestor de contraseñas** después de generarlos: abre el fichero en el servidor (`less ~/dentasoft/infra/.env.staging`) y copia su contenido a una nota segura. Si se pierde el fichero y el volumen de PostgreSQL sigue ahí, las contraseñas nuevas no coincidirían con las de la base de datos, y los campos cifrados no se podrían leer. Las claves `DENTASOFT_CRYPTO_*`, `DENTASOFT_S3_SSE_KEK` y `DENTASOFT_ERASURE_RECORD_KEY` no van en las copias: restaurar una copia exige sacarlas del gestor ([copias-y-monitorizacion.md](copias-y-monitorizacion.md#las-claves-de-los-campos-cifrados)).
 
 Nunca pegues en un issue, un PR o un chat la salida de `docker compose config` ni la de `docker inspect` de estos contenedores: muestran todos los secretos.
 
@@ -486,6 +487,13 @@ bash despliegue-automatico.sh reanudar
 - El certificado del nombre nuevo lo emite la misma autoridad de Caddy: los dispositivos que ya la tienen importada no necesitan nada más.
 - Fusiona el PR y, cuando el automático lo despliegue, comprueba `bash despliegue-automatico.sh estado` (ok, en el commit de la fusión) y `docker compose -p dentasoft-staging ps` (todo healthy, `storage-relay` incluido). `bash desplegar.sh --dry-run` avisa si el nombre nuevo no resuelve a la dirección del servidor.
 - Esta tarea no tiene migraciones.
+
+### Antes de fusionar M04-T08: la clave de las constancias de destrucción
+
+M04-T08 añade una variable obligatoria, `DENTASOFT_ERASURE_RECORD_KEY`, la clave HMAC con la que el backend firma cada constancia de destrucción de un paciente ([ADR 0039](../adr/0039-supresion-de-pacientes-al-vencer-la-conservacion.md)). Sin ella, `desplegar.sh` falla en sus comprobaciones y el backend no arranca. Se añade como la de M05-T01 (mismos pasos, con la rama `feature/215-M04-T08-supresion-pacientes`): el `--dry-run` debe decir `would add  DENTASOFT_ERASURE_RECORD_KEY` y «1 variable(s) would be added», y la línea va al gestor de contraseñas, porque no está en ninguna copia.
+
+- **Nunca la borres para que se genere otra**: `reaplicar-destrucciones.sh` rechaza las constancias firmadas con la anterior, y esas destrucciones no se podrían reaplicar tras una restauración.
+- Esta tarea trae la migración `V030`, que se aplica sola al arrancar.
 
 ### Desplegar a mano
 
