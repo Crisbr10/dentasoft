@@ -46,6 +46,11 @@ public enum AuditEntityType {
     PATIENT_RETENTION,
     /** A patient's data exported for their right of access (M04-T05): the entry's id is the patient's. */
     PATIENT_EXPORT,
+    /**
+     * The data of a blocked patient exported for a legal requirement (M04-T08, ADR 0039): the entry's id is the
+     * patient's. A type of its own, so that this exceptional access is never taken for a right-of-access export.
+     */
+    BLOCKED_PATIENT_EXPORT,
     /** A claim, proceeding or request that keeps a patient from being blocked or destroyed (M04-T08, ADR 0039). */
     PATIENT_LEGAL_HOLD,
     /** The record of a blocked or destroyed patient, without personal data (M04-T08, ADR 0039). */

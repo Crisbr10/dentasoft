@@ -498,8 +498,9 @@ class PatientErasureDatabaseTests {
         inClinic(
                 CLINIC_A,
                 erasure(PATIENT, LAST_CARE + ", 15, '2025-03-01'")
-                        .replace("created_at, updated_at)", "destroyed_at, destroyed_by, blocking_months, created_at,"
-                                + " updated_at)")
+                        .replace(
+                                "created_at, updated_at)",
+                                "destroyed_at, destroyed_by, blocking_months, created_at," + " updated_at)")
                         .replace("now(), now())", "now(), '" + USER + "', 1, now(), now())"));
 
         assertThat(asOwner(

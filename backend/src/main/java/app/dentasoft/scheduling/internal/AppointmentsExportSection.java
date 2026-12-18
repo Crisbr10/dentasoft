@@ -46,7 +46,16 @@ class AppointmentsExportSection implements PatientDataExportSection {
 
     @Override
     public List<ExportedAppointment> content(UUID patientId) {
-        List<Appointment> ofPatient = appointments.findAllByPatientIdOrderByStartsAtAscIdAsc(patientId);
+        return exported(appointments.findAllByPatientIdOrderByStartsAtAscIdAsc(patientId));
+    }
+
+    /** The appointments of a blocked patient are hidden from the entity: the legal export reads them natively. */
+    @Override
+    public List<ExportedAppointment> contentOfBlocked(UUID patientId) {
+        return exported(appointments.findAllOfBlockedPatient(patientId));
+    }
+
+    private List<ExportedAppointment> exported(List<Appointment> ofPatient) {
         Map<UUID, List<ExportedStatus>> statuses = history
                 .findAllByAppointmentIdInOrderByCreatedAtAscIdAsc(
                         ofPatient.stream().map(Appointment::getId).toList())

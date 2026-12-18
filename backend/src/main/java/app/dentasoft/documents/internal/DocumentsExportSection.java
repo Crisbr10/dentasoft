@@ -41,9 +41,17 @@ class DocumentsExportSection implements PatientDataExportSection {
 
     @Override
     public List<ExportedDocument> content(UUID patientId) {
-        return documents.findAllByPatientIdOrderByCreatedAtAscIdAsc(patientId).stream()
-                .map(ExportedDocument::of)
-                .toList();
+        return exported(documents.findAllByPatientIdOrderByCreatedAtAscIdAsc(patientId));
+    }
+
+    /** The documents of a blocked patient are hidden from the entity: the legal export reads them natively. */
+    @Override
+    public List<ExportedDocument> contentOfBlocked(UUID patientId) {
+        return exported(documents.findAllOfBlockedPatient(patientId));
+    }
+
+    private static List<ExportedDocument> exported(List<Document> ofPatient) {
+        return ofPatient.stream().map(ExportedDocument::of).toList();
     }
 
     /** A document of the patient, deactivated or in quarantine ones included. */

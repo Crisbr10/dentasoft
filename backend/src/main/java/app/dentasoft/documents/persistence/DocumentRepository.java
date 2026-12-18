@@ -35,6 +35,18 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
     /** Every document of the patient, oldest first, whatever its status: for the patient's data export. */
     List<Document> findAllByPatientIdOrderByCreatedAtAscIdAsc(UUID patientId);
 
+    /**
+     * As {@link #findAllByPatientIdOrderByCreatedAtAscIdAsc}, for a patient who is <em>blocked</em> (M04-T08, ADR
+     * 0039), for the legal export only: native SQL, which the entity's {@code @SQLRestriction} does not filter. It still
+     * finds nothing of a patient who is not blocked, and Row Level Security keeps it to the active clinic.
+     */
+    @Query(value = """
+            SELECT * FROM document
+            WHERE patient_id = :patientId AND patient_is_blocked(tenant_id, patient_id)
+            ORDER BY created_at, id
+            """, nativeQuery = true)
+    List<Document> findAllOfBlockedPatient(UUID patientId);
+
     /** The clinic's documents in quarantine (infected or not checked), newest first, deactivated ones too. */
     List<Document> findByScanStatusInOrderByCreatedAtDescIdDesc(Collection<DocumentScanStatus> statuses);
 

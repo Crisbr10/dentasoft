@@ -21,6 +21,7 @@
 --    active legal hold, and writes its audit entry. The application has no DELETE on any of these tables: this
 --    function is its only way to delete them, so the insert-only tables (versions, consents, statuses) stay insert-only.
 --    The deletions themselves are one function, delete_patient_rows, that only the owner runs.
+--    record_blocked_patient_export(patient, reason) records why a blocked patient was exported (legal export).
 -- 6. reapply_patient_destruction(record): after a backup is restored, destroys again the patient a destruction record of
 --    the object storage names (infra/staging/reaplicar-destrucciones.sh). Only the owner runs it, never the application.
 -- 7. The platform's minimum retention becomes 15 years (application.yml). A clinic with fewer stored years is raised to
@@ -434,6 +435,41 @@ $$;
 ALTER FUNCTION destroy_patient(uuid) OWNER TO dentasoft_owner;
 REVOKE EXECUTE ON FUNCTION destroy_patient(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION destroy_patient(uuid) TO dentasoft_app;
+
+-- Why a blocked patient was exported (M04-T08, S12): the application cannot write the details of an audit entry, so
+-- the legal export calls this function, which records the reason, a code of a closed list, about the patient.
+CREATE FUNCTION record_blocked_patient_export(p_patient_id uuid, p_reason text)
+    RETURNS void
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, pg_temp
+AS
+$$
+DECLARE
+    v_tenant uuid := NULLIF(current_setting('app.tenant_id', true), '')::uuid;
+    v_actor  uuid := NULLIF(current_setting('app.user_id', true), '')::uuid;
+BEGIN
+    IF v_tenant IS NULL OR v_actor IS NULL THEN
+        RAISE EXCEPTION 'a blocked patient is exported by a user of the active clinic (app.tenant_id, app.user_id)'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    IF p_reason IS NULL OR p_reason NOT IN ('CLAIM', 'JUDICIAL_PROCEEDING', 'AUTHORITY_REQUEST') THEN
+        RAISE EXCEPTION 'unknown reason for a legal export' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.patient p
+                   WHERE p.tenant_id = v_tenant AND p.id = p_patient_id AND p.blocked_at IS NOT NULL) THEN
+        RAISE EXCEPTION 'no blocked patient with that id in the active clinic' USING ERRCODE = 'no_data_found';
+    END IF;
+
+    INSERT INTO public.audit_log (id, tenant_id, actor_type, actor_id, action, entity_type, entity_id, outcome,
+                                  details)
+    VALUES (uuidv7(), v_tenant, 'USER', v_actor, 'READ', 'PATIENT', p_patient_id, 'SUCCESS',
+            jsonb_build_object('subtype', 'BLOCKED_PATIENT_EXPORTED', 'reason', p_reason));
+END;
+$$;
+ALTER FUNCTION record_blocked_patient_export(uuid, text) OWNER TO dentasoft_owner;
+REVOKE EXECUTE ON FUNCTION record_blocked_patient_export(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION record_blocked_patient_export(uuid, text) TO dentasoft_app;
 
 -- 6. Reapplying a destruction after a restore.
 --
