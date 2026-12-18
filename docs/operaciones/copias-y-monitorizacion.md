@@ -205,7 +205,7 @@ Antes de destruir nada, la base comprueba la constancia, porque cualquiera que p
 
 Una constancia que no pasa una de estas comprobaciones para el script con un error, y a ese paciente no se le destruye.
 
-Se puede repetir sin riesgo: nada se destruye dos veces, y el script no escribe ni borra constancias. Para en el primer error, con un mensaje que dice qué falló, y se vuelve a lanzar. Cada línea de su salida termina en `reapplied` (la copia traía al paciente), `already done` (la copia ya tenía la destrucción) o `LEGAL HOLD`; el resumen final las cuenta.
+Se puede repetir sin riesgo: nada se destruye dos veces, y el script no escribe ni borra constancias. Para en el primer error, con un mensaje que dice qué falló, y se vuelve a lanzar. Al aplicar, cada línea empieza por `reapplied` (la copia traía al paciente), `already done` (la copia ya tenía la destrucción) o `LEGAL HOLD`, seguida de la constancia, la clínica, el paciente y, salvo en `LEGAL HOLD`, cuántas versiones de objetos borró; el resumen final las cuenta.
 
 La firma garantiza que la constancia la escribió quien tiene la clave, es decir, el backend. No protege de un backend comprometido, que la tiene: por eso, además, la base comprueba lo anterior, y el script lista lo que va a hacer y pide confirmación.
 
