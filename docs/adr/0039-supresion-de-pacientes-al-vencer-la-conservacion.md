@@ -60,9 +60,9 @@ Durante el bloqueo, solo `ADMIN_CLINICA` puede exportar a un paciente bloqueado,
 
 ### Copias de seguridad: reaplicar las destrucciones
 
-Cada destrucción deja una constancia en `{clínica}/erasures/{constancia}.json`. Esas constancias se copian aparte y ninguna restauración las sobrescribe.
+Cada destrucción deja una constancia en `{clínica}/erasures/{constancia}.json`, firmada con HMAC-SHA256 y una clave propia, `DENTASOFT_ERASURE_RECORD_KEY`, que no es ninguna de las de cifrado. Esas constancias se copian aparte y ninguna restauración las sobrescribe.
 
-Tras restaurar, `infra/staging/reaplicar-destrucciones.sh` vuelve a destruir lo que la copia trajo de vuelta, con `reapply_patient_destruction`. Esa función solo la puede ejecutar el propietario de la base de datos, y rechaza la constancia si:
+Tras restaurar, `infra/staging/reaplicar-destrucciones.sh` vuelve a destruir lo que la copia trajo de vuelta, con `reapply_patient_destruction`. Antes de cambiar nada, comprueba la firma de todas las constancias: si una no es válida, no aplica ninguna. Después lista los pacientes que va a destruir, solo con identificadores, y pide confirmarlo escribiendo cuántos son. Esa función solo la puede ejecutar el propietario de la base de datos, y rechaza la constancia si:
 
 - no coincide con el nombre de su fichero;
 - sus fechas no son las de una destrucción real;
@@ -78,7 +78,7 @@ A un paciente con una retención activa en la copia no lo destruye y lo avisa. E
   - Riesgo aceptado: si después se pone una retención a ese paciente y se restaura una copia que no la tiene, la reaplicación lo destruiría.
 - **Lo que solo comprueba la aplicación.** Que no haya citas futuras se comprueba al bloquear, no en la base de datos. Un bloqueo simultáneo con una retención nueva puede llegar a hacerse, pero la destrucción la sigue rechazando.
 - **El plazo de bloqueo es el de la clínica en el momento de destruir**, no el que tenía al bloquear. Acortarlo queda auditado, pero no se congela.
-- **La autenticidad de las constancias no se comprueba.** Quien pueda escribir en el bucket (también la aplicación) puede escribir una constancia. Una falsa solo se aplica si es coherente con todo lo que guarda la copia, y el script primero solo lista lo que haría.
+- **La firma de las constancias solo protege de quien no tiene la clave.** Quien pueda escribir en el bucket sin la clave no consigue que se aplique una constancia suya. El backend sí la tiene: si está comprometido, puede firmar una falsa. Esa solo se aplica si además es coherente con todo lo que guarda la copia y si quien restaura confirma la lista de pacientes. Perder la clave impide reaplicar las constancias firmadas con ella: está en el gestor de contraseñas, como las de cifrado.
   - Firmarlas (HMAC con una clave del operador) o guardarlas en un bucket aparte de solo escritura queda **pendiente de decidir**.
 - **Hasta que SeaweedFS entre en las copias de seguridad**, perder el servidor es perder también las constancias.
 - El borrado del logo tampoco borra las versiones anteriores del bucket (#268).
