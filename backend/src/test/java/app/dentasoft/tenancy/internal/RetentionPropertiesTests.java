@@ -31,8 +31,8 @@ class RetentionPropertiesTests {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {4, 0, -1, 101})
-    void failsToStartBelowFiveOrAboveAHundredYears(int years) {
+    @ValueSource(ints = {14, 5, 4, 0, -1, 101})
+    void failsToStartBelowFifteenOrAboveAHundredYears(int years) {
         runner.withPropertyValues("dentasoft.patients.retention.minimum-years=" + years)
                 .run(context -> {
                     assertThat(context).hasFailed();
@@ -42,11 +42,11 @@ class RetentionPropertiesTests {
 
     @Test
     void theClinicsOwnPeriodAppliesUnlessItIsBelowTheMinimum() {
-        RetentionProperties properties = new RetentionProperties(6);
+        RetentionProperties properties = new RetentionProperties(16);
 
-        assertThat(properties.effectiveYears(null)).isEqualTo(6);
-        assertThat(properties.effectiveYears(15)).isEqualTo(15);
-        assertThat(properties.effectiveYears(5)).isEqualTo(6);
+        assertThat(properties.effectiveYears(null)).isEqualTo(16);
+        assertThat(properties.effectiveYears(20)).isEqualTo(20);
+        assertThat(properties.effectiveYears(15)).isEqualTo(16);
     }
 
     @Configuration(proxyBeanMethods = false)

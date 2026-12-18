@@ -152,7 +152,7 @@ public class ClinicConfiguration {
             @Schema(description = RETENTION_YEARS_DESCRIPTION) @Nullable
             Integer retentionYears,
 
-            @Schema(description = "The platform's minimum retention period, in years: never below 5.")
+            @Schema(description = "The platform's minimum retention period, in years: never below 15.")
             int minimumRetentionYears,
 
             @Schema(description = "The retention period that applies, in years: retentionYears, or the minimum.")
@@ -177,7 +177,7 @@ public class ClinicConfiguration {
      * as Dentasoft neither knows nor applies them (ADR 0029).
      */
     public static final String RETENTION_YEARS_DESCRIPTION = "Years the clinic keeps a patient's records after their"
-            + " last care, from the platform's minimum (never below 5) to 100; null when the clinic has none and the"
+            + " last care, from the platform's minimum (never below 15) to 100; null when the clinic has none and the"
             + " minimum applies. Saving the settings without it, or with null, keeps the stored period: going back to"
             + " the minimum is POST /api/v1/clinic/settings/retention-reset. Every change is audited with the period"
             + " before and after. Nothing is deleted"

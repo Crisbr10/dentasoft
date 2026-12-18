@@ -119,7 +119,7 @@ El jar empaquetado no activa ningún perfil por sí mismo: se elige con `SPRING_
 | `DENTASOFT_S3_PATH_STYLE` | `true` | El bucket va en la ruta (`https://host/bucket/clave`) y no en el nombre del host. SeaweedFS lo necesita |
 | `DENTASOFT_S3_DOWNLOAD_URL_TTL` | `5m` | Cuánto dura una URL de descarga. La aplicación no arranca con más de 15 minutos |
 | `DENTASOFT_S3_MAX_OBJECT_SIZE` | `100MB` | Tamaño máximo de un documento, como mucho `5GB`. Cada tipo de subida fija el suyo, más bajo |
-| `DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS` | `15` | Años mínimos que una clínica conserva la historia de un paciente tras su última asistencia (`dentasoft.patients.retention.minimum-years`). Cada clínica puede subirlo en su configuración. La aplicación no arranca por debajo de 5 ni por encima de 100 (ADR 0029). 15 por defecto, para toda la historia (ADR 0039) |
+| `DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS` | `15` | Años mínimos que una clínica conserva la historia de un paciente tras su última asistencia (`dentasoft.patients.retention.minimum-years`). Cada clínica puede subirlo en su configuración. 15 por defecto, para toda la historia: la aplicación no arranca por debajo de 15 ni por encima de 100, y la base de datos no bloquea a un paciente con menos (ADR 0029, ADR 0039) |
 
 `application.yml` no contiene secretos: cada valor que cambie por entorno se lee de una variable de entorno.
 
