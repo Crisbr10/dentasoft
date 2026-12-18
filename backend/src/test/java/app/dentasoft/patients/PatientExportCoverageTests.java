@@ -27,7 +27,7 @@ class PatientExportCoverageTests {
      * {@code patient}, every base table of the public schema with a {@code patient_id} column, and, again and again,
      * every table with a foreign key to one of them, such as the versions of a medical history.
      */
-    private static final String PATIENT_TABLES = """
+    static final String PATIENT_TABLES = """
             WITH RECURSIVE patient_tables(name) AS (
                 SELECT name FROM (
                     SELECT 'patient'::text AS name
@@ -89,7 +89,7 @@ class PatientExportCoverageTests {
         assertThat(sections.stream().map(PatientDataExportSection::name)).doesNotHaveDuplicates();
     }
 
-    private static Set<String> query(String sql) throws SQLException {
+    static Set<String> query(String sql) throws SQLException {
         try (Connection connection = TestPostgresConfiguration.connectAsOwner();
                 PreparedStatement statement = connection.prepareStatement(sql);
                 ResultSet rows = statement.executeQuery()) {

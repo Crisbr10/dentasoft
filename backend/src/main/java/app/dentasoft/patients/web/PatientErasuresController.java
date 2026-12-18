@@ -1,6 +1,7 @@
 package app.dentasoft.patients.web;
 
 import app.dentasoft.patients.internal.PatientErasures;
+import app.dentasoft.patients.internal.PatientErasures.BlockedPatient;
 import app.dentasoft.patients.internal.PatientErasures.ErasureCandidate;
 import app.dentasoft.patients.internal.PatientErasures.ErasureRecord;
 import jakarta.validation.Valid;
@@ -40,7 +41,22 @@ class PatientErasuresController {
      * for the clinic until they are destroyed.
      */
     @PostMapping("/blocks")
-    List<ErasureRecord> blockPatients(@Valid @RequestBody PatientBlockRequest body) {
+    List<ErasureRecord> blockPatients(@Valid @RequestBody PatientErasureRequest body) {
         return erasures.block(body.patientIds());
+    }
+
+    /** The blocked patients not destroyed yet, with when each may be destroyed. */
+    @GetMapping("/blocked")
+    List<BlockedPatient> listBlockedPatients() {
+        return erasures.blocked();
+    }
+
+    /**
+     * Destroys the confirmed blocked patients, all or none (409 if one cannot be destroyed yet): their data goes, and
+     * only their records stay.
+     */
+    @PostMapping("/destructions")
+    List<ErasureRecord> destroyPatients(@Valid @RequestBody PatientErasureRequest body) {
+        return erasures.destroy(body.patientIds());
     }
 }

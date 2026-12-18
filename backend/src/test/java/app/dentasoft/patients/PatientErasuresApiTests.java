@@ -131,6 +131,8 @@ class PatientErasuresApiTests {
                 "appointment",
                 "practitioner_role",
                 "location",
+                "allergy_version",
+                "allergy",
                 "patient_legal_hold",
                 "patient_erasure",
                 "patient_status_change",
@@ -290,6 +292,107 @@ class PatientErasuresApiTests {
                 .hasStatus(HttpStatus.BAD_REQUEST);
     }
 
+    // Destruction
+
+    /** Once the blocking period has ended, the administrator destroys the patient: only the record stays. */
+    @Test
+    void aBlockedPatientIsDestroyedOnceTheBlockingPeriodEnded() throws SQLException {
+        String patient = oldPatient("Ana");
+        addAllergy(patient);
+        String erasure = JsonPath.read(body(block(ADMIN, CLINIC_A, patient)), "$[0].id");
+        setBlockingMonths(1);
+        blockedMonthsAgo(patient, 2);
+
+        MvcTestResult listed = get(ERASURES + "/blocked", ADMIN, CLINIC_A);
+        assertThat(JsonPath.<List<String>>read(body(listed), "$[*].erasure.patientId"))
+                .containsExactly(patient);
+        assertThat(JsonPath.<List<Boolean>>read(body(listed), "$[*].destroyable"))
+                .containsExactly(true);
+
+        MvcTestResult destroyed = destroy(ADMIN, CLINIC_A, patient);
+
+        assertThat(destroyed).hasStatusOk();
+        assertThat(JsonPath.<String>read(body(destroyed), "$[0].id")).isEqualTo(erasure);
+        assertThat(JsonPath.<String>read(body(destroyed), "$[0].destroyedBy")).isEqualTo(ADMIN.toString());
+        assertThat(JsonPath.<Integer>read(body(destroyed), "$[0].blockingMonths"))
+                .isEqualTo(1);
+        // The clinic's only patient: none of its tables keeps a row.
+        for (String table : List.of("patient", "allergy", "allergy_version", "patient_status_change")) {
+            assertThat(owner(CLINIC_A, "SELECT count(*) FROM " + table))
+                    .as(table)
+                    .containsExactly("0");
+        }
+        assertThat(owner(CLINIC_A, "SELECT destroyed_by::text FROM patient_erasure WHERE id = ?", id(erasure)))
+                .containsExactly(ADMIN.toString());
+        assertThat(AuditLogDatabase.entries(CLINIC_A, id(patient)))
+                .filteredOn(entry -> "DELETE".equals(entry.action()))
+                .extracting(StoredEntry::actorId, StoredEntry::entityType, StoredEntry::details)
+                .containsExactly(tuple(
+                        ADMIN,
+                        "PATIENT",
+                        "{\"erasure\": \"" + erasure
+                                + "\", \"subtype\": \"PATIENT_DESTROYED\", \"legalBasis\": \"RETENTION_EXPIRED\"}"));
+        assertThat(JsonPath.<List<String>>read(body(get(ERASURES + "/blocked", ADMIN, CLINIC_A)), "$[*]"))
+                .isEmpty();
+        assertThat(destroy(ADMIN, CLINIC_A, patient)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    /** Without a blocking period, before it ends or with an active legal hold, nobody is destroyed. */
+    @Test
+    void nobodyIsDestroyedBeforeThePeriodEndsWithoutOneOrWithAHold() throws SQLException {
+        String patient = oldPatient("Ana");
+        assertThat(block(ADMIN, CLINIC_A, patient)).hasStatusOk();
+
+        assertThat(JsonPath.<Object>read(body(get(ERASURES + "/blocked", ADMIN, CLINIC_A)), "$[0].destroyableFrom"))
+                .isNull();
+        assertThat(destroy(ADMIN, CLINIC_A, patient))
+                .hasStatus(HttpStatus.CONFLICT)
+                .bodyJson()
+                .extractingPath("$.title")
+                .isEqualTo("Paciente no destruible todavía");
+
+        setBlockingMonths(12);
+        assertThat(JsonPath.<Boolean>read(body(get(ERASURES + "/blocked", ADMIN, CLINIC_A)), "$[0].destroyable"))
+                .isFalse();
+        assertThat(destroy(ADMIN, CLINIC_A, patient)).hasStatus(HttpStatus.CONFLICT);
+
+        blockedMonthsAgo(patient, 13);
+        placeHold(patient);
+        MvcTestResult listed = get(ERASURES + "/blocked", ADMIN, CLINIC_A);
+        assertThat(JsonPath.<Boolean>read(body(listed), "$[0].held")).isTrue();
+        assertThat(JsonPath.<Boolean>read(body(listed), "$[0].destroyable")).isFalse();
+        assertThat(destroy(ADMIN, CLINIC_A, patient)).hasStatus(HttpStatus.CONFLICT);
+
+        assertThat(owner(CLINIC_A, "SELECT id::text FROM patient WHERE id = ?", id(patient)))
+                .containsExactly(patient);
+    }
+
+    @Test
+    void onlyBlockedPatientsOfTheActiveClinicAreDestroyed() throws SQLException {
+        String inUse = oldPatient("Ana");
+        String blocked = oldPatient("Bea");
+        assertThat(block(ADMIN, CLINIC_A, blocked)).hasStatusOk();
+        setBlockingMonths(1);
+        blockedMonthsAgo(blocked, 2);
+
+        assertThat(destroy(ADMIN, CLINIC_A, inUse)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(destroy(ADMIN_B, CLINIC_B, blocked)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(JsonPath.<List<String>>read(body(get(ERASURES + "/blocked", ADMIN_B, CLINIC_B)), "$[*]"))
+                .isEmpty();
+        NOT_ADMINS.forEach((role, user) -> {
+            assertForbidden(get(ERASURES + "/blocked", user, CLINIC_A));
+            assertForbidden(destroy(user, CLINIC_A, blocked));
+        });
+        // All or nothing: the patient in use stops the destruction of the blocked one.
+        assertThat(destroy(ADMIN, CLINIC_A, blocked, inUse)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(owner(
+                        CLINIC_A,
+                        "SELECT id::text FROM patient WHERE id IN (?, ?) ORDER BY record_number",
+                        id(inUse),
+                        id(blocked)))
+                .containsExactly(inUse, blocked);
+    }
+
     // Legal holds
 
     private static final String HOLD = """
@@ -386,6 +489,32 @@ class PatientErasuresApiTests {
                 .hasStatus(HttpStatus.NO_CONTENT);
     }
 
+    /** An invented allergy, recorded long ago: the last care stays the admission. */
+    private void addAllergy(String patient) throws SQLException {
+        assertThat(send(mvc.post().uri(PATIENTS + "/" + patient + "/allergies"), DENTIST, CLINIC_A, """
+                        {"substance":"Sustancia inventada Tapir","severity":"MILD","notes":null}"""))
+                .hasStatus(HttpStatus.CREATED);
+        owner(
+                CLINIC_A,
+                "UPDATE allergy_version SET created_at = ? WHERE allergy_id IN (SELECT id FROM allergy WHERE patient_id = ?)",
+                Timestamp.from(LONG_AGO),
+                id(patient));
+    }
+
+    /** Written as the owner: the database records changes made by the application's users only. */
+    private static void setBlockingMonths(int months) throws SQLException {
+        owner(CLINIC_A, "UPDATE clinic_settings SET erasure_blocking_months = ?", months);
+    }
+
+    /** Moves the block back: the database stamps it with the time of the transaction that made it. */
+    private static void blockedMonthsAgo(String patient, int months) throws SQLException {
+        owner(
+                CLINIC_A,
+                "UPDATE patient_erasure SET blocked_at = now() - make_interval(months => ?) WHERE patient_id = ?",
+                months,
+                id(patient));
+    }
+
     private void placeHold(String patient) {
         assertThat(send(mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds"), ADMIN, CLINIC_A, HOLD))
                 .hasStatus(HttpStatus.CREATED);
@@ -443,6 +572,13 @@ class PatientErasuresApiTests {
 
     private MvcTestResult block(UUID user, UUID clinic, String... patients) {
         return send(mvc.post().uri(ERASURES + "/blocks"), user, clinic, """
+                {"patientIds":[%s]}""".formatted(String.join(
+                ",",
+                List.of(patients).stream().map(patient -> "\"" + patient + "\"").toList())));
+    }
+
+    private MvcTestResult destroy(UUID user, UUID clinic, String... patients) {
+        return send(mvc.post().uri(ERASURES + "/destructions"), user, clinic, """
                 {"patientIds":[%s]}""".formatted(String.join(
                 ",",
                 List.of(patients).stream().map(patient -> "\"" + patient + "\"").toList())));

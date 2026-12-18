@@ -11,14 +11,21 @@ import app.dentasoft.patients.persistence.PatientLegalHoldRepository;
 import app.dentasoft.patients.persistence.PatientRepository;
 import app.dentasoft.patients.persistence.PatientStatusChange;
 import app.dentasoft.patients.persistence.PatientStatusChangeRepository;
+import app.dentasoft.tenancy.ClinicRetention;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +49,8 @@ public class PatientErasures {
     private final PatientStatusChangeRepository statusChanges;
     private final PatientRetentions retentions;
     private final List<PatientAttendances> attendances;
+    private final ClinicRetention clinic;
+    private final JdbcClient jdbc;
 
     PatientErasures(
             PatientRepository patients,
@@ -49,13 +58,17 @@ public class PatientErasures {
             PatientLegalHoldRepository holds,
             PatientStatusChangeRepository statusChanges,
             PatientRetentions retentions,
-            List<PatientAttendances> attendances) {
+            List<PatientAttendances> attendances,
+            ClinicRetention clinic,
+            JdbcClient jdbc) {
         this.patients = patients;
         this.erasures = erasures;
         this.holds = holds;
         this.statusChanges = statusChanges;
         this.retentions = retentions;
         this.attendances = attendances;
+        this.clinic = clinic;
+        this.jdbc = jdbc;
     }
 
     /**
@@ -130,6 +143,71 @@ public class PatientErasures {
         return blocked;
     }
 
+    /**
+     * The blocked patients not destroyed yet, longest blocked first, with when each may be destroyed: identifiers and
+     * dates, never personal data.
+     */
+    @AuditedListRead(AuditEntityType.PATIENT_ERASURE)
+    @PreAuthorize(ADMIN)
+    @Transactional(readOnly = true)
+    public List<BlockedPatient> blocked() {
+        List<PatientErasure> open = erasures.findAllByDestroyedAtIsNullOrderByBlockedAtAscIdAsc();
+        Set<UUID> held = holds.findPatientsWithActiveHold(
+                open.stream().map(PatientErasure::getPatientId).toList());
+        OptionalInt months = clinic.erasureBlockingMonths();
+        Instant now = Instant.now();
+        return open.stream()
+                .map(erasure -> {
+                    // As destroy_patient adds the months: in the session's time zone, the JVM's (pgjdbc sends it).
+                    Instant from = months.isPresent()
+                            ? erasure.getBlockedAt()
+                                    .atZone(ZoneId.systemDefault())
+                                    .plusMonths(months.getAsInt())
+                                    .toInstant()
+                            : null;
+                    boolean isHeld = held.contains(erasure.getPatientId());
+                    return new BlockedPatient(
+                            ErasureRecord.of(erasure), from, isHeld, from != null && !from.isAfter(now) && !isHeld);
+                })
+                .toList();
+    }
+
+    /**
+     * Destroys the blocked patients, all or none: their rows go, and only their records stay (V030's {@code
+     * destroy_patient}, which checks again the blocking period and the legal holds).
+     *
+     * @throws PatientNotFoundException if the active clinic has no such blocked patient, or they were destroyed
+     * @throws PatientNotDestroyableException if one of them cannot be destroyed yet
+     */
+    @PreAuthorize(ADMIN)
+    @Transactional
+    public List<ErasureRecord> destroy(Collection<UUID> patientIds) {
+        List<UUID> ids = patientIds.stream().distinct().sorted().toList();
+        for (UUID id : ids) {
+            try {
+                jdbc.sql("SELECT destroy_patient(?)").param(id).query().singleRow();
+            } catch (DataAccessException e) {
+                throw translated(e);
+            }
+        }
+        return ids.stream()
+                .map(id -> erasures.findByPatientId(id).map(ErasureRecord::of).orElseThrow())
+                .toList();
+    }
+
+    /** destroy_patient's refusals (V030): no such blocked patient, or not yet. */
+    private static RuntimeException translated(DataAccessException e) {
+        String state =
+                NestedExceptionUtils.getMostSpecificCause(e) instanceof SQLException sql ? sql.getSQLState() : null;
+        if ("P0002".equals(state)) {
+            return new PatientNotFoundException();
+        }
+        if ("55000".equals(state)) {
+            return new PatientNotDestroyableException();
+        }
+        return e;
+    }
+
     private boolean hasUpcoming(UUID patientId) {
         return attendances.stream().anyMatch(attendance -> attendance.hasUpcoming(patientId));
     }
@@ -164,6 +242,16 @@ public class PatientErasures {
             return "ErasureCandidate[patientId=" + patientId + "]";
         }
     }
+
+    /**
+     * A blocked patient, not destroyed yet.
+     *
+     * @param destroyableFrom when the clinic's blocking period ends; {@code null} while the clinic has not set it
+     * @param held whether an active legal hold keeps the patient
+     * @param destroyable whether an administrator may destroy them now
+     */
+    public record BlockedPatient(
+            ErasureRecord erasure, @Nullable Instant destroyableFrom, boolean held, boolean destroyable) {}
 
     /** The record of a blocked patient, or of a destroyed one: identifiers and dates, never personal data. */
     public record ErasureRecord(

@@ -1,7 +1,9 @@
 package app.dentasoft.tenancy.internal;
 
 import app.dentasoft.tenancy.ClinicRetention;
+import app.dentasoft.tenancy.persistence.ClinicSettings;
 import app.dentasoft.tenancy.persistence.ClinicSettingsRepository;
+import java.util.OptionalInt;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -30,9 +32,19 @@ class ClinicRetentionSettings implements ClinicRetention {
     @Override
     @Transactional(readOnly = true)
     public int effectiveYears() {
+        return properties.effectiveYears(active().getRetentionYears());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OptionalInt erasureBlockingMonths() {
+        Integer months = active().getErasureBlockingMonths();
+        return months == null ? OptionalInt.empty() : OptionalInt.of(months);
+    }
+
+    private ClinicSettings active() {
         return settings.findAll().stream()
                 .findFirst()
-                .map(current -> properties.effectiveYears(current.getRetentionYears()))
                 .orElseThrow(() -> new IllegalStateException("The active clinic has no settings"));
     }
 }
