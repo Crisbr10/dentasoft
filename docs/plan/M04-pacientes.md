@@ -107,10 +107,17 @@
 
 ### M04-T08 · Borrado o anonimización al vencer la conservación
 
-- **Estado**: pendiente
+- **Estado**: en curso
 - **Depende de**: M04-T05, M06-T02
-- **Descripción**: decidir y aplicar qué se hace con los datos de un paciente cuando vence su plazo de conservación (`eligibleFrom`, M04-T05): borrado o anonimización, sus excepciones (por ejemplo, una reclamación abierta) y quién lo confirma. Nada se borra sin una confirmación explícita ni sin una copia del derecho de acceso.
+- **Descripción**: decidir y aplicar qué se hace con los datos de un paciente cuando vence su plazo de conservación (`eligibleFrom`, M04-T05): borrado o anonimización, sus excepciones (por ejemplo, una reclamación abierta) y quién lo confirma. Nada se borra sin una confirmación explícita.
 - **Nota (de M04-T05)**: la fecha se calcula desde la última asistencia. La última asistencia es la más reciente entre el último cambio clínico, el alta del paciente y, desde M06-T02, sus citas atendidas (`APPOINTMENT_ATTENDED`). Ver el [ADR 0029](../adr/0029-baja-conservacion-y-exportacion-de-pacientes.md).
+- **Nota (hecha)**: supresión en dos fases, sin anonimización ni copia archivada ([ADR 0039](../adr/0039-supresion-de-pacientes-al-vencer-la-conservacion.md)).
+  - Bloqueo: `ADMIN_CLINICA` confirma sobre la lista de elegibles (`eligibleFrom` alcanzado, sin citas futuras ni retención legal activa). El paciente se da de baja y desaparece de todas las rutas, búsquedas, exportaciones y eventos.
+  - Destrucción: pasado el plazo de bloqueo de la clínica (sin valor por defecto, pendiente del abogado), `ADMIN_CLINICA` la confirma. `destroy_patient` borra sus filas, se borran sus ficheros de S3 con todas sus versiones, y queda una constancia sin datos personales en la base y en el bucket.
+  - Retenciones legales por paciente con motivo obligatorio: mientras haya una activa, no se bloquea ni se destruye. Un paciente bloqueado solo se exporta con la exportación legal (`ADMIN_CLINICA`, con motivo y auditada).
+  - Conservación mínima de 15 años; la distinción de Cataluña (15 y 5 años según el documento) queda pendiente del abogado.
+  - Tras restaurar una copia, `infra/staging/reaplicar-destrucciones.sh` reaplica las destrucciones (ver `docs/operaciones/copias-y-monitorizacion.md`).
+  - Pantallas en «Privacidad y RGPD» y pestaña «Retención legal» en la ficha del paciente.
 - **Criterios de aceptación**:
   - [ ] Ningún dato se borra ni se anonimiza antes de `eligibleFrom`
   - [ ] Cada borrado o anonimización queda auditado y es comprobable

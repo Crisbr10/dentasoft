@@ -19,6 +19,7 @@ Hay que decidir cómo se nombran los objetos, cómo se protegen en reposo y al d
   - Los checksums automáticos del SDK solo se envían cuando la operación los exige, porque varios servicios compatibles con S3 rechazan los que el SDK añade por defecto.
 - **Claves de objeto**:
   - Formato: `{tenant_id}/patients/{patient_id}/{document_id}`, solo con identificadores. Nunca llevan el nombre del fichero ni datos del paciente.
+  - Desde M04-T08, la destrucción de un paciente borra todo lo que hay bajo `{tenant_id}/patients/{patient_id}/`, con todas sus versiones, y escribe su constancia en `{tenant_id}/erasures/{erasure_id}.json`, solo con identificadores y fechas ([ADR 0039](0039-supresion-de-pacientes-al-vencer-la-conservacion.md)).
   - Solo se crean con `StorageKey.forDocument(patientId, documentId)`, y la clínica sale del `TenantContext`. No se pueden escribir como texto.
   - Cada operación rechaza una clave de otra clínica que la activa.
 - **Bucket privado y cifrado en reposo**:
