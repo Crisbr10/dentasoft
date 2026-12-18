@@ -312,7 +312,7 @@ class PatientErasureDatabaseTests {
         block(PATIENT);
         int known = auditKnown();
 
-        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(REAPPLIED);
+        assertThat(reapply(recordOfTheBlock(PATIENT))).isEqualTo(REAPPLIED);
 
         assertOnlyTheRecordOfThePatientIsLeft();
         assertThat(asOwner(
@@ -352,7 +352,7 @@ class PatientErasureDatabaseTests {
     @Test
     void reappliedDestructionIsIdempotent() throws SQLException {
         block(PATIENT);
-        String record = destructionRecord(CLINIC_A, PATIENT);
+        String record = recordOfTheBlock(PATIENT);
         int known = auditKnown();
 
         assertThat(reapply(record)).isEqualTo(REAPPLIED);
@@ -370,7 +370,7 @@ class PatientErasureDatabaseTests {
         destroy(CLINIC_A, PATIENT);
         int known = auditKnown();
 
-        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(ALREADY_DONE);
+        assertThat(reapply(recordOfTheBlock(PATIENT))).isEqualTo(ALREADY_DONE);
 
         assertThat(asOwner(CLINIC_A, "SELECT destroyed_by FROM patient_erasure WHERE patient_id = '" + PATIENT + "'"))
                 .containsExactly(USER.toString());
@@ -459,6 +459,49 @@ class PatientErasureDatabaseTests {
         assertThat(rowsOf("patient", PATIENT)).isOne();
     }
 
+    /** When and by whom the patient was blocked are the copy's: a record that says otherwise is refused. */
+    @Test
+    void aRecordThatDisagreesWithWhenThePatientWasBlockedIsRefused() throws SQLException {
+        block(PATIENT);
+        String record = recordOfTheBlock(PATIENT);
+        String otherUser = record.replace("\"blockedBy\":\"" + USER + "\"", "\"blockedBy\":\"" + id(98) + "\"");
+        String otherTime = destructionRecord(CLINIC_A, PATIENT);
+
+        for (String wrong : List.of(otherUser, otherTime)) {
+            assertThat(wrong).isNotEqualTo(record);
+            assertThatExceptionOfType(PSQLException.class)
+                    .isThrownBy(() -> reapply(wrong))
+                    .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INTEGRITY_CONSTRAINT_VIOLATION));
+        }
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    /**
+     * A copy made before the block has no record of it: the record's last care must not be older than what the copy
+     * shows, so a forged record cannot destroy a patient the clinic has seen since.
+     */
+    @Test
+    void aRecordOlderThanTheCareTheCopyShowsIsRefused() throws SQLException {
+        asOwner(CLINIC_A, "UPDATE patient SET created_at = '2012-01-01T10:00:00Z' WHERE id = '" + PATIENT
+                + "' RETURNING id");
+
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> reapply(destructionRecord(CLINIC_A, PATIENT)))
+                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INTEGRITY_CONSTRAINT_VIOLATION));
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    /** Nor can it keep the patient fewer years than the clinic of the copy keeps them. */
+    @Test
+    void aRecordWithFewerYearsThanTheClinicKeepsIsRefused() throws SQLException {
+        inClinic(CLINIC_A, "UPDATE clinic_settings SET retention_years = 20");
+
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> reapply(destructionRecord(CLINIC_A, PATIENT)))
+                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INTEGRITY_CONSTRAINT_VIOLATION));
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
     /** A copy made after the block has the record of the block: the storage's must say the same. */
     @Test
     void aRecordThatDisagreesWithTheBlockOfTheRestoredCopyIsRefused() throws SQLException {
@@ -485,7 +528,7 @@ class PatientErasureDatabaseTests {
                 VALUES ('%s', '%s', '%s', 'CLAIM', %s, now(), now())""".formatted(HOLD, CLINIC_A, PATIENT, ENCRYPTED));
         int known = auditKnown();
 
-        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(LEGAL_HOLD);
+        assertThat(reapply(recordOfTheBlock(PATIENT))).isEqualTo(LEGAL_HOLD);
 
         assertThat(rowsOf("patient", PATIENT)).isOne();
         assertThat(rowsOf("appointment", PATIENT)).isOne();
@@ -648,6 +691,19 @@ class PatientErasureDatabaseTests {
                 "lastCareDate":"2010-03-01","retentionYears":15,"eligibleFrom":"2025-03-01",\
                 "blockedAt":"2026-10-01T09:00:00Z","blockedBy":"%s","blockingMonths":1,\
                 "destroyedAt":"2026-12-01T09:00:00Z","destroyedBy":"%s"}""".formatted(erasure, clinic, patient, USER, id(97));
+    }
+
+    /** The record destroy_patient would write for the block the database has: its time, and destroyed a month later. */
+    private static String recordOfTheBlock(UUID patient) throws SQLException {
+        List<String> times = asOwner(
+                CLINIC_A,
+                "SELECT to_json(blocked_at)::text || ' ' || to_json(blocked_at + interval '1 month')::text"
+                        + " FROM patient_erasure WHERE patient_id = '" + patient + "'");
+        assertThat(times).hasSize(1);
+        String[] blockedAndDestroyed = times.getFirst().split(" ");
+        return destructionRecord(CLINIC_A, patient)
+                .replace("\"2026-10-01T09:00:00Z\"", blockedAndDestroyed[0])
+                .replace("\"2026-12-01T09:00:00Z\"", blockedAndDestroyed[1]);
     }
 
     /**

@@ -32,6 +32,7 @@
 -- To undo it by hand, as the owner, in one transaction (a destroyed patient cannot be given back):
 --   DROP FUNCTION reapply_patient_destruction(uuid, uuid, uuid, jsonb); DROP FUNCTION destroy_patient(uuid);
 --   DROP FUNCTION delete_patient_rows(uuid, uuid); DROP FUNCTION record_blocked_patient_export(uuid, text);
+--   (after require_expired_retention) DROP FUNCTION patient_last_care(uuid, uuid);
 --   DROP TRIGGER clinic_settings_erasure_blocking_audit ON clinic_settings; DROP FUNCTION
 --   audit_clinic_settings_erasure_blocking(); ALTER TABLE clinic_settings DROP COLUMN erasure_blocking_months;
 --   DROP TRIGGER patient_blocked_guard ON patient; DROP FUNCTION guard_blocked_patient();
@@ -137,6 +138,36 @@ REVOKE UPDATE ON patient_erasure FROM dentasoft_app;
 
 SELECT enable_tenant_isolation('patient_erasure');
 
+-- The last care of a patient who is not blocked: admission, the last change of their clinical records, or their last
+-- appointment that took place. NULL for a patient the clinic does not have, or has blocked. The block checks the
+-- record against it, and so does reapply_patient_destruction when the restored copy has no block.
+CREATE FUNCTION patient_last_care(p_tenant_id uuid, p_patient_id uuid)
+    RETURNS timestamptz
+    LANGUAGE sql
+    STABLE
+    SET search_path = pg_catalog, pg_temp
+AS
+$$
+SELECT greatest(p.created_at,
+                (SELECT max(v.created_at)
+                 FROM public.medical_history_version v
+                          JOIN public.medical_history m ON m.tenant_id = v.tenant_id AND m.id = v.medical_history_id
+                 WHERE m.tenant_id = p.tenant_id AND m.patient_id = p.id),
+                (SELECT max(v.created_at)
+                 FROM public.allergy_version v
+                          JOIN public.allergy a ON a.tenant_id = v.tenant_id AND a.id = v.allergy_id
+                 WHERE a.tenant_id = p.tenant_id AND a.patient_id = p.id),
+                (SELECT max(a.starts_at)
+                 FROM public.appointment a
+                 WHERE a.tenant_id = p.tenant_id AND a.patient_id = p.id
+                   AND a.status IN ('IN_PROGRESS', 'FULFILLED')))
+FROM public.patient p
+WHERE p.tenant_id = p_tenant_id AND p.id = p_patient_id AND p.blocked_at IS NULL
+$$;
+ALTER FUNCTION patient_last_care(uuid, uuid) OWNER TO dentasoft_owner;
+REVOKE EXECUTE ON FUNCTION patient_last_care(uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION patient_last_care(uuid, uuid) TO dentasoft_app;
+
 -- Nothing is blocked before its retention period expires, and the database does not take the application's word for
 -- it: it works out the patient's last care again (the same sources as PatientRetentions: admission, last change of the
 -- medical history or allergies, last attended appointment), as a day in the clinic's time zone, and refuses a record
@@ -171,22 +202,7 @@ BEGIN
 
     SELECT c.timezone INTO v_zone FROM public.clinic c WHERE c.id = NEW.tenant_id;
     SELECT s.retention_years INTO v_clinic FROM public.clinic_settings s WHERE s.tenant_id = NEW.tenant_id;
-    SELECT greatest(p.created_at,
-                    (SELECT max(v.created_at)
-                     FROM public.medical_history_version v
-                              JOIN public.medical_history m ON m.tenant_id = v.tenant_id AND m.id = v.medical_history_id
-                     WHERE m.tenant_id = p.tenant_id AND m.patient_id = p.id),
-                    (SELECT max(v.created_at)
-                     FROM public.allergy_version v
-                              JOIN public.allergy a ON a.tenant_id = v.tenant_id AND a.id = v.allergy_id
-                     WHERE a.tenant_id = p.tenant_id AND a.patient_id = p.id),
-                    (SELECT max(a.starts_at)
-                     FROM public.appointment a
-                     WHERE a.tenant_id = p.tenant_id AND a.patient_id = p.id
-                       AND a.status IN ('IN_PROGRESS', 'FULFILLED')))
-    INTO v_last_care
-    FROM public.patient p
-    WHERE p.tenant_id = NEW.tenant_id AND p.id = NEW.patient_id AND p.blocked_at IS NULL;
+    v_last_care := public.patient_last_care(NEW.tenant_id, NEW.patient_id);
 
     IF v_zone IS NULL OR v_last_care IS NULL THEN
         RAISE EXCEPTION 'patient % is not an unblocked patient of the active clinic', NEW.patient_id
@@ -489,8 +505,10 @@ GRANT EXECUTE ON FUNCTION record_blocked_patient_export(uuid, text) TO dentasoft
 --
 -- Whoever can write in the bucket can write a record, so a record is only applied if destroy_patient could have made
 -- it: at least 15 years of retention, eligible at their end, blocked after that, destroyed after the blocking period
--- and not in the future. A copy made after the block has the block's record, which must agree with it. A patient under
--- an active legal hold in the copy is left alone: the operator checks it with the clinic.
+-- and not in the future. A copy made after the block has the block's record, which must agree with it, when and by
+-- whom included. A copy made before has the patient: no care after the record's last care, and no fewer years than
+-- the clinic keeps. A patient under an active legal hold in the copy is left alone: the operator checks it with the
+-- clinic.
 --
 -- Returns what it did: REAPPLIED; ALREADY_DONE, a destruction already recorded as done, left as it is, so running it
 -- again, or after a copy that already had it, changes nothing; or LEGAL_HOLD.
@@ -520,6 +538,9 @@ DECLARE
     v_destroyed_by uuid        := (p_record ->> 'destroyedBy')::uuid;
     v_existing     public.patient_erasure%ROWTYPE;
     v_known        boolean;
+    v_zone         text;
+    v_clinic       smallint;
+    v_copy_care    timestamptz;
 BEGIN
     IF num_nulls(v_erasure, v_tenant, v_patient, v_basis, v_last_care, v_years, v_eligible, v_blocked_at, v_blocked_by,
                  v_months, v_destroyed_at, v_destroyed_by) > 0
@@ -550,14 +571,29 @@ BEGIN
         FOR UPDATE;
     v_known := FOUND;
     IF v_known THEN
+        -- The copy has the block: the record must be that block's.
         IF v_existing.id <> v_erasure OR v_existing.legal_basis <> v_basis OR v_existing.last_care_date <> v_last_care
             OR v_existing.retention_years <> v_years OR v_existing.eligible_from <> v_eligible
+            OR v_existing.blocked_at IS DISTINCT FROM v_blocked_at OR v_existing.blocked_by IS DISTINCT FROM v_blocked_by
         THEN
             RAISE EXCEPTION 'patient % has another erasure record', v_patient
                 USING ERRCODE = 'integrity_constraint_violation';
         END IF;
         IF v_existing.destroyed_at IS NOT NULL THEN
             RETURN 'ALREADY_DONE';
+        END IF;
+    ELSE
+        -- The copy is older than the block: what it knows of the patient must not contradict the record. No care after
+        -- the record's last care, and at least the years the clinic keeps. A patient the copy does not have yet (or a
+        -- clinic it does not have) has nothing to contradict it, and nothing to delete.
+        SELECT c.timezone INTO v_zone FROM public.clinic c WHERE c.id = v_tenant;
+        SELECT s.retention_years INTO v_clinic FROM public.clinic_settings s WHERE s.tenant_id = v_tenant;
+        v_copy_care := public.patient_last_care(v_tenant, v_patient);
+        IF (v_copy_care IS NOT NULL AND (v_copy_care AT TIME ZONE coalesce(v_zone, 'UTC'))::date > v_last_care)
+            OR v_years < greatest(coalesce(v_clinic, 15), 15)
+        THEN
+            RAISE EXCEPTION 'the restored copy contradicts the destruction record of patient %', v_patient
+                USING ERRCODE = 'integrity_constraint_violation';
         END IF;
     END IF;
 
@@ -570,9 +606,7 @@ BEGIN
 
     IF v_known THEN
         UPDATE public.patient_erasure e
-        SET blocked_at      = v_blocked_at,
-            blocked_by      = v_blocked_by,
-            blocking_months = v_months,
+        SET blocking_months = v_months,
             destroyed_at    = v_destroyed_at,
             destroyed_by    = v_destroyed_by,
             updated_at      = now(),

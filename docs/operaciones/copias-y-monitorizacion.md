@@ -196,7 +196,7 @@ Antes de destruir nada, la base comprueba la constancia, porque cualquiera que p
 
 - **Que coincide con su clave**: la clínica y la constancia del nombre del fichero, y el paciente que lee el script, son los mismos que lee la base. Una constancia con claves repetidas, que el script y la base leerían distinto, se rechaza.
 - **Que sus fechas son las de una destrucción real**: base legal `RETENTION_EXPIRED`, al menos 15 años de conservación, elegible justo al acabar, bloqueado después, destruido tras el plazo de bloqueo y no en el futuro.
-- **Que coincide con el bloqueo de la copia**: si la copia restaurada ya tenía al paciente bloqueado, su fila de `patient_erasure` debe decir lo mismo.
+- **Que coincide con lo que sabe la copia**: si la copia restaurada ya tenía al paciente bloqueado, su fila de `patient_erasure` debe decir lo mismo, cuándo y quién lo bloqueó incluidos. Si la copia es anterior al bloqueo, el paciente no puede tener en ella una atención posterior a la última de la constancia, ni la clínica conservar más años que los de la constancia.
 - **Que el paciente no tiene una retención legal activa en la copia.** Si la tiene, no se destruye: la línea dice `LEGAL HOLD`, el script sigue con las demás y termina con el código 3. Puede ser una retención que se levantó después de la copia y antes de la destrucción, o una constancia falsa: se revisa con la clínica antes de hacer nada más.
 
 Una constancia que no pasa una comprobación para el script con un error y no se destruye a nadie.
