@@ -46,6 +46,12 @@ public enum AuditEntityType {
     PATIENT_RETENTION,
     /** A patient's data exported for their right of access (M04-T05): the entry's id is the patient's. */
     PATIENT_EXPORT,
+    /** A claim, proceeding or request that keeps a patient from being blocked or destroyed (M04-T08, ADR 0039). */
+    PATIENT_LEGAL_HOLD,
+    /** The record of a blocked or destroyed patient, without personal data (M04-T08, ADR 0039). */
+    PATIENT_ERASURE,
+    /** The patients whose retention period has expired, listed (M04-T08): the entry's id is the clinic's. */
+    PATIENT_ERASURE_CANDIDATES,
     /** A document of a patient: its upload, scan result and deactivation (M05-T02, ADR 0033). */
     DOCUMENT,
     /** The documents of a patient, listed (M05-T02): the entry's id is the patient's. */

@@ -113,7 +113,9 @@ CREATE TABLE patient_erasure
     updated_by              uuid,
     version                 bigint      NOT NULL DEFAULT 0,
     CONSTRAINT patient_erasure_legal_basis_check CHECK (legal_basis IN ('RETENTION_EXPIRED')),
-    CONSTRAINT patient_erasure_retention_years_check CHECK (retention_years BETWEEN 5 AND 100),
+    -- At least the 15 years of the whole record (ADR 0039): a shorter period configured in the application is refused
+    -- here rather than applied.
+    CONSTRAINT patient_erasure_retention_years_check CHECK (retention_years BETWEEN 15 AND 100),
     CONSTRAINT patient_erasure_eligible_from_check CHECK (eligible_from > last_care_date),
     CONSTRAINT patient_erasure_destroyed_check CHECK (
         (destroyed_at IS NULL AND destroyed_by IS NULL AND blocking_months IS NULL)
@@ -131,8 +133,9 @@ SELECT enable_tenant_isolation('patient_erasure');
 -- Nothing is blocked before its retention period expires, and the database does not take the application's word for
 -- it: it works out the patient's last care again (the same sources as PatientRetentions: admission, last change of the
 -- medical history or allergies, last attended appointment), as a day in the clinic's time zone, and refuses a record
--- whose dates do not match it, whose period is shorter than the clinic's, or that is not yet due. When and by whom are
--- the transaction's: now() and app.user_id, whatever the application sent.
+-- whose dates do not match it, whose period is shorter than the clinic's or than 15 years, or that is not yet due.
+-- When and by whom are the transaction's: now() and app.user_id, whatever the application sent. A row for another
+-- clinic than the active one is left to Row Level Security, which refuses it after this trigger.
 CREATE FUNCTION require_expired_retention()
     RETURNS trigger
     LANGUAGE plpgsql
@@ -145,6 +148,9 @@ DECLARE
     v_clinic    smallint;
     v_last_care timestamptz;
 BEGIN
+    IF NEW.tenant_id IS DISTINCT FROM NULLIF(current_setting('app.tenant_id', true), '')::uuid THEN
+        RETURN NEW;
+    END IF;
     IF v_actor IS NULL THEN
         RAISE EXCEPTION 'a patient is blocked by a user (app.user_id)'
             USING ERRCODE = 'insufficient_privilege';
@@ -176,7 +182,7 @@ BEGIN
             USING ERRCODE = 'no_data_found';
     END IF;
     IF NEW.last_care_date <> (v_last_care AT TIME ZONE v_zone)::date
-        OR NEW.retention_years < coalesce(v_clinic, 5)
+        OR NEW.retention_years < greatest(coalesce(v_clinic, 15), 15)
         OR NEW.eligible_from <> (NEW.last_care_date + make_interval(years => NEW.retention_years))::date
         OR NEW.eligible_from > (NEW.blocked_at AT TIME ZONE v_zone)::date
     THEN

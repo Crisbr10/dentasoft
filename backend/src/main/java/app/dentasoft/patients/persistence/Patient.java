@@ -12,6 +12,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import org.hibernate.annotations.SQLRestriction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,11 +22,16 @@ import org.jspecify.annotations.Nullable;
  * {@link #setNationalId} always stores with it. Never deleted: a patient who leaves is deactivated
  * ({@link #deactivate}, M04-T05).
  *
+ * <p>A blocked patient ({@link #block}, M04-T08, ADR 0039) does not exist for the application: the restriction below
+ * leaves them out of every lookup, query and search, so nothing reads or changes them until {@code destroy_patient}
+ * deletes them. Only the legal export reads them, through {@link PatientRepository#findBlockedById}.
+ *
  * <p>No {@code toString()}: it would put personal data in logs and error messages.
  */
 @Entity
 @AuditedEntity(AuditEntityType.PATIENT)
 @Table(name = "patient")
+@SQLRestriction("blocked_at IS NULL")
 public class Patient extends TenantScopedEntity {
 
     /** The number of the clinical record, consecutive within the clinic. A record keeps its number. */
@@ -88,6 +94,10 @@ public class Patient extends TenantScopedEntity {
 
     @Column(name = "deleted_at")
     private @Nullable Instant deletedAt;
+
+    /** When the patient was blocked; the database writes the transaction's time, whatever is sent (V030). */
+    @Column(name = "blocked_at")
+    private @Nullable Instant blockedAt;
 
     protected Patient() {}
 
@@ -251,5 +261,22 @@ public class Patient extends TenantScopedEntity {
     /** Puts a deactivated patient back in use, exactly as they were. Needs its {@link PatientStatusChange} too. */
     public void reactivate() {
         this.deletedAt = null;
+    }
+
+    /**
+     * Blocks the patient once their retention period has expired, deactivating them if they were in use. Needs its
+     * {@link PatientErasure}, saved first in the same transaction, and, if the patient was in use, its
+     * {@link PatientStatusChange}. After the transaction the patient is no longer found.
+     */
+    public void block(Instant when) {
+        if (deletedAt == null) {
+            this.deletedAt = when;
+        }
+        this.blockedAt = when;
+    }
+
+    /** When the patient was blocked; {@code null} for every patient the application can see. */
+    public @Nullable Instant getBlockedAt() {
+        return blockedAt;
     }
 }

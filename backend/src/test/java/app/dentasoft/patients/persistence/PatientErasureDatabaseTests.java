@@ -326,6 +326,7 @@ class PatientErasureDatabaseTests {
                 "'2009-01-01', 15, '2024-01-01'",
                 "'2010-03-01', 15, '2020-01-01'",
                 "'2010-03-01', 4, '2014-03-01'",
+                "'2010-03-01', 10, '2020-03-01'",
                 "'2010-03-01', 20, '2030-03-01'"
             })
     void aPatientIsNotBlockedBeforeItsRetentionExpires(String dates) {

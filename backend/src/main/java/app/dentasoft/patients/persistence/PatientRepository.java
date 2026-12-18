@@ -1,6 +1,7 @@
 package app.dentasoft.patients.persistence;
 
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -42,4 +43,17 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Patient p where p.id = :id")
     Optional<Patient> findByIdForUpdate(UUID id);
+
+    /**
+     * The patients admitted before {@code admittedBefore}, in use or deactivated, oldest record first: those whose
+     * retention period may have expired (M04-T08). Blocked patients are left out, as everywhere.
+     */
+    List<Patient> findAllByCreatedAtBeforeOrderByRecordNumber(Instant admittedBefore);
+
+    /**
+     * A blocked patient of the active clinic (M04-T08), for the legal export only: native SQL, which the entity's
+     * restriction does not filter. Row Level Security keeps it to the active clinic.
+     */
+    @Query(value = "SELECT * FROM patient WHERE id = :id AND blocked_at IS NOT NULL", nativeQuery = true)
+    Optional<Patient> findBlockedById(UUID id);
 }

@@ -53,6 +53,13 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
     @Query("SELECT max(a.startsAt) FROM Appointment a WHERE a.patientId = :patientId AND a.status IN :statuses")
     Optional<Instant> findLastStartOfPatient(UUID patientId, Collection<AppointmentStatus> statuses);
 
+    /** Whether the patient has an appointment that keeps its slot and has not ended at {@code now}. */
+    @Query("SELECT count(a) > 0 FROM Appointment a WHERE a.patientId = :patientId AND a.endsAt > :now"
+            + " AND a.status NOT IN (app.dentasoft.scheduling.AppointmentStatus.CANCELLED,"
+            + " app.dentasoft.scheduling.AppointmentStatus.NO_SHOW,"
+            + " app.dentasoft.scheduling.AppointmentStatus.FULFILLED)")
+    boolean existsUpcomingOfPatient(UUID patientId, Instant now);
+
     /** One row of {@link #countByVisitTypeAndStatus}. */
     interface StatusCount {
 
