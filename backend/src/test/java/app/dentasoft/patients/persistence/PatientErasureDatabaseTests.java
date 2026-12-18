@@ -492,15 +492,35 @@ class PatientErasureDatabaseTests {
         assertThat(rowsOf("patient", PATIENT)).isOne();
     }
 
-    /** Nor can it keep the patient fewer years than the clinic of the copy keeps them. */
+    /**
+     * The clinic may have lowered its retention period after the copy was taken (never below 15 years): the record
+     * keeps the years in force when the patient was blocked, so it is still reapplied.
+     */
     @Test
-    void aRecordWithFewerYearsThanTheClinicKeepsIsRefused() throws SQLException {
+    void aRecordWithTheYearsTheClinicSetAfterTheCopyIsReapplied() throws SQLException {
         inClinic(CLINIC_A, "UPDATE clinic_settings SET retention_years = 20");
 
-        assertThatExceptionOfType(PSQLException.class)
-                .isThrownBy(() -> reapply(destructionRecord(CLINIC_A, PATIENT)))
-                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INTEGRITY_CONSTRAINT_VIOLATION));
-        assertThat(rowsOf("patient", PATIENT)).isOne();
+        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(REAPPLIED);
+
+        assertThat(rowsOf("patient", PATIENT)).isZero();
+    }
+
+    /**
+     * The clinic may have changed its time zone after the copy was taken: the same care can fall on the next day in
+     * the copy's zone, and the record is still reapplied.
+     */
+    @Test
+    void aRecordWhoseLastCareIsADayEarlierInTheCopysZoneIsReapplied() throws SQLException {
+        asOwner(
+                CLINIC_A,
+                "UPDATE clinic SET timezone = 'Pacific/Kiritimati' WHERE id = '" + CLINIC_A + "' RETURNING id");
+        asOwner(
+                CLINIC_A,
+                "UPDATE patient SET created_at = '2010-03-01T12:00:00Z' WHERE id = '" + PATIENT + "' RETURNING id");
+
+        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(REAPPLIED);
+
+        assertThat(rowsOf("patient", PATIENT)).isZero();
     }
 
     /** A copy made after the block has the record of the block: the storage's must say the same. */

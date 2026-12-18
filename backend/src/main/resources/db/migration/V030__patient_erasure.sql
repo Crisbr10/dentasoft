@@ -539,7 +539,6 @@ DECLARE
     v_existing     public.patient_erasure%ROWTYPE;
     v_known        boolean;
     v_zone         text;
-    v_clinic       smallint;
     v_copy_care    timestamptz;
 BEGIN
     IF num_nulls(v_erasure, v_tenant, v_patient, v_basis, v_last_care, v_years, v_eligible, v_blocked_at, v_blocked_by,
@@ -584,13 +583,14 @@ BEGIN
         END IF;
     ELSE
         -- The copy is older than the block: what it knows of the patient must not contradict the record. No care after
-        -- the record's last care, and at least the years the clinic keeps. A patient the copy does not have yet (or a
-        -- clinic it does not have) has nothing to contradict it, and nothing to delete.
+        -- the record's last care. The clinic's zone and retention period may have changed since the copy: the care is
+        -- compared with a day of margin (the same instant can fall on the next day in another zone), and the years only
+        -- with the legal minimum (the clinic may have lowered them to 15 since). A patient the copy does not have yet
+        -- (or a clinic it does not have) has nothing to contradict it, and nothing to delete.
         SELECT c.timezone INTO v_zone FROM public.clinic c WHERE c.id = v_tenant;
-        SELECT s.retention_years INTO v_clinic FROM public.clinic_settings s WHERE s.tenant_id = v_tenant;
         v_copy_care := public.patient_last_care(v_tenant, v_patient);
-        IF (v_copy_care IS NOT NULL AND (v_copy_care AT TIME ZONE coalesce(v_zone, 'UTC'))::date > v_last_care)
-            OR v_years < greatest(coalesce(v_clinic, 15), 15)
+        IF (v_copy_care IS NOT NULL AND (v_copy_care AT TIME ZONE coalesce(v_zone, 'UTC'))::date > v_last_care + 1)
+            OR v_years < 15
         THEN
             RAISE EXCEPTION 'the restored copy contradicts the destruction record of patient %', v_patient
                 USING ERRCODE = 'integrity_constraint_violation';
