@@ -1,21 +1,36 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 
+import { BlockedPatients } from './blocked-patients';
 import { ConsentPurposes } from './consent-purposes';
+import { ErasureBlockingPeriod } from './erasure-blocking-period';
+import { ErasureCandidates } from './erasure-candidates';
 import { LegalTexts } from './legal-texts';
 import { PatientExport } from './patient-export';
 import { RetentionPeriod } from './retention-period';
 
 /**
- * «Privacidad y RGPD» of the configuration area (M04-T07): the clinic's legal texts for each
- * consent purpose, the purposes it offers, its retention period and the export of a patient's
- * data. Only ADMIN_CLINICA sees it (docs/plan/configuracion.md); every endpoint behind it checks
- * the role itself. Each block reads and saves its own data, so one that fails leaves the others
- * usable.
+ * «Privacidad y RGPD» of the configuration area (M04-T07, M04-T08): the clinic's legal texts for
+ * each consent purpose, the purposes it offers, its retention period, the erasure of the patients
+ * whose period has expired (the blocking period, who may be blocked and who is blocked) and the
+ * export of a patient's data. Only ADMIN_CLINICA sees it (docs/plan/configuracion.md); every
+ * endpoint behind it checks the role itself. Each block reads and saves its own data, so one that
+ * fails leaves the others usable. The few that depend on another are told by it: the two that save
+ * the clinic's settings hand each other the version they saved, and blocking patients refreshes
+ * the list of blocked ones.
  */
 @Component({
   selector: 'app-privacy-home',
-  imports: [ConsentPurposes, LegalTexts, PatientExport, RetentionPeriod, TranslocoPipe],
+  imports: [
+    BlockedPatients,
+    ConsentPurposes,
+    ErasureBlockingPeriod,
+    ErasureCandidates,
+    LegalTexts,
+    PatientExport,
+    RetentionPeriod,
+    TranslocoPipe,
+  ],
   template: `
     <h2>{{ 'privacy.title' | transloco }}</h2>
     <p>{{ 'privacy.intro' | transloco }}</p>
@@ -23,7 +38,10 @@ import { RetentionPeriod } from './retention-period';
     <div class="privacy-home__blocks">
       <app-legal-texts />
       <app-consent-purposes />
-      <app-retention-period />
+      <app-retention-period #retention (saved)="blocking.adopt($event)" />
+      <app-erasure-blocking-period #blocking (saved)="retention.adopt($event)" />
+      <app-erasure-candidates (blocked)="blockedPatients.reload()" />
+      <app-blocked-patients #blockedPatients />
       <app-patient-export />
     </div>
   `,
