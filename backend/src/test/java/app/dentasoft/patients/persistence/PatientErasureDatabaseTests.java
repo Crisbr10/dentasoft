@@ -10,6 +10,7 @@ import app.dentasoft.TestData;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import app.dentasoft.tenancy.TenancyTestDatabase;
+import com.jayway.jsonpath.JsonPath;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -60,6 +61,10 @@ class PatientErasureDatabaseTests {
     private static final String INTEGRITY_CONSTRAINT_VIOLATION = "23000";
     private static final String CHECK_VIOLATION = "23514";
     private static final String INVALID_PARAMETER_VALUE = "22023";
+
+    private static final String REAPPLIED = "REAPPLIED";
+    private static final String ALREADY_DONE = "ALREADY_DONE";
+    private static final String LEGAL_HOLD = "LEGAL_HOLD";
 
     /** Every table that holds a row of the patient, children first. */
     private static final List<String> PATIENT_TABLES = List.of(
@@ -307,7 +312,7 @@ class PatientErasureDatabaseTests {
         block(PATIENT);
         int known = auditKnown();
 
-        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isTrue();
+        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(REAPPLIED);
 
         assertOnlyTheRecordOfThePatientIsLeft();
         assertThat(asOwner(
@@ -328,7 +333,7 @@ class PatientErasureDatabaseTests {
     /** A copy made before the block has the patient, in use, and no record: the record is stored as destroyed. */
     @Test
     void reappliedDestructionAlsoDestroysAPatientThatWasNotBlockedYetInTheRestoredCopy() throws SQLException {
-        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isTrue();
+        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(REAPPLIED);
 
         assertOnlyTheRecordOfThePatientIsLeft();
         assertThat(asOwner(
@@ -350,8 +355,8 @@ class PatientErasureDatabaseTests {
         String record = destructionRecord(CLINIC_A, PATIENT);
         int known = auditKnown();
 
-        assertThat(reapply(record)).isTrue();
-        assertThat(reapply(record)).isFalse();
+        assertThat(reapply(record)).isEqualTo(REAPPLIED);
+        assertThat(reapply(record)).isEqualTo(ALREADY_DONE);
 
         assertOnlyTheRecordOfThePatientIsLeft();
         assertThat(auditAfter(known)).hasSize(1);
@@ -365,7 +370,7 @@ class PatientErasureDatabaseTests {
         destroy(CLINIC_A, PATIENT);
         int known = auditKnown();
 
-        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isFalse();
+        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(ALREADY_DONE);
 
         assertThat(asOwner(CLINIC_A, "SELECT destroyed_by FROM patient_erasure WHERE patient_id = '" + PATIENT + "'"))
                 .containsExactly(USER.toString());
@@ -377,7 +382,7 @@ class PatientErasureDatabaseTests {
     void reappliedDestructionOnlyTouchesTheClinicOfItsRecord() throws SQLException {
         block(PATIENT);
 
-        assertThat(reapply(destructionRecord(id(96), CLINIC_B, PATIENT))).isTrue();
+        assertThat(reapply(destructionRecord(id(96), CLINIC_B, PATIENT))).isEqualTo(REAPPLIED);
 
         assertThat(rowsOf("patient", PATIENT)).isOne();
         assertThat(rowsOf("appointment", PATIENT)).isOne();
@@ -391,16 +396,109 @@ class PatientErasureDatabaseTests {
                 .replaceAll("\"" + field + "\":(\"[^\"]*\"|[0-9]+)", "\"" + field + "\":null");
 
         assertThatExceptionOfType(PSQLException.class)
-                .isThrownBy(() -> reapply(record))
+                .isThrownBy(() -> reapply(CLINIC_A, ERASURE, PATIENT, record))
                 .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INVALID_PARAMETER_VALUE));
         assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    /**
+     * The script reads the clinic and erasure from the object's key and the patient from the record, and deletes that
+     * patient's objects: the database must read the same ones, or a record with repeated keys could destroy one
+     * patient's rows and another's files.
+     */
+    @Test
+    void aRecordThatDoesNotMatchWhatTheScriptReadIsRefused() throws SQLException {
+        String record = destructionRecord(CLINIC_A, PATIENT);
+
+        for (UUID[] read :
+                List.of(new UUID[] {CLINIC_B, ERASURE, PATIENT}, new UUID[] {CLINIC_A, id(96), PATIENT}, new UUID[] {
+                    CLINIC_A, ERASURE, OTHER_PATIENT
+                })) {
+            assertThatExceptionOfType(PSQLException.class)
+                    .isThrownBy(() -> reapply(read[0], read[1], read[2], record))
+                    .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INVALID_PARAMETER_VALUE));
+        }
+        // jsonb keeps the last of repeated keys; the script, the first.
+        String repeated = record.replace("{\"erasureId\"", "{\"patientId\":\"" + OTHER_PATIENT + "\",\"erasureId\"");
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> reapply(CLINIC_A, ERASURE, OTHER_PATIENT, repeated))
+                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INVALID_PARAMETER_VALUE));
+
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+        assertThat(rowsOf("patient", OTHER_PATIENT)).isOne();
+    }
+
+    /**
+     * Whoever can write in the bucket can write a record: its dates must still be those of a destruction
+     * destroy_patient would have made, or nothing is destroyed.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                // Fewer than 15 years of retention.
+                "\"retentionYears\":15,\"eligibleFrom\":\"2025-03-01\"|\"retentionYears\":14,\"eligibleFrom\":\"2024-03-01\"",
+                // Eligible before the end of its retention.
+                "\"eligibleFrom\":\"2025-03-01\"|\"eligibleFrom\":\"2024-03-01\"",
+                // Blocked before it was eligible.
+                "\"blockedAt\":\"2026-10-01T09:00:00Z\"|\"blockedAt\":\"2025-02-01T09:00:00Z\"",
+                // Destroyed before the end of its blocking period.
+                "\"blockingMonths\":1|\"blockingMonths\":3",
+                // Destroyed in the future.
+                "\"destroyedAt\":\"2026-12-01T09:00:00Z\"|\"destroyedAt\":\"2999-12-01T09:00:00Z\"",
+                // Not a legal basis the backend writes.
+                "\"legalBasis\":\"RETENTION_EXPIRED\"|\"legalBasis\":\"OTHER\"",
+            })
+    void aRecordWhoseDatesDestroyPatientWouldNotHaveMadeIsRefused(String change) throws SQLException {
+        String[] parts = change.split("\\|");
+        String record = destructionRecord(CLINIC_A, PATIENT);
+        assertThat(record).contains(parts[0]);
+
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> reapply(record.replace(parts[0], parts[1])))
+                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INVALID_PARAMETER_VALUE));
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    /** A copy made after the block has the record of the block: the storage's must say the same. */
+    @Test
+    void aRecordThatDisagreesWithTheBlockOfTheRestoredCopyIsRefused() throws SQLException {
+        block(PATIENT);
+        String record = destructionRecord(CLINIC_A, PATIENT)
+                .replace("\"lastCareDate\":\"2010-03-01\"", "\"lastCareDate\":\"2009-03-01\"")
+                .replace("\"eligibleFrom\":\"2025-03-01\"", "\"eligibleFrom\":\"2024-03-01\"");
+
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> reapply(record))
+                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INTEGRITY_CONSTRAINT_VIOLATION));
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    /**
+     * A patient under an active legal hold in the restored copy is left alone and reported: the operator checks it
+     * with the clinic before anything is destroyed.
+     */
+    @Test
+    void aPatientUnderAnActiveLegalHoldIsNotDestroyedAgain() throws SQLException {
+        block(PATIENT);
+        inClinic(CLINIC_A, """
+                INSERT INTO patient_legal_hold (id, tenant_id, patient_id, reason, note, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 'CLAIM', %s, now(), now())""".formatted(HOLD, CLINIC_A, PATIENT, ENCRYPTED));
+        int known = auditKnown();
+
+        assertThat(reapply(destructionRecord(CLINIC_A, PATIENT))).isEqualTo(LEGAL_HOLD);
+
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+        assertThat(rowsOf("appointment", PATIENT)).isOne();
+        assertThat(asOwner(CLINIC_A, "SELECT (destroyed_at IS NULL)::text FROM patient_erasure"))
+                .containsExactly("true");
+        assertThat(auditAfter(known)).isEmpty();
     }
 
     /** Only the owner runs them: the application cannot destroy a patient but through destroy_patient. */
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "SELECT reapply_patient_destruction('{}'::jsonb)",
+                "SELECT reapply_patient_destruction('%1$s', '%1$s', '%2$s', '{}'::jsonb)",
                 "SELECT delete_patient_rows('%1$s', '%2$s')",
             })
     void theApplicationCannotRunTheOwnersFunctions(String sql) throws SQLException {
@@ -413,7 +511,7 @@ class PatientErasureDatabaseTests {
                 .containsExactly("true");
         assertThat(asOwner(
                         CLINIC_A,
-                        "SELECT has_function_privilege('dentasoft_app', 'reapply_patient_destruction(jsonb)',"
+                        "SELECT has_function_privilege('dentasoft_app', 'reapply_patient_destruction(uuid, uuid, uuid, jsonb)',"
                                 + " 'EXECUTE')::text || has_function_privilege('dentasoft_app',"
                                 + " 'delete_patient_rows(uuid, uuid)', 'EXECUTE')::text"))
                 .containsExactly("falsefalse");
@@ -552,15 +650,29 @@ class PatientErasureDatabaseTests {
                 "destroyedAt":"2026-12-01T09:00:00Z","destroyedBy":"%s"}""".formatted(erasure, clinic, patient, USER, id(97));
     }
 
-    /** reapply_patient_destruction as the owner, as the operator runs it: without a clinic, the record has it. */
-    private static boolean reapply(String record) throws SQLException {
+    /**
+     * reapply_patient_destruction as the owner, as the operator runs it: without a clinic, the record has it, and the
+     * script passes the clinic and erasure of the object's key and the patient it read.
+     */
+    private static String reapply(String record) throws SQLException {
+        return reapply(
+                UUID.fromString(JsonPath.read(record, "$.clinicId")),
+                UUID.fromString(JsonPath.read(record, "$.erasureId")),
+                UUID.fromString(JsonPath.read(record, "$.patientId")),
+                record);
+    }
+
+    private static String reapply(UUID clinic, UUID erasure, UUID patient, String record) throws SQLException {
         try (Connection connection = connectAsOwner();
                 PreparedStatement statement =
-                        connection.prepareStatement("SELECT reapply_patient_destruction(?::jsonb)")) {
-            statement.setString(1, record);
+                        connection.prepareStatement("SELECT reapply_patient_destruction(?, ?, ?, ?::jsonb)")) {
+            statement.setObject(1, clinic);
+            statement.setObject(2, erasure);
+            statement.setObject(3, patient);
+            statement.setString(4, record);
             try (ResultSet result = statement.executeQuery()) {
                 result.next();
-                return result.getBoolean(1);
+                return result.getString(1);
             }
         }
     }

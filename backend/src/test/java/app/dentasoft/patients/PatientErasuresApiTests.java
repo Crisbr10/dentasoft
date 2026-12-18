@@ -367,8 +367,14 @@ class PatientErasuresApiTests {
         assertThat(record).doesNotContain("Ana").doesNotContain("Prueba").doesNotContain("Tapir");
         // It is the record reapply_patient_destruction reads after a restore: it parses, and the database already has
         // it.
-        assertThat(owner(CLINIC_A, "SELECT reapply_patient_destruction(?::jsonb)", record))
-                .containsExactly("f");
+        assertThat(owner(
+                        CLINIC_A,
+                        "SELECT reapply_patient_destruction(?, ?, ?, ?::jsonb)",
+                        CLINIC_A,
+                        id(erasure),
+                        UUID.fromString(JsonPath.read(record, "$.patientId")),
+                        record))
+                .containsExactly("ALREADY_DONE");
         assertThat(JsonPath.<String>read(body(destroyed), "$[0].destroyedBy")).isEqualTo(ADMIN.toString());
         assertThat(JsonPath.<Integer>read(body(destroyed), "$[0].blockingMonths"))
                 .isEqualTo(1);

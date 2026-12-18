@@ -6,7 +6,8 @@
 # the database never touches. For every record this script:
 #   1. runs reapply_patient_destruction (V030) in the restored database, as dentasoft_owner: it deletes the patient's
 #      rows, stores the erasure as destroyed and writes the audit entry PATIENT_DESTRUCTION_REAPPLIED. A destruction
-#      the database already has is left as it is;
+#      the database already has is left as it is. The database refuses a record whose dates are not those of a real
+#      destruction, and leaves alone a patient with an active legal hold in the restored copy (exit code 3 at the end);
 #   2. deletes every object, every version included, under {clinic}/patients/{patient}/ in the bucket. A bucket that
 #      keeps versions only adds a delete marker when a key is deleted: the content stays until its versions go.
 # It is safe to run again: nothing is destroyed twice. It never writes a record, and never deletes one.
@@ -180,13 +181,15 @@ flush() {
     [[ -z "$answer" || "$answer" == None ]]
 }
 
-# reapply <record>: whether the database destroyed something (t) or already had the destruction (f).
+# reapply <clinic> <erasure> <patient> <record>: REAPPLIED, ALREADY_DONE (the database already had the destruction) or
+# LEGAL_HOLD (the patient has an active legal hold in the restored copy: nothing is destroyed). The database refuses a
+# record that does not name the clinic, erasure and patient given here, or whose dates are not those of a destruction.
 reapply() {
     local result
-    # The record is a psql variable, quoted by psql as a literal: whatever it holds, it is never SQL.
-    result=$(printf '%s\n' "SELECT reapply_patient_destruction(:'record'::jsonb);" |
-        "${PSQL[@]}" --set "record=$1" --file -) || return 1
-    [[ "$result" == t || "$result" == f ]] || return 1
+    # Every value is a psql variable, quoted by psql as a literal: whatever it holds, it is never SQL.
+    result=$(printf '%s\n' "SELECT reapply_patient_destruction(:'clinic'::uuid, :'erasure'::uuid, :'patient'::uuid, :'record'::jsonb);" |
+        "${PSQL[@]}" --set "clinic=$1" --set "erasure=$2" --set "patient=$3" --set "record=$4" --file -) || return 1
+    [[ "$result" == REAPPLIED || "$result" == ALREADY_DONE || "$result" == LEGAL_HOLD ]] || return 1
     echo "$result"
 }
 
@@ -198,7 +201,7 @@ if [[ -z "$KEYS" ]]; then
     exit 0
 fi
 
-COUNT=0 DESTROYED=0 OBJECTS=0
+COUNT=0 DESTROYED=0 OBJECTS=0 HELD=0
 while IFS= read -r key; do
     [[ "$key" =~ $RECORD_KEY_PATTERN ]] || die "unexpected key in the list of records."
     clinic=${BASH_REMATCH[1]} erasure=${BASH_REMATCH[2]}
@@ -213,10 +216,16 @@ while IFS= read -r key; do
         echo "  would reapply  erasure $erasure, clinic $clinic, patient $patient"
         continue
     fi
-    done_now=$(reapply "$record") || die "the database could not reapply the erasure $erasure."
+    done_now=$(reapply "$clinic" "$erasure" "$patient" "$record") ||
+        die "the database refused or could not reapply the erasure $erasure."
+    if [[ "$done_now" == LEGAL_HOLD ]]; then
+        HELD=$((HELD + 1))
+        echo "  LEGAL HOLD     erasure $erasure, clinic $clinic, patient $patient: nothing was destroyed; check it with the clinic"
+        continue
+    fi
     removed=$(delete_versions "$clinic/patients/$patient/") || die "the objects of the erasure $erasure could not be deleted."
     OBJECTS=$((OBJECTS + removed))
-    if [[ "$done_now" == t ]]; then
+    if [[ "$done_now" == REAPPLIED ]]; then
         DESTROYED=$((DESTROYED + 1))
         echo "  reapplied      erasure $erasure, clinic $clinic, patient $patient ($removed objects deleted)"
     else
@@ -229,4 +238,8 @@ if [[ "$APPLY" -eq 0 ]]; then
     echo "$COUNT record(s). Nothing was changed: run it again with --aplicar to destroy them again."
 else
     echo "$COUNT record(s): $DESTROYED reapplied in the database, $OBJECTS object versions deleted, on $(now)."
+    if [[ "$HELD" -gt 0 ]]; then
+        echo "$HELD patient(s) under an active legal hold were not destroyed: see docs/operaciones/copias-y-monitorizacion.md."
+        exit 3
+    fi
 fi

@@ -192,7 +192,18 @@ El simulacro (`restaurar.sh`) no lo necesita: trabaja sobre una base desechable 
 1. Ejecuta `reapply_patient_destruction` en la base como `dentasoft_owner` (la aplicación no puede ejecutarla). Borra las filas del paciente con la misma función que usa `destroy_patient`, guarda la destrucción en `patient_erasure` como hecha (la crea si la copia es anterior al bloqueo del paciente) y escribe una entrada de auditoría del sistema, `PATIENT_DESTRUCTION_REAPPLIED`. Si la base ya tiene esa destrucción, no toca nada.
 2. Borra del bucket todo lo que hay bajo `<clínica>/patients/<paciente>/`, **con todas sus versiones**: el bucket guarda versiones, y borrar solo la clave dejaría el contenido legible.
 
-Se puede repetir sin riesgo: nada se destruye dos veces, y el script no escribe ni borra constancias. Para en el primer error, con un mensaje que dice qué falló, y se vuelve a lanzar. Cada línea de su salida termina en `reapplied` (la copia traía al paciente) o `already done` (la copia ya tenía la destrucción); el resumen final cuenta ambas.
+Antes de destruir nada, la base comprueba la constancia, porque cualquiera que pueda escribir en el bucket (también la aplicación) puede escribir una:
+
+- **Que coincide con su clave**: la clínica y la constancia del nombre del fichero, y el paciente que lee el script, son los mismos que lee la base. Una constancia con claves repetidas, que el script y la base leerían distinto, se rechaza.
+- **Que sus fechas son las de una destrucción real**: base legal `RETENTION_EXPIRED`, al menos 15 años de conservación, elegible justo al acabar, bloqueado después, destruido tras el plazo de bloqueo y no en el futuro.
+- **Que coincide con el bloqueo de la copia**: si la copia restaurada ya tenía al paciente bloqueado, su fila de `patient_erasure` debe decir lo mismo.
+- **Que el paciente no tiene una retención legal activa en la copia.** Si la tiene, no se destruye: la línea dice `LEGAL HOLD`, el script sigue con las demás y termina con el código 3. Puede ser una retención que se levantó después de la copia y antes de la destrucción, o una constancia falsa: se revisa con la clínica antes de hacer nada más.
+
+Una constancia que no pasa una comprobación para el script con un error y no se destruye a nadie.
+
+Se puede repetir sin riesgo: nada se destruye dos veces, y el script no escribe ni borra constancias. Para en el primer error, con un mensaje que dice qué falló, y se vuelve a lanzar. Cada línea de su salida termina en `reapplied` (la copia traía al paciente), `already done` (la copia ya tenía la destrucción) o `LEGAL HOLD`; el resumen final las cuenta.
+
+Lo que no se comprueba es que la constancia la escribiera de verdad una destrucción: una constancia falsa con fechas coherentes de un paciente sin retención se aplicaría. Por eso, sin `--aplicar`, el script lista primero lo que haría: revísalo antes de aplicarlo.
 
 Lee del `.env.staging` solo el bucket, su región y sus dos claves (`--fichero-env` apunta a otro fichero), y usa la imagen de AWS CLI de `staging/imagenes.env` en la red interna `storage` del proyecto y el PostgreSQL del proyecto por su socket local. Las claves llegan al contenedor por el entorno del proceso, nunca como argumento, y no se muestran.
 

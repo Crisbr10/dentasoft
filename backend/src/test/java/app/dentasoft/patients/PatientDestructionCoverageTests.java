@@ -31,7 +31,7 @@ class PatientDestructionCoverageTests {
             "SELECT pg_get_functiondef('public.destroy_patient(uuid)'::regprocedure)";
 
     private static final String REAPPLY_PATIENT_DESTRUCTION =
-            "SELECT pg_get_functiondef('public.reapply_patient_destruction(jsonb)'::regprocedure)";
+            "SELECT pg_get_functiondef('public.reapply_patient_destruction(uuid, uuid, uuid, jsonb)'::regprocedure)";
 
     private static final Pattern DELETE = Pattern.compile("DELETE FROM public\\.(\\w+)");
 

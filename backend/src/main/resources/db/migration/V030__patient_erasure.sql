@@ -22,14 +22,16 @@
 --    function is its only way to delete them, so the insert-only tables (versions, consents, statuses) stay insert-only.
 --    The deletions themselves are one function, delete_patient_rows, that only the owner runs.
 --    record_blocked_patient_export(patient, reason) records why a blocked patient was exported (legal export).
--- 6. reapply_patient_destruction(record): after a backup is restored, destroys again the patient a destruction record of
---    the object storage names (infra/staging/reaplicar-destrucciones.sh). Only the owner runs it, never the application.
+-- 6. reapply_patient_destruction(clinic, erasure, patient, record): after a backup is restored, destroys again the
+--    patient a destruction record of the object storage names (infra/staging/reaplicar-destrucciones.sh), if its dates
+--    are those of a real destruction and the patient has no active legal hold. Only the owner runs it, never the
+--    application.
 -- 7. The platform's minimum retention becomes 15 years (application.yml). A clinic with fewer stored years is raised to
 --    15 here, and each change is recorded in audit_log by the system.
 --
 -- To undo it by hand, as the owner, in one transaction (a destroyed patient cannot be given back):
---   DROP FUNCTION reapply_patient_destruction(jsonb); DROP FUNCTION destroy_patient(uuid);
---   DROP FUNCTION delete_patient_rows(uuid, uuid);
+--   DROP FUNCTION reapply_patient_destruction(uuid, uuid, uuid, jsonb); DROP FUNCTION destroy_patient(uuid);
+--   DROP FUNCTION delete_patient_rows(uuid, uuid); DROP FUNCTION record_blocked_patient_export(uuid, text);
 --   DROP TRIGGER clinic_settings_erasure_blocking_audit ON clinic_settings; DROP FUNCTION
 --   audit_clinic_settings_erasure_blocking(); ALTER TABLE clinic_settings DROP COLUMN erasure_blocking_months;
 --   DROP TRIGGER patient_blocked_guard ON patient; DROP FUNCTION guard_blocked_patient();
@@ -479,17 +481,26 @@ GRANT EXECUTE ON FUNCTION record_blocked_patient_export(uuid, text) TO dentasoft
 -- patient's objects.
 --
 -- The record is the JSON PatientStorage writes (camelCase keys: erasureId, clinicId, patientId, legalBasis,
--- lastCareDate, retentionYears, eligibleFrom, blockedAt, blockedBy, blockingMonths, destroyedAt, destroyedBy). It names
--- the clinic, which becomes the transaction's: the owner is subject to Row Level Security, so nothing outside that
--- clinic is reached. Returns whether it destroyed anything: a destruction already recorded as done is left as it is, so
--- running it again, or after a copy that already had it, changes nothing.
+-- lastCareDate, retentionYears, eligibleFrom, blockedAt, blockedBy, blockingMonths, destroyedAt, destroyedBy). The
+-- script also passes the clinic and erasure of the object's key and the patient it read from the record, and deletes
+-- that patient's objects: the record must name the same ones, so a record with repeated keys, which jsonb and the
+-- script would read differently, is refused. The clinic becomes the transaction's: the owner is subject to Row Level
+-- Security, so nothing outside that clinic is reached.
+--
+-- Whoever can write in the bucket can write a record, so a record is only applied if destroy_patient could have made
+-- it: at least 15 years of retention, eligible at their end, blocked after that, destroyed after the blocking period
+-- and not in the future. A copy made after the block has the block's record, which must agree with it. A patient under
+-- an active legal hold in the copy is left alone: the operator checks it with the clinic.
+--
+-- Returns what it did: REAPPLIED; ALREADY_DONE, a destruction already recorded as done, left as it is, so running it
+-- again, or after a copy that already had it, changes nothing; or LEGAL_HOLD.
 --
 -- Not SECURITY DEFINER and not granted to the application: only the owner runs it, from the operator's session. What
 -- it deletes is what destroy_patient deletes (delete_patient_rows), and the record is stored as destroyed, with the
 -- values of the storage's copy, in place of the open one a copy made after the block has, or as a new one when the copy
 -- is older than the block. The audit entry is the system's.
-CREATE FUNCTION reapply_patient_destruction(p_record jsonb)
-    RETURNS boolean
+CREATE FUNCTION reapply_patient_destruction(p_clinic_id uuid, p_erasure_id uuid, p_patient_id uuid, p_record jsonb)
+    RETURNS text
     LANGUAGE plpgsql
     SET search_path = pg_catalog, pg_temp
 AS
@@ -516,6 +527,19 @@ BEGIN
         RAISE EXCEPTION 'the destruction record is incomplete'
             USING ERRCODE = 'invalid_parameter_value';
     END IF;
+    IF v_tenant IS DISTINCT FROM p_clinic_id OR v_erasure IS DISTINCT FROM p_erasure_id
+        OR v_patient IS DISTINCT FROM p_patient_id
+    THEN
+        RAISE EXCEPTION 'the destruction record does not match its key'
+            USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+    IF v_basis <> 'RETENTION_EXPIRED' OR v_years < 15 OR v_eligible <> (v_last_care + make_interval(years => v_years))::date
+        OR v_blocked_at < v_eligible OR v_months < 1
+        OR v_destroyed_at < v_blocked_at + make_interval(months => v_months) OR v_destroyed_at > now()
+    THEN
+        RAISE EXCEPTION 'the destruction record has dates destroy_patient would not have written'
+            USING ERRCODE = 'invalid_parameter_value';
+    END IF;
 
     PERFORM set_config('app.tenant_id', v_tenant::text, true);
 
@@ -526,19 +550,25 @@ BEGIN
         FOR UPDATE;
     v_known := FOUND;
     IF v_known THEN
-        IF v_existing.id <> v_erasure THEN
+        IF v_existing.id <> v_erasure OR v_existing.legal_basis <> v_basis OR v_existing.last_care_date <> v_last_care
+            OR v_existing.retention_years <> v_years OR v_existing.eligible_from <> v_eligible
+        THEN
             RAISE EXCEPTION 'patient % has another erasure record', v_patient
                 USING ERRCODE = 'integrity_constraint_violation';
         END IF;
         IF v_existing.destroyed_at IS NOT NULL THEN
-            RETURN false;
+            RETURN 'ALREADY_DONE';
         END IF;
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM public.patient_legal_hold h
+               WHERE h.tenant_id = v_tenant AND h.patient_id = v_patient AND h.released_at IS NULL) THEN
+        RETURN 'LEGAL_HOLD';
     END IF;
 
     PERFORM public.delete_patient_rows(v_tenant, v_patient);
 
     IF v_known THEN
-        v_basis := v_existing.legal_basis;
         UPDATE public.patient_erasure e
         SET blocked_at      = v_blocked_at,
             blocked_by      = v_blocked_by,
@@ -562,11 +592,11 @@ BEGIN
     VALUES (uuidv7(), v_tenant, 'SYSTEM', NULL, 'DELETE', 'PATIENT', v_patient, 'SUCCESS',
             jsonb_build_object('subtype', 'PATIENT_DESTRUCTION_REAPPLIED', 'erasure', v_erasure::text,
                                'legalBasis', v_basis));
-    RETURN true;
+    RETURN 'REAPPLIED';
 END;
 $$;
-ALTER FUNCTION reapply_patient_destruction(jsonb) OWNER TO dentasoft_owner;
-REVOKE EXECUTE ON FUNCTION reapply_patient_destruction(jsonb) FROM PUBLIC;
+ALTER FUNCTION reapply_patient_destruction(uuid, uuid, uuid, jsonb) OWNER TO dentasoft_owner;
+REVOKE EXECUTE ON FUNCTION reapply_patient_destruction(uuid, uuid, uuid, jsonb) FROM PUBLIC;
 
 -- 7. Minimum retention of 15 years. The owner is subject to Row Level Security and there is no active clinic here, so
 -- the clinics are visited one by one, as TenancyMigrationTests.dataMigrationsMustLoopOverClinics shows: only the clinic
