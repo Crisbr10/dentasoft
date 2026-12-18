@@ -12,12 +12,17 @@ export interface SettingsDetails {
   effectiveRetentionYears?: number;
 
   /**
-   * The platform's minimum retention period, in years: never below 5.
+   * Months a patient blocked when their retention period expired stays blocked before an administrator may destroy their records, from 1 to 1200; null while the clinic has not set it, and then no patient is destroyed. Saving the settings without it, or with null, keeps the stored period. Every change is audited with the period before and after. The clinic sets it with its lawyer: Dentasoft proposes no value.
+   */
+  erasureBlockingMonths?: number;
+
+  /**
+   * The platform's minimum retention period, in years: never below 15.
    */
   minimumRetentionYears?: number;
 
   /**
-   * Years the clinic keeps a patient's records after their last care, from the platform's minimum (never below 5) to 100; null when the clinic has none and the minimum applies. Saving the settings without it, or with null, keeps the stored period: going back to the minimum is POST /api/v1/clinic/settings/retention-reset. Every change is audited with the period before and after. Nothing is deleted automatically. Before setting it, the clinic must check the rules of its autonomous community: Ley 41/2002 sets at least 5 years from the discharge of each care process, and some communities require more (Catalonia, for example, 15).
+   * Years the clinic keeps a patient's records after their last care, from the platform's minimum (never below 15) to 100; null when the clinic has none and the minimum applies. Saving the settings without it, or with null, keeps the stored period: going back to the minimum is POST /api/v1/clinic/settings/retention-reset. Every change is audited with the period before and after. Nothing is deleted automatically. Before setting it, the clinic must check the rules of its autonomous community: Ley 41/2002 sets at least 5 years from the discharge of each care process, and some communities require more (Catalonia, for example, 15).
    */
   retentionYears?: number;
   version?: number;
