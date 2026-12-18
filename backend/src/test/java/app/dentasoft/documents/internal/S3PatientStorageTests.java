@@ -60,6 +60,8 @@ class S3PatientStorageTests {
     private static final UUID CLINIC_A = UUID.randomUUID();
     private static final UUID CLINIC_B = UUID.randomUUID();
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final ErasureRecordProperties RECORD_KEY =
+            new ErasureRecordProperties(ErasureRecordSignatureTests.VECTOR_KEY);
 
     private static S3Client s3;
     private static S3Presigner presigner;
@@ -78,8 +80,8 @@ class S3PatientStorageTests {
         s3 = S3StorageConfiguration.client(properties);
         presigner = S3StorageConfiguration.presigner(properties);
         documents = new S3DocumentStorage(s3, presigner, properties);
-        patients = new S3PatientStorage(s3, properties, 2);
-        versionedPatients = new S3PatientStorage(s3, versionedProperties, 2);
+        patients = new S3PatientStorage(s3, properties, RECORD_KEY, 2);
+        versionedPatients = new S3PatientStorage(s3, versionedProperties, RECORD_KEY, 2);
         createBucket(BUCKET);
         createBucket(VERSIONED_BUCKET);
         s3.putBucketVersioning(put -> put.bucket(VERSIONED_BUCKET)
@@ -195,7 +197,7 @@ class S3PatientStorageTests {
 
         assertThatExceptionOfType(DocumentStorageException.class)
                 .isThrownBy(() -> asClinic(CLINIC_A, () -> {
-                    new S3PatientStorage(lying, properties).deleteAllOf(patient);
+                    new S3PatientStorage(lying, properties, RECORD_KEY).deleteAllOf(patient);
                     return null;
                 }))
                 .withMessageContaining("outside the prefix");
@@ -217,7 +219,7 @@ class S3PatientStorageTests {
                 Duration.ofMinutes(5),
                 DataSize.ofMegabytes(10));
         try (S3Client broken = S3StorageConfiguration.client(unreachable)) {
-            PatientStorage storage = new S3PatientStorage(broken, unreachable);
+            PatientStorage storage = new S3PatientStorage(broken, unreachable, RECORD_KEY);
 
             assertThatExceptionOfType(DocumentStorageException.class)
                     .isThrownBy(() -> asClinic(CLINIC_A, () -> {
@@ -271,7 +273,8 @@ class S3PatientStorageTests {
                         "blockedBy",
                         "blockingMonths",
                         "destroyedAt",
-                        "destroyedBy");
+                        "destroyedBy",
+                        "signature");
         assertThat(record.get("erasureId").asString()).isEqualTo(erasure.toString());
         assertThat(record.get("clinicId").asString()).isEqualTo(CLINIC_A.toString());
         assertThat(record.get("patientId").asString()).isEqualTo(patient.toString());
@@ -286,6 +289,8 @@ class S3PatientStorageTests {
         assertThat(Instant.parse(record.get("destroyedAt").asString())).isEqualTo(destruction.destroyedAt());
         assertThat(record.get("destroyedBy").asString())
                 .isEqualTo(destruction.destroyedBy().toString());
+        assertThat(s3.getObjectAsBytes(get -> get.bucket(BUCKET).key(key)).asByteArray())
+                .isEqualTo(S3PatientStorage.signedJson(CLINIC_A, destruction, RECORD_KEY.secret()));
     }
 
     /** Storing the same destruction again, as after a failed attempt, replaces the record. */

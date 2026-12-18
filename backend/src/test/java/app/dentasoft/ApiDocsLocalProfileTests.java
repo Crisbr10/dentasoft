@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
             "dentasoft.crypto.field-keys=" + WithTestEnvironment.CRYPTO_FIELD_KEYS,
             "dentasoft.crypto.active-field-key=" + WithTestEnvironment.CRYPTO_ACTIVE_FIELD_KEY,
             "dentasoft.crypto.blind-index-key=" + WithTestEnvironment.CRYPTO_BLIND_INDEX_KEY,
+            "dentasoft.erasures.record-key=" + WithTestEnvironment.ERASURE_RECORD_KEY,
             "dentasoft.s3.access-key=" + WithTestEnvironment.S3_ACCESS_KEY,
             "dentasoft.s3.secret-key=" + WithTestEnvironment.S3_SECRET_KEY
         })

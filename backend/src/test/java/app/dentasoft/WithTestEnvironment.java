@@ -29,6 +29,9 @@ public @interface WithTestEnvironment {
     String CRYPTO_ACTIVE_FIELD_KEY = "1";
     String CRYPTO_BLIND_INDEX_KEY = "0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a";
 
+    /** Test-only key that signs the destruction records (M04-T08, ADR 0039). */
+    String ERASURE_RECORD_KEY = "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e";
+
     /**
      * The S3 storage of documents (ADR 0032). The client does not connect until it is used, so no test needs a storage
      * behind it except those that bring one ({@link TestSeaweedFsContainer}).

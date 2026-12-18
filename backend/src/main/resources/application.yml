@@ -191,6 +191,10 @@ dentasoft:
     active-field-key: ${DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY:}
     # HMAC key of the blind indexes (search by DNI/NIE), 64 hexadecimal digits. Not one of the field keys.
     blind-index-key: ${DENTASOFT_CRYPTO_BLIND_INDEX_KEY:}
+  # Destruction records of patients (M04-T08, ADR 0039). No default in any profile: the application does not start
+  # without it. HMAC-SHA256 key that signs each record, 64 hexadecimal digits; reaplicar-destrucciones.sh checks it.
+  erasures:
+    record-key: ${DENTASOFT_ERASURE_RECORD_KEY:}
   # S3-compatible storage of documents (M05-T01, ADR 0032). Changing provider is changing these variables only.
   # Region, bucket and both keys have no default: the application does not start without them.
   s3:

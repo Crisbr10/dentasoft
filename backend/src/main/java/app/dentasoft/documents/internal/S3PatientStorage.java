@@ -3,12 +3,17 @@ package app.dentasoft.documents.internal;
 import app.dentasoft.documents.DocumentStorageException;
 import app.dentasoft.patients.PatientStorage;
 import app.dentasoft.tenancy.TenantContext;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.SecretKey;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -41,7 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
  *       Versions and delete markers go by their version id, which also empties a bucket without versioning.
  *   <li>The record of a destruction is {@code {clinic}/erasures/{erasure}.json}: identifiers and dates only, uploaded
  *       with {@code x-amz-server-side-encryption: AES256} as {@link S3DocumentStorage#store} does, and the upload fails if
- *       the storage does not confirm it.
+ *       the storage does not confirm it. Its last field, {@code signature}, is the HMAC-SHA256 with {@code
+ *       DENTASOFT_ERASURE_RECORD_KEY} of the record without it, which is checked before a restore reapplies it.
  * </ul>
  *
  * <p>Nothing here logs: exceptions carry identifiers and what failed, never content nor credentials.
@@ -56,20 +62,22 @@ class S3PatientStorage implements PatientStorage {
 
     private final S3Client s3;
     private final S3StorageProperties properties;
+    private final ErasureRecordProperties records;
     private final int pageSize;
 
     @Autowired
-    S3PatientStorage(S3Client documentsS3Client, S3StorageProperties properties) {
-        this(documentsS3Client, properties, MAX_KEYS);
+    S3PatientStorage(S3Client documentsS3Client, S3StorageProperties properties, ErasureRecordProperties records) {
+        this(documentsS3Client, properties, records, MAX_KEYS);
     }
 
     /** With smaller pages, so a test pages through a few objects as production does through thousands. */
-    S3PatientStorage(S3Client s3, S3StorageProperties properties, int pageSize) {
+    S3PatientStorage(S3Client s3, S3StorageProperties properties, ErasureRecordProperties records, int pageSize) {
         if (pageSize < 1 || pageSize > MAX_KEYS) {
             throw new IllegalArgumentException("A page has between 1 and " + MAX_KEYS + " keys");
         }
         this.s3 = s3;
         this.properties = properties;
+        this.records = records;
         this.pageSize = pageSize;
     }
 
@@ -119,7 +127,7 @@ class S3PatientStorage implements PatientStorage {
         Objects.requireNonNull(destruction, "destruction");
         UUID clinic = TenantContext.current();
         String key = erasureKey(clinic, destruction.erasureId());
-        byte[] json = destructionJson(clinic, destruction);
+        byte[] json = signedJson(clinic, destruction, records.secret());
         PutObjectResponse response;
         try {
             response = s3.putObject(
@@ -172,6 +180,26 @@ class S3PatientStorage implements PatientStorage {
         } catch (JacksonException e) {
             throw new IllegalStateException("A destruction record is always serializable", e);
         }
+    }
+
+    /**
+     * The record with its signature as last field: {@code {...,"signature":"<64 hexadecimal digits>"}}, where the
+     * signature is the HMAC-SHA256 of exactly the bytes of {@link #destructionJson}. Whoever checks it takes that field
+     * out and signs what is left.
+     */
+    static byte[] signedJson(UUID clinic, Destruction destruction, SecretKey key) {
+        byte[] unsigned = destructionJson(clinic, destruction);
+        String signature;
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(key);
+            signature = HexFormat.of().formatHex(mac.doFinal(unsigned));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("HMAC-SHA256 is always available", e);
+        }
+        String json = new String(unsigned, StandardCharsets.UTF_8);
+        return (json.substring(0, json.length() - 1) + ",\"signature\":\"" + signature + "\"}")
+                .getBytes(StandardCharsets.UTF_8);
     }
 
     private static ObjectIdentifier identifier(String prefix, @Nullable String key, @Nullable String versionId) {
