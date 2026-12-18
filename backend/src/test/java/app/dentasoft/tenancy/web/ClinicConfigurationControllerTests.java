@@ -108,7 +108,7 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
                 .containsExactlyInAnyOrder("defaultAppointmentMinutes", "contactEmail", "contactPhone");
     }
 
-    /** Without a retention period of its own, the clinic keeps patient records for the platform's minimum, 5 years. */
+    /** Without a retention period of its own, the clinic keeps patient records for the platform's minimum, 15 years. */
     @Test
     void readsTheRetentionPeriodWithThePlatformsMinimumByDefault() {
         MvcTestResult result =
@@ -119,11 +119,11 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
                 .bodyJson()
                 .extractingPath("$.retentionYears")
                 .isNull();
-        assertThat(result).bodyJson().extractingPath("$.minimumRetentionYears").isEqualTo(5);
+        assertThat(result).bodyJson().extractingPath("$.minimumRetentionYears").isEqualTo(15);
         assertThat(result)
                 .bodyJson()
                 .extractingPath("$.effectiveRetentionYears")
-                .isEqualTo(5);
+                .isEqualTo(15);
     }
 
     @Test
@@ -193,7 +193,7 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
                 .bodyJson()
                 .extractingPath("$.retentionYears")
                 .isNull();
-        assertThat(reset).bodyJson().extractingPath("$.effectiveRetentionYears").isEqualTo(5);
+        assertThat(reset).bodyJson().extractingPath("$.effectiveRetentionYears").isEqualTo(15);
         assertThat(reset)
                 .bodyJson()
                 .extractingPath("$.defaultAppointmentMinutes")

@@ -197,11 +197,11 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
         long version = asClinicA(() -> configuration.settings().version());
 
         asClinicA(() ->
-                configuration.updateSettings(new SettingsChanges(60, "recepcion@clinica-a.test", null, 12, version)));
+                configuration.updateSettings(new SettingsChanges(60, "recepcion@clinica-a.test", null, 20, version)));
 
         assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
                 .extracting(StoredEntry::action, StoredEntry::details)
-                .containsExactly(tuple("CREATE", null), tuple("UPDATE", retentionChanged("null", "12")));
+                .containsExactly(tuple("CREATE", null), tuple("UPDATE", retentionChanged("null", "20")));
     }
 
     /** Resetting a period the clinic never set changes nothing, so nothing is recorded. */

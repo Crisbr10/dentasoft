@@ -50,11 +50,11 @@ class ApplicationConfigurationTests {
         assertThat(environment.getProperty("server.shutdown")).isEqualTo("graceful");
     }
 
-    /** Ley 41/2002's 5 years, unless DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS raises it (ADR 0029). */
+    /** 15 years for the whole record, unless DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS changes it (ADR 0039). */
     @Test
-    void theMinimumRetentionPeriodIsFiveYears() {
+    void theMinimumRetentionPeriodIsFifteenYears() {
         assertThat(environment.getProperty("dentasoft.patients.retention.minimum-years", Integer.class))
-                .isEqualTo(5);
+                .isEqualTo(15);
     }
 
     @Test

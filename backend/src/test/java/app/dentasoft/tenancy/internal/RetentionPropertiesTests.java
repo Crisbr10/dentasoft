@@ -16,18 +16,18 @@ class RetentionPropertiesTests {
             new ApplicationContextRunner().withUserConfiguration(PropertiesConfiguration.class);
 
     @Test
-    void defaultsToFiveYears() {
+    void defaultsToFifteenYears() {
         runner.run(
                 context -> assertThat(context.getBean(RetentionProperties.class).minimumYears())
-                        .isEqualTo(5));
+                        .isEqualTo(15));
     }
 
     @Test
     void acceptsARaisedMinimum() {
-        runner.withPropertyValues("dentasoft.patients.retention.minimum-years=15")
+        runner.withPropertyValues("dentasoft.patients.retention.minimum-years=20")
                 .run(context -> assertThat(
                                 context.getBean(RetentionProperties.class).minimumYears())
-                        .isEqualTo(15));
+                        .isEqualTo(20));
     }
 
     @ParameterizedTest

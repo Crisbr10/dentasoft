@@ -1,0 +1,453 @@
+package app.dentasoft.patients.persistence;
+
+import static app.dentasoft.TestPostgresConfiguration.connectAsApplication;
+import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+
+import app.dentasoft.IntegrationTest;
+import app.dentasoft.TestData;
+import app.dentasoft.audit.AuditLogDatabase;
+import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.tenancy.TenancyTestDatabase;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.postgresql.util.PSQLException;
+
+/**
+ * What the database itself guarantees about blocking and destroying a patient (V030, ADR 0039), whatever the
+ * application does: plain SQL as the application's role.
+ */
+@IntegrationTest
+class PatientErasureDatabaseTests {
+
+    private static final UUID CLINIC_A = TestData.CLINIC_A.id();
+    private static final UUID CLINIC_B = TestData.CLINIC_B.id();
+
+    private static final UUID USER = id(99);
+    private static final UUID PATIENT = id(1);
+    private static final UUID OTHER_PATIENT = id(2);
+    private static final UUID GUARDIAN = id(3);
+    private static final UUID OTHER_CONTACT = id(4);
+    private static final UUID HISTORY = id(5);
+    private static final UUID ALLERGY = id(6);
+    private static final UUID TEXT = id(7);
+    private static final UUID DOCUMENT = id(8);
+    private static final UUID APPOINTMENT = id(9);
+    private static final UUID PRACTITIONER = id(10);
+    private static final UUID ROOM = id(11);
+    private static final UUID ERASURE = id(12);
+    private static final UUID HOLD = id(13);
+
+    private static final String ENCRYPTED = "'v1:YWJj'";
+    private static final String BLOCKED_AT = "date_trunc('second', now()) - interval '2 months'";
+
+    private static final String INSUFFICIENT_PRIVILEGE = "42501";
+    private static final String NO_DATA_FOUND = "P0002";
+    private static final String NOT_IN_PREREQUISITE_STATE = "55000";
+    private static final String INTEGRITY_CONSTRAINT_VIOLATION = "23000";
+    private static final String CHECK_VIOLATION = "23514";
+
+    /** Every table that holds a row of the patient, children first. */
+    private static final List<String> PATIENT_TABLES = List.of(
+            "appointment_status_history",
+            "appointment",
+            "consent_record",
+            "patient_contact",
+            "medical_history_version",
+            "medical_history",
+            "allergy_version",
+            "allergy",
+            "document",
+            "storage_orphan",
+            "patient_status_change",
+            "patient_legal_hold",
+            "patient");
+
+    @BeforeEach
+    void seed() throws SQLException {
+        TenancyTestDatabase.insertClinics();
+        inClinic(CLINIC_A, """
+                INSERT INTO clinic_settings (id, tenant_id, created_at, updated_at)
+                VALUES ('%s', '%s', now(), now())""".formatted(id(50), CLINIC_A));
+        inClinic(
+                CLINIC_A,
+                patient(PATIENT, 1),
+                patient(OTHER_PATIENT, 2),
+                contact(GUARDIAN, PATIENT),
+                contact(OTHER_CONTACT, OTHER_PATIENT),
+                """
+                INSERT INTO medical_history (id, tenant_id, patient_id, conditions, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', %s, now(), now())""".formatted(HISTORY, CLINIC_A, PATIENT, ENCRYPTED),
+                """
+                INSERT INTO medical_history_version (id, tenant_id, medical_history_id, record_version, change,
+                                                     conditions, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 0, 'CREATED', %s, now(), now())""".formatted(id(20), CLINIC_A, HISTORY, ENCRYPTED),
+                """
+                INSERT INTO allergy (id, tenant_id, patient_id, substance, severity, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', %s, 'MILD', now(), now())""".formatted(ALLERGY, CLINIC_A, PATIENT, ENCRYPTED),
+                """
+                INSERT INTO allergy_version (id, tenant_id, allergy_id, record_version, change, substance, severity,
+                                             created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 0, 'CREATED', %s, 'MILD', now(), now())""".formatted(id(21), CLINIC_A, ALLERGY, ENCRYPTED),
+                """
+                INSERT INTO consent_text (id, tenant_id, purpose, language, text_version, body, created_at, updated_at)
+                VALUES ('%s', '%s', 'APPOINTMENT_REMINDERS', 'es', 1, 'Texto', now(), now())""".formatted(TEXT, CLINIC_A),
+                """
+                INSERT INTO consent_record (id, tenant_id, patient_id, purpose, channel, action, obtained_via,
+                                            consent_text_id, representative_contact_id, representative_kind,
+                                            created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 'APPOINTMENT_REMINDERS', 'EMAIL', 'GRANTED', 'IN_PERSON', '%s', '%s',
+                        'GUARDIAN', now(), now())""".formatted(id(22), CLINIC_A, PATIENT, TEXT, GUARDIAN),
+                """
+                INSERT INTO document (id, tenant_id, patient_id, category, content_id, original_name, media_type,
+                                      size_bytes, sha256, scan_status, scanned_at, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 'REPORT', '%s', %s, 'application/pdf', 10, '%s', 'CLEAN', now(), now(),
+                        now())""".formatted(DOCUMENT, CLINIC_A, PATIENT, id(23), ENCRYPTED, "a".repeat(64)),
+                """
+                INSERT INTO storage_orphan (id, tenant_id, storage_key, reason, created_at, updated_at)
+                VALUES ('%s', '%s', '%s/patients/%s/%s', 'DOCUMENT_NOT_SAVED', now(), now())""".formatted(id(24), CLINIC_A, CLINIC_A, PATIENT, id(25)),
+                """
+                INSERT INTO storage_orphan (id, tenant_id, storage_key, reason, created_at, updated_at)
+                VALUES ('%s', '%s', '%s/patients/%s/%s', 'DOCUMENT_NOT_SAVED', now(), now())""".formatted(id(26), CLINIC_A, CLINIC_A, OTHER_PATIENT, id(27)),
+                """
+                INSERT INTO practitioner_role (id, tenant_id, display_name, specialty, agenda_color, created_at,
+                                               updated_at)
+                VALUES ('%s', '%s', 'Dra. Pruebas', 'DENTAL_HYGIENE', '#1E88E5', now(), now())""".formatted(PRACTITIONER, CLINIC_A),
+                """
+                INSERT INTO location (id, tenant_id, name, created_at, updated_at)
+                VALUES ('%s', '%s', 'Gabinete 1', now(), now())""".formatted(ROOM, CLINIC_A),
+                """
+                INSERT INTO appointment (id, tenant_id, patient_id, practitioner_role_id, location_id, starts_at,
+                                         ends_at, status, visit_type, reason, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', '%s', '%s', '2010-03-01T10:00:00Z', '2010-03-01T11:00:00Z', 'FULFILLED',
+                        'CHECK_UP', %s, now(), now())""".formatted(APPOINTMENT, CLINIC_A, PATIENT, PRACTITIONER, ROOM, ENCRYPTED),
+                """
+                INSERT INTO appointment_status_history (id, tenant_id, appointment_id, to_status, created_at,
+                                                        updated_at)
+                VALUES ('%s', '%s', '%s', 'FULFILLED', now(), now())""".formatted(id(28), CLINIC_A, APPOINTMENT),
+                """
+                INSERT INTO patient_legal_hold (id, tenant_id, patient_id, reason, note, released_at, released_by,
+                                                created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 'CLAIM', %s, now(), '%s', now(), now())""".formatted(id(29), CLINIC_A, PATIENT, ENCRYPTED, USER));
+    }
+
+    @AfterEach
+    void deleteData() throws SQLException {
+        List<String> tables = new ArrayList<>(PATIENT_TABLES);
+        tables.addAll(List.of("consent_text", "practitioner_role", "location", "patient_erasure", "clinic_settings"));
+        TenancyTestDatabase.deleteClinicsAnd(tables);
+    }
+
+    @Test
+    void destroysEveryRowOfThePatientAndKeepsOnlyTheRecord() throws SQLException {
+        block(PATIENT);
+        setBlockingMonths(1);
+
+        destroy(CLINIC_A, PATIENT);
+
+        for (String table : PATIENT_TABLES) {
+            assertThat(rowsOf(table, PATIENT)).as(table).isZero();
+        }
+        assertThat(rowsOf("patient", OTHER_PATIENT)).isOne();
+        assertThat(rowsOf("patient_contact", OTHER_PATIENT)).isOne();
+        assertThat(rowsOf("storage_orphan", OTHER_PATIENT)).isOne();
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT patient_id || ' ' || blocking_months || ' ' || destroyed_by || ' '"
+                                + " || (destroyed_at IS NOT NULL) FROM patient_erasure"))
+                .containsExactly(PATIENT + " 1 " + USER + " true");
+        assertThat(AuditLogDatabase.entries(CLINIC_A, PATIENT))
+                .extracting(StoredEntry::actorType, StoredEntry::actorId, StoredEntry::action, StoredEntry::details)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(
+                        "USER",
+                        USER,
+                        "DELETE",
+                        "{\"erasure\": \"" + ERASURE + "\", \"subtype\": \"PATIENT_DESTROYED\", \"legalBasis\":"
+                                + " \"RETENTION_EXPIRED\"}"));
+    }
+
+    @Test
+    void anotherClinicCannotDestroyThePatient() throws SQLException {
+        block(PATIENT);
+        setBlockingMonths(1);
+
+        assertRejected(NO_DATA_FOUND, CLINIC_B, "SELECT destroy_patient('" + PATIENT + "')");
+
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+        assertThat(rowsOf("appointment", PATIENT)).isOne();
+    }
+
+    @Test
+    void aPatientThatIsNotBlockedIsNotDestroyed() throws SQLException {
+        setBlockingMonths(1);
+
+        assertRejected(NO_DATA_FOUND, CLINIC_A, "SELECT destroy_patient('" + PATIENT + "')");
+
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    @Test
+    void nothingIsDestroyedBeforeTheBlockingPeriodEnds() throws SQLException {
+        block(PATIENT);
+        setBlockingMonths(3);
+
+        assertRejected(NOT_IN_PREREQUISITE_STATE, CLINIC_A, "SELECT destroy_patient('" + PATIENT + "')");
+
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    @Test
+    void nothingIsDestroyedWhileTheClinicHasNoBlockingPeriod() throws SQLException {
+        block(PATIENT);
+
+        assertRejected(NOT_IN_PREREQUISITE_STATE, CLINIC_A, "SELECT destroy_patient('" + PATIENT + "')");
+
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    @Test
+    void anActiveLegalHoldStopsTheDestruction() throws SQLException {
+        block(PATIENT);
+        setBlockingMonths(1);
+        inClinic(CLINIC_A, """
+                INSERT INTO patient_legal_hold (id, tenant_id, patient_id, reason, note, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 'JUDICIAL_PROCEEDING', %s, now(), now())""".formatted(HOLD, CLINIC_A, PATIENT, ENCRYPTED));
+
+        assertRejected(NOT_IN_PREREQUISITE_STATE, CLINIC_A, "SELECT destroy_patient('" + PATIENT + "')");
+
+        assertThat(rowsOf("patient", PATIENT)).isOne();
+    }
+
+    @Test
+    void aDestructionNeedsAUser() throws SQLException {
+        block(PATIENT);
+        setBlockingMonths(1);
+
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> {
+                    try (Connection connection = connectAsApplication();
+                            Statement statement = connection.createStatement()) {
+                        connection.setAutoCommit(false);
+                        statement.execute("SELECT set_config('app.tenant_id', '" + CLINIC_A + "', true)");
+                        statement.execute("SELECT destroy_patient('" + PATIENT + "')");
+                    }
+                })
+                .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INSUFFICIENT_PRIVILEGE));
+    }
+
+    /** Outside destroy_patient the application deletes nothing of a patient, and edits no insert-only row. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "appointment_status_history",
+                "appointment",
+                "consent_record",
+                "patient_contact",
+                "medical_history_version",
+                "medical_history",
+                "allergy_version",
+                "allergy",
+                "document",
+                "storage_orphan",
+                "patient_status_change",
+                "patient_legal_hold",
+                "patient",
+                "patient_erasure"
+            })
+    void theApplicationCannotDeleteOutsideTheFunction(String table) {
+        assertRejected(INSUFFICIENT_PRIVILEGE, CLINIC_A, "DELETE FROM " + table);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "UPDATE patient_erasure SET destroyed_at = now()",
+                "UPDATE consent_record SET action = 'REVOKED'",
+                "UPDATE medical_history_version SET change = 'UPDATED'",
+                "UPDATE allergy_version SET change = 'UPDATED'",
+                "UPDATE patient_status_change SET reason = 'DUPLICATE'",
+                "UPDATE appointment_status_history SET to_status = 'CANCELLED'",
+                "UPDATE patient_legal_hold SET reason = 'CLAIM'",
+                "TRUNCATE patient_erasure"
+            })
+    void theApplicationCannotEditInsertOnlyRows(String sql) {
+        assertRejected(INSUFFICIENT_PRIVILEGE, CLINIC_A, sql);
+    }
+
+    @Test
+    void theFunctionRunsAsTheOwnerWithAFixedSearchPath() throws SQLException {
+        assertThat(asOwner(
+                        CLINIC_A,
+                        "SELECT prosecdef || ' ' || pg_get_userbyid(proowner) || ' ' || array_to_string(proconfig, ',')"
+                                + " FROM pg_proc WHERE oid = 'destroy_patient(uuid)'::regprocedure"))
+                .containsExactly("true dentasoft_owner search_path=pg_catalog, pg_temp");
+    }
+
+    @Test
+    void aBlockedPatientNeverChangesAgain() throws SQLException {
+        block(PATIENT);
+
+        assertRejected(
+                INTEGRITY_CONSTRAINT_VIOLATION,
+                CLINIC_A,
+                "UPDATE patient SET given_name = 'Otro' WHERE id = '" + PATIENT + "'");
+        assertRejected(
+                INTEGRITY_CONSTRAINT_VIOLATION,
+                CLINIC_A,
+                "UPDATE patient SET blocked_at = NULL, deleted_at = NULL, version = 2 WHERE id = '" + PATIENT + "'");
+    }
+
+    @Test
+    void aPatientIsNotBlockedWithoutItsRecord() {
+        assertRejected(
+                INTEGRITY_CONSTRAINT_VIOLATION,
+                CLINIC_A,
+                deactivation(PATIENT),
+                "UPDATE patient SET deleted_at = now(), blocked_at = now(), version = 1 WHERE id = '" + PATIENT + "'");
+    }
+
+    @Test
+    void aPatientIsNotBlockedBeforeItsRetentionExpires() {
+        assertRejected(CHECK_VIOLATION, CLINIC_A, erasure(PATIENT, "current_date + 2", "now()"));
+    }
+
+    @Test
+    void aPatientWithAnActiveLegalHoldIsNotBlocked() throws SQLException {
+        inClinic(CLINIC_A, """
+                INSERT INTO patient_legal_hold (id, tenant_id, patient_id, reason, note, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 'AUTHORITY_REQUEST', %s, now(), now())""".formatted(HOLD, CLINIC_A, PATIENT, ENCRYPTED));
+
+        assertRejected(INTEGRITY_CONSTRAINT_VIOLATION, CLINIC_A, blocking(PATIENT));
+    }
+
+    /** Blocks {@code patient} as the application does: its record, its deactivation and the block, together. */
+    private void block(UUID patient) throws SQLException {
+        inClinic(CLINIC_A, blocking(patient));
+    }
+
+    private static String[] blocking(UUID patient) {
+        return new String[] {
+            erasure(patient, "'2020-01-01'", BLOCKED_AT),
+            deactivation(patient),
+            "UPDATE patient SET deleted_at = " + BLOCKED_AT + ", blocked_at = " + BLOCKED_AT
+                    + ", version = 1 WHERE id = '" + patient + "'"
+        };
+    }
+
+    private static String erasure(UUID patient, String eligibleFrom, String blockedAt) {
+        return """
+                INSERT INTO patient_erasure (id, tenant_id, patient_id, legal_basis, last_care_date, retention_years,
+                                             eligible_from, blocked_at, blocked_by, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 'RETENTION_EXPIRED', '2005-01-01', 15, %s, %s, '%s', now(), now())""".formatted(ERASURE, CLINIC_A, patient, eligibleFrom, blockedAt, USER);
+    }
+
+    private static String deactivation(UUID patient) {
+        return """
+                INSERT INTO patient_status_change (id, tenant_id, patient_id, action, reason, patient_version,
+                                                   created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 'DEACTIVATED', 'RETENTION_EXPIRED', 1, now(), now())""".formatted(id(30), CLINIC_A, patient);
+    }
+
+    private void setBlockingMonths(int months) throws SQLException {
+        inClinic(CLINIC_A, "UPDATE clinic_settings SET erasure_blocking_months = " + months);
+    }
+
+    private static String patient(UUID id, int recordNumber) {
+        return """
+                INSERT INTO patient (id, tenant_id, record_number, given_name, family_name, name_search,
+                                     national_id, national_id_hash, created_at, updated_at)
+                VALUES ('%s', '%s', %d, 'Paciente', 'Prueba', 'paciente prueba', %s, '%s', now(), now())""".formatted(
+                        id,
+                        CLINIC_A,
+                        recordNumber,
+                        ENCRYPTED,
+                        Integer.toString(recordNumber).repeat(64));
+    }
+
+    private static String contact(UUID id, UUID patient) {
+        return """
+                INSERT INTO patient_contact (id, tenant_id, patient_id, kind, name, created_at, updated_at)
+                VALUES ('%s', '%s', '%s', 'GUARDIAN', 'Tutora Prueba', now(), now())""".formatted(id, CLINIC_A, patient);
+    }
+
+    private static void destroy(UUID clinic, UUID patient) throws SQLException {
+        inClinic(clinic, "SELECT destroy_patient('" + patient + "')");
+    }
+
+    /** The rows of {@code table} about {@code patient} in clinic A, as the owner. */
+    private static int rowsOf(String table, UUID patient) throws SQLException {
+        String where = switch (table) {
+            case "patient" -> "id = '%s'";
+            case "appointment_status_history" ->
+                "appointment_id IN (SELECT id FROM appointment WHERE patient_id = '%s')" + " OR id = '" + id(28) + "'";
+            case "medical_history_version" -> "medical_history_id = '" + HISTORY + "' AND '%s' IS NOT NULL";
+            case "allergy_version" -> "allergy_id = '" + ALLERGY + "' AND '%s' IS NOT NULL";
+            case "storage_orphan" -> "storage_key LIKE '%%/patients/%s/%%'";
+            default -> "patient_id = '%s'";
+        };
+        return Integer.parseInt(
+                asOwner(CLINIC_A, "SELECT count(*)::text FROM " + table + " WHERE " + where.formatted(patient))
+                        .getFirst());
+    }
+
+    private static List<String> asOwner(UUID clinic, String sql) throws SQLException {
+        try (Connection connection = connectAsOwner()) {
+            try (PreparedStatement statement =
+                    connection.prepareStatement("SELECT set_config('app.tenant_id', ?, false)")) {
+                statement.setString(1, clinic.toString());
+                statement.execute();
+            }
+            try (Statement statement = connection.createStatement();
+                    ResultSet result = statement.executeQuery(sql)) {
+                List<String> rows = new ArrayList<>();
+                while (result.next()) {
+                    rows.add(result.getString(1));
+                }
+                return rows;
+            }
+        }
+    }
+
+    private static void assertRejected(String sqlState, UUID clinic, String... statements) {
+        assertThatExceptionOfType(PSQLException.class)
+                .isThrownBy(() -> inClinic(clinic, statements))
+                .satisfies(error -> assertThat(error.getSQLState())
+                        .as(String.join("; ", statements))
+                        .isEqualTo(sqlState));
+    }
+
+    /** One transaction of the application in {@code clinic}, as {@link #USER}, committed at the end. */
+    private static void inClinic(UUID clinic, String... statements) throws SQLException {
+        try (Connection connection = connectAsApplication()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT set_config('app.tenant_id', ?, true), set_config('app.user_id', ?, true)")) {
+                statement.setString(1, clinic.toString());
+                statement.setString(2, USER.toString());
+                statement.execute();
+            }
+            try (Statement statement = connection.createStatement()) {
+                for (String sql : statements) {
+                    statement.execute(sql);
+                }
+            }
+            connection.commit();
+        }
+    }
+
+    private static UUID id(int n) {
+        return UUID.fromString("5f0c2b1e-0000-4000-8000-0000000b%04d".formatted(n));
+    }
+}

@@ -210,9 +210,10 @@ dentasoft:
     max-object-size: ${DENTASOFT_S3_MAX_OBJECT_SIZE:100MB}
   # Retention of patient records (M04-T05, ADR 0029): the fewest years a clinic keeps them after the last care. Each
   # clinic may raise it in its settings. Ley 41/2002 asks for 5: the application does not start below 5, nor above 100.
+  # 15 by default for the whole record, as the most demanding regional laws ask (ADR 0039).
   patients:
     retention:
-      minimum-years: ${DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS:5}
+      minimum-years: ${DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS:15}
 
 # One JSON object per line (Elastic Common Schema), with the request ID from the MDC.
 # Never log personal or clinical data: use identifiers.
