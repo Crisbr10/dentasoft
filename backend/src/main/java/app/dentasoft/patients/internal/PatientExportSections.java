@@ -7,6 +7,7 @@ import app.dentasoft.patients.ConsentAction;
 import app.dentasoft.patients.ConsentMethod;
 import app.dentasoft.patients.ContactChannel;
 import app.dentasoft.patients.ContactPurpose;
+import app.dentasoft.patients.LegalHoldReason;
 import app.dentasoft.patients.PatientContactKind;
 import app.dentasoft.patients.PatientDataExportSection;
 import app.dentasoft.patients.PatientDeactivationReason;
@@ -28,6 +29,8 @@ import app.dentasoft.patients.persistence.MedicalHistoryVersionRepository;
 import app.dentasoft.patients.persistence.Patient;
 import app.dentasoft.patients.persistence.PatientContact;
 import app.dentasoft.patients.persistence.PatientContactRepository;
+import app.dentasoft.patients.persistence.PatientErasureRepository;
+import app.dentasoft.patients.persistence.PatientLegalHoldRepository;
 import app.dentasoft.patients.persistence.PatientRepository;
 import app.dentasoft.patients.persistence.PatientStatusChange;
 import app.dentasoft.patients.persistence.PatientStatusChangeRepository;
@@ -554,6 +557,81 @@ final class PatientExportSections {
         public String toString() {
             // Never the reason: it may tell that the patient died.
             return "ExportedStatusChange[action=" + action + "]";
+        }
+    }
+
+    // Legal holds
+
+    /** The claims, proceedings and requests that kept or keep the patient's records (M04-T08, ADR 0039). */
+    @Component
+    @Order(650)
+    static class LegalHoldsSection implements PatientDataExportSection {
+
+        private final PatientLegalHoldRepository holds;
+
+        LegalHoldsSection(PatientLegalHoldRepository holds) {
+            this.holds = holds;
+        }
+
+        @Override
+        public String name() {
+            return "legalHolds";
+        }
+
+        @Override
+        public Set<String> tables() {
+            return Set.of("patient_legal_hold");
+        }
+
+        @Override
+        public List<ExportedLegalHold> content(UUID patientId) {
+            return holds.findAllByPatientIdOrderByCreatedAtAscIdAsc(patientId).stream()
+                    .map(hold -> new ExportedLegalHold(
+                            hold.getReason(), hold.getNote(), hold.getCreatedAt(), hold.getReleasedAt()))
+                    .toList();
+        }
+    }
+
+    /** The record of the patient's block, if they were blocked (M04-T08): identifiers and dates only. */
+    @Component
+    @Order(660)
+    static class ErasureSection implements PatientDataExportSection {
+
+        private final PatientErasureRepository erasures;
+
+        ErasureSection(PatientErasureRepository erasures) {
+            this.erasures = erasures;
+        }
+
+        @Override
+        public String name() {
+            return "erasure";
+        }
+
+        @Override
+        public Set<String> tables() {
+            return Set.of("patient_erasure");
+        }
+
+        @Override
+        public PatientErasures.@Nullable ErasureRecord content(UUID patientId) {
+            return erasures.findByPatientId(patientId)
+                    .map(PatientErasures.ErasureRecord::of)
+                    .orElse(null);
+        }
+    }
+
+    /** A legal hold, with its note decrypted. */
+    record ExportedLegalHold(
+            LegalHoldReason reason,
+            String note,
+            Instant placedAt,
+            @Nullable Instant releasedAt) {
+
+        /** Never prints the note. */
+        @Override
+        public String toString() {
+            return "ExportedLegalHold[reason=" + reason + "]";
         }
     }
 

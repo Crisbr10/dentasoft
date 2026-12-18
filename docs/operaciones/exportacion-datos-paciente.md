@@ -56,6 +56,8 @@ Los nombres de los campos están en inglés y en camelCase. Las fechas con hora 
 | `consents` | Consentimientos de contacto y los textos que se aceptaron. |
 | `statusChanges` | Bajas y reactivaciones. |
 | `retention` | Plazo de conservación calculado. |
+| `legalHolds` | Retenciones legales, también las levantadas. |
+| `erasure` | Constancia del bloqueo, si el paciente está bloqueado; si no, `null`. |
 
 Los usuarios que hicieron cada cambio (`createdBy`, `noKnownAllergiesConfirmedBy`) aparecen por su id.
 
@@ -90,6 +92,14 @@ Lista. Cada baja o reactivación: `action` (`DEACTIVATED` o `REACTIVATED`), `rea
 ### `retention`
 
 Lo mismo que muestra `GET /api/v1/clinic/patients/{id}/retention`: `lastCareDate`, `lastCareSource`, `retentionYears` y `eligibleFrom`. Es un cálculo, no un dato guardado.
+
+### `legalHolds`
+
+Lista. Cada retención legal: `reason` (`CLAIM`, `JUDICIAL_PROCEEDING` o `AUTHORITY_REQUEST`), `note` (descifrada), `placedAt` y `releasedAt` (si se levantó). Mientras una está activa, el paciente no se bloquea ni se destruye ([ADR 0039](../adr/0039-supresion-de-pacientes.md)).
+
+### `erasure`
+
+`null`, o la constancia del bloqueo al vencer la conservación: `id`, `patientId`, `legalBasis`, `lastCareDate`, `retentionYears`, `eligibleFrom`, `blockedAt`, `blockedBy`, `blockingMonths`, `destroyedAt` y `destroyedBy`. Solo identificadores y fechas.
 
 ### `documents`
 

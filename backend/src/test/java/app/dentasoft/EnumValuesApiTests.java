@@ -110,6 +110,12 @@ class EnumValuesApiTests {
                     false),
             new EnumInput(
                     HttpMethod.POST,
+                    "/api/v1/clinic/patients/" + UUID.randomUUID() + "/legal-holds",
+                    "reason",
+                    "CLAIM",
+                    false),
+            new EnumInput(
+                    HttpMethod.POST,
                     "/api/v1/clinic/patients/" + UUID.randomUUID() + "/consents/grants",
                     "purpose",
                     "MARKETING",
