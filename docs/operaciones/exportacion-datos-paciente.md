@@ -17,7 +17,7 @@ Cualquier otro usuario recibe un 403. Un paciente de otra clínica, o que no exi
 
 - La respuesta es `application/json`, como adjunto: `paciente-<número de historia>.json`. El nombre nunca lleva el nombre del paciente.
 - Lleva `Cache-Control: no-store`.
-- Funciona igual para pacientes activos y dados de baja. Un paciente **bloqueado** (fin del plazo de conservación, [ADR 0039](../adr/0039-supresion-de-pacientes.md)) da un 404 también aquí: para él existe la [exportación legal](#exportación-legal-de-un-paciente-bloqueado).
+- Funciona igual para pacientes activos y dados de baja. Un paciente **bloqueado** (fin del plazo de conservación, [ADR 0039](../adr/0039-supresion-de-pacientes-al-vencer-la-conservacion.md)) da un 404 también aquí: para él existe la [exportación legal](#exportación-legal-de-un-paciente-bloqueado).
 
 ## Qué no se guarda
 
@@ -51,7 +51,7 @@ Al vencer el plazo de conservación, el paciente se bloquea y desaparece para la
 - **Auditoría**: cada exportación deja una entrada `BLOCKED_PATIENT_EXPORT` (también los intentos denegados), nunca una `PATIENT_EXPORT`. La base de datos añade otra sobre el paciente con el subtipo `BLOCKED_PATIENT_EXPORTED` y el código del motivo (`record_blocked_patient_export`, V030), porque la aplicación no puede escribir los detalles de una entrada.
 - **Qué no se guarda**: como la normal, se genera en memoria y no se guarda en ningún sitio.
 
-Cada exportación legal deja **una sola** entrada en el registro de auditoría: acción `READ`, tipo `BLOCKED_PATIENT_EXPORT` y el id del paciente, y los intentos denegados también, con el resultado `DENIED`. Es un tipo propio, distinto de `PATIENT_EXPORT`, para que nunca pase por una exportación del derecho de acceso. La aplicación no puede escribir los detalles de una entrada (V004), así que el motivo se exige pero no queda en ella.
+Cada exportación legal deja **dos** entradas en el registro de auditoría. La primera la escribe la aplicación: acción `READ`, tipo `BLOCKED_PATIENT_EXPORT` y el id del paciente, también en los intentos denegados, con el resultado `DENIED`. Es un tipo propio, distinto de `PATIENT_EXPORT`, para que nunca pase por una exportación del derecho de acceso. La aplicación no puede escribir los detalles de una entrada (V004), así que la segunda la escribe la base de datos (`record_blocked_patient_export`): acción `READ` sobre el paciente, con el subtipo `BLOCKED_PATIENT_EXPORTED` y el código del motivo en los detalles. Esa segunda solo aparece en las exportaciones hechas, nunca en los intentos denegados.
 
 ## Versión del formato
 
@@ -116,7 +116,7 @@ Lo mismo que muestra `GET /api/v1/clinic/patients/{id}/retention`: `lastCareDate
 
 ### `legalHolds`
 
-Lista. Cada retención legal: `reason` (`CLAIM`, `JUDICIAL_PROCEEDING` o `AUTHORITY_REQUEST`), `note` (descifrada), `placedAt` y `releasedAt` (si se levantó). Mientras una está activa, el paciente no se bloquea ni se destruye ([ADR 0039](../adr/0039-supresion-de-pacientes.md)).
+Lista. Cada retención legal: `reason` (`CLAIM`, `JUDICIAL_PROCEEDING` o `AUTHORITY_REQUEST`), `note` (descifrada), `placedAt` y `releasedAt` (si se levantó). Mientras una está activa, el paciente no se bloquea ni se destruye ([ADR 0039](../adr/0039-supresion-de-pacientes-al-vencer-la-conservacion.md)).
 
 ### `erasure`
 
