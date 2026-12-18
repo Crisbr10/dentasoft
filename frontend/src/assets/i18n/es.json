@@ -637,9 +637,48 @@
       "clinical": "Antecedentes y alergias",
       "consents": "Consentimientos",
       "documents": "Documentos",
+      "legalHolds": "Retención legal",
       "appointments": "Citas",
       "odontogram": "Odontograma",
       "carePlans": "Planes de tratamiento"
+    },
+    "legalHolds": {
+      "title": "Retenciones legales",
+      "intro": "Mientras una retención legal esté activa, el paciente no se bloquea ni se destruye al vencer su plazo de conservación. Aplícala cuando haya una reclamación, un procedimiento judicial o un requerimiento de una autoridad, y levántala cuando ya no haga falta.",
+      "dialogTitle": "Retenciones legales del paciente bloqueado",
+      "close": "Cerrar",
+      "reasons": {
+        "CLAIM": "Reclamación",
+        "JUDICIAL_PROCEEDING": "Procedimiento judicial",
+        "AUTHORITY_REQUEST": "Requerimiento de una autoridad"
+      },
+      "empty": "El paciente no tiene ninguna retención legal.",
+      "caption": "Retenciones legales del paciente",
+      "reason": "Motivo",
+      "note": "Detalle",
+      "placedAt": "Aplicada",
+      "status": "Estado",
+      "actions": "Acciones",
+      "active": "Activa",
+      "releasedOn": "Levantada el {{date}}",
+      "release": {
+        "action": "Levantar",
+        "label": "Levantar la retención por {{reason}} aplicada el {{date}}",
+        "confirm": {
+          "title": "Levantar la retención legal",
+          "message": "Vas a levantar la retención legal por «{{reason}}» aplicada el {{date}}. Si era la única activa, el paciente volverá a poder bloquearse o destruirse cuando se cumplan los plazos. Queda registrado en la auditoría.",
+          "action": "Levantar la retención"
+        }
+      },
+      "released": "Retención legal levantada.",
+      "place": {
+        "title": "Aplicar una retención legal",
+        "reason": "Motivo de la retención (obligatorio)",
+        "note": "Detalle de la retención",
+        "noteHint": "La reclamación, el procedimiento o el requerimiento de que se trata. Obligatorio, hasta {{max}} caracteres.",
+        "save": "Aplicar la retención",
+        "placed": "Retención legal aplicada."
+      }
     },
     "recordNotFound": "No se ha encontrado el paciente. Puede que se haya dado de baja.",
     "alert": {
@@ -1027,7 +1066,7 @@
   },
   "privacy": {
     "title": "Privacidad y RGPD",
-    "intro": "Textos legales de los consentimientos, finalidades que ofrece la clínica, plazo de conservación de la historia clínica y exportación de los datos de un paciente.",
+    "intro": "Textos legales de los consentimientos, finalidades que ofrece la clínica, plazo de conservación de la historia clínica, bloqueo y destrucción de los pacientes cuyo plazo ha vencido y exportación de los datos de un paciente.",
     "purposes": {
       "APPOINTMENT_REMINDERS": "Recordatorios de citas",
       "SERVICE_NOTICES": "Avisos del servicio",
@@ -1091,6 +1130,98 @@
         "message": "El plazo pasará de {{before}} años al mínimo de la plataforma, {{minimum}} años. Comprueba antes que la normativa de tu comunidad autónoma lo permite.",
         "action": "Volver al mínimo"
       }
+    },
+    "blocking": {
+      "title": "Plazo de bloqueo antes de destruir",
+      "intro": "Meses que un paciente permanece bloqueado, fuera de la vista de la clínica, antes de que un administrador pueda destruir sus datos. El bloqueo empieza cuando un administrador lo confirma, una vez vencido el plazo de conservación.",
+      "warning": {
+        "title": "Sin plazo de bloqueo no se puede destruir ningún paciente",
+        "text": "Dentasoft no propone ningún valor: la clínica lo fija con su asesor legal. Mientras no esté fijado, los pacientes pueden bloquearse, pero no destruirse."
+      },
+      "applied": "Plazo que se aplica (meses)",
+      "notSet": "Sin fijar",
+      "field": "Plazo de bloqueo (meses)",
+      "fieldHint": "Entre {{min}} y {{max}} meses. Vacío mientras no se haya fijado; una vez fijado se puede cambiar, pero no quitar.",
+      "errors": {
+        "range": "Escribe un número entero de meses entre {{min}} y {{max}}."
+      },
+      "save": "Guardar el plazo de bloqueo",
+      "saved": "Plazo de bloqueo guardado.",
+      "reload": "Volver a leer el plazo",
+      "confirmLower": {
+        "title": "Acortar el plazo de bloqueo",
+        "message": "Vas a acortar el plazo de bloqueo (en meses) de {{before}} a {{after}}. Los pacientes bloqueados podrán destruirse antes, y la destrucción no se puede deshacer. Comprueba antes el plazo con tu asesor legal.",
+        "action": "Acortar el plazo"
+      }
+    },
+    "candidates": {
+      "title": "Pacientes cuyo plazo de conservación ha vencido",
+      "intro": "Pacientes que ya se pueden bloquear: su plazo de conservación ha vencido y no tienen ninguna retención legal activa ni citas pendientes. Bloquearlos es el primer paso: dejan de verse en la clínica y solo se destruyen después, cuando termina el plazo de bloqueo y un administrador lo confirma. Nada se bloquea sin tu confirmación.",
+      "empty": "Ningún paciente cumple hoy las condiciones para bloquearse.",
+      "caption": "Pacientes que se pueden bloquear",
+      "selectAll": "Seleccionar todos los pacientes de la lista",
+      "selectOne": "Seleccionar a {{name}} (historia {{record}})",
+      "record": "N.º de historia",
+      "name": "Paciente",
+      "lastCare": "Última atención",
+      "eligibleFrom": "Plazo vencido desde",
+      "status": "Estado",
+      "active": "En activo",
+      "deactivated": "De baja",
+      "selected": "Seleccionados: {{count}}",
+      "block": "Bloquear los seleccionados",
+      "blocking": "Bloqueando…",
+      "done": "Pacientes bloqueados: {{count}}.",
+      "confirm": {
+        "title": "Bloquear pacientes",
+        "messageOne": "Vas a bloquear al paciente seleccionado ({{name}}, historia {{record}}). No hay vuelta atrás desde la aplicación: dejará de verse en la clínica (fichas, listados, búsquedas y exportaciones) hasta que se destruya, y si está en activo se le dará de baja. Solo se podrá destruir cuando termine el plazo de bloqueo. Queda registrado en la auditoría.",
+        "messageMany": "Vas a bloquear a los {{count}} pacientes seleccionados. No hay vuelta atrás desde la aplicación: dejarán de verse en la clínica (fichas, listados, búsquedas y exportaciones) hasta que se destruyan, y los que estén en activo se darán de baja. Solo se podrán destruir cuando termine el plazo de bloqueo. Si alguno ya no se puede bloquear, no se bloquea ninguno. Queda registrado en la auditoría.",
+        "action": "Bloquear"
+      }
+    },
+    "blocked": {
+      "title": "Pacientes bloqueados",
+      "intro": "Pacientes ya bloqueados, a la espera de que termine el plazo de bloqueo. No aparecen en ninguna otra pantalla de la clínica. Cuando termina el plazo y no tienen una retención legal activa, un administrador puede destruirlos: es definitivo.",
+      "noPeriod": "La clínica no ha fijado el plazo de bloqueo, así que ningún paciente se puede destruir todavía. Fíjalo en «Plazo de bloqueo antes de destruir».",
+      "empty": "No hay ningún paciente bloqueado.",
+      "caption": "Pacientes bloqueados, sin destruir",
+      "selectAll": "Seleccionar todos los pacientes que se pueden destruir",
+      "selectOne": "Seleccionar al paciente bloqueado {{id}}",
+      "patient": "Paciente bloqueado",
+      "lastCare": "Última atención",
+      "blockedAt": "Bloqueado el",
+      "destroyableFrom": "Se puede destruir desde",
+      "status": "Estado",
+      "actions": "Acciones",
+      "none": "—",
+      "states": {
+        "destroyable": "Se puede destruir",
+        "waiting": "En bloqueo",
+        "held": "Con retención legal activa",
+        "noPeriod": "Plazo de bloqueo sin fijar"
+      },
+      "holds": "Retenciones legales",
+      "holdsLabel": "Retenciones legales del paciente bloqueado {{id}}",
+      "legalExport": "Exportar por requerimiento",
+      "legalExporting": "Exportando…",
+      "legalExportLabel": "Exportar los datos del paciente bloqueado {{id}} por requerimiento legal",
+      "selected": "Seleccionados: {{count}}",
+      "destroy": "Destruir los seleccionados",
+      "destroying": "Destruyendo…",
+      "destroyed": "Pacientes destruidos: {{count}}. Solo queda la constancia de cada destrucción, sin datos personales.",
+      "confirm": {
+        "title": "Destruir pacientes definitivamente",
+        "messageOne": "Vas a destruir definitivamente al paciente bloqueado seleccionado. Se borran sus datos personales y clínicos y sus documentos, y no se puede deshacer ni recuperar. Solo queda una constancia sin datos personales: identificador, fechas, quién lo confirmó y la base legal. Queda registrado en la auditoría.",
+        "messageMany": "Vas a destruir definitivamente a los {{count}} pacientes bloqueados seleccionados. Se borran sus datos personales y clínicos y sus documentos, y no se puede deshacer ni recuperar. De cada uno solo queda una constancia sin datos personales: identificador, fechas, quién lo confirmó y la base legal. Si alguno ya no se puede destruir, no se destruye ninguno. Queda registrado en la auditoría.",
+        "action": "Destruir definitivamente"
+      }
+    },
+    "legalExport": {
+      "title": "Exportar los datos de un paciente bloqueado",
+      "message": "Vas a descargar todos los datos que la clínica conserva del paciente bloqueado, incluidos los de salud, para atender una reclamación, un procedimiento o un requerimiento. Elige el motivo: queda registrado en la auditoría. Entrega el fichero solo a quien deba recibirlo y por un canal seguro, y bórralo de este equipo después.",
+      "reasonLabel": "Motivo (obligatorio)",
+      "action": "Descargar el fichero",
+      "done": "Descargado el fichero del paciente bloqueado. Entrégalo solo a quien deba recibirlo, por un canal seguro."
     },
     "export": {
       "title": "Exportar los datos de un paciente",

@@ -315,4 +315,42 @@ describe('RetentionPeriod', () => {
       expect(button(es.privacy.retention.reload)).toBeUndefined();
     });
   });
+
+  it('hands the saved settings to the page, so another block of it saves with their version', async () => {
+    await render(FIFTEEN);
+    const emitted: SettingsDetails[] = [];
+    fixture.componentInstance.saved.subscribe((details) => emitted.push(details));
+
+    await type('20');
+    saveButton().click();
+    const saved = { ...FIFTEEN, retentionYears: 20, effectiveRetentionYears: 20, version: 5 };
+    (await expectRequest('PUT', SETTINGS)).flush(saved);
+    await shows('Guardado: la clínica conserva los datos 20 años.');
+
+    expect(emitted).toEqual([saved]);
+  });
+
+  it('takes the version another block saved, and then saves with it', async () => {
+    await render(FIFTEEN);
+
+    fixture.componentInstance.adopt({ ...FIFTEEN, erasureBlockingMonths: 24, version: 9 });
+    await type('20');
+    saveButton().click();
+
+    const saved = await expectRequest('PUT', SETTINGS);
+    expect(saved.request.body).toMatchObject({ retentionYears: 20, version: 9 });
+    expect(saved.request.body).not.toHaveProperty('erasureBlockingMonths');
+    saved.flush({ ...FIFTEEN, retentionYears: 20, effectiveRetentionYears: 20, version: 10 });
+    await shows('Guardado: la clínica conserva los datos 20 años.');
+  });
+
+  it('keeps the period being typed when another block saves the settings', async () => {
+    await render(FIFTEEN);
+
+    await type('20');
+    fixture.componentInstance.adopt({ ...FIFTEEN, version: 9 });
+    await settle();
+
+    expect((root().querySelector('input') as HTMLInputElement).value).toBe('20');
+  });
 });

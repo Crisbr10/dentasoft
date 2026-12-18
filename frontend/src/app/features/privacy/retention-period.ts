@@ -5,6 +5,7 @@ import {
   OnInit,
   computed,
   inject,
+  output,
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -80,6 +81,9 @@ export class RetentionPeriod implements OnInit {
   private readonly api = inject(Api);
   private readonly dialog = inject(MatDialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** The settings as saved: the other blocks that save them need the new version. */
+  readonly saved = output<SettingsDetails>();
 
   protected readonly max = RETENTION_YEARS_MAX;
 
@@ -195,6 +199,17 @@ export class RetentionPeriod implements OnInit {
     );
   }
 
+  /**
+   * Takes the settings another block of the page saved, so that the next save sends their version
+   * and not a stale one. What is being typed here is left alone.
+   */
+  adopt(details: SettingsDetails): void {
+    this.details.set(details);
+    if (this.form.pristine) {
+      this.fill(details);
+    }
+  }
+
   protected discard(): void {
     this.fill(this.details());
     this.failure.set(null);
@@ -211,6 +226,7 @@ export class RetentionPeriod implements OnInit {
     try {
       const details = await send();
       this.show(details);
+      this.saved.emit(details);
       this.outcome.set({ key: outcomeKey, years: details.effectiveRetentionYears ?? 0 });
     } catch (error) {
       this.failure.set(failureOf(error));
