@@ -243,6 +243,44 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
         assertThat(read).bodyJson().extractingPath("$.version").isEqualTo(0);
     }
 
+    /** The blocking period before destroying a blocked patient: 1 to 1200 months, none until the clinic sets it. */
+    @Test
+    void storesTheBlockingPeriodAndRejectsOneOutOfRange() {
+        assertThat(asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange()))
+                .bodyJson()
+                .extractingPath("$.erasureBlockingMonths")
+                .isNull();
+        for (int months : new int[] {0, 1201}) {
+            assertThat(asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), blocking(months, 0))))
+                    .as("%d months", months)
+                    .hasStatus(HttpStatus.BAD_REQUEST)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .containsExactly("erasureBlockingMonths");
+        }
+
+        assertThat(asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), blocking(12, 0))))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.erasureBlockingMonths")
+                .isEqualTo(12);
+        assertThat(asClinicA(() -> send(mvc.put().uri(CLINIC + "/settings"), settings(null, 1))))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.erasureBlockingMonths")
+                .isEqualTo(12);
+        assertThat(asClinicB(() -> mvc.get().uri(CLINIC + "/settings").exchange()))
+                .bodyJson()
+                .extractingPath("$.erasureBlockingMonths")
+                .isNull();
+    }
+
+    private static String blocking(int months, long version) {
+        return """
+                {"defaultAppointmentMinutes":45,"erasureBlockingMonths":%d,"version":%d}""".formatted(months, version);
+    }
+
     @Test
     void replacesTheWeekAndRejectsOverlaps() {
         assertThat(asClinicA(() -> send(

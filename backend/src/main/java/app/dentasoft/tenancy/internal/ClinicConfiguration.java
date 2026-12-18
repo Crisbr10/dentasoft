@@ -85,6 +85,9 @@ public class ClinicConfiguration {
         if (retentionYears != null) {
             current.setRetentionYears(retentionYears);
         }
+        if (changes.erasureBlockingMonths() != null) {
+            current.setErasureBlockingMonths(changes.erasureBlockingMonths());
+        }
         Versions.flush(settings);
         return SettingsDetails.of(current, retention);
     }
@@ -158,6 +161,9 @@ public class ClinicConfiguration {
             @Schema(description = "The retention period that applies, in years: retentionYears, or the minimum.")
             int effectiveRetentionYears,
 
+            @Schema(description = ERASURE_BLOCKING_MONTHS_DESCRIPTION) @Nullable
+            Integer erasureBlockingMonths,
+
             long version) {
 
         static SettingsDetails of(ClinicSettings settings, RetentionProperties retention) {
@@ -168,6 +174,7 @@ public class ClinicConfiguration {
                     settings.getRetentionYears(),
                     retention.minimumYears(),
                     retention.effectiveYears(settings.getRetentionYears()),
+                    settings.getErasureBlockingMonths(),
                     settings.getVersion());
         }
     }
@@ -185,15 +192,24 @@ public class ClinicConfiguration {
             + " 41/2002 sets at least 5 years from the discharge of each care process, and some communities require"
             + " more (Catalonia, for example, 15).";
 
+    /** What the API says of the clinic's blocking period before destroying a blocked patient (ADR 0039). */
+    public static final String ERASURE_BLOCKING_MONTHS_DESCRIPTION = "Months a patient blocked when their retention"
+            + " period expired stays blocked before an administrator may destroy their records, from 1 to 1200; null"
+            + " while the clinic has not set it, and then no patient is destroyed. Saving the settings without it, or"
+            + " with null, keeps the stored period. Every change is audited with the period before and after. The"
+            + " clinic sets it with its lawyer: Dentasoft proposes no value.";
+
     /**
      * The settings the clinic changes; already validated by the web layer.
      *
      * @param retentionYears the new retention period; {@code null} keeps the stored one
+     * @param erasureBlockingMonths the new blocking period; {@code null} keeps the stored one
      */
     public record SettingsChanges(
             int defaultAppointmentMinutes,
             @Nullable String contactEmail,
             @Nullable String contactPhone,
             @Nullable Integer retentionYears,
+            @Nullable Integer erasureBlockingMonths,
             long version) {}
 }
