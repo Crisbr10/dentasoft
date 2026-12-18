@@ -4,7 +4,7 @@
 # them again only after the count is typed back.
 #
 # Nothing here needs Docker: the bucket is a directory served by a fake AWS CLI, and the database a fake psql that
-# answers REAPPLIED and writes down what it was asked. Both go in through the test hooks of the script
+# writes down what it was asked and answers REAPPLIED, or what FAKE_PSQL_ANSWERS says for the patient. Both go in through the test hooks of the script
 # (DENTASOFT_REAPPLY_AWS, DENTASOFT_REAPPLY_PSQL). The records are signed here with `openssl dgst -hmac`, an
 # implementation other than the script's, and one of them is the vector the backend checks too
 # (ErasureRecordSignatureTests), so the backend and the script cannot drift apart.
@@ -109,7 +109,8 @@ case "$1 $2" in
         ;;
 esac
 EOF
-# The fake psql: writes down the record it is given and answers REAPPLIED.
+# The fake psql: writes down the record it is given and answers REAPPLIED, or the answer FAKE_PSQL_ANSWERS gives
+# to the patient (lines "<patient> <answer>"); the answer FAIL is a refusal of the database.
 cat >"$WORK/psql.sh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -119,7 +120,17 @@ for argument in "$@"; do
         record=*) echo "psql $argument" >>"$FAKE_LOG" ;;
     esac
 done
-echo REAPPLIED
+answer=REAPPLIED
+if [[ -n "${FAKE_PSQL_ANSWERS:-}" ]]; then
+    while read -r patient given; do
+        [[ "$*" == *"$patient"* ]] && answer=$given
+    done <"$FAKE_PSQL_ANSWERS"
+fi
+if [[ "$answer" == FAIL ]]; then
+    echo "ERROR:  the restored copy contradicts the destruction record" >&2
+    exit 1
+fi
+echo "$answer"
 EOF
 export FAKE_BUCKET_DIR=$BUCKET_DIR FAKE_LOG=$LOG
 export DENTASOFT_REAPPLY_AWS="bash $WORK/aws.sh" DENTASOFT_REAPPLY_PSQL="bash $WORK/psql.sh"
@@ -204,6 +215,34 @@ pass "the database is asked once per record"
 grep -qF "psql record=$(body 1)" "$LOG" || fail "the database did not receive the record without its signature"
 pass "the database receives the record without its signature"
 expect_no_output "the output shows no date of the records" "2010-03-01"
+
+step "What the database answers for each patient"
+reset_bucket
+environment "$OTHER_KEY"
+for n in 1 2 3; do store "$n" "$(sign "$OTHER_KEY" "$(body "$n")")"; done
+export FAKE_PSQL_ANSWERS="$WORK/answers"
+printf '%s LEGAL_HOLD\n%s ALREADY_DONE\n' "$(id 23)" "$(id 33)" >"$FAKE_PSQL_ANSWERS"
+run_script "3" --aplicar
+[[ "$CODE" -eq 3 ]] || fail "a patient under a legal hold: exit status $CODE, not 3"
+pass "a patient under a legal hold ends the run with status 3"
+expect_output "it names the patient under a legal hold" "LEGAL HOLD     erasure $(id 21), clinic $(id 22), patient $(id 23)"
+! grep -q "prefix $(id 22)/patients/$(id 23)/" "$LOG" || fail "the objects of the patient under a legal hold were listed to delete"
+pass "the objects of the patient under a legal hold are not touched"
+expect_output "a destruction the copy already had" "already done   erasure $(id 31), clinic $(id 32), patient $(id 33)"
+grep -q "prefix $(id 32)/patients/$(id 33)/" "$LOG" || fail "the objects of a destruction already done were not deleted"
+pass "the objects of a destruction already done are deleted too"
+expect_output "the summary counts each answer" "3 record(s): 1 reapplied in the database, 2 object versions deleted"
+expect_output "the summary names the patients held" "1 patient(s) under an active legal hold were not destroyed"
+
+reset_bucket
+for n in 1 2; do store "$n" "$(sign "$OTHER_KEY" "$(body "$n")")"; done
+printf '%s FAIL\n' "$(id 23)" >"$FAKE_PSQL_ANSWERS"
+run_script "2" --aplicar
+expect_refused "a refusal of the database" "the database refused or could not reapply the erasure $(id 21)"
+expect_no_output "the refusal of the database stops before the next record" "reapplied      erasure $(id 21)"
+! grep -q "prefix $(id 22)/patients/$(id 23)/" "$LOG" || fail "the objects of a refused record were listed to delete"
+pass "the objects of a refused record are not touched"
+unset FAKE_PSQL_ANSWERS
 
 step "One record that is not valid stops everything before any change"
 for case in tampered unsigned other-key two-signatures not-its-key; do
