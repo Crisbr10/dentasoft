@@ -199,36 +199,47 @@ public class PatientErasures {
     @PreAuthorize(ADMIN)
     @Transactional
     public List<ErasureRecord> destroy(Collection<UUID> patientIds) {
-        List<ErasureRecord> destroyed = new ArrayList<>();
+        // The database first, for the whole batch: a refusal changes nothing anywhere.
+        List<PatientErasure> erasures = new ArrayList<>();
         for (UUID id : patientIds.stream().distinct().sorted().toList()) {
             try {
                 jdbc.sql("SELECT destroy_patient(?)").param(id).query().singleRow();
             } catch (DataAccessException e) {
                 throw translated(e);
             }
-            PatientErasure erasure = erasures.findByPatientId(id).orElseThrow();
-            eraseFromStorage(erasure);
-            destroyed.add(ErasureRecord.of(erasure));
+            erasures.add(this.erasures.findByPatientId(id).orElseThrow());
         }
-        return destroyed;
+        // Then the records, and the objects last of all: a failure before the deletions loses no file, and the
+        // transaction gives every row back. A failed deletion leaves records of patients still blocked, which a later
+        // destruction rewrites (ADR 0039).
+        for (PatientErasure erasure : erasures) {
+            inStorage(erasure, () -> storage.storeDestruction(destruction(erasure)));
+        }
+        for (PatientErasure erasure : erasures) {
+            inStorage(erasure, () -> storage.deleteAllOf(erasure.getPatientId()));
+        }
+        return erasures.stream().map(ErasureRecord::of).toList();
     }
 
-    /** The patient's objects and the record of their destruction, which {@code destroy_patient} just completed. */
-    private void eraseFromStorage(PatientErasure erasure) {
+    private static PatientStorage.Destruction destruction(PatientErasure erasure) {
+        return new PatientStorage.Destruction(
+                erasure.getId(),
+                erasure.getPatientId(),
+                erasure.getLegalBasis(),
+                erasure.getLastCareDate(),
+                erasure.getRetentionYears(),
+                erasure.getEligibleFrom(),
+                erasure.getBlockedAt(),
+                erasure.getBlockedBy(),
+                Objects.requireNonNull(erasure.getBlockingMonths()),
+                Objects.requireNonNull(erasure.getDestroyedAt()),
+                Objects.requireNonNull(erasure.getDestroyedBy()));
+    }
+
+    /** One step in the storage for a patient whose destruction {@code destroy_patient} just completed. */
+    private static void inStorage(PatientErasure erasure, Runnable step) {
         try {
-            storage.deleteAllOf(erasure.getPatientId());
-            storage.storeDestruction(new PatientStorage.Destruction(
-                    erasure.getId(),
-                    erasure.getPatientId(),
-                    erasure.getLegalBasis(),
-                    erasure.getLastCareDate(),
-                    erasure.getRetentionYears(),
-                    erasure.getEligibleFrom(),
-                    erasure.getBlockedAt(),
-                    erasure.getBlockedBy(),
-                    Objects.requireNonNull(erasure.getBlockingMonths()),
-                    Objects.requireNonNull(erasure.getDestroyedAt()),
-                    Objects.requireNonNull(erasure.getDestroyedBy())));
+            step.run();
         } catch (RuntimeException e) {
             // Identifiers only: what the exception says may name the storage's answer.
             log.error(

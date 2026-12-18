@@ -72,9 +72,12 @@ A un paciente con una retención activa en la copia no lo destruye y lo avisa. E
 
 ## Consecuencias
 
-- **El orden: base de datos, S3 y constancia, en una sola transacción.** Si S3 falla, no se destruye nada y se puede repetir.
-  - Por eso no hay tarea de reintentos.
-  - Riesgo aceptado: si S3 acaba bien pero falla el commit final, queda una constancia de un paciente que sigue bloqueado. Si después se le pone una retención y se restaura una copia que no la tiene, la reaplicación lo destruiría.
+- **El orden, en una sola transacción para todo el lote: base de datos, constancias en S3 y, al final, borrado de los ficheros.**
+  - Si falla algo antes del borrado, no se pierde ningún fichero y la transacción devuelve todas las filas: se puede repetir. Por eso no hay tarea de reintentos.
+  - Si falla el propio borrado, quedan constancias de pacientes que siguen bloqueados, y quizá algún fichero ya borrado de un paciente cuya destrucción se confirmó. Repetir la destrucción lo completa.
+  - Riesgo aceptado: si después se pone una retención a ese paciente y se restaura una copia que no la tiene, la reaplicación lo destruiría.
+- **Lo que solo comprueba la aplicación.** Que no haya citas futuras se comprueba al bloquear, no en la base de datos. Un bloqueo simultáneo con una retención nueva puede llegar a hacerse, pero la destrucción la sigue rechazando.
+- **El plazo de bloqueo es el de la clínica en el momento de destruir**, no el que tenía al bloquear. Acortarlo queda auditado, pero no se congela.
 - **La autenticidad de las constancias no se comprueba.** Quien pueda escribir en el bucket (también la aplicación) puede escribir una constancia. Una falsa solo se aplica si es coherente con todo lo que guarda la copia, y el script primero solo lista lo que haría.
   - Firmarlas (HMAC con una clave del operador) o guardarlas en un bucket aparte de solo escritura queda **pendiente de decidir**.
 - **Hasta que SeaweedFS entre en las copias de seguridad**, perder el servidor es perder también las constancias.

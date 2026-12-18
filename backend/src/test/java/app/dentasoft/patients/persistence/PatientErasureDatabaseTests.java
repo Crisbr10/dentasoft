@@ -482,8 +482,9 @@ class PatientErasureDatabaseTests {
      */
     @Test
     void aRecordOlderThanTheCareTheCopyShowsIsRefused() throws SQLException {
-        asOwner(CLINIC_A, "UPDATE patient SET created_at = '2012-01-01T10:00:00Z' WHERE id = '" + PATIENT
-                + "' RETURNING id");
+        asOwner(
+                CLINIC_A,
+                "UPDATE patient SET created_at = '2012-01-01T10:00:00Z' WHERE id = '" + PATIENT + "' RETURNING id");
 
         assertThatExceptionOfType(PSQLException.class)
                 .isThrownBy(() -> reapply(destructionRecord(CLINIC_A, PATIENT)))

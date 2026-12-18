@@ -290,7 +290,7 @@ class PatientErasuresApiTests {
     }
 
     @Test
-    void onlyTheClinicsAdministratorListsAndBlocks() throws SQLException {
+    void onlyTheClinicsAdministratorListsBlocksAndDestroys() throws SQLException {
         String patient = oldPatient("Ana");
 
         NOT_ADMINS.forEach((role, user) -> {
@@ -298,6 +298,13 @@ class PatientErasuresApiTests {
             assertForbidden(block(user, CLINIC_A, patient));
             assertForbidden(get(PATIENTS + "/" + patient + "/legal-holds", user, CLINIC_A));
             assertForbidden(send(mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds"), user, CLINIC_A, HOLD));
+            assertForbidden(get(ERASURES + "/blocked", user, CLINIC_A));
+            assertForbidden(destroy(user, CLINIC_A, patient));
+            assertForbidden(send(
+                    mvc.post().uri(PATIENTS + "/" + patient + "/legal-holds/" + UUID.randomUUID() + "/release"),
+                    user,
+                    CLINIC_A,
+                    "{}"));
         });
         assertThat(get(PATIENTS + "/" + patient, ADMIN, CLINIC_A)).hasStatusOk();
     }
@@ -458,16 +465,25 @@ class PatientErasuresApiTests {
     /** A failure of the storage while deleting the objects undoes the destruction: the patient stays blocked. */
     @Test
     void nobodyIsDestroyedIfTheStorageFailsDeletingTheirObjects() throws SQLException {
-        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingDeletion(true));
+        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingDeletion(true), true);
     }
 
-    /** The same if the objects went but the record could not be stored: the administrator repeats the destruction. */
+    /**
+     * The same if the records could not be stored: the records of the whole batch go first and the objects last, so
+     * no patient loses a file while their rows come back.
+     */
     @Test
     void nobodyIsDestroyedIfTheStorageFailsStoringTheRecord() throws SQLException {
-        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingRecords(true));
+        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingRecords(true), false);
     }
 
-    private void assertTheStorageFailureRollsTheDestructionBack(Runnable failure) throws SQLException {
+    /**
+     * @param recordsStored whether the records were stored before the failure: they go before the objects, so a failed
+     *     deletion leaves the records of patients still blocked, which a later destruction or a reapplication after a
+     *     restore completes (ADR 0039)
+     */
+    private void assertTheStorageFailureRollsTheDestructionBack(Runnable failure, boolean recordsStored)
+            throws SQLException {
         String patient = oldPatient("Ana");
         addAllergy(patient);
         String other = oldPatient("Bea");
@@ -495,7 +511,10 @@ class PatientErasuresApiTests {
         assertThat(AuditLogDatabase.entries(CLINIC_A, id(patient)))
                 .filteredOn(entry -> "DELETE".equals(entry.action()))
                 .isEmpty();
-        assertThat(patientStorage.recordKeys()).isEmpty();
+        // No object was deleted: the deletion is the last step of all.
+        assertThat(patientStorage.erased()).isEmpty();
+        assertThat(documents.objects()).containsKey(object);
+        assertThat(patientStorage.recordKeys()).hasSize(recordsStored ? 2 : 0);
         assertThat(JsonPath.<List<Boolean>>read(body(get(ERASURES + "/blocked", ADMIN, CLINIC_A)), "$[*].destroyable"))
                 .containsExactly(true, true);
 
