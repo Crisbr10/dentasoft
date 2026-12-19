@@ -34,9 +34,12 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The erasure of patients whose retention period has expired, in two phases (M04-T08, ADR 0039): an {@code
@@ -62,6 +65,8 @@ public class PatientErasures {
     private final PatientStorage storage;
     private final ClinicRetention clinic;
     private final JdbcClient jdbc;
+    /** A transaction of its own for each withdrawal, after the destruction's has ended. */
+    private final TransactionTemplate withdrawal;
 
     PatientErasures(
             PatientRepository patients,
@@ -72,7 +77,8 @@ public class PatientErasures {
             List<PatientAttendances> attendances,
             PatientStorage storage,
             ClinicRetention clinic,
-            JdbcClient jdbc) {
+            JdbcClient jdbc,
+            PlatformTransactionManager transactions) {
         this.patients = patients;
         this.erasures = erasures;
         this.holds = holds;
@@ -82,6 +88,8 @@ public class PatientErasures {
         this.storage = storage;
         this.clinic = clinic;
         this.jdbc = jdbc;
+        this.withdrawal = new TransactionTemplate(transactions);
+        this.withdrawal.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**
@@ -258,7 +266,7 @@ public class PatientErasures {
                 continue;
             }
             try {
-                TenantContext.runAs(clinicId, () -> storage.withdrawDestruction(erasure.getId()));
+                TenantContext.runAs(clinicId, () -> withdrawal.executeWithoutResult(tx -> withdraw(erasure)));
             } catch (RuntimeException e) {
                 log.error(
                         "The record of erasure {} (patient {}) could not be withdrawn after its destruction rolled"
@@ -268,6 +276,22 @@ public class PatientErasures {
                         key,
                         Logging.redacted(e));
             }
+        }
+    }
+
+    /**
+     * Withdraws the record while holding the lock destroy_patient takes on the patient (V030): another confirmation of
+     * the same patient waits for it, and one that destroyed the patient and committed meanwhile has left no blocked
+     * patient to lock, so its record, under the same key, stays.
+     */
+    private void withdraw(PatientErasure erasure) {
+        boolean stillBlocked = !jdbc.sql("SELECT 1 FROM patient WHERE id = ? AND blocked_at IS NOT NULL FOR UPDATE")
+                .param(erasure.getPatientId())
+                .query()
+                .listOfRows()
+                .isEmpty();
+        if (stillBlocked) {
+            storage.withdrawDestruction(erasure.getId());
         }
     }
 

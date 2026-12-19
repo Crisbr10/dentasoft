@@ -50,6 +50,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -113,6 +117,9 @@ class PatientErasuresApiTests {
 
     @Autowired
     private PatientErasures erasureService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void seed() throws SQLException {
@@ -564,6 +571,41 @@ class PatientErasuresApiTests {
         assertThat(patientStorage.recordKeys()).isEmpty();
         assertThat(owner(CLINIC_A, "SELECT count(*) FROM patient WHERE blocked_at IS NOT NULL"))
                 .containsExactly("1");
+    }
+
+    /**
+     * Between the rollback and the withdrawal, another confirmation can destroy the same patient and commit: its record
+     * has the same key, and it stays. Here the other confirmation runs right after the rollback, before the
+     * withdrawal, as a request that was waiting for the patient's lock would.
+     */
+    @Test
+    void theRecordOfADestructionThatCommittedMeanwhileIsNotWithdrawn() throws SQLException {
+        String patient = oldPatient("Ana");
+        assertThat(block(ADMIN, CLINIC_A, patient)).hasStatusOk();
+        setBlockingMonths(1);
+        blockedMonthsAgo(patient, 2);
+        TransactionTemplate requiresNew = new TransactionTemplate(transactionManager);
+        requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        TestSecurityContext.runAs(
+                ADMIN,
+                List.of(ClinicRole.ADMIN_CLINICA.name()),
+                () -> TenantContext.runAs(
+                        CLINIC_A,
+                        () -> transaction.executeWithoutResult(status -> {
+                            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                                @Override
+                                public void afterCompletion(int completion) {
+                                    requiresNew.executeWithoutResult(
+                                            other -> erasureService.destroy(List.of(UUID.fromString(patient))));
+                                }
+                            });
+                            erasureService.destroy(List.of(UUID.fromString(patient)));
+                            status.setRollbackOnly();
+                        })));
+
+        assertThat(owner(CLINIC_A, "SELECT count(*) FROM patient")).containsExactly("0");
+        assertThat(patientStorage.recordKeys()).hasSize(1);
     }
 
     /**
