@@ -169,6 +169,62 @@ describe('PatientRecord', () => {
     expect(button(es.patients.reactivation.action)).toBeUndefined();
   });
 
+  describe('legal holds (M04-T08)', () => {
+    const HOLDS_OF_ANA = `${URL_OF_ANA}/legal-holds`;
+
+    function legalHoldsTab(): HTMLElement | undefined {
+      return [...root().querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) =>
+        tab.textContent?.includes(es.patients.tabs.legalHolds),
+      );
+    }
+
+    it('gives an administrator a tab for them, after the documents, that loads only when opened', async () => {
+      await open(['ADMIN_CLINICA']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      await shows('Prueba Ejemplo, Ana');
+
+      const tabs = [...root().querySelectorAll('[role="tab"]')];
+      expect(tabs.map((tab) => tab.textContent?.trim()).slice(0, 4)).toEqual([
+        es.patients.tabs.details,
+        es.patients.tabs.consents,
+        es.patients.tabs.documents,
+        es.patients.tabs.legalHolds,
+      ]);
+      expect(legalHoldsTab()?.getAttribute('aria-disabled')).toBe('false');
+      // Nothing is asked for until the tab is opened (the afterEach verifies there is no request).
+      expect(http.match((req) => req.url === HOLDS_OF_ANA)).toEqual([]);
+
+      legalHoldsTab()!.click();
+      (await expectRequest('GET', HOLDS_OF_ANA)).flush([
+        { id: 'h1', reason: 'CLAIM', note: 'Reclamación 1', createdAt: '2026-03-04T10:00:00Z' },
+      ]);
+      await shows(es.patients.legalHolds.place.title);
+      expect(root().textContent).toContain('Reclamación 1');
+    });
+
+    const OTHERS: [string, ClinicRole[]][] = [
+      ['an odontologist', ['ODONTOLOGO']],
+      ['a hygienist', ['HIGIENISTA']],
+      ['reception', ['RECEPCION']],
+      ['billing', ['FACTURACION']],
+    ];
+
+    it.each(OTHERS)('hides them from %s', async (_who, held) => {
+      await open(held);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      if (held.includes('ODONTOLOGO') || held.includes('HIGIENISTA')) {
+        (await expectRequest('GET', CLINICAL_OF_ANA)).flush({
+          allergyStatus: 'UNKNOWN',
+          allergies: [],
+        });
+      }
+      await shows('Prueba Ejemplo, Ana');
+
+      expect(legalHoldsTab()).toBeUndefined();
+      expect(root().textContent).not.toContain(es.patients.tabs.legalHolds);
+    });
+  });
+
   it('deactivates the patient with the reason chosen', async () => {
     await open(['RECEPCION']);
     (await expectRequest('GET', URL_OF_ANA)).flush(ANA);

@@ -147,7 +147,9 @@ class ConfigurationRolesMatrixTests {
                 .filter(method -> Modifier.isPublic(method.getModifiers()) && !method.isSynthetic())
                 .toList();
 
-        assertThat(port).extracting(Method::getName).containsExactlyInAnyOrder("minimumYears", "effectiveYears");
+        assertThat(port)
+                .extracting(Method::getName)
+                .containsExactlyInAnyOrder("minimumYears", "effectiveYears", "erasureBlockingMonths");
         for (Method method : port) {
             for (ClinicRole role : ClinicRole.values()) {
                 assertThat(allows(method, "ROLE_" + role.name()))

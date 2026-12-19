@@ -449,6 +449,9 @@ class PatientExportApiTests {
                         "$.retention.lastCareSource",
                         "$.retention.retentionYears",
                         "$.retention.eligibleFrom",
+                        // Empty here: the patient has no legal hold and is not blocked (M04-T08).
+                        "$.legalHolds",
+                        "$.erasure",
                         // The documents module pins the fields of each document (DocumentRecordsApiTests).
                         "$.documents",
                         // The scheduling module pins the fields of each appointment (AppointmentsOfPatientTests).

@@ -85,6 +85,9 @@ public class ClinicConfiguration {
         if (retentionYears != null) {
             current.setRetentionYears(retentionYears);
         }
+        if (changes.erasureBlockingMonths() != null) {
+            current.setErasureBlockingMonths(changes.erasureBlockingMonths());
+        }
         Versions.flush(settings);
         return SettingsDetails.of(current, retention);
     }
@@ -152,11 +155,14 @@ public class ClinicConfiguration {
             @Schema(description = RETENTION_YEARS_DESCRIPTION) @Nullable
             Integer retentionYears,
 
-            @Schema(description = "The platform's minimum retention period, in years: never below 5.")
+            @Schema(description = "The platform's minimum retention period, in years: never below 15.")
             int minimumRetentionYears,
 
             @Schema(description = "The retention period that applies, in years: retentionYears, or the minimum.")
             int effectiveRetentionYears,
+
+            @Schema(description = ERASURE_BLOCKING_MONTHS_DESCRIPTION) @Nullable
+            Integer erasureBlockingMonths,
 
             long version) {
 
@@ -168,6 +174,7 @@ public class ClinicConfiguration {
                     settings.getRetentionYears(),
                     retention.minimumYears(),
                     retention.effectiveYears(settings.getRetentionYears()),
+                    settings.getErasureBlockingMonths(),
                     settings.getVersion());
         }
     }
@@ -177,7 +184,7 @@ public class ClinicConfiguration {
      * as Dentasoft neither knows nor applies them (ADR 0029).
      */
     public static final String RETENTION_YEARS_DESCRIPTION = "Years the clinic keeps a patient's records after their"
-            + " last care, from the platform's minimum (never below 5) to 100; null when the clinic has none and the"
+            + " last care, from the platform's minimum (never below 15) to 100; null when the clinic has none and the"
             + " minimum applies. Saving the settings without it, or with null, keeps the stored period: going back to"
             + " the minimum is POST /api/v1/clinic/settings/retention-reset. Every change is audited with the period"
             + " before and after. Nothing is deleted"
@@ -185,15 +192,24 @@ public class ClinicConfiguration {
             + " 41/2002 sets at least 5 years from the discharge of each care process, and some communities require"
             + " more (Catalonia, for example, 15).";
 
+    /** What the API says of the clinic's blocking period before destroying a blocked patient (ADR 0039). */
+    public static final String ERASURE_BLOCKING_MONTHS_DESCRIPTION = "Months a patient blocked when their retention"
+            + " period expired stays blocked before an administrator may destroy their records, from 1 to 1200; null"
+            + " while the clinic has not set it, and then no patient is destroyed. Saving the settings without it, or"
+            + " with null, keeps the stored period. Every change is audited with the period before and after. The"
+            + " clinic sets it with its lawyer: Dentasoft proposes no value.";
+
     /**
      * The settings the clinic changes; already validated by the web layer.
      *
      * @param retentionYears the new retention period; {@code null} keeps the stored one
+     * @param erasureBlockingMonths the new blocking period; {@code null} keeps the stored one
      */
     public record SettingsChanges(
             int defaultAppointmentMinutes,
             @Nullable String contactEmail,
             @Nullable String contactPhone,
             @Nullable Integer retentionYears,
+            @Nullable Integer erasureBlockingMonths,
             long version) {}
 }

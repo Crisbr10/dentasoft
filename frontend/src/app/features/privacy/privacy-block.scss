@@ -132,4 +132,44 @@ app-alert p {
 
 .privacy-table__actions {
   text-align: end;
+  white-space: nowrap;
+}
+
+// A wide table scrolls inside its box, not the page.
+.privacy-table-wrapper {
+  overflow-x: auto;
+}
+
+// The tick of a row: a column of its own, as narrow as the checkbox.
+.privacy-table__select {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+// Dates and record numbers with tabular figures, so the columns line up (DESIGN.md «Typography»).
+.privacy-table__number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// The identifier of a blocked patient, as it is: letters and digits, never read as a word.
+.privacy-table__code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+// What is ticked and the action on it, below the table.
+.privacy-block__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2) var(--ds-space-4);
+  margin-block-end: var(--ds-space-4);
+}
+
+.privacy-block__count {
+  margin: 0;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
 }

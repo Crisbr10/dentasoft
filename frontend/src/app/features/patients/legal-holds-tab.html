@@ -1,0 +1,134 @@
+<app-tab-state
+  [notFoundKey]="'patients.recordNotFound'"
+  [emptyKey]="'patients.legalHolds.empty'"
+  [state]="state()"
+  (retry)="load()"
+>
+  <section class="legal-holds" [attr.aria-labelledby]="showTitle() ? 'legal-holds-title' : null">
+    @if (showTitle()) {
+      <h2 id="legal-holds-title">{{ 'patients.legalHolds.title' | transloco }}</h2>
+    }
+    <p class="legal-holds__intro">{{ 'patients.legalHolds.intro' | transloco }}</p>
+
+    @if (holds().length > 0) {
+      <div class="legal-holds__scroll">
+        <table class="legal-holds__table">
+          <caption class="legal-holds__caption">
+            {{
+              'patients.legalHolds.caption' | transloco
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th [attr.scope]="'col'">{{ 'patients.legalHolds.reason' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'patients.legalHolds.note' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'patients.legalHolds.placedAt' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'patients.legalHolds.status' | transloco }}</th>
+              <th [attr.scope]="'col'">
+                <span class="cdk-visually-hidden">{{
+                  'patients.legalHolds.actions' | transloco
+                }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (hold of holds(); track hold.id) {
+              <tr [attr.data-hold]="hold.id">
+                <th [attr.scope]="'row'">
+                  {{ 'patients.legalHolds.reasons.' + hold.reason | transloco }}
+                </th>
+                <!-- The clinic's own text, shown as text with its line breaks. -->
+                <td class="legal-holds__note">{{ hold.note }}</td>
+                <td class="legal-holds__date">{{ hold.createdAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>
+                  @if (isActive(hold)) {
+                    <span class="legal-holds__status legal-holds__status--active">{{
+                      'patients.legalHolds.active' | transloco
+                    }}</span>
+                  } @else {
+                    <span class="legal-holds__status">{{
+                      'patients.legalHolds.releasedOn'
+                        | transloco: { date: (hold.releasedAt | date: 'dd/MM/yyyy') }
+                    }}</span>
+                  }
+                </td>
+                <td class="legal-holds__actions">
+                  @if (isActive(hold)) {
+                    <button
+                      mat-button
+                      type="button"
+                      data-release
+                      [disabled]="busy()"
+                      [attr.aria-label]="
+                        'patients.legalHolds.release.label'
+                          | transloco
+                            : {
+                                reason: ('patients.legalHolds.reasons.' + hold.reason | transloco),
+                                date: (hold.createdAt | date: 'dd/MM/yyyy'),
+                              }
+                      "
+                      (click)="release(hold)"
+                    >
+                      {{ 'patients.legalHolds.release.action' | transloco }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <form
+      class="legal-holds__form"
+      [attr.aria-labelledby]="'legal-holds-place-title'"
+      [formGroup]="form"
+      (ngSubmit)="place()"
+    >
+      <h3 id="legal-holds-place-title">{{ 'patients.legalHolds.place.title' | transloco }}</h3>
+      <app-form-grid>
+        <div span="full">
+          <p id="legal-holds-reason-label" class="legal-holds__label">
+            {{ 'patients.legalHolds.place.reason' | transloco }}
+          </p>
+          <mat-radio-group
+            class="legal-holds__reasons"
+            formControlName="reason"
+            [attr.aria-labelledby]="'legal-holds-reason-label'"
+            [attr.aria-required]="true"
+          >
+            @for (reason of reasons; track reason) {
+              <mat-radio-button [value]="reason">{{
+                reasonKey + reason | transloco
+              }}</mat-radio-button>
+            }
+          </mat-radio-group>
+        </div>
+        <mat-form-field span="full" [subscriptSizing]="'dynamic'">
+          <mat-label>{{ 'patients.legalHolds.place.note' | transloco }}</mat-label>
+          <textarea matInput [rows]="4" required formControlName="note"></textarea>
+          <mat-hint>{{
+            'patients.legalHolds.place.noteHint' | transloco: { max: noteMax }
+          }}</mat-hint>
+          <mat-error><app-control-error [control]="form.controls.note" /></mat-error>
+        </mat-form-field>
+      </app-form-grid>
+      <app-form-actions
+        [form]="form"
+        [saving]="busy()"
+        [failure]="failure()"
+        [saveKey]="'patients.legalHolds.place.save'"
+        (save)="place()"
+        (discard)="discard()"
+      />
+    </form>
+
+    <!-- Always in the DOM, so that screen readers announce each new outcome. -->
+    <p class="legal-holds__outcome" role="status">
+      @if (outcome(); as outcome) {
+        {{ outcome | transloco }}
+      }
+    </p>
+  </section>
+</app-tab-state>

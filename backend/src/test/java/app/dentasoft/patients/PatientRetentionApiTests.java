@@ -182,7 +182,7 @@ class PatientRetentionApiTests {
         assertThat(JsonPath.<String>read(body, "$.eligibleFrom")).isEqualTo("2040-02-01");
     }
 
-    /** A clinic without a period of its own keeps records for the platform's minimum, 5 years. */
+    /** A clinic without a period of its own keeps records for the platform's minimum, 15 years. */
     @Test
     void aClinicWithoutAPeriodOfItsOwnUsesThePlatformsMinimum() throws SQLException {
         String patient = idOf(
@@ -191,8 +191,8 @@ class PatientRetentionApiTests {
 
         String body = body(retention(ADMIN_B, CLINIC_B, patient));
 
-        assertThat(JsonPath.<Integer>read(body, "$.retentionYears")).isEqualTo(5);
-        assertThat(JsonPath.<String>read(body, "$.eligibleFrom")).isEqualTo("2031-03-11");
+        assertThat(JsonPath.<Integer>read(body, "$.retentionYears")).isEqualTo(15);
+        assertThat(JsonPath.<String>read(body, "$.eligibleFrom")).isEqualTo("2041-03-11");
     }
 
     // Deactivated patients

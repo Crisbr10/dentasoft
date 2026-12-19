@@ -255,6 +255,10 @@ jobs:
       # Their installer and their systemd units, under the sandbox of each service.
       - name: Test the installer of the backups
         run: bash infra/staging/probar-instalacion-copias.sh
+      # The reapplication of destructions after a restore (ADR 0039): signatures, list and confirmation, with a fake
+      # bucket and a fake psql.
+      - name: Test the reapplication of destructions
+        run: bash infra/staging/probar-reaplicar.sh
 
   # End-to-end tests with Playwright (e2e/, ADR 0024): the two images of this commit, a real
   # Keycloak and Mailpit, started with Docker Compose as the test environment is, and a browser

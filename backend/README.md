@@ -112,6 +112,7 @@ El jar empaquetado no activa ningún perfil por sí mismo: se elige con `SPRING_
 | `DENTASOFT_CRYPTO_FIELD_KEYS` | — | Claves AES-256 de los campos cifrados de pacientes, `versión:clave` con 64 dígitos hexadecimales, separadas por comas tras una rotación (`1:…,2:…`). **Obligatoria en todos los perfiles, también `local`** (ADR 0026) |
 | `DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY` | — | Versión de la clave con la que se cifran los valores nuevos; debe estar en `DENTASOFT_CRYPTO_FIELD_KEYS`. **Obligatoria** |
 | `DENTASOFT_CRYPTO_BLIND_INDEX_KEY` | — | Clave HMAC (64 dígitos hexadecimales) del índice ciego para buscar por DNI/NIE. **Obligatoria** |
+| `DENTASOFT_ERASURE_RECORD_KEY` | — | Clave HMAC (64 dígitos hexadecimales) que firma las constancias de destrucción de pacientes; `reaplicar-destrucciones.sh` la comprueba (ADR 0039). **Obligatoria** |
 | `DENTASOFT_S3_ENDPOINT` | en `local`: `http://localhost:8333` | URL de la API S3 a la que llama el backend. Vacía: Amazon S3 de la región. Cambiar de proveedor (SeaweedFS, Hetzner, OVHcloud, AWS) es cambiar estas variables (ADR 0032) |
 | `DENTASOFT_S3_PUBLIC_ENDPOINT` | en `local`: `http://localhost:8333`; si no, `DENTASOFT_S3_ENDPOINT` | URL desde la que el navegador llega a la misma API S3. Solo se usa para firmar las URL de descarga, porque el host va en la firma |
 | `DENTASOFT_S3_REGION`, `DENTASOFT_S3_BUCKET` | en `local`: `us-east-1`, `dentasoft-docs` | Región y bucket privado de los documentos. **Obligatorias fuera de `local`** |
@@ -119,7 +120,7 @@ El jar empaquetado no activa ningún perfil por sí mismo: se elige con `SPRING_
 | `DENTASOFT_S3_PATH_STYLE` | `true` | El bucket va en la ruta (`https://host/bucket/clave`) y no en el nombre del host. SeaweedFS lo necesita |
 | `DENTASOFT_S3_DOWNLOAD_URL_TTL` | `5m` | Cuánto dura una URL de descarga. La aplicación no arranca con más de 15 minutos |
 | `DENTASOFT_S3_MAX_OBJECT_SIZE` | `100MB` | Tamaño máximo de un documento, como mucho `5GB`. Cada tipo de subida fija el suyo, más bajo |
-| `DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS` | `5` | Años mínimos que una clínica conserva la historia de un paciente tras su última asistencia (`dentasoft.patients.retention.minimum-years`). Cada clínica puede subirlo en su configuración. La aplicación no arranca por debajo de 5 ni por encima de 100 (ADR 0029) |
+| `DENTASOFT_PATIENTS_RETENTION_MINIMUM_YEARS` | `15` | Años mínimos que una clínica conserva la historia de un paciente tras su última asistencia (`dentasoft.patients.retention.minimum-years`). Cada clínica puede subirlo en su configuración. 15 por defecto, para toda la historia: la aplicación no arranca por debajo de 15 ni por encima de 100, y la base de datos no bloquea a un paciente con menos (ADR 0029, ADR 0039) |
 
 `application.yml` no contiene secretos: cada valor que cambie por entorno se lee de una variable de entorno.
 

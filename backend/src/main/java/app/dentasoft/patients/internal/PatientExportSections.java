@@ -7,6 +7,8 @@ import app.dentasoft.patients.ConsentAction;
 import app.dentasoft.patients.ConsentMethod;
 import app.dentasoft.patients.ContactChannel;
 import app.dentasoft.patients.ContactPurpose;
+import app.dentasoft.patients.LastCareSource;
+import app.dentasoft.patients.LegalHoldReason;
 import app.dentasoft.patients.PatientContactKind;
 import app.dentasoft.patients.PatientDataExportSection;
 import app.dentasoft.patients.PatientDeactivationReason;
@@ -28,6 +30,9 @@ import app.dentasoft.patients.persistence.MedicalHistoryVersionRepository;
 import app.dentasoft.patients.persistence.Patient;
 import app.dentasoft.patients.persistence.PatientContact;
 import app.dentasoft.patients.persistence.PatientContactRepository;
+import app.dentasoft.patients.persistence.PatientErasure;
+import app.dentasoft.patients.persistence.PatientErasureRepository;
+import app.dentasoft.patients.persistence.PatientLegalHoldRepository;
 import app.dentasoft.patients.persistence.PatientRepository;
 import app.dentasoft.patients.persistence.PatientStatusChange;
 import app.dentasoft.patients.persistence.PatientStatusChangeRepository;
@@ -85,12 +90,22 @@ final class PatientExportSections {
 
         @Override
         public ExportedPatient content(UUID patientId) {
-            Patient patient = patients.findById(patientId).orElseThrow(PatientExportSections::notFound);
-            PatientDeactivationReason reason = patient.isDeleted()
+            return exported(patients.findById(patientId).orElseThrow(PatientExportSections::notFound));
+        }
+
+        /** The patient is hidden from {@code findById}: the legal export reads them with their own query. */
+        @Override
+        public ExportedPatient contentOfBlocked(UUID patientId) {
+            return exported(patients.findBlockedById(patientId).orElseThrow(PatientExportSections::notFound));
+        }
+
+        private ExportedPatient exported(Patient patient) {
+            UUID patientId = patient.getId();
+            String reason = patient.isDeleted()
                     ? statusChanges
                             .findFirstByPatientIdOrderByPatientVersionDesc(patientId)
                             .filter(change -> change.getAction() == PatientStatusAction.DEACTIVATED)
-                            .map(change -> PatientDeactivationReason.valueOf(change.getReason()))
+                            .map(PatientStatusChange::getReason)
                             .orElse(null)
                     : null;
             return new ExportedPatient(
@@ -116,7 +131,11 @@ final class PatientExportSections {
         }
     }
 
-    /** The administrative record, with the document decrypted. */
+    /**
+     * The administrative record, with the document decrypted. The deactivation reason is a code of {@link
+     * PatientDeactivationReason}, or {@link PatientStatusChange#RETENTION_EXPIRED} for a patient blocked at the end of
+     * their retention period.
+     */
     record ExportedPatient(
             UUID id,
             long recordNumber,
@@ -136,7 +155,7 @@ final class PatientExportSections {
             Instant createdAt,
             Instant updatedAt,
             @Nullable Instant deactivatedAt,
-            @Nullable PatientDeactivationReason deactivationReason) {
+            @Nullable String deactivationReason) {
 
         @Override
         public String toString() {
@@ -557,6 +576,81 @@ final class PatientExportSections {
         }
     }
 
+    // Legal holds
+
+    /** The claims, proceedings and requests that kept or keep the patient's records (M04-T08, ADR 0039). */
+    @Component
+    @Order(650)
+    static class LegalHoldsSection implements PatientDataExportSection {
+
+        private final PatientLegalHoldRepository holds;
+
+        LegalHoldsSection(PatientLegalHoldRepository holds) {
+            this.holds = holds;
+        }
+
+        @Override
+        public String name() {
+            return "legalHolds";
+        }
+
+        @Override
+        public Set<String> tables() {
+            return Set.of("patient_legal_hold");
+        }
+
+        @Override
+        public List<ExportedLegalHold> content(UUID patientId) {
+            return holds.findAllByPatientIdOrderByCreatedAtAscIdAsc(patientId).stream()
+                    .map(hold -> new ExportedLegalHold(
+                            hold.getReason(), hold.getNote(), hold.getCreatedAt(), hold.getReleasedAt()))
+                    .toList();
+        }
+    }
+
+    /** The record of the patient's block, if they were blocked (M04-T08): identifiers and dates only. */
+    @Component
+    @Order(660)
+    static class ErasureSection implements PatientDataExportSection {
+
+        private final PatientErasureRepository erasures;
+
+        ErasureSection(PatientErasureRepository erasures) {
+            this.erasures = erasures;
+        }
+
+        @Override
+        public String name() {
+            return "erasure";
+        }
+
+        @Override
+        public Set<String> tables() {
+            return Set.of("patient_erasure");
+        }
+
+        @Override
+        public PatientErasures.@Nullable ErasureRecord content(UUID patientId) {
+            return erasures.findByPatientId(patientId)
+                    .map(PatientErasures.ErasureRecord::of)
+                    .orElse(null);
+        }
+    }
+
+    /** A legal hold, with its note decrypted. */
+    record ExportedLegalHold(
+            LegalHoldReason reason,
+            String note,
+            Instant placedAt,
+            @Nullable Instant releasedAt) {
+
+        /** Never prints the note. */
+        @Override
+        public String toString() {
+            return "ExportedLegalHold[reason=" + reason + "]";
+        }
+    }
+
     // Retention
 
     /** Calculated, not stored: the same period the retention endpoint shows ({@link PatientRetentions#of}). */
@@ -566,10 +660,12 @@ final class PatientExportSections {
 
         private final PatientRepository patients;
         private final PatientRetentions retentions;
+        private final PatientErasureRepository erasures;
 
-        RetentionSection(PatientRepository patients, PatientRetentions retentions) {
+        RetentionSection(PatientRepository patients, PatientRetentions retentions, PatientErasureRepository erasures) {
             this.patients = patients;
             this.retentions = retentions;
+            this.erasures = erasures;
         }
 
         @Override
@@ -585,6 +681,24 @@ final class PatientExportSections {
         @Override
         public PatientRetentionDetails content(UUID patientId) {
             return retentions.of(patients.findById(patientId).orElseThrow(PatientExportSections::notFound));
+        }
+
+        /**
+         * What the block froze, which is what the patient's retention was when it was blocked: their appointments are
+         * hidden now, so a new calculation would miss the last one they attended. The date, the years and the day the
+         * records could be deleted are the record's; the source is the records' or the admission's if nothing later
+         * than them counted, and otherwise an appointment, the only other thing that can put the date later.
+         */
+        @Override
+        public PatientRetentionDetails contentOfBlocked(UUID patientId) {
+            PatientErasure erasure = erasures.findByPatientId(patientId).orElseThrow(PatientExportSections::notFound);
+            PatientRetentionDetails visible =
+                    retentions.of(patients.findBlockedById(patientId).orElseThrow(PatientExportSections::notFound));
+            LastCareSource source = erasure.getLastCareDate().isAfter(visible.lastCareDate())
+                    ? LastCareSource.APPOINTMENT_ATTENDED
+                    : visible.lastCareSource();
+            return new PatientRetentionDetails(
+                    erasure.getLastCareDate(), source, erasure.getRetentionYears(), erasure.getEligibleFrom());
         }
     }
 }

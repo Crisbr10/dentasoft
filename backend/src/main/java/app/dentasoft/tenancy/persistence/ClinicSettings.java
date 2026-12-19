@@ -40,6 +40,15 @@ public class ClinicSettings extends TenantScopedEntity {
     @Column(name = "retention_years")
     private @Nullable Integer retentionYears;
 
+    /**
+     * Months a blocked patient stays blocked before the clinic may destroy their records, from 1 to 1200; {@code null}
+     * while the clinic has not set it, and then nobody is destroyed (V030, ADR 0039). The database records every
+     * change, with the period before and after.
+     */
+    @RecordedByDatabase
+    @Column(name = "erasure_blocking_months")
+    private @Nullable Integer erasureBlockingMonths;
+
     protected ClinicSettings() {}
 
     public ClinicSettings(int defaultAppointmentMinutes) {
@@ -76,5 +85,13 @@ public class ClinicSettings extends TenantScopedEntity {
 
     public void setRetentionYears(@Nullable Integer retentionYears) {
         this.retentionYears = retentionYears;
+    }
+
+    public @Nullable Integer getErasureBlockingMonths() {
+        return erasureBlockingMonths;
+    }
+
+    public void setErasureBlockingMonths(@Nullable Integer erasureBlockingMonths) {
+        this.erasureBlockingMonths = erasureBlockingMonths;
     }
 }

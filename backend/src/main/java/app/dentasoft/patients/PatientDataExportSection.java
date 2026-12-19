@@ -34,4 +34,22 @@ public interface PatientDataExportSection {
 
     /** The patient's data of this section, ready to be serialized as JSON. */
     Object content(UUID patientId);
+
+    /**
+     * The patient's data of this section when the patient is <em>blocked</em> (M04-T08, ADR 0039): the legal export
+     * calls it instead of {@link #content}, in the same kind of transaction, once it knows the patient is blocked in the
+     * active clinic.
+     *
+     * <p>A blocked patient is hidden from every read of the application: the entities of the patient and of what hangs
+     * from them in other modules carry a restriction, so {@link #content} finds nothing for them, and that must stay
+     * so. A section whose entities have that restriction overrides this method with reads that do not apply it,
+     * dedicated to this one use (native queries); every other section's rows are not hidden, and this default is right
+     * for it. A section never lifts the restriction for anything else.
+     *
+     * <p>It must return what {@link #content} returned before the patient was blocked, in the same format:
+     * {@code PatientLegalExportApiTests} compares both, section by section.
+     */
+    default Object contentOfBlocked(UUID patientId) {
+        return content(patientId);
+    }
 }

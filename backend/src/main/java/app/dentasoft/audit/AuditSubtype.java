@@ -32,5 +32,25 @@ public enum AuditSubtype {
      */
     APPOINTMENT_SPECIAL_CASE_MARKED,
     /** An appointment is no longer a special case. Written by the database, as the previous one. */
-    APPOINTMENT_SPECIAL_CASE_CLEARED
+    APPOINTMENT_SPECIAL_CASE_CLEARED,
+    /**
+     * The clinic changed its blocking period before destroying blocked patients (M04-T08, ADR 0039): {@code before}
+     * and {@code after} hold the months, or null. Written by the database (V030), never by the application.
+     */
+    CLINIC_ERASURE_BLOCKING_CHANGED,
+    /**
+     * A blocked patient was destroyed: {@code erasure} names the record that stays and {@code legalBasis} why.
+     * Written by the database ({@code destroy_patient}, V030), never by the application.
+     */
+    PATIENT_DESTROYED,
+    /**
+     * A destruction was applied again after a backup was restored. Written by the database ({@code
+     * reapply_patient_destruction}, V030), never by the application.
+     */
+    PATIENT_DESTRUCTION_REAPPLIED,
+    /**
+     * A blocked patient was exported for a legal requirement: {@code reason} is the code. Written by the database
+     * ({@code record_blocked_patient_export}, V030), never by the application.
+     */
+    BLOCKED_PATIENT_EXPORTED
 }

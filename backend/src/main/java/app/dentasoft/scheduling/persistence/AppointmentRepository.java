@@ -31,6 +31,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
     List<Appointment> findAllByPatientIdOrderByStartsAtAscIdAsc(UUID patientId);
 
     /**
+     * As {@link #findAllByPatientIdOrderByStartsAtAscIdAsc}, for a patient who is <em>blocked</em> (M04-T08, ADR 0039),
+     * for the legal export only: native SQL, which the entity's {@code @SQLRestriction} does not filter. It still
+     * finds nothing of a patient who is not blocked, and Row Level Security keeps it to the active clinic.
+     */
+    @Query(value = """
+            SELECT * FROM appointment
+            WHERE patient_id = :patientId AND patient_is_blocked(tenant_id, patient_id)
+            ORDER BY starts_at, id
+            """, nativeQuery = true)
+    List<Appointment> findAllOfBlockedPatient(UUID patientId);
+
+    /**
      * Whether the room has an appointment that keeps its slot and overlaps the interval, whose end is not included.
      *
      * @param except the appointment that is changing, which does not clash with itself; any other id for a new one
@@ -52,6 +64,13 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
     /** When the patient's last appointment with one of {@code statuses} started. */
     @Query("SELECT max(a.startsAt) FROM Appointment a WHERE a.patientId = :patientId AND a.status IN :statuses")
     Optional<Instant> findLastStartOfPatient(UUID patientId, Collection<AppointmentStatus> statuses);
+
+    /** Whether the patient has an appointment that keeps its slot and has not ended at {@code now}. */
+    @Query("SELECT count(a) > 0 FROM Appointment a WHERE a.patientId = :patientId AND a.endsAt > :now"
+            + " AND a.status NOT IN (app.dentasoft.scheduling.AppointmentStatus.CANCELLED,"
+            + " app.dentasoft.scheduling.AppointmentStatus.NO_SHOW,"
+            + " app.dentasoft.scheduling.AppointmentStatus.FULFILLED)")
+    boolean existsUpcomingOfPatient(UUID patientId, Instant now);
 
     /** One row of {@link #countByVisitTypeAndStatus}. */
     interface StatusCount {

@@ -11,7 +11,12 @@ import org.springframework.http.HttpMethod;
  * antivirus (M05-T02, M05-T06, ADR 0033 and 0036).
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({DocumentsProperties.class, ClamavProperties.class, LogoProperties.class})
+@EnableConfigurationProperties({
+    DocumentsProperties.class,
+    ClamavProperties.class,
+    LogoProperties.class,
+    ErasureRecordProperties.class
+})
 class DocumentsConfiguration {
 
     /** The route of the upload. */

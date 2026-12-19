@@ -93,10 +93,24 @@ public class PatientRetentions {
             lastCare = lastAttendance.get();
             source = LastCareSource.APPOINTMENT_ATTENDED;
         }
-        ZoneId zone = clinics.timeZone(TenantContext.current()).orElse(DEFAULT_ZONE);
-        LocalDate lastCareDate = lastCare.atZone(zone).toLocalDate();
+        LocalDate lastCareDate = lastCare.atZone(zone()).toLocalDate();
         int years = retention.effectiveYears();
         return new PatientRetentionDetails(lastCareDate, source, years, lastCareDate.plusYears(years));
+    }
+
+    /** The active clinic's time zone, in which retention periods are counted. */
+    public ZoneId zone() {
+        return clinics.timeZone(TenantContext.current()).orElse(DEFAULT_ZONE);
+    }
+
+    /** Today in the active clinic: a retention period has expired once its {@code eligibleFrom} is not after it. */
+    public LocalDate today() {
+        return LocalDate.now(zone());
+    }
+
+    /** The years of the active clinic's retention period that apply. */
+    public int effectiveYears() {
+        return retention.effectiveYears();
     }
 
     /**

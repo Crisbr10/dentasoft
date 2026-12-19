@@ -52,7 +52,7 @@ readonly REQUIRED=(
     KEYCLOAK_DB_PASSWORD KC_BOOTSTRAP_ADMIN_PASSWORD DENTASOFT_KC_BACKEND_CLIENT_SECRET DENTASOFT_REDIS_PASSWORD
     DENTASOFT_RATE_LIMIT_KEY DENTASOFT_S3_ACCESS_KEY DENTASOFT_S3_SECRET_KEY
     DENTASOFT_CRYPTO_FIELD_KEYS DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY DENTASOFT_CRYPTO_BLIND_INDEX_KEY
-    DENTASOFT_S3_SSE_KEK
+    DENTASOFT_S3_SSE_KEK DENTASOFT_ERASURE_RECORD_KEY
 )
 
 ENV_FILE="$INFRA/.env.staging"
@@ -336,7 +336,12 @@ SSE_KEK=$(value DENTASOFT_S3_SSE_KEK)
 if [[ -n "$SSE_KEK" && ! "$SSE_KEK" =~ ^[0-9a-fA-F]{64}$ ]]; then
     problem "DENTASOFT_S3_SSE_KEK is not 64 hexadecimal digits: restore it from the password manager."
 fi
-unset FIELD_KEYS ACTIVE_FIELD_KEY INDEX_KEY SSE_KEK
+# The key of the destruction records (ADR 0039): a malformed one would stop the backend at its start.
+RECORD_KEY=$(value DENTASOFT_ERASURE_RECORD_KEY)
+if [[ -n "$RECORD_KEY" && ! "$RECORD_KEY" =~ ^[0-9a-fA-F]{64}$ ]]; then
+    problem "DENTASOFT_ERASURE_RECORD_KEY is not 64 hexadecimal digits: restore it from the password manager."
+fi
+unset FIELD_KEYS ACTIVE_FIELD_KEY INDEX_KEY SSE_KEK RECORD_KEY
 # Compose reads its own settings from the env file too. They are never needed there, and COMPOSE_PROFILES would
 # start services this environment does not have.
 if grep -q -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_' "$ENV_FILE"; then

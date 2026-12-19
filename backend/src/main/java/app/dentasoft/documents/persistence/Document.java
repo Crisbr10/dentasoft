@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.SQLRestriction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,6 +30,8 @@ import org.jspecify.annotations.Nullable;
  * <p>No setters and no {@code toString()}: the original name is personal data.
  */
 @Entity
+// The rows of a blocked patient are gone with the patient (M04-T08, ADR 0039).
+@SQLRestriction("NOT patient_is_blocked(tenant_id, patient_id)")
 @AuditedEntity(AuditEntityType.DOCUMENT)
 @Table(name = "document")
 public class Document extends TenantScopedEntity {

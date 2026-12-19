@@ -1,6 +1,6 @@
 # 0029 — Baja de pacientes reversible, plazo de conservación por clínica y exportación del derecho de acceso
 
-Fecha: 2026-12-06 · Estado: aceptada
+Fecha: 2026-12-06 · Estado: aceptada, modificada por la [0039](0039-supresion-de-pacientes-al-vencer-la-conservacion.md)
 
 ## Contexto
 
@@ -39,11 +39,11 @@ M04-T05 decide qué pasa cuando un paciente deja de serlo y cómo se le entregan
 
 ### Plazo de conservación
 
-- **La plataforma fija un mínimo**: `dentasoft.patients.retention.minimum-years`, 5 por defecto. La aplicación no arranca si se configura por debajo de 5.
+- **La plataforma fija un mínimo**: `dentasoft.patients.retention.minimum-years`, 5 por defecto. La aplicación no arranca si se configura por debajo de 5. **Desde M04-T08 son 15 años, nunca menos, y las clínicas con menos guardado se subieron a 15 ([ADR 0039](0039-supresion-de-pacientes-al-vencer-la-conservacion.md)).**
 - **Cada clínica puede subirlo** con `clinic_settings.retention_years`, entre 5 y 100. Si lo deja vacío, se aplica el mínimo. Antes de fijarlo, la clínica debe comprobar la normativa de su comunidad autónoma: Dentasoft no la conoce ni la aplica por ella.
 - **El plazo de la clínica nunca se borra por omisión.** `PUT /api/v1/clinic/settings` sin el plazo, o con `null`, conserva el guardado. Así, un cliente que solo cambia otros ajustes no puede acortarlo sin querer. Volver al mínimo de la plataforma es una acción explícita: `POST /api/v1/clinic/settings/retention-reset`, solo para `ADMIN_CLINICA` y con la versión leída.
 - **Cada cambio del plazo queda auditado** con el valor anterior y el nuevo (`null` si se aplica el mínimo). Lo escribe la propia base de datos (V023), igual que los cambios de roles (V018), porque la aplicación no puede escribir `audit_log.details`. Un cambio sin usuario identificado se rechaza.
-- **Dentasoft no borra ni anonimiza nada en esta fase.** Solo calcula desde qué fecha se podría: `eligibleFrom` = última asistencia + plazo, en la zona horaria de la clínica. El borrado o la anonimización llegarán en otra tarea (M04-T08).
+- **Dentasoft no borra ni anonimiza nada en esta fase.** Solo calcula desde qué fecha se podría: `eligibleFrom` = última asistencia + plazo, en la zona horaria de la clínica. El borrado o la anonimización llegarán en otra tarea (M04-T08). **M04-T08 eligió la supresión en dos fases: bloqueo y destrucción ([ADR 0039](0039-supresion-de-pacientes-al-vencer-la-conservacion.md)).**
 - **La última asistencia, mientras no haya agenda**, es la fecha más reciente entre el último cambio clínico (`medical_history_version` y `allergy_version`) y el alta del paciente. `lastCareSource` dice de cuál de las dos sale: `CLINICAL_RECORD` o `PATIENT_CREATED`. Desde M06-T02 cuenta también la última cita atendida, con la fuente `APPOINTMENT_ATTENDED` ([ADR 0038](0038-casos-especiales-y-eventos-de-citas.md)).
   - La ley cuenta el plazo desde el alta de cada proceso asistencial, y el alta de un proceso nunca es anterior a su último registro. Por eso esta aproximación solo puede retrasar la fecha, nunca adelantarla.
 

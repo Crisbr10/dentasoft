@@ -32,6 +32,7 @@ function Get-CompleteEnvLines {
     'DENTASOFT_CRYPTO_FIELD_KEYS=1:crypto-fields-pw',
     'DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY=1',
     'DENTASOFT_CRYPTO_BLIND_INDEX_KEY=crypto-index-pw',
+    'DENTASOFT_ERASURE_RECORD_KEY=erasure-record-pw',
     'POSTGRES_IMAGE=pgvector/pgvector:pg18',
     'KC_BOOTSTRAP_ADMIN_PASSWORD=kc-admin-pw',
     'DENTASOFT_URLS_APP=https://app.dentasoft.test'
@@ -48,7 +49,7 @@ Describe 'Read-DotEnvFile' {
       $values['DENTASOFT_DB_PLATFORM_PASSWORD'] | Should Be 'platform-pw-789'
       $values['DENTASOFT_REDIS_PASSWORD'] | Should Be 'redis-pw-000'
       $values['DENTASOFT_KC_BACKEND_CLIENT_SECRET'] | Should Be 'kc-secret-abc'
-      $values.Count | Should Be 15
+      $values.Count | Should Be 16
     } finally { Remove-Item -Recurse -Force (Split-Path $file) }
   }
 
@@ -111,6 +112,7 @@ Describe 'Get-BackendEnvironment' {
       $result['DENTASOFT_CRYPTO_FIELD_KEYS'] | Should Be '1:crypto-fields-pw'
       $result['DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY'] | Should Be '1'
       $result['DENTASOFT_CRYPTO_BLIND_INDEX_KEY'] | Should Be 'crypto-index-pw'
+      $result['DENTASOFT_ERASURE_RECORD_KEY'] | Should Be 'erasure-record-pw'
     } finally { Remove-Item -Recurse -Force (Split-Path $file) }
   }
 
@@ -118,7 +120,7 @@ Describe 'Get-BackendEnvironment' {
     $file = New-TestEnvFile (Get-CompleteEnvLines)
     try {
       $result = Get-BackendEnvironment (Read-DotEnvFile $file) @{}
-      $result.Count | Should Be 12
+      $result.Count | Should Be 13
       $result.Contains('KC_BOOTSTRAP_ADMIN_PASSWORD') | Should Be $false
       $result.Contains('POSTGRES_IMAGE') | Should Be $false
       $result.Contains('DENTASOFT_URLS_APP') | Should Be $false
@@ -152,6 +154,7 @@ Describe 'Get-BackendEnvironment' {
       $message | Should Match 'DENTASOFT_CRYPTO_FIELD_KEYS'
       $message | Should Match 'DENTASOFT_CRYPTO_ACTIVE_FIELD_KEY'
       $message | Should Match 'DENTASOFT_CRYPTO_BLIND_INDEX_KEY'
+      $message | Should Match 'DENTASOFT_ERASURE_RECORD_KEY'
       $message | Should Not Match 'DENTASOFT_DB_APP_PASSWORD'
       $message | Should Not Match 'app-pw-123'
     } finally { Remove-Item -Recurse -Force (Split-Path $file) }

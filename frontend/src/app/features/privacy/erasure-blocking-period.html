@@ -1,0 +1,77 @@
+<app-form-section [level]="3" [title]="'privacy.blocking.title' | transloco">
+  <p class="privacy-block__hint">{{ 'privacy.blocking.intro' | transloco }}</p>
+
+  <!-- Always in sight: without a period nobody can be destroyed, and Dentasoft proposes no value. -->
+  <app-alert
+    kind="warning"
+    data-blocking-warning
+    [title]="'privacy.blocking.warning.title' | transloco"
+  >
+    {{ 'privacy.blocking.warning.text' | transloco }}
+  </app-alert>
+
+  <app-tab-state [state]="state()" (retry)="load()">
+    @if (details(); as details) {
+      <app-detail-grid>
+        <div app-detail-item [labelKey]="'privacy.blocking.applied'" data-blocking-applied>
+          @if (isSet()) {
+            {{ details.erasureBlockingMonths }}
+          } @else {
+            <span class="privacy-badge privacy-badge--muted">
+              {{ 'privacy.blocking.notSet' | transloco }}
+            </span>
+          }
+        </div>
+      </app-detail-grid>
+
+      <form [attr.aria-label]="'privacy.blocking.title' | transloco" [formGroup]="form">
+        <app-form-grid>
+          <mat-form-field span="m" [subscriptSizing]="'dynamic'">
+            <mat-label>{{ 'privacy.blocking.field' | transloco }}</mat-label>
+            <input
+              matInput
+              type="number"
+              inputmode="numeric"
+              formControlName="erasureBlockingMonths"
+              [min]="min"
+              [max]="max"
+            />
+            <mat-hint>
+              {{ 'privacy.blocking.fieldHint' | transloco: { min: min, max: max } }}
+            </mat-hint>
+            <mat-error>
+              @if (outOfRange()) {
+                {{ 'privacy.blocking.errors.range' | transloco: { min: min, max: max } }}
+              } @else {
+                <app-control-error [control]="form.controls.erasureBlockingMonths" />
+              }
+            </mat-error>
+          </mat-form-field>
+        </app-form-grid>
+
+        <app-form-actions
+          [form]="form"
+          [saving]="saving()"
+          [failure]="failure()"
+          [saveKey]="'privacy.blocking.save'"
+          (save)="save()"
+          (discard)="discard()"
+        />
+      </form>
+
+      @if (conflict()) {
+        <app-action-bar [sticky]="false">
+          <button mat-stroked-button type="button" (click)="load()">
+            <mat-icon svgIcon="refresh" />
+            {{ 'privacy.blocking.reload' | transloco }}
+          </button>
+        </app-action-bar>
+      }
+    }
+  </app-tab-state>
+  <app-alert kind="success">
+    @if (done()) {
+      {{ 'privacy.blocking.saved' | transloco }}
+    }
+  </app-alert>
+</app-form-section>

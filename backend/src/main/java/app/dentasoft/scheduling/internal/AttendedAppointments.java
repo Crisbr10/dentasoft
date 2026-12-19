@@ -29,4 +29,10 @@ class AttendedAppointments implements PatientAttendances {
     public Optional<Instant> lastOf(UUID patientId) {
         return appointments.findLastStartOfPatient(patientId, ATTENDED);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasUpcoming(UUID patientId) {
+        return appointments.existsUpcomingOfPatient(patientId, Instant.now());
+    }
 }

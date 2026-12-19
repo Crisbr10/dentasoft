@@ -61,6 +61,19 @@ public class PatientStatusChange extends TenantScopedEntity {
     }
 
     /**
+     * The patient was deactivated when blocked, because their retention period expired (M04-T08). A reason of its own,
+     * that nobody chooses: it is not a {@link PatientDeactivationReason}.
+     *
+     * @param patientVersion the patient's version that the block leaves
+     */
+    public static PatientStatusChange retentionExpired(UUID patientId, long patientVersion) {
+        return new PatientStatusChange(patientId, PatientStatusAction.DEACTIVATED, RETENTION_EXPIRED, patientVersion);
+    }
+
+    /** The reason of a deactivation by {@link #retentionExpired}. */
+    public static final String RETENTION_EXPIRED = "RETENTION_EXPIRED";
+
+    /**
      * The patient was reactivated.
      *
      * @param patientVersion the patient's version that the reactivation leaves

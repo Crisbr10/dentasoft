@@ -13,6 +13,7 @@ import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import app.dentasoft.tenancy.internal.ClinicConfiguration.ClinicChanges;
 import app.dentasoft.tenancy.internal.ClinicConfiguration.SettingsChanges;
+import app.dentasoft.tenancy.internal.ClinicConfiguration.SettingsDetails;
 import app.dentasoft.tenancy.internal.ClinicOpeningHours.Slot;
 import app.dentasoft.tenancy.internal.Locations.LocationData;
 import app.dentasoft.tenancy.internal.Locations.LocationDetails;
@@ -144,7 +145,7 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
                 .orElseThrow()));
         long version = asClinicA(() -> configuration.settings().version());
 
-        asClinicA(() -> configuration.updateSettings(new SettingsChanges(45, null, null, null, version)));
+        asClinicA(() -> configuration.updateSettings(new SettingsChanges(45, null, null, null, null, version)));
 
         assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
                 .extracting(StoredEntry::action, StoredEntry::entityType)
@@ -163,13 +164,13 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
 
         long raised = asClinicA(() -> configuration
                 .updateSettings(
-                        new SettingsChanges(ClinicSettings.DEFAULT_APPOINTMENT_MINUTES, null, null, 15, initial))
+                        new SettingsChanges(ClinicSettings.DEFAULT_APPOINTMENT_MINUTES, null, null, 15, null, initial))
                 .version());
         long otherSettings = asClinicA(() -> configuration
-                .updateSettings(new SettingsChanges(45, null, null, null, raised))
+                .updateSettings(new SettingsChanges(45, null, null, null, null, raised))
                 .version());
         long raisedAgain = asClinicA(() -> configuration
-                .updateSettings(new SettingsChanges(45, null, null, 20, otherSettings))
+                .updateSettings(new SettingsChanges(45, null, null, 20, null, otherSettings))
                 .version());
         asClinicA(() -> configuration.resetRetention(raisedAgain));
 
@@ -190,18 +191,47 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
         });
     }
 
+    /**
+     * Every change of the blocking period before destroying a blocked patient is recorded by the database with the
+     * period before and after (V030, M04-T08); saving the settings without it keeps the stored one.
+     */
+    @Test
+    void everyChangeOfTheBlockingPeriodIsRecordedWithThePeriodBeforeAndAfter() throws SQLException {
+        UUID settings = settingsId();
+        long initial = asClinicA(() -> configuration.settings().version());
+
+        long set = asClinicA(() -> configuration
+                .updateSettings(
+                        new SettingsChanges(ClinicSettings.DEFAULT_APPOINTMENT_MINUTES, null, null, null, 6, initial))
+                .version());
+        long kept = asClinicA(() -> configuration
+                .updateSettings(new SettingsChanges(45, null, null, null, null, set))
+                .version());
+        SettingsDetails changed =
+                asClinicA(() -> configuration.updateSettings(new SettingsChanges(45, null, null, null, 24, kept)));
+
+        assertThat(changed.erasureBlockingMonths()).isEqualTo(24);
+        assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
+                .extracting(StoredEntry::action, StoredEntry::details)
+                .containsExactly(
+                        tuple("CREATE", null),
+                        tuple("UPDATE", blockingChanged("null", "6")),
+                        tuple("UPDATE", null),
+                        tuple("UPDATE", blockingChanged("6", "24")));
+    }
+
     /** Changing the period and other settings at once leaves one entry, the database's, with both periods. */
     @Test
     void changingThePeriodWithOtherSettingsIsRecordedOnce() throws SQLException {
         UUID settings = settingsId();
         long version = asClinicA(() -> configuration.settings().version());
 
-        asClinicA(() ->
-                configuration.updateSettings(new SettingsChanges(60, "recepcion@clinica-a.test", null, 12, version)));
+        asClinicA(() -> configuration.updateSettings(
+                new SettingsChanges(60, "recepcion@clinica-a.test", null, 20, null, version)));
 
         assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
                 .extracting(StoredEntry::action, StoredEntry::details)
-                .containsExactly(tuple("CREATE", null), tuple("UPDATE", retentionChanged("null", "12")));
+                .containsExactly(tuple("CREATE", null), tuple("UPDATE", retentionChanged("null", "20")));
     }
 
     /** Resetting a period the clinic never set changes nothing, so nothing is recorded. */
@@ -242,6 +272,11 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
                 .map(ClinicSettings::getId)
                 .findFirst()
                 .orElseThrow()));
+    }
+
+    private static String blockingChanged(String before, String after) {
+        return "{\"after\": " + after + ", \"before\": " + before
+                + ", \"subtype\": \"CLINIC_ERASURE_BLOCKING_CHANGED\"}";
     }
 
     private static String retentionChanged(String before, String after) {

@@ -1,0 +1,135 @@
+<app-form-section [level]="3" [title]="'privacy.blocked.title' | transloco">
+  <p class="privacy-block__hint">{{ 'privacy.blocked.intro' | transloco }}</p>
+
+  <app-tab-state [emptyKey]="'privacy.blocked.empty'" [state]="state()" (retry)="load()">
+    @if (patients().length > 0) {
+      @if (periodMissing()) {
+        <app-alert kind="warning" data-blocking-missing>
+          {{ 'privacy.blocked.noPeriod' | transloco }}
+        </app-alert>
+      }
+      <div class="privacy-table-wrapper">
+        <table class="privacy-table">
+          <caption class="privacy-table__caption">
+            {{
+              'privacy.blocked.caption' | transloco
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th [attr.scope]="'col'" class="privacy-table__select">
+                <mat-checkbox
+                  data-select-all
+                  [aria-label]="'privacy.blocked.selectAll' | transloco"
+                  [checked]="allSelected()"
+                  [indeterminate]="someSelected()"
+                  [disabled]="destroyable().length === 0 || working()"
+                  (change)="toggleAll($event.checked)"
+                />
+              </th>
+              <th [attr.scope]="'col'">{{ 'privacy.blocked.patient' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.blocked.lastCare' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.blocked.blockedAt' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.blocked.destroyableFrom' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.blocked.status' | transloco }}</th>
+              <th [attr.scope]="'col'">
+                <span class="cdk-visually-hidden">{{ 'privacy.blocked.actions' | transloco }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (patient of patients(); track id(patient)) {
+              <tr [attr.data-blocked]="id(patient)">
+                <td class="privacy-table__select">
+                  <mat-checkbox
+                    [aria-label]="'privacy.blocked.selectOne' | transloco: { id: shortId(patient) }"
+                    [checked]="isSelected(patient)"
+                    [disabled]="!canDestroy(patient) || working()"
+                    (change)="toggle(patient, $event.checked)"
+                  />
+                </td>
+                <th [attr.scope]="'row'" class="privacy-table__code">{{ shortId(patient) }}</th>
+                <td class="privacy-table__number">
+                  {{ patient.erasure?.lastCareDate | date: 'dd/MM/yyyy' }}
+                </td>
+                <td class="privacy-table__number">
+                  {{ patient.erasure?.blockedAt | date: 'dd/MM/yyyy' }}
+                </td>
+                <td class="privacy-table__number">
+                  @if (patient.destroyableFrom) {
+                    {{ patient.destroyableFrom | date: 'dd/MM/yyyy' }}
+                  } @else {
+                    {{ 'privacy.blocked.none' | transloco }}
+                  }
+                </td>
+                <td>
+                  <span
+                    class="privacy-badge"
+                    [class.privacy-badge--success]="status(patient) === 'destroyable'"
+                    [class.privacy-badge--muted]="status(patient) !== 'destroyable'"
+                  >
+                    {{ 'privacy.blocked.states.' + status(patient) | transloco }}
+                  </span>
+                </td>
+                <td class="privacy-table__actions">
+                  <button
+                    mat-button
+                    type="button"
+                    data-holds
+                    [disabled]="working() || exporting() !== null"
+                    [attr.aria-label]="
+                      'privacy.blocked.holdsLabel' | transloco: { id: shortId(patient) }
+                    "
+                    (click)="holds(patient)"
+                  >
+                    {{ 'privacy.blocked.holds' | transloco }}
+                  </button>
+                  <button
+                    mat-button
+                    type="button"
+                    data-legal-export
+                    [disabled]="working() || exporting() !== null"
+                    [attr.aria-label]="
+                      'privacy.blocked.legalExportLabel' | transloco: { id: shortId(patient) }
+                    "
+                    (click)="legalExport(patient)"
+                  >
+                    {{
+                      (exporting() === id(patient)
+                        ? 'privacy.blocked.legalExporting'
+                        : 'privacy.blocked.legalExport'
+                      ) | transloco
+                    }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="privacy-block__toolbar">
+        <p class="privacy-block__count" role="status">
+          {{ 'privacy.blocked.selected' | transloco: { count: selected().size } }}
+        </p>
+        <button
+          mat-stroked-button
+          type="button"
+          data-destroy
+          [disabled]="selected().size === 0 || working()"
+          (click)="destroy()"
+        >
+          {{ (working() ? 'privacy.blocked.destroying' : 'privacy.blocked.destroy') | transloco }}
+        </button>
+      </div>
+    }
+  </app-tab-state>
+  <app-failure-message [failure]="failure()" />
+  <app-alert kind="success">
+    @if (destroyed(); as count) {
+      {{ 'privacy.blocked.destroyed' | transloco: { count: count } }}
+    } @else if (exported()) {
+      {{ 'privacy.legalExport.done' | transloco }}
+    }
+  </app-alert>
+</app-form-section>

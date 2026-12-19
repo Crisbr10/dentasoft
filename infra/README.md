@@ -44,6 +44,14 @@ printf 'DENTASOFT_S3_SSE_KEK=%s\n' "$(openssl rand -hex 32)" >> infra/.env
 
 Sin ella, Compose no arranca SeaweedFS. Si la cambias, los documentos que ya hubiera en SeaweedFS dejan de leerse.
 
+La clave que firma las constancias de destrucción de pacientes (`DENTASOFT_ERASURE_RECORD_KEY`, M04-T08, ADR 0039) tampoco tiene valor por defecto. Quita esa línea de tu `.env` si la copiaste de `.env.example` y genera la tuya:
+
+```bash
+printf 'DENTASOFT_ERASURE_RECORD_KEY=%s\n' "$(openssl rand -hex 32)" >> infra/.env
+```
+
+Sin ella, el backend no arranca. Si la cambias, las constancias firmadas con la anterior ya no se pueden reaplicar tras una restauración.
+
 Para parar sin borrar datos:
 
 ```powershell

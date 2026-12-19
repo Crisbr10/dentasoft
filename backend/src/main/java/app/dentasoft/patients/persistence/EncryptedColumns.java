@@ -65,6 +65,12 @@ final class EncryptedColumns {
         }
     }
 
+    static final class PatientLegalHoldNote extends EncryptedStringConverter {
+        PatientLegalHoldNote(FieldCipher cipher) {
+            super(cipher, "patient_legal_hold.note");
+        }
+    }
+
     static final class AllergyVersionSubstance extends EncryptedStringConverter {
         AllergyVersionSubstance(FieldCipher cipher) {
             super(cipher, "allergy_version.substance");

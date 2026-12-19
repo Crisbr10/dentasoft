@@ -21,6 +21,8 @@ import org.jspecify.annotations.Nullable;
  *     to 100; empty or missing keeps the stored period (back to the minimum: {@code POST
  *     /api/v1/clinic/settings/retention-reset}). A new one below a minimum the platform raised above 5 is refused with
  *     400
+ * @param erasureBlockingMonths months a blocked patient stays blocked before they may be destroyed, from 1 to 1200;
+ *     empty or missing keeps the stored period
  * @param version the version of the settings the client read; the change is refused with 409 if it is no longer
  *     current
  */
@@ -32,6 +34,9 @@ public record UpdateClinicSettingsRequest(
         @Schema(description = ClinicConfiguration.RETENTION_YEARS_DESCRIPTION) @Nullable @Min(5) @Max(100)
         Integer retentionYears,
 
+        @Schema(description = ClinicConfiguration.ERASURE_BLOCKING_MONTHS_DESCRIPTION) @Nullable @Min(1) @Max(1200)
+        Integer erasureBlockingMonths,
+
         @NotNull @PositiveOrZero Long version) {
 
     SettingsChanges toChanges() {
@@ -40,6 +45,7 @@ public record UpdateClinicSettingsRequest(
                 blankToNull(contactEmail),
                 blankToNull(contactPhone),
                 retentionYears,
+                erasureBlockingMonths,
                 version);
     }
 

@@ -17,7 +17,7 @@ Cualquier otro usuario recibe un 403. Un paciente de otra clínica, o que no exi
 
 - La respuesta es `application/json`, como adjunto: `paciente-<número de historia>.json`. El nombre nunca lleva el nombre del paciente.
 - Lleva `Cache-Control: no-store`.
-- Funciona igual para pacientes activos y dados de baja.
+- Funciona igual para pacientes activos y dados de baja. Un paciente **bloqueado** (fin del plazo de conservación, [ADR 0039](../adr/0039-supresion-de-pacientes-al-vencer-la-conservacion.md)) da un 404 también aquí: para él existe la [exportación legal](#exportación-legal-de-un-paciente-bloqueado).
 
 ## Qué no se guarda
 
@@ -31,6 +31,27 @@ Cada exportación deja **una sola** entrada en el registro de auditoría: acció
 
 - Los intentos denegados también quedan registrados, con el resultado `DENIED`.
 - Las lecturas internas de la exportación no dejan entradas sueltas.
+
+## Exportación legal de un paciente bloqueado
+
+Al vencer el plazo de conservación, el paciente se bloquea y desaparece para la clínica: ni la ficha, ni las búsquedas, ni la exportación normal lo encuentran. Si en ese plazo de bloqueo llega un requerimiento (una reclamación, un procedimiento judicial o la petición de una autoridad), la clínica todavía conserva sus datos y puede entregarlos con la exportación legal.
+
+`POST /api/v1/clinic/patient-erasures/{patientId}/legal-export`, con la cabecera `X-Clinic-Id` y el cuerpo `{"reason": "CLAIM"}`.
+
+- **Quién**: solo `ADMIN_CLINICA`. No hace falta un rol clínico: es una obligación de la clínica, no una consulta clínica. Cualquier otro usuario recibe un 403.
+- **Motivo obligatorio**: `reason` es uno de `CLAIM`, `JUDICIAL_PROCEEDING` o `AUTHORITY_REQUEST` (los de las retenciones legales). Sin motivo, o con otro valor, la respuesta es un 400. No hay texto libre.
+- **Qué devuelve**: el mismo documento que la exportación normal, con la misma versión de formato y las mismas secciones y campos, y como adjunto `paciente-<número de historia>.json` (`Cache-Control: no-store`). Cada sección lleva los datos que el paciente tenía antes de bloquearse: ficha, contactos, antecedentes, alergias, consentimientos, citas con su historial de estados, documentos y retenciones legales. Con tres diferencias, que son las del bloqueo:
+  - `patient` lleva `deactivatedAt` y `deactivationReason` con el valor `RETENTION_EXPIRED`.
+  - `statusChanges` termina con esa baja.
+  - `erasure` lleva la constancia del bloqueo.
+
+  `retention` no cambia de valores, pero ya no se calcula de nuevo: las citas del paciente están ocultas, así que se toma de `erasure` (`lastCareDate`, `retentionYears` y `eligibleFrom`), con `lastCareSource` de dónde salió la fecha.
+- **A quién**: solo a un paciente bloqueado de la clínica activa. Un paciente en uso o dado de baja (que tiene la exportación normal), uno ya destruido o de otra clínica dan un 404.
+- **Nada más se abre**: el paciente sigue bloqueado y oculto para todas las demás rutas, la exportación normal incluida. Cada sección lo lee con una consulta propia de esta exportación (`PatientDataExportSection.contentOfBlocked`); las restricciones que ocultan al paciente siguen puestas.
+- **Auditoría**: cada exportación deja una entrada `BLOCKED_PATIENT_EXPORT` (también los intentos denegados), nunca una `PATIENT_EXPORT`. La base de datos añade otra sobre el paciente con el subtipo `BLOCKED_PATIENT_EXPORTED` y el código del motivo (`record_blocked_patient_export`, V030), porque la aplicación no puede escribir los detalles de una entrada.
+- **Qué no se guarda**: como la normal, se genera en memoria y no se guarda en ningún sitio.
+
+Cada exportación legal deja **dos** entradas en el registro de auditoría. La primera la escribe la aplicación: acción `READ`, tipo `BLOCKED_PATIENT_EXPORT` y el id del paciente, también en los intentos denegados, con el resultado `DENIED`. Es un tipo propio, distinto de `PATIENT_EXPORT`, para que nunca pase por una exportación del derecho de acceso. La aplicación no puede escribir los detalles de una entrada (V004), así que la segunda la escribe la base de datos (`record_blocked_patient_export`): acción `READ` sobre el paciente, con el subtipo `BLOCKED_PATIENT_EXPORTED` y el código del motivo en los detalles. Esa segunda solo aparece en las exportaciones hechas, nunca en los intentos denegados.
 
 ## Versión del formato
 
@@ -56,12 +77,14 @@ Los nombres de los campos están en inglés y en camelCase. Las fechas con hora 
 | `consents` | Consentimientos de contacto y los textos que se aceptaron. |
 | `statusChanges` | Bajas y reactivaciones. |
 | `retention` | Plazo de conservación calculado. |
+| `legalHolds` | Retenciones legales, también las levantadas. |
+| `erasure` | Constancia del bloqueo, si el paciente está bloqueado; si no, `null`. |
 
 Los usuarios que hicieron cada cambio (`createdBy`, `noKnownAllergiesConfirmedBy`) aparecen por su id.
 
 ### `patient`
 
-`id`, `recordNumber` (número de historia), `givenName`, `familyName`, `birthDate`, `sex`, `nationalId` (DNI o NIE, descifrado), `phone`, `email`, `addressLine`, `postalCode`, `city`, `province`, `countryCode`, `preferredLanguage`, `createdAt`, `updatedAt`, `deactivatedAt` y `deactivationReason` (los dos últimos, solo si el paciente está de baja).
+`id`, `recordNumber` (número de historia), `givenName`, `familyName`, `birthDate`, `sex`, `nationalId` (DNI o NIE, descifrado), `phone`, `email`, `addressLine`, `postalCode`, `city`, `province`, `countryCode`, `preferredLanguage`, `createdAt`, `updatedAt`, `deactivatedAt` y `deactivationReason` (los dos últimos, solo si el paciente está de baja; en uno bloqueado, `RETENTION_EXPIRED`).
 
 ### `contacts`
 
@@ -89,7 +112,15 @@ Lista. Cada baja o reactivación: `action` (`DEACTIVATED` o `REACTIVATED`), `rea
 
 ### `retention`
 
-Lo mismo que muestra `GET /api/v1/clinic/patients/{id}/retention`: `lastCareDate`, `lastCareSource`, `retentionYears` y `eligibleFrom`. Es un cálculo, no un dato guardado.
+Lo mismo que muestra `GET /api/v1/clinic/patients/{id}/retention`: `lastCareDate`, `lastCareSource`, `retentionYears` y `eligibleFrom`. Es un cálculo, no un dato guardado. En un paciente bloqueado (exportación legal) son los valores con que se bloqueó.
+
+### `legalHolds`
+
+Lista. Cada retención legal: `reason` (`CLAIM`, `JUDICIAL_PROCEEDING` o `AUTHORITY_REQUEST`), `note` (descifrada), `placedAt` y `releasedAt` (si se levantó). Mientras una está activa, el paciente no se bloquea ni se destruye ([ADR 0039](../adr/0039-supresion-de-pacientes-al-vencer-la-conservacion.md)).
+
+### `erasure`
+
+`null`, o la constancia del bloqueo al vencer la conservación: `id`, `patientId`, `legalBasis`, `lastCareDate`, `retentionYears`, `eligibleFrom`, `blockedAt`, `blockedBy`, `blockingMonths`, `destroyedAt` y `destroyedBy`. Solo identificadores y fechas.
 
 ### `documents`
 

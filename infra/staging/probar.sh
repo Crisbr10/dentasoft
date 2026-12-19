@@ -483,7 +483,7 @@ readonly SECRET_NAMES=(POSTGRES_PASSWORD DENTASOFT_DB_OWNER_PASSWORD DENTASOFT_D
     DENTASOFT_DB_PLATFORM_PASSWORD KEYCLOAK_DB_PASSWORD KC_BOOTSTRAP_ADMIN_PASSWORD
     DENTASOFT_KC_BACKEND_CLIENT_SECRET DENTASOFT_REDIS_PASSWORD DENTASOFT_RATE_LIMIT_KEY DENTASOFT_S3_ACCESS_KEY
     DENTASOFT_S3_SECRET_KEY DENTASOFT_S3_SSE_KEK DENTASOFT_CRYPTO_BLIND_INDEX_KEY DENTASOFT_CRYPTO_FIELD_KEYS
-    DENTASOFT_KC_SMTP_PASSWORD)
+    DENTASOFT_ERASURE_RECORD_KEY DENTASOFT_KC_SMTP_PASSWORD)
 # no_secret_in_output <what>: the last output shows no value of a secret of the file.
 no_secret_in_output() {
     local name secret
@@ -692,6 +692,30 @@ run bash "$GENERAR"
 expect_output "with the master key in the file, nothing is added" "Nothing to add"
 [[ "$(sha256sum "$ENV_FILE")" == "$BEFORE" ]] || fail "a run with the master key in the file changed it"
 pass "the master key is never replaced"
+cp -p "$ENV_FILE.completo" "$ENV_FILE"
+rm -f "$ENV_FILE.completo"
+
+step "generar-env.sh adds the key of the destruction records to an existing file without touching anything else"
+# The file of a server set up before M04-T08: every variable but the key (ADR 0039).
+cp -p "$ENV_FILE" "$ENV_FILE.completo"
+sed -i '/^DENTASOFT_ERASURE_RECORD_KEY=/d' "$ENV_FILE"
+BEFORE_LINES=$(cat "$ENV_FILE")
+run bash "$GENERAR"
+expect_ok "the key of the records is added"
+expect_output "exactly one variable is added" "1 variable(s) added"
+expect_output "it reminds that the key of the records is in no backup" "the key that signs the destruction records"
+no_secret_in_output "the output shows no key of the records"
+[[ "$(sed '/^DENTASOFT_ERASURE_RECORD_KEY=/d' "$ENV_FILE")" == "$BEFORE_LINES" ]] || fail "adding the key changed another line"
+pass "every other line is as it was, in the same order"
+[[ "$(value DENTASOFT_ERASURE_RECORD_KEY)" =~ ^[0-9a-f]{64}$ ]] || fail "the key added is not 64 hexadecimal digits"
+[[ "$(value DENTASOFT_ERASURE_RECORD_KEY)" != "$(sed -n 's/^DENTASOFT_ERASURE_RECORD_KEY=//p' "$ENV_FILE.completo")" ]] ||
+    fail "the new key of the records repeats the one of another file"
+pass "the key of the records added is new and well formed"
+BEFORE=$(sha256sum "$ENV_FILE")
+run bash "$GENERAR"
+expect_output "with the key of the records in the file, nothing is added" "Nothing to add"
+[[ "$(sha256sum "$ENV_FILE")" == "$BEFORE" ]] || fail "a run with the key of the records in the file changed it"
+pass "the key of the records is never replaced"
 cp -p "$ENV_FILE.completo" "$ENV_FILE"
 rm -f "$ENV_FILE.completo"
 
@@ -950,6 +974,12 @@ desplegar --dry-run
 expect_refused "a malformed master key of SeaweedFS" "DENTASOFT_S3_SSE_KEK is not 64 hexadecimal digits"
 [[ "$OUTPUT" != *clave-que-no-se-muestra* ]] || fail "the output shows the malformed master key"
 pass "the malformed master key is not shown"
+cp -p "$ENV_FILE.copia" "$ENV_FILE"
+sed -i 's/^DENTASOFT_ERASURE_RECORD_KEY=.*/DENTASOFT_ERASURE_RECORD_KEY=clave-que-no-se-muestra/' "$ENV_FILE"
+desplegar --dry-run
+expect_refused "a malformed key of the destruction records" "DENTASOFT_ERASURE_RECORD_KEY is not 64 hexadecimal digits"
+[[ "$OUTPUT" != *clave-que-no-se-muestra* ]] || fail "the output shows the malformed key of the records"
+pass "the malformed key of the records is not shown"
 cp -p "$ENV_FILE.copia" "$ENV_FILE"
 # Compose quotes the value of a line it cannot read: its message must never reach the output.
 REDIS_SECRET=$(value DENTASOFT_REDIS_PASSWORD)

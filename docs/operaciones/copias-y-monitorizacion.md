@@ -84,6 +84,7 @@ Desde M05-T01, SeaweedFS cifra cada documento que guarda con SSE-S3, y la clave 
 | --- | --- |
 | `.env.staging` | Está en el gestor de contraseñas ([entorno-de-pruebas.md](entorno-de-pruebas.md#secretos)). Hace falta para recuperar el entorno, sus claves `DENTASOFT_CRYPTO_*` para leer los [campos cifrados](#las-claves-de-los-campos-cifrados) de cualquier copia y `DENTASOFT_S3_SSE_KEK` para leer los [documentos](#la-clave-maestra-de-los-documentos) |
 | SeaweedFS | No guarda ficheros hasta M05-T02; su copia entra con esa tarea, y restaurarla exigirá `DENTASOFT_S3_SSE_KEK` |
+| Constancias de destrucción (`<clínica>/erasures/*.json` del bucket) | No viven en las bases: se copian aparte, y una restauración nunca las sobrescribe ni las borra. Ver [Constancias de destrucción de pacientes](#constancias-de-destrucción-de-pacientes) |
 | Redis | Caché y límites de peticiones: se reconstruye solo |
 | Uptime Kuma | Media docena de monitores que se vuelven a crear con esta guía |
 
@@ -160,7 +161,55 @@ Solo si se han perdido los datos. **No está ensayado sobre el entorno**, por di
 
    Usa la imagen de PostgreSQL que ya está en el servidor, solo por su `tar`.
 
-4. Arranca el resto (`docker compose -p dentasoft-staging start`), comprueba el inicio de sesión y reanuda el despliegue automático (`despliegue-automatico.sh reanudar`).
+4. **Reaplica las destrucciones de pacientes**, con la aplicación todavía parada: la copia de la base puede traer de vuelta a pacientes que se destruyeron después de hacerse. Ver [Reaplicar las destrucciones tras una restauración](#reaplicar-las-destrucciones-tras-una-restauración).
+
+5. Arranca el resto (`docker compose -p dentasoft-staging start`), comprueba el inicio de sesión y reanuda el despliegue automático (`despliegue-automatico.sh reanudar`).
+
+## Constancias de destrucción de pacientes
+
+Cuando un `ADMIN_CLINICA` destruye a un paciente cuyo plazo de conservación y de bloqueo ha vencido (M04-T08, ADR 0039), la aplicación borra sus filas y sus documentos, y deja dos rastros **sin datos personales**:
+
+- su fila en `patient_erasure`, en la base, y una entrada en el registro de auditoría;
+- una **constancia** en el bucket de documentos: `<clínica>/erasures/<constancia>.json`, cifrada en reposo como los documentos. Solo lleva identificadores y fechas: `erasureId`, `clinicId`, `patientId`, `legalBasis`, `lastCareDate`, `retentionYears`, `eligibleFrom`, `blockedAt`, `blockedBy`, `blockingMonths`, `destroyedAt` y `destroyedBy`, y como último campo `signature`, su firma (ver más abajo).
+
+La constancia sirve para una cosa: que restaurar una copia anterior no deje vivo a un paciente destruido. Una copia de la base hecha antes de la destrucción lo trae de vuelta con todos sus datos, y la propia base restaurada no sabe que se destruyó.
+
+- **Se copian aparte.** Viven en el bucket, no en las bases: `copias.sh` (las bases `dentasoft` y `keycloak` y el volumen de Caddy) no las lleva, y restaurar las bases no las toca. Cuando SeaweedFS entre en las copias (ver [Qué se copia](#qué-se-copia)), la carpeta `erasures/` de cada clínica irá en una copia propia, separada de los documentos de los pacientes.
+- **Una restauración nunca las sobrescribe ni las borra.** Ni la de las bases ni la del bucket: restaurar el bucket añade las constancias que falten, pero no sustituye ni elimina una que ya esté en él, ni devuelve `erasures/` a un estado anterior. La aplicación tampoco las borra: solo escribe la de cada destrucción nueva.
+- **Hoy están solo en el bucket**, y SeaweedFS todavía no se copia: perder el servidor es perder también las constancias. Quedan la fila de `patient_erasure` y la auditoría, que van en las copias de las bases, pero solo en las hechas después de la destrucción. Hasta que el bucket se copie, una restauración de una copia anterior a una destrucción reciente no se puede reaplicar.
+
+### Reaplicar las destrucciones tras una restauración
+
+**Después de cualquier restauración de la base `dentasoft` sobre el entorno** (la de [Recuperar el entorno de verdad](#recuperar-el-entorno-de-verdad) y cualquier otra), y antes de arrancar la aplicación, en el servidor:
+
+```bash
+bash infra/staging/reaplicar-destrucciones.sh            # comprueba las firmas y lista lo que haría; no cambia nada
+bash infra/staging/reaplicar-destrucciones.sh --aplicar  # lo hace, después de pedir confirmación
+```
+
+El simulacro (`restaurar.sh`) no lo necesita: trabaja sobre una base desechable que se elimina.
+
+**Primero comprueba la firma de todas las constancias**, antes de cambiar nada. El backend firma cada una con `DENTASOFT_ERASURE_RECORD_KEY`: su último campo, `signature`, es la HMAC-SHA256 del resto de la constancia. Si una sola no tiene firma, la tiene mal o no es lo que escribe el backend, el script la nombra (`REJECTED`, con el identificador de la constancia y el motivo) y **termina sin cambiar nada**, tampoco las constancias válidas. Una constancia rechazada se investiga antes de seguir: alguien escribió en el bucket sin la clave. La clave está en el gestor de contraseñas, no en las copias; si se cambió, las constancias firmadas con la anterior ya no pasan.
+
+Después lista los pacientes que va a destruir de nuevo, **solo con identificadores** (paciente, clínica y constancia). Con `--aplicar` pide confirmarlo escribiendo cuántos son; cualquier otra respuesta termina sin cambiar nada. Entonces, por cada constancia, el script:
+
+1. Ejecuta `reapply_patient_destruction` en la base como `dentasoft_owner` (la aplicación no puede ejecutarla). Borra las filas del paciente con la misma función que usa `destroy_patient`, guarda la destrucción en `patient_erasure` como hecha (la crea si la copia es anterior al bloqueo del paciente) y escribe una entrada de auditoría del sistema, `PATIENT_DESTRUCTION_REAPPLIED`. Si la base ya tiene esa destrucción, no toca nada.
+2. Borra del bucket todo lo que hay bajo `<clínica>/patients/<paciente>/`, **con todas sus versiones**: el bucket guarda versiones, y borrar solo la clave dejaría el contenido legible.
+
+Antes de destruir nada, la base comprueba la constancia, porque cualquiera que pueda escribir en el bucket (también la aplicación) puede escribir una:
+
+- **Que coincide con su clave**: la clínica y la constancia del nombre del fichero, y el paciente que lee el script, son los mismos que lee la base. Una constancia con claves repetidas, que el script y la base leerían distinto, se rechaza.
+- **Que sus fechas son las de una destrucción real**: base legal `RETENTION_EXPIRED`, al menos 15 años de conservación, elegible justo al acabar, bloqueado después, destruido tras el plazo de bloqueo y no en el futuro.
+- **Que coincide con lo que sabe la copia**: si la copia restaurada ya tenía al paciente bloqueado, su fila de `patient_erasure` debe decir lo mismo, cuándo y quién lo bloqueó incluidos. Si la copia es anterior al bloqueo, el paciente no puede tener en ella una atención más de dos días posterior a la última de la constancia (los dos días de margen cubren un cambio de zona horaria de la clínica después de la copia: de UTC-12 a UTC+14, la misma hora cae dos días después), y la constancia no puede conservar menos de 15 años. No se compara con los años que la clínica tenía en la copia, porque pudo bajarlos después (nunca por debajo de 15).
+- **Que el paciente no tiene una retención legal activa en la copia.** Si la tiene, no se destruye: la línea dice `LEGAL HOLD`, el script sigue con las demás y termina con el código 3. Puede ser una retención que se levantó después de la copia y antes de la destrucción, o una constancia falsa: se revisa con la clínica antes de hacer nada más.
+
+Una constancia que no pasa una de estas comprobaciones para el script con un error, y a ese paciente no se le destruye.
+
+Se puede repetir sin riesgo: nada se destruye dos veces, y el script no escribe ni borra constancias. Para en el primer error, con un mensaje que dice qué falló, y se vuelve a lanzar. Al aplicar, cada línea empieza por `reapplied` (la copia traía al paciente), `already done` (la copia ya tenía la destrucción) o `LEGAL HOLD`, seguida de la constancia, la clínica, el paciente y, salvo en `LEGAL HOLD`, cuántas versiones de objetos borró; el resumen final las cuenta.
+
+La firma garantiza que la constancia la escribió quien tiene la clave, es decir, el backend. No protege de un backend comprometido, que la tiene: por eso, además, la base comprueba lo anterior, y el script lista lo que va a hacer y pide confirmación.
+
+Lee del `.env.staging` solo el bucket, su región, sus dos claves y la clave de las constancias (`--fichero-env` apunta a otro fichero), y usa la imagen de AWS CLI de `staging/imagenes.env` en la red interna `storage` del proyecto y el PostgreSQL del proyecto por su socket local. Las claves del bucket llegan al contenedor por el entorno del proceso, nunca como argumento. La de las constancias no sale del script: calcula la HMAC con el `printf` de bash y `openssl dgst` sobre la entrada estándar, así que nunca es el argumento de un proceso. Ninguna se muestra.
 
 ## Uptime Kuma
 
@@ -239,6 +288,8 @@ El registro está en `/var/lib/dentasoft-deploy/estado/copias.log`: una línea p
 - **No se restaura sobre el entorno de pruebas para probar.** Para eso está el desechable.
 - **La clave privada no se copia al servidor**, ni un momento.
 - **Las claves `DENTASOFT_CRYPTO_*` y `DENTASOFT_S3_SSE_KEK` no se guardan junto a las copias**, ni en el disco de copias ni con la clave privada: solo en el gestor de contraseñas y en el `.env.staging` del servidor.
+- **No se borran ni se sobrescriben las constancias de `erasures/`**, ni se restaura el bucket de forma que lo hagan. Sin ellas, una restauración devuelve pacientes destruidos sin que nada lo avise.
+- **No se arranca la aplicación tras restaurar la base sin reaplicar las destrucciones** ([cómo](#reaplicar-las-destrucciones-tras-una-restauración)).
 - No se añaden las URL de healthchecks.io a `.env.staging`, a Git ni a un comando: solo a `avisos.env`.
 - No se publica Uptime Kuma en el proxy ni en otra interfaz.
 
@@ -247,8 +298,9 @@ El registro está en `/var/lib/dentasoft-deploy/estado/copias.log`: una línea p
 ```bash
 bash infra/staging/probar-copias.sh               # copias, restauración, Uptime Kuma y latido, con contenedores reales
 bash infra/staging/probar-instalacion-copias.sh   # instalador y unidades, en un contenedor con systemd
+bash infra/staging/probar-reaplicar.sh            # reaplicar-destrucciones.sh: firmas, lista y confirmación
 ```
 
-Las dos necesitan solo Docker y corren en el job `staging` de la CI.
+Las dos primeras necesitan solo Docker; la tercera, solo bash y `openssl`, con un bucket y un psql falsos. Corren en el job `staging` de la CI. `probar-reaplicar.sh` comprueba la misma constancia firmada que `ErasureRecordSignatureTests` en el backend, para que la firma de los dos no se separe.
 
 La comprobación de los campos cifrados (`infra/staging/copias/CheckEncryptedFields.java`) repite el formato de `FieldCipher` y `BlindIndex` para no necesitar más que un JDK. `RestoreDrillCheckTests`, en el backend, la ejecuta contra ellos para que no se separen, y `EncryptedColumnsTests` comprueba que la lista de columnas de `restaurar.sh` es la de la aplicación.
