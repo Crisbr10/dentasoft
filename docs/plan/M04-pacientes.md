@@ -107,7 +107,7 @@
 
 ### M04-T08 · Borrado o anonimización al vencer la conservación
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M04-T05, M06-T02
 - **Descripción**: decidir y aplicar qué se hace con los datos de un paciente cuando vence su plazo de conservación (`eligibleFrom`, M04-T05): borrado o anonimización, sus excepciones (por ejemplo, una reclamación abierta) y quién lo confirma. Nada se borra sin una confirmación explícita.
 - **Nota (de M04-T05)**: la fecha se calcula desde la última asistencia. La última asistencia es la más reciente entre el último cambio clínico, el alta del paciente y, desde M06-T02, sus citas atendidas (`APPOINTMENT_ATTENDED`). Ver el [ADR 0029](../adr/0029-baja-conservacion-y-exportacion-de-pacientes.md).
@@ -119,8 +119,8 @@
   - Tras restaurar una copia, `infra/staging/reaplicar-destrucciones.sh` reaplica las destrucciones (ver `docs/operaciones/copias-y-monitorizacion.md`).
   - Pantallas en «Privacidad y RGPD» y pestaña «Retención legal» en la ficha del paciente.
 - **Criterios de aceptación**:
-  - [ ] Ningún dato se borra ni se anonimiza antes de `eligibleFrom`
-  - [ ] Cada borrado o anonimización queda auditado y es comprobable
+  - [x] Ningún dato se borra ni se anonimiza antes de `eligibleFrom`
+  - [x] Cada borrado o anonimización queda auditado y es comprobable
 
 ### M04-T09 · Cláusula informativa de privacidad para pacientes
 
