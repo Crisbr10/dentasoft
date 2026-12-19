@@ -246,10 +246,14 @@ class PatientErasureDatabaseTests {
         assertThatExceptionOfType(PSQLException.class)
                 .isThrownBy(() -> {
                     try (Connection connection = connectAsApplication();
-                            Statement statement = connection.createStatement()) {
+                            PreparedStatement tenant =
+                                    connection.prepareStatement("SELECT set_config('app.tenant_id', ?, true)");
+                            PreparedStatement destroy = connection.prepareStatement("SELECT destroy_patient(?)")) {
                         connection.setAutoCommit(false);
-                        statement.execute("SELECT set_config('app.tenant_id', '" + CLINIC_A + "', true)");
-                        statement.execute("SELECT destroy_patient('" + PATIENT + "')");
+                        tenant.setString(1, CLINIC_A.toString());
+                        tenant.execute();
+                        destroy.setObject(1, PATIENT);
+                        destroy.execute();
                     }
                 })
                 .satisfies(error -> assertThat(error.getSQLState()).isEqualTo(INSUFFICIENT_PRIVILEGE));
