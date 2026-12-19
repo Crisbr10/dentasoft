@@ -14,6 +14,7 @@ import app.dentasoft.patients.persistence.PatientStatusChange;
 import app.dentasoft.patients.persistence.PatientStatusChangeRepository;
 import app.dentasoft.shared.Logging;
 import app.dentasoft.tenancy.ClinicRetention;
+import app.dentasoft.tenancy.TenantContext;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -34,6 +35,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * The erasure of patients whose retention period has expired, in two phases (M04-T08, ADR 0039): an {@code
@@ -189,9 +192,9 @@ public class PatientErasures {
      *
      * <p>In one transaction for the whole batch, and in this order: every patient's rows, then every record of the
      * destruction in the storage, and the objects under {@code {clinic}/patients/{patient}/} last of all. A failure at
-     * any step rolls the database back and withdraws the records already stored, so nobody is left half destroyed and
-     * the administrator repeats the confirmation: deleting what is not there is not an error. Only a failed deletion
-     * can have deleted a file of a patient who stays blocked (ADR 0039).
+     * any step, or at the commit, rolls the database back and withdraws the records this attempt stored, so nobody is
+     * left half destroyed and the administrator repeats the confirmation: deleting what is not there is not an error.
+     * Only a failed deletion can have deleted a file of a patient who stays blocked (ADR 0039).
      *
      * @throws PatientNotFoundException if the active clinic has no such blocked patient, or they were destroyed
      * @throws PatientNotDestroyableException if one of them cannot be destroyed yet
@@ -211,37 +214,57 @@ public class PatientErasures {
             erasures.add(this.erasures.findByPatientId(id).orElseThrow());
         }
         // Then the records, and the objects last of all: a failure before the deletions loses no file, and the
-        // transaction gives every row back. Whatever fails, the records go too: a patient who stays blocked must have
-        // no record a reapplication after a restore could apply (ADR 0039).
-        try {
-            for (PatientErasure erasure : erasures) {
-                inStorage(erasure, () -> storage.storeDestruction(destruction(erasure)));
+        // transaction gives every row back. If it rolls back, here or when it commits, the records this attempt stored
+        // go too: a patient who stays blocked must have no record a reapplication after a restore could apply (ADR
+        // 0039).
+        List<PatientErasure> stored = new ArrayList<>();
+        UUID clinicId = TenantContext.current();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                afterDestruction(status, clinicId, stored);
             }
-            for (PatientErasure erasure : erasures) {
-                inStorage(erasure, () -> storage.deleteAllOf(erasure.getPatientId()));
-            }
-        } catch (RuntimeException e) {
-            withdrawRecords(erasures);
-            throw e;
+        });
+        for (PatientErasure erasure : erasures) {
+            inStorage(erasure, () -> storage.storeDestruction(destruction(erasure)));
+            stored.add(erasure);
+        }
+        for (PatientErasure erasure : erasures) {
+            inStorage(erasure, () -> storage.deleteAllOf(erasure.getPatientId()));
         }
         return erasures.stream().map(ErasureRecord::of).toList();
     }
 
     /**
-     * Withdraws the records of a batch whose destruction rolls back, each one even if another fails: a record that
-     * stays is in the log, with identifiers, to be deleted by hand.
+     * Once the transaction of a destruction ends: if it rolled back, the records it stored are withdrawn, each one even
+     * if another fails, and a record that stays is named in the log to be deleted by hand. If the database could not
+     * say whether it committed, nothing is withdrawn: the log names the records to check. Never throws, because Spring
+     * would log the exception whole.
      */
-    private void withdrawRecords(List<PatientErasure> erasures) {
-        for (PatientErasure erasure : erasures) {
+    private void afterDestruction(int status, UUID clinicId, List<PatientErasure> stored) {
+        if (status == TransactionSynchronization.STATUS_COMMITTED) {
+            return;
+        }
+        for (PatientErasure erasure : stored) {
+            String key = clinicId + "/erasures/" + erasure.getId() + ".json";
+            if (status != TransactionSynchronization.STATUS_ROLLED_BACK) {
+                log.error(
+                        "The destruction of patient {} (erasure {}) may not have committed: check whether {} must be"
+                                + " deleted by hand",
+                        erasure.getPatientId(),
+                        erasure.getId(),
+                        key);
+                continue;
+            }
             try {
-                storage.withdrawDestruction(erasure.getId());
+                TenantContext.runAs(clinicId, () -> storage.withdrawDestruction(erasure.getId()));
             } catch (RuntimeException e) {
                 log.error(
                         "The record of erasure {} (patient {}) could not be withdrawn after its destruction rolled"
                                 + " back: delete {} by hand",
                         erasure.getId(),
                         erasure.getPatientId(),
-                        "{clinic}/erasures/" + erasure.getId() + ".json",
+                        key,
                         Logging.redacted(e));
             }
         }

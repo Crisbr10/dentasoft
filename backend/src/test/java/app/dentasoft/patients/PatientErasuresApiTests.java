@@ -7,6 +7,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 import app.dentasoft.IntegrationTest;
 import app.dentasoft.TestData;
 import app.dentasoft.TestPostgresConfiguration;
+import app.dentasoft.TestSecurityContext;
 import app.dentasoft.TestTokens;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
@@ -15,6 +16,7 @@ import app.dentasoft.documents.StorageKey;
 import app.dentasoft.documents.internal.InMemoryPatientStorage;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.patients.internal.PatientErasures;
 import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import app.dentasoft.tenancy.TenantContext;
@@ -37,7 +39,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
@@ -66,6 +71,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @IntegrationTest
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 @Import(InMemoryPatientStorage.Configuration.class)
 class PatientErasuresApiTests {
 
@@ -104,6 +110,9 @@ class PatientErasuresApiTests {
 
     @Autowired
     private InMemoryPatientStorage patientStorage;
+
+    @Autowired
+    private PatientErasures erasureService;
 
     @BeforeEach
     void seed() throws SQLException {
@@ -522,6 +531,55 @@ class PatientErasuresApiTests {
         assertThat(owner(CLINIC_A, "SELECT count(*) FROM patient")).containsExactly("0");
         assertThat(documents.objects()).doesNotContainKey(object);
         assertThat(patientStorage.recordKeys()).hasSize(2);
+    }
+
+    /**
+     * The transaction can still roll back after the storage steps, as when the commit fails: the records stored by that
+     * attempt are withdrawn then too.
+     */
+    @Test
+    void aRollbackAfterTheStorageStepsWithdrawsTheRecordsToo() throws SQLException {
+        String patient = oldPatient("Ana");
+        assertThat(block(ADMIN, CLINIC_A, patient)).hasStatusOk();
+        setBlockingMonths(1);
+        blockedMonthsAgo(patient, 2);
+
+        TestSecurityContext.runAs(
+                ADMIN,
+                List.of(ClinicRole.ADMIN_CLINICA.name()),
+                () -> TenantContext.runAs(
+                        CLINIC_A,
+                        () -> transaction.executeWithoutResult(status -> {
+                            erasureService.destroy(List.of(UUID.fromString(patient)));
+                            assertThat(patientStorage.recordKeys()).hasSize(1);
+                            status.setRollbackOnly();
+                        })));
+
+        assertThat(patientStorage.recordKeys()).isEmpty();
+        assertThat(owner(CLINIC_A, "SELECT count(*) FROM patient WHERE blocked_at IS NOT NULL"))
+                .containsExactly("1");
+    }
+
+    /**
+     * A record that cannot be withdrawn either stays, and the log names its key, with the clinic, to delete it by hand.
+     * The answer is still the failure of the storage, and the other records are still withdrawn.
+     */
+    @Test
+    void aRecordThatCannotBeWithdrawnIsNamedInTheLog(CapturedOutput output) throws SQLException {
+        String patient = oldPatient("Ana");
+        assertThat(block(ADMIN, CLINIC_A, patient)).hasStatusOk();
+        setBlockingMonths(1);
+        blockedMonthsAgo(patient, 2);
+        patientStorage.failingDeletion(true);
+        patientStorage.failingWithdrawal(true);
+
+        MvcTestResult failed = destroy(ADMIN, CLINIC_A, patient);
+
+        assertThat(failed).hasStatus(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(patientStorage.recordKeys()).hasSize(1);
+        String key = patientStorage.recordKeys().getFirst();
+        assertThat(key).startsWith(CLINIC_A + "/erasures/");
+        assertThat(output.getAll()).contains("delete " + key + " by hand").doesNotContain("Made to fail");
     }
 
     // Legal holds

@@ -29,6 +29,7 @@ public class InMemoryPatientStorage implements PatientStorage {
     private final List<UUID> erased = new CopyOnWriteArrayList<>();
     private volatile boolean failingDeletion;
     private volatile boolean failingRecords;
+    private volatile boolean failingWithdrawal;
 
     InMemoryPatientStorage(InMemoryDocumentStorage storage) {
         this.storage = storage;
@@ -72,6 +73,9 @@ public class InMemoryPatientStorage implements PatientStorage {
 
     @Override
     public void withdrawDestruction(UUID erasureId) {
+        if (failingWithdrawal) {
+            throw new DocumentStorageException("Made to fail by the test: " + erasureId);
+        }
         records.remove(S3PatientStorage.erasureKey(TenantContext.current(), erasureId));
     }
 
@@ -101,10 +105,16 @@ public class InMemoryPatientStorage implements PatientStorage {
         this.failingRecords = failing;
     }
 
+    /** Makes the withdrawal of records fail, or work again. */
+    public void failingWithdrawal(boolean failing) {
+        this.failingWithdrawal = failing;
+    }
+
     public void clear() {
         records.clear();
         erased.clear();
         failingDeletion = false;
         failingRecords = false;
+        failingWithdrawal = false;
     }
 }
