@@ -486,6 +486,12 @@ class PatientErasuresApiTests {
         assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingRecords(true));
     }
 
+    /** The same if the storage kept the record but its answer was lost: that record is withdrawn too. */
+    @Test
+    void nobodyIsDestroyedIfTheStorageKeepsTheRecordButFails() throws SQLException {
+        assertTheStorageFailureRollsTheDestructionBack(() -> patientStorage.failingAfterStoring(true));
+    }
+
     /**
      * The records already stored are withdrawn: a patient who stays blocked has no record that a reapplication after
      * a restore could apply (ADR 0039).

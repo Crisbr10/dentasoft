@@ -226,8 +226,9 @@ public class PatientErasures {
             }
         });
         for (PatientErasure erasure : erasures) {
-            inStorage(erasure, () -> storage.storeDestruction(destruction(erasure)));
+            // Before storing it: the storage may keep a record and still fail, if its answer is lost.
             stored.add(erasure);
+            inStorage(erasure, () -> storage.storeDestruction(destruction(erasure)));
         }
         for (PatientErasure erasure : erasures) {
             inStorage(erasure, () -> storage.deleteAllOf(erasure.getPatientId()));

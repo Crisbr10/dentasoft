@@ -30,6 +30,7 @@ public class InMemoryPatientStorage implements PatientStorage {
     private volatile boolean failingDeletion;
     private volatile boolean failingRecords;
     private volatile boolean failingWithdrawal;
+    private volatile boolean failingAfterStoring;
 
     InMemoryPatientStorage(InMemoryDocumentStorage storage) {
         this.storage = storage;
@@ -69,6 +70,9 @@ public class InMemoryPatientStorage implements PatientStorage {
         records.put(
                 S3PatientStorage.erasureKey(clinic, destruction.erasureId()),
                 S3PatientStorage.destructionJson(clinic, destruction));
+        if (failingAfterStoring) {
+            throw new DocumentStorageException("Made to fail by the test after storing: " + destruction.erasureId());
+        }
     }
 
     @Override
@@ -105,6 +109,11 @@ public class InMemoryPatientStorage implements PatientStorage {
         this.failingRecords = failing;
     }
 
+    /** Makes the storing of records fail after the record is stored, as a lost answer of the storage would. */
+    public void failingAfterStoring(boolean failing) {
+        this.failingAfterStoring = failing;
+    }
+
     /** Makes the withdrawal of records fail, or work again. */
     public void failingWithdrawal(boolean failing) {
         this.failingWithdrawal = failing;
@@ -116,5 +125,6 @@ public class InMemoryPatientStorage implements PatientStorage {
         failingDeletion = false;
         failingRecords = false;
         failingWithdrawal = false;
+        failingAfterStoring = false;
     }
 }
