@@ -212,7 +212,12 @@ class EnumValuesApiTests {
                     "CONFIRMED",
                     false),
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/appointments", "status", "CONFIRMED", true),
-            new EnumInput(HttpMethod.GET, "/api/v1/clinic/appointments", "visitType", "CHECK_UP", true));
+            new EnumInput(HttpMethod.GET, "/api/v1/clinic/appointments", "visitType", "CHECK_UP", true),
+            new EnumInput(HttpMethod.POST, "/api/v1/clinic/practitioner-schedules", "dayOfWeek", "MONDAY", false),
+            new EnumInput(HttpMethod.POST, "/api/v1/clinic/agenda-blocks", "scope", "CLINIC", false),
+            new EnumInput(HttpMethod.POST, "/api/v1/clinic/agenda-blocks", "reason", "HOLIDAY", false),
+            new EnumInput(
+                    HttpMethod.PUT, "/api/v1/clinic/agenda-blocks/" + UUID.randomUUID(), "reason", "HOLIDAY", false));
 
     @Autowired
     private MockMvcTester mvc;

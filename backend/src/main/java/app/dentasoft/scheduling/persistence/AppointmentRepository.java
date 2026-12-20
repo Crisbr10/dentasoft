@@ -27,6 +27,23 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
             + " app.dentasoft.scheduling.AppointmentStatus.NO_SHOW)"
             + " AND a.startsAt < :endsAt AND a.endsAt > :startsAt AND a.id <> :except";
 
+    /** The appointments that keep their slot and overlap the interval, whose end is not included, by start. */
+    String KEEPS_SLOT_IN = "SELECT a FROM Appointment a WHERE a.status NOT IN"
+            + " (app.dentasoft.scheduling.AppointmentStatus.CANCELLED, app.dentasoft.scheduling.AppointmentStatus.NO_SHOW)"
+            + " AND a.startsAt < :to AND a.endsAt > :from";
+
+    /** Those that keep their slot and overlap the interval, by start: what a block of the whole clinic covers. */
+    @Query(KEEPS_SLOT_IN + " ORDER BY a.startsAt, a.id")
+    List<Appointment> findAllKeepingSlotBetween(Instant from, Instant to);
+
+    /** As {@link #findAllKeepingSlotBetween}, of one practitioner, special cases included. */
+    @Query(KEEPS_SLOT_IN + " AND a.practitionerRoleId = :practitionerRoleId ORDER BY a.startsAt, a.id")
+    List<Appointment> findAllKeepingSlotWithPractitioner(UUID practitionerRoleId, Instant from, Instant to);
+
+    /** As {@link #findAllKeepingSlotBetween}, in one room. */
+    @Query(KEEPS_SLOT_IN + " AND a.locationId = :locationId ORDER BY a.startsAt, a.id")
+    List<Appointment> findAllKeepingSlotInRoom(UUID locationId, Instant from, Instant to);
+
     /** Every appointment of the patient, oldest first, whatever its status: for the patient's data export. */
     List<Appointment> findAllByPatientIdOrderByStartsAtAscIdAsc(UUID patientId);
 
