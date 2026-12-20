@@ -6,6 +6,7 @@ import app.dentasoft.tenancy.persistence.ClinicRepository;
 import app.dentasoft.tenancy.persistence.ClinicSettings;
 import app.dentasoft.tenancy.persistence.ClinicSettingsRepository;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalTime;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -88,6 +89,12 @@ public class ClinicConfiguration {
         if (changes.erasureBlockingMonths() != null) {
             current.setErasureBlockingMonths(changes.erasureBlockingMonths());
         }
+        if (changes.slotStepMinutes() != null) {
+            current.setSlotStepMinutes(changes.slotStepMinutes());
+        }
+        if (changes.afternoonStartsAt() != null) {
+            current.setAfternoonStartsAt(changes.afternoonStartsAt());
+        }
         Versions.flush(settings);
         return SettingsDetails.of(current, retention);
     }
@@ -164,6 +171,12 @@ public class ClinicConfiguration {
             @Schema(description = ERASURE_BLOCKING_MONTHS_DESCRIPTION) @Nullable
             Integer erasureBlockingMonths,
 
+            @Schema(description = SLOT_STEP_MINUTES_DESCRIPTION)
+            int slotStepMinutes,
+
+            @Schema(description = AFTERNOON_STARTS_AT_DESCRIPTION)
+            LocalTime afternoonStartsAt,
+
             long version) {
 
         static SettingsDetails of(ClinicSettings settings, RetentionProperties retention) {
@@ -175,6 +188,8 @@ public class ClinicConfiguration {
                     retention.minimumYears(),
                     retention.effectiveYears(settings.getRetentionYears()),
                     settings.getErasureBlockingMonths(),
+                    settings.getSlotStepMinutes(),
+                    settings.getAfternoonStartsAt(),
                     settings.getVersion());
         }
     }
@@ -199,11 +214,23 @@ public class ClinicConfiguration {
             + " with null, keeps the stored period. Every change is audited with the period before and after. The"
             + " clinic sets it with its lawyer: Dentasoft proposes no value.";
 
+    /** What the API says of the step of the grid of free slots (ADR 0040). */
+    public static final String SLOT_STEP_MINUTES_DESCRIPTION = "Free slots start at multiples of this step, in minutes"
+            + " from midnight of the clinic's wall clock: 5, 10, 15, 20, 30 or 60; 15 unless the clinic changes it."
+            + " Saving the settings without it, or with null, keeps the stored step.";
+
+    /** What the API says of the start of the afternoon (ADR 0040). */
+    public static final String AFTERNOON_STARTS_AT_DESCRIPTION = "Wall-clock time of the clinic when the morning ends"
+            + " and the afternoon starts, for the search of free slots (HH:mm); 14:00 unless the clinic changes it."
+            + " Saving the settings without it, or with null, keeps the stored time.";
+
     /**
      * The settings the clinic changes; already validated by the web layer.
      *
      * @param retentionYears the new retention period; {@code null} keeps the stored one
      * @param erasureBlockingMonths the new blocking period; {@code null} keeps the stored one
+     * @param slotStepMinutes the new step of the grid; {@code null} keeps the stored one
+     * @param afternoonStartsAt the new start of the afternoon, in whole minutes; {@code null} keeps the stored one
      */
     public record SettingsChanges(
             int defaultAppointmentMinutes,
@@ -211,5 +238,7 @@ public class ClinicConfiguration {
             @Nullable String contactPhone,
             @Nullable Integer retentionYears,
             @Nullable Integer erasureBlockingMonths,
+            @Nullable Integer slotStepMinutes,
+            @Nullable LocalTime afternoonStartsAt,
             long version) {}
 }
