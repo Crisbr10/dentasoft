@@ -43,6 +43,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0037](0037-citas-sin-solapes.md) | Citas sin solapes en la base de datos | Aceptada, modificada por la 0038 |
 | [0038](0038-casos-especiales-y-eventos-de-citas.md) | Casos especiales, estados y eventos de las citas | Aceptada |
 | [0039](0039-supresion-de-pacientes-al-vencer-la-conservacion.md) | Supresión de pacientes al vencer la conservación | Aceptada |
+| [0040](0040-disponibilidad-y-busqueda-de-huecos.md) | Disponibilidad y búsqueda de huecos | Aceptada |
 
 ## Plantilla
 
