@@ -17,6 +17,7 @@ import java.sql.SQLException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -274,6 +275,16 @@ public class PractitionerRoles implements ActivePractitioners {
         return practitioners.findAllByIdIn(ids).stream()
                 .map(PractitionerRoles::summary)
                 .collect(Collectors.toUnmodifiableMap(PractitionerSummary::id, Function.identity()));
+    }
+
+    @Override
+    @PreAuthorize(MEMBER)
+    @Transactional(readOnly = true)
+    public Optional<UUID> ownId() {
+        return CurrentUser.id()
+                .flatMap(practitioners::findByUserId)
+                .filter(PractitionerRole::isActive)
+                .map(PractitionerRole::getId);
     }
 
     /**
