@@ -7,6 +7,8 @@ import app.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import java.time.LocalTime;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,6 +24,18 @@ public class ClinicSettings extends TenantScopedEntity {
 
     /** Default length of a new appointment, as in the column's DEFAULT. */
     public static final int DEFAULT_APPOINTMENT_MINUTES = 30;
+
+    /**
+     * The steps the grid of free slots may have, in minutes (V031, ADR 0040): every one divides an hour, so the grid
+     * stays on the same wall-clock minutes when the UTC offset changes.
+     */
+    public static final Set<Integer> SLOT_STEPS = Set.of(5, 10, 15, 20, 30, 60);
+
+    /** The step of the grid of free slots, as in the column's DEFAULT. */
+    public static final int DEFAULT_SLOT_STEP_MINUTES = 15;
+
+    /** When the afternoon starts for the search of free slots, as in the column's DEFAULT. */
+    public static final LocalTime DEFAULT_AFTERNOON_STARTS_AT = LocalTime.of(14, 0);
 
     @Column(name = "default_appointment_minutes", nullable = false)
     private int defaultAppointmentMinutes = DEFAULT_APPOINTMENT_MINUTES;
@@ -48,6 +62,14 @@ public class ClinicSettings extends TenantScopedEntity {
     @RecordedByDatabase
     @Column(name = "erasure_blocking_months")
     private @Nullable Integer erasureBlockingMonths;
+
+    /** Free slots start at multiples of it, in minutes from midnight of the clinic's wall clock (V031). */
+    @Column(name = "slot_step_minutes", nullable = false)
+    private int slotStepMinutes = DEFAULT_SLOT_STEP_MINUTES;
+
+    /** The morning ends and the afternoon starts at this wall-clock time of the clinic (V031). */
+    @Column(name = "afternoon_starts_at", nullable = false)
+    private LocalTime afternoonStartsAt = DEFAULT_AFTERNOON_STARTS_AT;
 
     protected ClinicSettings() {}
 
@@ -85,6 +107,22 @@ public class ClinicSettings extends TenantScopedEntity {
 
     public void setRetentionYears(@Nullable Integer retentionYears) {
         this.retentionYears = retentionYears;
+    }
+
+    public int getSlotStepMinutes() {
+        return slotStepMinutes;
+    }
+
+    public void setSlotStepMinutes(int slotStepMinutes) {
+        this.slotStepMinutes = slotStepMinutes;
+    }
+
+    public LocalTime getAfternoonStartsAt() {
+        return afternoonStartsAt;
+    }
+
+    public void setAfternoonStartsAt(LocalTime afternoonStartsAt) {
+        this.afternoonStartsAt = afternoonStartsAt;
     }
 
     public @Nullable Integer getErasureBlockingMonths() {

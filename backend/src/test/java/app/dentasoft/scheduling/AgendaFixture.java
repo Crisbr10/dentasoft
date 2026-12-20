@@ -13,11 +13,15 @@ import app.dentasoft.identity.persistence.PractitionerRoleRepository;
 import app.dentasoft.identity.persistence.PractitionerRoleStatus;
 import app.dentasoft.patients.persistence.Patient;
 import app.dentasoft.patients.persistence.PatientRepository;
+import app.dentasoft.scheduling.persistence.PractitionerSchedule;
+import app.dentasoft.scheduling.persistence.PractitionerScheduleRepository;
 import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.ClinicTransactions;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import app.dentasoft.tenancy.persistence.ClinicSettings;
 import app.dentasoft.tenancy.persistence.ClinicSettingsRepository;
+import app.dentasoft.tenancy.persistence.HoursOfOperation;
+import app.dentasoft.tenancy.persistence.HoursOfOperationRepository;
 import app.dentasoft.tenancy.persistence.Location;
 import app.dentasoft.tenancy.persistence.LocationRepository;
 import app.dentasoft.tenancy.persistence.LocationStatus;
@@ -27,8 +31,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +80,8 @@ public final class AgendaFixture {
     private final PractitionerRoleRepository practitioners;
     private final LocationRepository rooms;
     private final ClinicSettingsRepository settings;
+    private final HoursOfOperationRepository hours;
+    private final PractitionerScheduleRepository schedules;
 
     public UUID patient;
     public UUID practitioner;
@@ -90,6 +99,8 @@ public final class AgendaFixture {
         this.practitioners = context.getBean(PractitionerRoleRepository.class);
         this.rooms = context.getBean(LocationRepository.class);
         this.settings = context.getBean(ClinicSettingsRepository.class);
+        this.hours = context.getBean(HoursOfOperationRepository.class);
+        this.schedules = context.getBean(PractitionerScheduleRepository.class);
     }
 
     private static UUID user(int n) {
@@ -124,6 +135,9 @@ public final class AgendaFixture {
 
     public void delete() throws SQLException {
         TenancyTestDatabase.deleteClinicsAnd(List.of(
+                "availability_block",
+                "practitioner_schedule",
+                "clinic_hours_of_operation",
                 "appointment_status_history",
                 "appointment",
                 "patient",
@@ -146,6 +160,38 @@ public final class AgendaFixture {
         return practitioners
                 .save(new PractitionerRole(null, name, PractitionerSpecialty.DENTAL_HYGIENE, "#1E88E5"))
                 .getId();
+    }
+
+    /** Links the practitioner record to {@code user}, as their own (M06-T03). */
+    public void linkPractitioner(UUID practitionerId, UUID user) {
+        transactions.run(
+                CLINIC_A,
+                () -> practitioners.findById(practitionerId).orElseThrow().linkUser(user));
+    }
+
+    /** Opens clinic A from {@code opening} to {@code closing} on each of {@code days}. */
+    public void open(LocalTime opening, LocalTime closing, DayOfWeek... days) {
+        transactions.run(CLINIC_A, () -> {
+            for (DayOfWeek day : days) {
+                hours.save(new HoursOfOperation(day, opening, closing));
+            }
+        });
+    }
+
+    /** A new active practitioner of clinic A, without a user. */
+    public UUID addPractitioner(String name) {
+        return transactions.call(CLINIC_A, () -> newPractitioner(name));
+    }
+
+    /** A schedule slot of clinic A, valid from {@code from} with no end, straight into the repository. */
+    public void schedule(UUID practitionerId, DayOfWeek day, LocalTime start, LocalTime end, LocalDate from) {
+        transactions.run(
+                CLINIC_A, () -> schedules.save(new PractitionerSchedule(practitionerId, day, start, end, from, null)));
+    }
+
+    /** Changes the step of clinic A's grid of free slots. */
+    public void slotStep(int minutes) {
+        transactions.run(CLINIC_A, () -> settings.findAll().getFirst().setSlotStepMinutes(minutes));
     }
 
     public void deactivatePractitioner(UUID id) {
@@ -207,8 +253,13 @@ public final class AgendaFixture {
     // Requests
 
     public MvcTestResult send(HttpMethod method, String path, UUID user, UUID clinic, @Nullable Object body) {
+        return sendTo(method, PATH + path, user, clinic, body);
+    }
+
+    /** As {@link #send}, to any path of the API. */
+    public MvcTestResult sendTo(HttpMethod method, String uri, UUID user, UUID clinic, @Nullable Object body) {
         MockMvcTester.MockMvcRequestBuilder request = mvc.method(method)
-                .uri(PATH + path)
+                .uri(uri)
                 .header(HttpHeaders.AUTHORIZATION, TestTokens.token(user).bearer())
                 .header(ApiSecurity.CLINIC_HEADER, clinic.toString());
         if (body != null) {

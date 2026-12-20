@@ -10,6 +10,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,6 +25,8 @@ import org.jspecify.annotations.Nullable;
  *     400
  * @param erasureBlockingMonths months a blocked patient stays blocked before they may be destroyed, from 1 to 1200;
  *     empty or missing keeps the stored period
+ * @param slotStepMinutes step of the grid of free slots: 5, 10, 15, 20, 30 or 60 minutes; empty or missing keeps it
+ * @param afternoonStartsAt when the afternoon starts, as {@code HH:mm}; seconds are dropped; empty or missing keeps it
  * @param version the version of the settings the client read; the change is refused with 409 if it is no longer
  *     current
  */
@@ -37,6 +41,12 @@ public record UpdateClinicSettingsRequest(
         @Schema(description = ClinicConfiguration.ERASURE_BLOCKING_MONTHS_DESCRIPTION) @Nullable @Min(1) @Max(1200)
         Integer erasureBlockingMonths,
 
+        @Schema(description = ClinicConfiguration.SLOT_STEP_MINUTES_DESCRIPTION) @Nullable @SlotStep
+        Integer slotStepMinutes,
+
+        @Schema(description = ClinicConfiguration.AFTERNOON_STARTS_AT_DESCRIPTION) @Nullable
+        LocalTime afternoonStartsAt,
+
         @NotNull @PositiveOrZero Long version) {
 
     SettingsChanges toChanges() {
@@ -46,6 +56,8 @@ public record UpdateClinicSettingsRequest(
                 blankToNull(contactPhone),
                 retentionYears,
                 erasureBlockingMonths,
+                slotStepMinutes,
+                afternoonStartsAt == null ? null : afternoonStartsAt.truncatedTo(ChronoUnit.MINUTES),
                 version);
     }
 

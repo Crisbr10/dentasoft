@@ -57,13 +57,14 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 
 ### M06-T03 · Disponibilidad y búsqueda de huecos
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M06-T01
 - **Descripción**: horarios de profesionales, bloqueos y búsqueda de huecos libres por profesional, gabinete y duración.
 - **Criterios de aceptación**:
-  - [ ] Respeta el horario de la clínica, la zona horaria y los cambios de hora
-  - [ ] Tests con casos de borde (citas que cruzan el cambio de hora)
-  - [ ] La búsqueda acepta un intervalo de días y una franja (mañana, tarde u horas concretas) y devuelve también el número total de huecos
+  - [x] Respeta el horario de la clínica, la zona horaria y los cambios de hora
+  - [x] Tests con casos de borde (citas que cruzan el cambio de hora)
+  - [x] La búsqueda acepta un intervalo de días y una franja (mañana, tarde u horas concretas) y devuelve también el número total de huecos
+- **Resultado**: V031 (horarios con restricción de exclusión, bloqueos de profesional, gabinete o clínica, paso de la rejilla e inicio de la tarde en `clinic_settings`), APIs `/api/v1/clinic/practitioner-schedules`, `/api/v1/clinic/agenda-blocks` y `/api/v1/clinic/available-slots`. Reglas del cambio de hora, no reserva y permisos en el [ADR 0040](../adr/0040-disponibilidad-y-busqueda-de-huecos.md).
 - **Nota**: los filtros, los recuentos y la búsqueda de huecos son también las operaciones que usará el asistente de IA posterior al MVP (ADR 0005); no hace falta nada más para él en este módulo.
 
 ### M06-T04 · Elección del componente de calendario
@@ -86,6 +87,7 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - [ ] La agenda abre con la vista, el profesional y el gabinete de las preferencias del usuario (`GET /api/v1/clinic/preferences`, M02-T10)
   - [ ] La clínica fija su vista de agenda por defecto, que se aplica cuando el usuario no ha elegido. Hasta entonces es «día», fija en `UserPreferences.DEFAULT_AGENDA_VIEW` (M02-T10)
 - **Nota (de M06-T02)**: el 409 `appointment-practitioner-busy` permite ofrecer «marcar como caso especial» con motivo; `appointment-room-busy`, no. El listado devuelve identificadores, no nombres: la pantalla tiene que resolver paciente, profesional y gabinete. Antes de dar citas desde la pantalla hay que decidir qué pasa al repetir una petición cuya respuesta se perdió (#266).
+- **Nota (de M06-T03)**: dar o mover una cita no comprueba horarios ni bloqueos (ADR 0040). Al dar o mover una cita fuera del horario del profesional o sobre un bloqueo, la pantalla avisa y pide confirmación, sin bloquearlo en el backend. Los huecos vienen con el desfase de la clínica: en la hora que se repite en octubre hay dos con la misma hora de reloj.
 
 ### M06-T06 · Sala de espera en tiempo real
 

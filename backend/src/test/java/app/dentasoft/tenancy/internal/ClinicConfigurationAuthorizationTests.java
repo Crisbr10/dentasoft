@@ -164,7 +164,7 @@ class ClinicConfigurationAuthorizationTests {
                 () -> configuration.updateClinic(new ClinicChanges("Denegada", "Atlantic/Canary", 0));
             case "settings" -> configuration::settings;
             case "updateSettings" ->
-                () -> configuration.updateSettings(new SettingsChanges(45, null, null, null, null, 0));
+                () -> configuration.updateSettings(new SettingsChanges(45, null, null, null, null, null, null, 0));
             case "week" -> openingHours::week;
             case "replaceWeek" -> () -> openingHours.replaceWeek(List.of(slot));
             case "listLocations" -> () -> locations.list(null, PageRequest.of(0, 20));

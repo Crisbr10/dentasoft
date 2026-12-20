@@ -7,6 +7,8 @@ import app.dentasoft.tenancy.internal.ClinicConfigurationTestBase;
 import com.jayway.jsonpath.JsonPath;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
@@ -106,6 +108,53 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
                 .extractingPath("$.errors[*].field")
                 .asArray()
                 .containsExactlyInAnyOrder("defaultAppointmentMinutes", "contactEmail", "contactPhone");
+    }
+
+    /** The grid of free slots: 15 minutes and an afternoon from 14:00 until the clinic changes them (V031, ADR 0040). */
+    @Test
+    void storesTheSearchSettingsAndKeepsThemWhenTheyAreMissing() {
+        MvcTestResult initial =
+                asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange());
+        assertThat(initial).bodyJson().extractingPath("$.slotStepMinutes").isEqualTo(15);
+        assertThat(initial).bodyJson().extractingPath("$.afternoonStartsAt").isEqualTo("14:00:00");
+
+        MvcTestResult changed = asClinicA(() -> send(
+                mvc.put().uri(CLINIC + "/settings"),
+                "{\"defaultAppointmentMinutes\":30,\"slotStepMinutes\":10,\"afternoonStartsAt\":\"15:30:45\","
+                        + "\"version\":0}"));
+        assertThat(changed)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.slotStepMinutes")
+                .isEqualTo(10);
+        // Whole minutes, as the opening hours.
+        assertThat(changed).bodyJson().extractingPath("$.afternoonStartsAt").isEqualTo("15:30:00");
+
+        MvcTestResult withoutThem = asClinicA(
+                () -> send(mvc.put().uri(CLINIC + "/settings"), "{\"defaultAppointmentMinutes\":30,\"version\":1}"));
+        assertThat(withoutThem)
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.slotStepMinutes")
+                .isEqualTo(10);
+        assertThat(withoutThem).bodyJson().extractingPath("$.afternoonStartsAt").isEqualTo("15:30:00");
+        assertThat(asClinicB(() -> mvc.get().uri(CLINIC + "/settings").exchange()))
+                .bodyJson()
+                .extractingPath("$.slotStepMinutes")
+                .isEqualTo(15);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 7, 45, 90})
+    void rejectsAStepThatDoesNotDivideAnHour(int step) {
+        assertThat(asClinicA(() -> send(
+                        mvc.put().uri(CLINIC + "/settings"),
+                        "{\"defaultAppointmentMinutes\":30,\"slotStepMinutes\":" + step + ",\"version\":0}")))
+                .hasStatus(HttpStatus.BAD_REQUEST)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly("slotStepMinutes");
     }
 
     /** Without a retention period of its own, the clinic keeps patient records for the platform's minimum, 15 years. */
