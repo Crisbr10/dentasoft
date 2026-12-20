@@ -57,7 +57,7 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 
 ### M06-T03 · Disponibilidad y búsqueda de huecos
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M06-T01
 - **Descripción**: horarios de profesionales, bloqueos y búsqueda de huecos libres por profesional, gabinete y duración.
 - **Criterios de aceptación**:
