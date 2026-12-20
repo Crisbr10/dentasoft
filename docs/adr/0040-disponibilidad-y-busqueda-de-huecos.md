@@ -22,6 +22,7 @@ Para dar citas hace falta saber cuándo trabaja cada profesional, qué periodos 
 
 - Inicio y fin son instantes (`timestamptz`), igual que las citas: un día entero va de medianoche a medianoche en la zona de la clínica y lo calcula el cliente. Un bloqueo dura como mucho 366 días.
 - **Un bloqueo no cancela ninguna cita.** La respuesta de crearlo o cambiarlo incluye las citas que pisa, solo con identificadores y horas, para que alguien las mueva.
+  - Esa lista no incluye las citas de pacientes bloqueados (M04-T08): están ocultas a propósito y nombrarlas revelaría su existencia. Siguen ocupando su hueco en la búsqueda.
 - Borrado lógico, como los horarios.
 
 ### Cambios de hora
@@ -31,6 +32,7 @@ Los horarios están en hora de reloj; los huecos son pares de instantes. El cál
 1. **Ningún hueco empieza en la hora que no existe** (marzo, de 02:00 a 03:00 en Madrid).
 2. Un límite que cae en esa hora es el instante del cambio: una franja que empieza a las 02:30 empieza a las 03:00.
 3. **En la hora que se repite** (octubre), el inicio de una franja es su primera aparición y el fin la última: la franja dura lo que marca el reloj.
+   Por eso dos franjas que rodean esa hora (hasta las 02:20 y desde las 02:40) se solapan en tiempo real: se unen antes de buscar, y ningún instante se ofrece dos veces.
 4. Las duraciones son minutos reales. Un hueco de 01:30 a 03:00 el día de marzo dura 30 minutos; una cita de 02:30 (+02:00) a 02:30 (+01:00) en octubre ocupa la hora real entre medias.
 5. En la hora que se repite hay dos huecos por cada hora de reloj, uno con cada desfase. Por eso los huecos se devuelven con el desfase de la clínica (`2030-10-27T02:00:00+01:00`).
 

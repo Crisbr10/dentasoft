@@ -77,9 +77,18 @@ final class SlotFinder {
         Duration step = Duration.ofMinutes(query.stepMinutes());
         int next = 0;
         for (LocalDate day = query.from(); !day.isAfter(query.to()); day = day.plusDays(1)) {
-            for (LocalRange range : available(day, query, openingHours, schedule)) {
-                Instant end = endInstant(day, range.end(), query.zone());
-                Instant candidate = firstOnGrid(startInstant(day, range.start(), query.zone()), query);
+            // In instants and merged: around the hour that happens twice, a slot ending at its last occurrence and the
+            // next one starting at its first overlap in real time, and the walk below never goes back in time.
+            LocalDate today = day;
+            List<Interval> ranges = merged(available(today, query, openingHours, schedule).stream()
+                    .map(range -> new Interval(
+                            startInstant(today, range.start(), query.zone()),
+                            endInstant(today, range.end(), query.zone())))
+                    .filter(range -> range.start().isBefore(range.end()))
+                    .toList());
+            for (Interval range : ranges) {
+                Instant end = range.end();
+                Instant candidate = firstOnGrid(range.start(), query);
                 for (; !candidate.plus(query.duration()).isAfter(end); candidate = candidate.plus(step)) {
                     if (candidate.isBefore(query.now())) {
                         continue;

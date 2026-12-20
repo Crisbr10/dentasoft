@@ -249,6 +249,32 @@ class SlotFinderTests {
             assertThat(starts(slots)).containsExactly("00:00+02:00", "01:00+02:00", "02:00+02:00");
         }
 
+        /**
+         * 00:00 to 02:20 ends at the last 02:20 and 02:40 to 04:00 starts at the first 02:40, twenty real minutes
+         * earlier: the two overlap in real time. No instant is offered twice, and an appointment there still counts.
+         */
+        @Test
+        void twoSlotsAroundTheRepeatedHourOfferEachInstantOnceAndRespectAppointments() {
+            Map<UUID, List<ScheduleRange>> schedules = Map.of(
+                    PRACTITIONER,
+                    List.of(
+                            range(DayOfWeek.SUNDAY, "00:00", "02:20", AUTUMN, AUTUMN),
+                            range(DayOfWeek.SUNDAY, "02:40", "04:00", AUTUMN, AUTUMN)));
+            Map<UUID, List<Interval>> busy =
+                    Map.of(PRACTITIONER, List.of(new Interval(at("2030-10-27T00:45:00Z"), at("2030-10-27T01:00:00Z"))));
+
+            List<FreeSlot> slots =
+                    SlotFinder.find(query(AUTUMN, 15, 15), open(AUTUMN, "00:00", "06:00"), schedules, busy, List.of());
+
+            assertThat(slots)
+                    .extracting(FreeSlot::startsAt)
+                    .doesNotHaveDuplicates()
+                    .isSorted();
+            assertThat(slots)
+                    .noneMatch(slot -> slot.startsAt().isBefore(at("2030-10-27T01:00:00Z"))
+                            && slot.endsAt().isAfter(at("2030-10-27T00:45:00Z")));
+        }
+
         /** An appointment from 02:30 (+02:00) to 02:30 (+01:00) takes the whole real hour in between. */
         @Test
         void anAppointmentThatCrossesTheChangeTakesItsRealTime() {
