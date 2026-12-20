@@ -21,8 +21,10 @@ public enum AvailabilityProblem {
     INVALID_PERIOD(HttpStatus.BAD_REQUEST, "availability-period"),
     /** A search with both a band and explicit hours, or with hours that do not end after they start. */
     INVALID_TIME_RANGE(HttpStatus.BAD_REQUEST, "slot-time-range"),
-    /** A page of free slots larger than the maximum. */
-    PAGE_TOO_LARGE(HttpStatus.BAD_REQUEST, "slot-page-size"),
+    /** A search for slots shorter than 5 minutes or longer than 12 hours. */
+    INVALID_DURATION(HttpStatus.BAD_REQUEST, "slot-duration"),
+    /** A page of free slots larger than the maximum, empty, or before the first one. */
+    INVALID_PAGE(HttpStatus.BAD_REQUEST, "slot-page"),
     /** Someone changed it since the client read it. The same code as in the other modules. */
     VERSION_CONFLICT(HttpStatus.CONFLICT, "version-conflict"),
     /** Another slot of the practitioner overlaps it on the same day while both are valid. */

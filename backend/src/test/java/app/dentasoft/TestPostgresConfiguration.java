@@ -134,6 +134,14 @@ public class TestPostgresConfiguration {
                 .formatted(postgres.getHost(), postgres.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT), database);
     }
 
+    /**
+     * A connection as the container's superuser to the tests' database, for the rare test that has to put a row in a
+     * state no role of the application could, such as a patient blocked without its erasure record.
+     */
+    public static Connection connectAsSuperuser() throws SQLException {
+        return DriverManager.getConnection(jdbcUrl(), SUPERUSER, SUPERUSER_PASSWORD);
+    }
+
     /** A connection as the role that owns the schema and runs the migrations. */
     public static Connection connectAsOwner() throws SQLException {
         return DriverManager.getConnection(jdbcUrl(), OWNER_USER, OWNER_PASSWORD);

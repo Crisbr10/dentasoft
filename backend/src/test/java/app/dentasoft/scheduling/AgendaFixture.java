@@ -13,6 +13,8 @@ import app.dentasoft.identity.persistence.PractitionerRoleRepository;
 import app.dentasoft.identity.persistence.PractitionerRoleStatus;
 import app.dentasoft.patients.persistence.Patient;
 import app.dentasoft.patients.persistence.PatientRepository;
+import app.dentasoft.scheduling.persistence.PractitionerSchedule;
+import app.dentasoft.scheduling.persistence.PractitionerScheduleRepository;
 import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.ClinicTransactions;
 import app.dentasoft.tenancy.TenancyTestDatabase;
@@ -32,6 +34,7 @@ import java.sql.Timestamp;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -78,6 +81,7 @@ public final class AgendaFixture {
     private final LocationRepository rooms;
     private final ClinicSettingsRepository settings;
     private final HoursOfOperationRepository hours;
+    private final PractitionerScheduleRepository schedules;
 
     public UUID patient;
     public UUID practitioner;
@@ -96,6 +100,7 @@ public final class AgendaFixture {
         this.rooms = context.getBean(LocationRepository.class);
         this.settings = context.getBean(ClinicSettingsRepository.class);
         this.hours = context.getBean(HoursOfOperationRepository.class);
+        this.schedules = context.getBean(PractitionerScheduleRepository.class);
     }
 
     private static UUID user(int n) {
@@ -171,6 +176,22 @@ public final class AgendaFixture {
                 hours.save(new HoursOfOperation(day, opening, closing));
             }
         });
+    }
+
+    /** A new active practitioner of clinic A, without a user. */
+    public UUID addPractitioner(String name) {
+        return transactions.call(CLINIC_A, () -> newPractitioner(name));
+    }
+
+    /** A schedule slot of clinic A, valid from {@code from} with no end, straight into the repository. */
+    public void schedule(UUID practitionerId, DayOfWeek day, LocalTime start, LocalTime end, LocalDate from) {
+        transactions.run(
+                CLINIC_A, () -> schedules.save(new PractitionerSchedule(practitionerId, day, start, end, from, null)));
+    }
+
+    /** Changes the step of clinic A's grid of free slots. */
+    public void slotStep(int minutes) {
+        transactions.run(CLINIC_A, () -> settings.findAll().getFirst().setSlotStepMinutes(minutes));
     }
 
     public void deactivatePractitioner(UUID id) {
