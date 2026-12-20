@@ -75,6 +75,10 @@ public enum AuditEntityType {
     CLINIC_LOGO,
     /** An appointment of a patient: its creation and changes (M06-T01, ADR 0037). */
     APPOINTMENT,
+    /** A slot of a practitioner's weekly schedule: its creation, changes and removal (M06-T03, ADR 0040). */
+    PRACTITIONER_SCHEDULE,
+    /** A block of a practitioner, a room or the clinic: its creation, changes and removal (M06-T03, ADR 0040). */
+    AVAILABILITY_BLOCK,
     /** The clinic's own audit log, consulted on screen (M01-T09): the entry's id is the clinic's. */
     AUDIT_LOG,
     /** The clinic's own audit log, exported to CSV (M01-T09): the entry's id is the clinic's. */
