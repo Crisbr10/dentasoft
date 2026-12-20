@@ -41,6 +41,14 @@ export type { Preferences$Params as Preferences$Params } from './fn/preferences-
 export { preferences as preferences } from './fn/preferences-controller/preferences';
 export type { UpdatePreferences$Params as UpdatePreferences$Params } from './fn/preferences-controller/update-preferences';
 export { updatePreferences as updatePreferences } from './fn/preferences-controller/update-preferences';
+export type { ChangePractitionerSchedule$Params as ChangePractitionerSchedule$Params } from './fn/practitioner-schedules-controller/change-practitioner-schedule';
+export { changePractitionerSchedule as changePractitionerSchedule } from './fn/practitioner-schedules-controller/change-practitioner-schedule';
+export type { ListPractitionerSchedules$Params as ListPractitionerSchedules$Params } from './fn/practitioner-schedules-controller/list-practitioner-schedules';
+export { listPractitionerSchedules as listPractitionerSchedules } from './fn/practitioner-schedules-controller/list-practitioner-schedules';
+export type { CreatePractitionerSchedule$Params as CreatePractitionerSchedule$Params } from './fn/practitioner-schedules-controller/create-practitioner-schedule';
+export { createPractitionerSchedule as createPractitionerSchedule } from './fn/practitioner-schedules-controller/create-practitioner-schedule';
+export type { RemovePractitionerSchedule$Params as RemovePractitionerSchedule$Params } from './fn/practitioner-schedules-controller/remove-practitioner-schedule';
+export { removePractitionerSchedule as removePractitionerSchedule } from './fn/practitioner-schedules-controller/remove-practitioner-schedule';
 export type { Get$Params as Get$Params } from './fn/practitioner-roles-controller/get';
 export { get as get } from './fn/practitioner-roles-controller/get';
 export type { Update$Params as Update$Params } from './fn/practitioner-roles-controller/update';
@@ -129,6 +137,14 @@ export type { GetAppointmentStatusHistory$Params as GetAppointmentStatusHistory$
 export { getAppointmentStatusHistory as getAppointmentStatusHistory } from './fn/appointments-controller/get-appointment-status-history';
 export type { CountAppointments$Params as CountAppointments$Params } from './fn/appointments-controller/count-appointments';
 export { countAppointments as countAppointments } from './fn/appointments-controller/count-appointments';
+export type { ChangeAgendaBlock$Params as ChangeAgendaBlock$Params } from './fn/agenda-blocks-controller/change-agenda-block';
+export { changeAgendaBlock as changeAgendaBlock } from './fn/agenda-blocks-controller/change-agenda-block';
+export type { ListAgendaBlocks$Params as ListAgendaBlocks$Params } from './fn/agenda-blocks-controller/list-agenda-blocks';
+export { listAgendaBlocks as listAgendaBlocks } from './fn/agenda-blocks-controller/list-agenda-blocks';
+export type { CreateAgendaBlock$Params as CreateAgendaBlock$Params } from './fn/agenda-blocks-controller/create-agenda-block';
+export { createAgendaBlock as createAgendaBlock } from './fn/agenda-blocks-controller/create-agenda-block';
+export type { RemoveAgendaBlock$Params as RemoveAgendaBlock$Params } from './fn/agenda-blocks-controller/remove-agenda-block';
+export { removeAgendaBlock as removeAgendaBlock } from './fn/agenda-blocks-controller/remove-agenda-block';
 export type { Status$Params as Status$Params } from './fn/first-admin-invitation-controller/status';
 export { status as status } from './fn/first-admin-invitation-controller/status';
 export type { Invite$Params as Invite$Params } from './fn/first-admin-invitation-controller/invite';
@@ -183,6 +199,8 @@ export type { ExportPatient$Params as ExportPatient$Params } from './fn/patient-
 export { exportPatient as exportPatient } from './fn/patient-export-controller/export-patient';
 export type { Quarantine$Params as Quarantine$Params } from './fn/document-quarantine-controller/quarantine';
 export { quarantine as quarantine } from './fn/document-quarantine-controller/quarantine';
+export type { SearchAvailableSlots$Params as SearchAvailableSlots$Params } from './fn/available-slots-controller/search-available-slots';
+export { searchAvailableSlots as searchAvailableSlots } from './fn/available-slots-controller/search-available-slots';
 export type { List4$Params as List4$Params } from './fn/audit-log-controller/list-4';
 export { list4 as list4 } from './fn/audit-log-controller/list-4';
 export type { Export$Params as Export$Params } from './fn/audit-log-controller/export';
