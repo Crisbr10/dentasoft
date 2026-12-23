@@ -69,23 +69,31 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 
 ### M06-T04 · Elección del componente de calendario
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M00-T05
 - **Descripción**: prueba técnica breve para elegir el calendario: FullCalendar (la vista por profesionales en columnas es de pago), angular-calendar (gratuito, sin vista de recursos) o una rejilla propia sobre Angular CDK. Resultado en un ADR.
 - **Criterios de aceptación**:
-  - [ ] ADR con licencia, coste, rendimiento con 200 citas y soporte de arrastrar y soltar
-  - [ ] Decisión validada con un caso real: día con 4 profesionales y 3 gabinetes
+  - [x] ADR con licencia, coste, rendimiento con 200 citas y soporte de arrastrar y soltar
+  - [x] Decisión validada con un caso real: día con 4 profesionales y 3 gabinetes
+- **Resultado**: rejilla propia sobre Angular CDK, como componente genérico en `shared`, sin dependencias nuevas. Comparativa, datos de la prueba y cuándo reconsiderar FullCalendar Premium en el [ADR 0041](../adr/0041-rejilla-de-agenda-propia.md).
 
 ### M06-T05 · Pantallas de agenda
 
 - **Estado**: pendiente
 - **Depende de**: M06-T02, M06-T03, M06-T04
-- **Descripción**: vistas de día y semana por profesional y por gabinete, crear y mover citas arrastrando, cambio de estado rápido y acceso a la ficha del paciente.
+- **Descripción**: vistas de día por profesional, día por gabinete y semana de un profesional sobre la rejilla propia (ADR 0041), crear y mover citas arrastrando, cambio de estado rápido y acceso a la ficha del paciente.
 - **Criterios de aceptación**:
   - [ ] Los colores siguen el profesional o el estado (configurable)
   - [ ] Mover una cita a un hueco ocupado muestra el error sin perder el cambio visual
   - [ ] La agenda abre con la vista, el profesional y el gabinete de las preferencias del usuario (`GET /api/v1/clinic/preferences`, M02-T10)
   - [ ] La clínica fija su vista de agenda por defecto, que se aplica cuando el usuario no ha elegido. Hasta entonces es «día», fija en `UserPreferences.DEFAULT_AGENDA_VIEW` (M02-T10)
+  - [ ] La rejilla es un componente genérico en `src/app/shared`, sin lógica de citas ni llamadas a la API, con sus propios tests, y la agenda lo usa
+  - [ ] La vista por gabinete tiene una columna «Sin gabinete» para las citas que no lo tienen
+  - [ ] La acción «Mover cita…» abre un formulario que hace lo mismo que arrastrar (WCAG 2.2, criterio 2.5.7)
+  - [ ] Una cita se mueve de hora y de columna solo con el teclado, se puede cancelar, y cada paso se anuncia al lector de pantalla
+  - [ ] Al arrastrar una cita hasta el borde de la rejilla, esta se desplaza sola y la cita cae en la hora que se ve
+  - [ ] En un iPad se puede desplazar la agenda y mover una cita con el dedo, sin mover citas por accidente al desplazarse
+  - [ ] Los días del cambio de hora (marzo y octubre) muestran y mueven las citas a la hora correcta, con sus tests
 - **Nota (de M06-T02)**: el 409 `appointment-practitioner-busy` permite ofrecer «marcar como caso especial» con motivo; `appointment-room-busy`, no. El listado devuelve identificadores, no nombres: la pantalla tiene que resolver paciente, profesional y gabinete. Antes de dar citas desde la pantalla hay que decidir qué pasa al repetir una petición cuya respuesta se perdió (#266).
 - **Nota (de M06-T03)**: dar o mover una cita no comprueba horarios ni bloqueos (ADR 0040). Al dar o mover una cita fuera del horario del profesional o sobre un bloqueo, la pantalla avisa y pide confirmación, sin bloquearlo en el backend. Los huecos vienen con el desfase de la clínica: en la hora que se repite en octubre hay dos con la misma hora de reloj.
 
