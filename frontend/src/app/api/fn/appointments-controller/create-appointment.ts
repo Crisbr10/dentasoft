@@ -11,12 +11,14 @@ import { AppointmentDetails } from '../../models/appointment-details';
 import { AppointmentRequest } from '../../models/appointment-request';
 
 export interface CreateAppointment$Params {
+  'Idempotency-Key': string;
       body: AppointmentRequest
 }
 
 export function createAppointment(http: HttpClient, rootUrl: string, params: CreateAppointment$Params, context?: HttpContext): Observable<StrictHttpResponse<AppointmentDetails>> {
   const rb = new RequestBuilder(rootUrl, createAppointment.PATH, 'post');
   if (params) {
+    rb.header('Idempotency-Key', params['Idempotency-Key'], {});
     rb.body(params.body, 'application/json');
   }
 
