@@ -1343,7 +1343,7 @@
     "views": {
       "DAY": "Día por profesional",
       "DAY_ROOM": "Día por gabinete",
-      "WEEK": "Semana de un profesional"
+      "WEEK": "Semana"
     },
     "colorBy": {
       "PRACTITIONER": "Según el profesional",
