@@ -356,7 +356,7 @@ public class Patients {
     }
 
     /** Whether the user is {@code ADMIN_CLINICA} in the active clinic, whatever other roles they have. */
-    private static boolean isClinicAdmin() {
+    static boolean isClinicAdmin() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null
                 && authentication.getAuthorities().stream()
