@@ -45,6 +45,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0039](0039-supresion-de-pacientes-al-vencer-la-conservacion.md) | Supresión de pacientes al vencer la conservación | Aceptada |
 | [0040](0040-disponibilidad-y-busqueda-de-huecos.md) | Disponibilidad y búsqueda de huecos | Aceptada |
 | [0041](0041-rejilla-de-agenda-propia.md) | Rejilla de agenda propia con Angular CDK, sin librería de calendario | Aceptada |
+| [0042](0042-repetir-la-peticion-de-una-cita.md) | Repetir la petición de una cita no la duplica (`Idempotency-Key`) | Aceptada |
 
 ## Plantilla
 

@@ -76,7 +76,10 @@ class AppointmentTransitionsTests {
         }
     }
 
-    /** Whatever the order of the request, the locks are taken in one; a repeated id, once. */
+    /**
+     * Whatever the order of the request, the locks are taken in one, its idempotency key's among them; a repeated id,
+     * once.
+     */
     @Test
     void theLocksAlwaysHaveTheSameOrder() {
         UUID clinic = UUID.randomUUID();
@@ -84,13 +87,13 @@ class AppointmentTransitionsTests {
             UUID one = UUID.randomUUID();
             UUID two = UUID.randomUUID();
 
-            List<Long> keys = AgendaLocks.keys(clinic, List.of(one, two), List.of(two, one));
+            List<Long> keys = AgendaLocks.keys(clinic, List.of(one, two), List.of(two, one), List.of(one));
 
             assertThat(keys)
-                    .hasSize(4)
+                    .hasSize(5)
                     .isSorted()
-                    .isEqualTo(AgendaLocks.keys(clinic, List.of(two, one, two), List.of(one, two)));
-            assertThat(AgendaLocks.keys(UUID.randomUUID(), List.of(one), List.of()))
+                    .isEqualTo(AgendaLocks.keys(clinic, List.of(two, one, two), List.of(one, two), List.of(one, one)));
+            assertThat(AgendaLocks.keys(UUID.randomUUID(), List.of(one), List.of(), List.of(one)))
                     .doesNotContainAnyElementsOf(keys);
         }
     }

@@ -9,7 +9,7 @@
 
 | Tabla | Campos principales |
 | --- | --- |
-| `appointment` | `tenant_id`, `patient_id`, `practitioner_role_id`, `location_id` (gabinete, opcional), `starts_at`, `ends_at`, `status`, `visit_type`, `reason`, `notes`, `special_case` con su motivo, autor y fecha, `plan_item_id` (opcional, con M10) |
+| `appointment` | `tenant_id`, `patient_id`, `practitioner_role_id`, `location_id` (gabinete, opcional), `starts_at`, `ends_at`, `status`, `visit_type`, `reason`, `notes`, `special_case` con su motivo, autor y fecha, `idempotency_key` con la huella de su petición, `plan_item_id` (opcional, con M10) |
 | `appointment_status_history` | `tenant_id`, `appointment_id`, `from_status` (vacío al crear), `to_status`, `created_at`, `created_by` |
 | `availability` | `tenant_id`, `practitioner_role_id`, día de la semana, franjas, vigencia |
 | `schedule_block` | `tenant_id`, `practitioner_role_id` o `location_id`, intervalo, motivo (vacaciones, formación…) |
@@ -94,7 +94,8 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - [ ] Al arrastrar una cita hasta el borde de la rejilla, esta se desplaza sola y la cita cae en la hora que se ve
   - [ ] En un iPad se puede desplazar la agenda y mover una cita con el dedo, sin mover citas por accidente al desplazarse
   - [ ] Los días del cambio de hora (marzo y octubre) muestran y mueven las citas a la hora correcta, con sus tests
-- **Nota (de M06-T02)**: el 409 `appointment-practitioner-busy` permite ofrecer «marcar como caso especial» con motivo; `appointment-room-busy`, no. El listado devuelve identificadores, no nombres: la pantalla tiene que resolver paciente, profesional y gabinete. Antes de dar citas desde la pantalla hay que decidir qué pasa al repetir una petición cuya respuesta se perdió (#266).
+- **Nota (de M06-T02)**: el 409 `appointment-practitioner-busy` permite ofrecer «marcar como caso especial» con motivo; `appointment-room-busy`, no. El listado devuelve identificadores, no nombres: la pantalla tiene que resolver paciente, profesional y gabinete.
+- **Nota (de #266)**: dar una cita exige la cabecera `Idempotency-Key`, un UUID por formulario abierto. La pantalla la conserva al reintentar y genera otra si el usuario cambia algo tras un error. `Idempotent-Replayed: true` indica que la cita ya estaba dada; un 422 `appointment-idempotency-key-reused`, que la clave se usó con otros datos ([ADR 0042](../adr/0042-repetir-la-peticion-de-una-cita.md)).
 - **Nota (de M06-T03)**: dar o mover una cita no comprueba horarios ni bloqueos (ADR 0040). Al dar o mover una cita fuera del horario del profesional o sobre un bloqueo, la pantalla avisa y pide confirmación, sin bloquearlo en el backend. Los huecos vienen con el desfase de la clínica: en la hora que se repite en octubre hay dos con la misma hora de reloj.
 
 ### M06-T06 · Sala de espera en tiempo real

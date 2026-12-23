@@ -256,12 +256,27 @@ public final class AgendaFixture {
         return sendTo(method, PATH + path, user, clinic, body);
     }
 
-    /** As {@link #send}, to any path of the API. */
+    /** As {@link #send}, to any path of the API. A new appointment carries a key of its own, as a new form does. */
     public MvcTestResult sendTo(HttpMethod method, String uri, UUID user, UUID clinic, @Nullable Object body) {
+        boolean books = method == HttpMethod.POST && uri.equals(PATH);
+        return exchange(
+                method,
+                uri,
+                user,
+                clinic,
+                body,
+                books ? List.of(UUID.randomUUID().toString()) : List.of());
+    }
+
+    private MvcTestResult exchange(
+            HttpMethod method, String uri, UUID user, UUID clinic, @Nullable Object body, List<String> keys) {
         MockMvcTester.MockMvcRequestBuilder request = mvc.method(method)
                 .uri(uri)
                 .header(HttpHeaders.AUTHORIZATION, TestTokens.token(user).bearer())
                 .header(ApiSecurity.CLINIC_HEADER, clinic.toString());
+        for (String key : keys) {
+            request = request.header(ApiSecurity.IDEMPOTENCY_KEY_HEADER, key);
+        }
         if (body != null) {
             request = request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         }
@@ -278,6 +293,15 @@ public final class AgendaFixture {
 
     public MvcTestResult book(Map<String, Object> body) {
         return post("", body);
+    }
+
+    /** Gives an appointment with these {@code Idempotency-Key} headers: one, none or several. */
+    public MvcTestResult bookWithKeys(UUID user, UUID clinic, Map<String, Object> body, String... keys) {
+        return exchange(HttpMethod.POST, PATH, user, clinic, body, List.of(keys));
+    }
+
+    public MvcTestResult bookWithKey(UUID key, Map<String, Object> body) {
+        return bookWithKeys(RECEPTIONIST, CLINIC_A, body, key.toString());
     }
 
     public String booked(Map<String, Object> body) {

@@ -256,6 +256,45 @@ class PatientErasuresApiTests {
                 .containsExactly(tuple(ADMIN, "CREATE", "PATIENT_ERASURE", null));
     }
 
+    /**
+     * The appointment of a blocked patient is not seen, but its idempotency key is still taken (ADR 0042): the unique
+     * index refuses it for anyone else, which is a 422 and never a 500.
+     */
+    @Test
+    void theKeyOfABlockedPatientsAppointmentIsStillTaken() throws SQLException {
+        String patient = oldPatient("Ana");
+        String other = newPatient("Bea");
+        UUID key = UUID.randomUUID();
+        String past = appointment(patient, LONG_AGO, "FULFILLED");
+        owner(
+                CLINIC_A,
+                "UPDATE appointment SET idempotency_key = ?, idempotency_fingerprint = ? WHERE id = ?",
+                key,
+                "0a".repeat(32),
+                id(past));
+        assertThat(block(ADMIN, CLINIC_A, patient)).hasStatusOk();
+
+        assertThat(book(patient, key)).hasStatus(HttpStatus.NOT_FOUND);
+        MvcTestResult refused = book(other, key);
+
+        assertThat(refused).as(body(refused)).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(body(refused))
+                .contains("urn:dentasoft:problem:appointment-idempotency-key-reused")
+                .doesNotContain(patient, past);
+    }
+
+    private MvcTestResult book(String patient, UUID key) {
+        return send(
+                mvc.post()
+                        .uri("/api/v1/clinic/appointments")
+                        .header(ApiSecurity.IDEMPOTENCY_KEY_HEADER, key.toString()),
+                ADMIN,
+                CLINIC_A,
+                """
+                {"patientId":"%s","practitionerRoleId":"%s","startsAt":"2030-03-04T10:00:00Z",
+                 "endsAt":"2030-03-04T10:30:00Z","visitType":"CHECK_UP"}""".formatted(patient, PRACTITIONER));
+    }
+
     @Test
     void blockingADeactivatedPatientKeepsTheirDeactivation() throws SQLException {
         String patient = oldPatient("Bea");

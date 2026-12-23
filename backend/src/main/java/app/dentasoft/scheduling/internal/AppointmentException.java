@@ -1,5 +1,6 @@
 package app.dentasoft.scheduling.internal;
 
+import java.net.URI;
 import org.springframework.web.ErrorResponseException;
 
 /**
@@ -12,6 +13,10 @@ public class AppointmentException extends ErrorResponseException {
 
     AppointmentException(AppointmentProblem problem) {
         super(problem.status(), null);
+        if (problem == AppointmentProblem.IDEMPOTENCY_KEY_REUSED) {
+            // Every 409 gets its type from its message code (GlobalExceptionHandler); a 422 does not.
+            getBody().setType(URI.create("urn:dentasoft:problem:" + problem.code()));
+        }
         this.problem = problem;
     }
 

@@ -31,7 +31,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.postgresql.util.PSQLException;
 
 /**
- * What the database itself guarantees for appointments (V027 and V028, ADR 0037 and ADR 0038), whatever the application does: plain SQL as
+ * What the database itself guarantees for appointments (V027, V028 and V032; ADR 0037, ADR 0038 and ADR 0042), whatever the application does: plain SQL as
  * the application's role, so nothing checks an overlap before PostgreSQL.
  */
 @IntegrationTest
@@ -49,9 +49,11 @@ class AppointmentDatabaseTests {
     private static final UUID PATIENT_B = id(11);
     private static final UUID PRACTITIONER_B = id(12);
     private static final UUID ROOM_B = id(14);
+    private static final UUID KEY = id(20);
 
     private static final String NOT_NULL_VIOLATION = "23502";
     private static final String FOREIGN_KEY_VIOLATION = "23503";
+    private static final String UNIQUE_VIOLATION = "23505";
     private static final String CHECK_VIOLATION = "23514";
     private static final String EXCLUSION_VIOLATION = "23P01";
     private static final String INSUFFICIENT_PRIVILEGE = "42501";
@@ -368,6 +370,51 @@ class AppointmentDatabaseTests {
         other.put("practitioner_role_id", quoted(PRACTITIONER_B));
         other.put("location_id", quoted(ROOM_B));
         update(CLINIC_B, insertSql(other));
+    }
+
+    /** V032: without it, only the application would stop a request from giving two appointments. */
+    @Test
+    void aRequestGivesOneAppointmentInItsClinic() throws SQLException {
+        insert(givenBy(KEY, appointment("10:00", "11:00")));
+
+        assertRejected(
+                UNIQUE_VIOLATION,
+                "appointment_tenant_id_idempotency_key_idx",
+                insertSql(givenBy(KEY, appointment("12:00", "13:00"))));
+        Map<String, String> other = givenBy(KEY, appointment("10:00", "11:00"));
+        other.put("tenant_id", quoted(CLINIC_B));
+        other.put("patient_id", quoted(PATIENT_B));
+        other.put("practitioner_role_id", quoted(PRACTITIONER_B));
+        other.put("location_id", quoted(ROOM_B));
+        update(CLINIC_B, insertSql(other));
+        // Those from before V032 have no key, as many as there are.
+        insert(appointment("14:00", "15:00"));
+        insert(appointment("15:00", "16:00"));
+    }
+
+    @Test
+    void theKeyAndItsFingerprintGoTogetherAndNeverChange() throws SQLException {
+        for (String column : List.of("idempotency_key", "idempotency_fingerprint")) {
+            assertRejected(
+                    CHECK_VIOLATION,
+                    "appointment_idempotency_check",
+                    insertSql(with(givenBy(KEY, appointment("10:00", "11:00")), column, "NULL")));
+        }
+        assertRejected(
+                CHECK_VIOLATION,
+                "appointment_idempotency_fingerprint_check",
+                insertSql(with(
+                        givenBy(KEY, appointment("10:00", "11:00")), "idempotency_fingerprint", "'Texto legible'")));
+        insert(givenBy(KEY, appointment("10:00", "11:00")));
+        for (String column : List.of("idempotency_key", "idempotency_fingerprint")) {
+            assertRejected(INSUFFICIENT_PRIVILEGE, null, "UPDATE appointment SET " + column + " = NULL");
+        }
+    }
+
+    private static Map<String, String> givenBy(UUID key, Map<String, String> columns) {
+        columns.put("idempotency_key", quoted(key));
+        columns.put("idempotency_fingerprint", "'" + "0a".repeat(32) + "'");
+        return columns;
     }
 
     @Test

@@ -8,6 +8,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
  * overlap by itself, so the check and the write need a lock around them. It is an advisory lock of PostgreSQL ({@code
  * pg_advisory_xact_lock}), held until the transaction ends, that blocks no row: editing the practitioner's record or
  * the room meanwhile does not wait.
+ *
+ * <p>And one request at a time with the same idempotency key (ADR 0042), so a repeated one finds what the first gave.
  *
  * <p>The key comes from the active clinic, the kind and the id, so nothing of another clinic waits. Two ids whose keys
  * were the same would only wait for each other for no reason.
@@ -39,7 +42,16 @@ class AgendaLocks {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void lock(Collection<UUID> practitioners, Collection<UUID> rooms) {
-        for (long key : keys(TenantContext.current(), practitioners, rooms)) {
+        lock(practitioners, rooms, List.of());
+    }
+
+    /**
+     * As {@link #lock(Collection, Collection)}, with the idempotency keys of the request too. They have no turn of
+     * their own: they are sorted among the others.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lock(Collection<UUID> practitioners, Collection<UUID> rooms, Collection<UUID> idempotencyKeys) {
+        for (long key : keys(TenantContext.current(), practitioners, rooms, idempotencyKeys)) {
             jdbc.sql("SELECT pg_advisory_xact_lock(:key)")
                     .param("key", key)
                     .query((row, rowNumber) -> key)
@@ -48,10 +60,13 @@ class AgendaLocks {
     }
 
     /** The keys to lock, in order and each once. */
-    static List<Long> keys(UUID clinic, Collection<UUID> practitioners, Collection<UUID> rooms) {
-        return Stream.concat(
+    static List<Long> keys(
+            UUID clinic, Collection<UUID> practitioners, Collection<UUID> rooms, Collection<UUID> idempotencyKeys) {
+        return Stream.of(
                         practitioners.stream().map(id -> key(clinic, "practitioner", id)),
-                        rooms.stream().map(id -> key(clinic, "room", id)))
+                        rooms.stream().map(id -> key(clinic, "room", id)),
+                        idempotencyKeys.stream().map(id -> key(clinic, "request", id)))
+                .flatMap(Function.identity())
                 .distinct()
                 .sorted()
                 .toList();

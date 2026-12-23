@@ -44,6 +44,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
     @Query(KEEPS_SLOT_IN + " AND a.locationId = :locationId ORDER BY a.startsAt, a.id")
     List<Appointment> findAllKeepingSlotInRoom(UUID locationId, Instant from, Instant to);
 
+    /** The appointment that the request with this key gave (V032). */
+    Optional<Appointment> findByIdempotencyKey(UUID idempotencyKey);
+
     /** Every appointment of the patient, oldest first, whatever its status: for the patient's data export. */
     List<Appointment> findAllByPatientIdOrderByStartsAtAscIdAsc(UUID patientId);
 

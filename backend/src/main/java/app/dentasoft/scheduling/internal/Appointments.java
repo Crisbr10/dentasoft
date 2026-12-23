@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -36,6 +37,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @PreAuthorize("hasAnyRole('ADMIN_CLINICA', 'ODONTOLOGO', 'HIGIENISTA', 'RECEPCION')")
 public class Appointments {
+
+    /** {@code UUID.fromString} also takes shortened ones ({@code 1-1-1-1-1}). */
+    private static final Pattern UUID_TEXT = Pattern.compile("\\p{XDigit}{8}(-\\p{XDigit}{4}){3}-\\p{XDigit}{12}");
 
     private final AppointmentRepository appointments;
     private final AppointmentStatusChangeRepository history;
@@ -100,9 +104,20 @@ public class Appointments {
                 .toList();
     }
 
+    /**
+     * Gives an appointment, or finds the one that the same request already gave.
+     *
+     * @param idempotencyKey the header as it came, {@code null} if there was none
+     * @throws AppointmentException if the key is not one whole UUID, or was used to ask for something else
+     */
     @Transactional
-    public AppointmentDetails book(Booking booking) {
-        return details(writer.book(booking));
+    public Booked book(@Nullable String idempotencyKey, Booking booking) {
+        // Several headers come joined by commas, so they are no UUID either.
+        if (idempotencyKey == null || !UUID_TEXT.matcher(idempotencyKey).matches()) {
+            throw new AppointmentException(AppointmentProblem.IDEMPOTENCY_KEY_INVALID);
+        }
+        AppointmentWriter.Given given = writer.book(UUID.fromString(idempotencyKey), booking);
+        return new Booked(given.appointment().getId(), given.repeated() ? null : details(given.appointment()));
     }
 
     /** @param version the one the client read */
