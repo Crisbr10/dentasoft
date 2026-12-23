@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
+import { prepareAgenda } from '../support/agenda.ts';
 import { createClinic, inventedClinic, inviteOwner, joinClinic, platformAccount } from '../support/clinic.ts';
 import { passKeycloak } from '../support/keycloak.ts';
 import { attemptId, inventedAccount, inventedTaxId } from '../support/people.ts';
@@ -62,6 +63,23 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
     await expect(dentist).toHaveURL(/\/pacientes\/[0-9a-f-]{36}$/);
   });
   const recordPath = new URL(dentist.url()).pathname;
+  const agenda = await test.step('the clinic gets a practitioner, a room and appointments', () =>
+    prepareAgenda(dentist, recordPath.split('/')[2]));
+
+  const grid = (page: Page) => page.getByRole('application', { name: /^Agenda/ });
+  const appointments = (page: Page) => grid(page).getByRole('button', { name: new RegExp(fullName) });
+  const chooseView = async (page: Page, view: string) => {
+    await page.getByRole('combobox', { name: 'Vista' }).click();
+    await page.getByRole('option', { name: view, exact: true }).click();
+  };
+  /** Today, by practitioner: what is chosen lasts until the page is loaded again. */
+  const openAgenda = async (page: Page, view?: string) => {
+    await page.goto('/agenda');
+    await expect(appointments(page).first()).toBeVisible();
+    if (view) {
+      await chooseView(page, view);
+    }
+  };
 
   /** The heading of a section of «Configuración», which has its own h1. */
   const section = (title: string) => (page: Page) => [
@@ -79,6 +97,35 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       name: 'clinica-selector',
       open: '/clinica',
       ready: (page) => [heading(page, 'Elige una clínica', 1), page.locator('[data-clinic]')],
+    },
+    {
+      name: 'agenda-dia',
+      open: (page) => openAgenda(page),
+      ready: (page) => [heading(page, 'Agenda', 1), appointments(page).first()],
+    },
+    {
+      name: 'agenda-gabinetes',
+      open: async (page) => {
+        await openAgenda(page, 'Día por gabinete');
+        await page.getByRole('checkbox', { name: 'Mostrar canceladas (1)' }).check();
+      },
+      ready: (page) => [
+        grid(page).getByRole('list', { name: 'Sin gabinete' }),
+        appointments(page).filter({ hasText: 'Cancelada' }),
+      ],
+    },
+    {
+      name: 'agenda-semana',
+      open: (page) => openAgenda(page, 'Semana de un profesional'),
+      ready: (page) => [heading(page, 'Agenda', 1), appointments(page).first()],
+    },
+    {
+      name: 'agenda-cita',
+      open: async (page) => {
+        await openAgenda(page);
+        await appointments(page).first().click();
+      },
+      ready: (page) => [page.getByRole('dialog', { name: fullName })],
     },
     {
       name: 'pacientes',
@@ -211,6 +258,31 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
         }
       });
     }
+
+    await test.step('the agenda leads to the record, only with the keyboard, and back (M06-T05)', async () => {
+      await openAgenda(dentist, 'Día por gabinete');
+      const room = grid(dentist).getByRole('list', { name: agenda.room });
+      const roomless = grid(dentist).getByRole('list', { name: 'Sin gabinete' });
+      // The cancelled one waits behind its filter.
+      await expect(room.getByRole('button')).toHaveCount(1);
+      await expect(roomless.getByRole('button')).toHaveCount(1);
+
+      await room.getByRole('button').focus();
+      await dentist.keyboard.press('ArrowRight');
+      await expect(roomless.getByRole('button')).toBeFocused();
+      await dentist.keyboard.press('Enter');
+      const dialog = dentist.getByRole('dialog', { name: fullName });
+      await expect(dialog).toContainText('10:00 – 10:15');
+      await expect(dialog).toContainText(agenda.practitioner);
+      await dentist.keyboard.press('Escape');
+      await expect(roomless.getByRole('button')).toBeFocused();
+
+      await dentist.keyboard.press('Enter');
+      await dialog.getByRole('link', { name: 'Abrir ficha del paciente' }).click();
+      await expect(heading(dentist, fullName, 1)).toBeVisible();
+      await dentist.goBack();
+      await expect(roomless.getByRole('button')).toHaveCount(1);
+    });
 
     await test.step('changing section with unsaved changes asks first (M00-T18)', async () => {
       await dentist.goto('/configuracion/clinica');
