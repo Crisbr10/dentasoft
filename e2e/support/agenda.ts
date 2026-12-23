@@ -24,7 +24,7 @@ export async function prepareAgenda(page: Page, patientId: string): Promise<Inve
   await expect(page.getByText(`${agenda.practitioner} se ha añadido a los profesionales.`)).toBeVisible();
 
   await page.goto('/configuracion/clinica');
-  const room = page.getByRole('form', { name: 'Nuevo gabinete' });
+  const room = page.getByRole('region', { name: 'Nuevo gabinete' });
   await room.locator('[formcontrolname=name]').fill(agenda.room);
   await room.getByRole('button', { name: 'Añadir gabinete' }).click();
   await expect(page.getByText(`${agenda.room} se ha añadido a los gabinetes.`)).toBeVisible();
