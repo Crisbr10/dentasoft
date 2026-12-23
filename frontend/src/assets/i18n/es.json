@@ -7,6 +7,7 @@
     "mainNavigation": "Navegación principal",
     "nav": {
       "home": "Inicio",
+      "agenda": "Agenda",
       "patients": "Pacientes",
       "configuration": "Configuración"
     },
@@ -1286,6 +1287,59 @@
     }
   },
   "agenda": {
+    "title": "Agenda",
+    "grid": "Agenda, {{period}}",
+    "gridOf": "Agenda de {{name}}, {{period}}",
+    "toolbar": "Fecha y filtros de la agenda",
+    "previousDay": "Día anterior",
+    "nextDay": "Día siguiente",
+    "previousWeek": "Semana anterior",
+    "nextWeek": "Semana siguiente",
+    "today": "Hoy",
+    "date": "Fecha",
+    "view": "Vista",
+    "practitioner": "Profesional",
+    "allPractitioners": "Todos",
+    "room": "Gabinete",
+    "allRooms": "Todos",
+    "showCancelled": "Mostrar canceladas ({{count}})",
+    "refresh": "Actualizar",
+    "count": "{{count}} citas",
+    "countOne": "1 cita",
+    "noPractitioners": "Todavía no hay profesionales activos, así que no hay ninguna agenda que mostrar.",
+    "noRoom": "Sin gabinete",
+    "unknownPractitioner": "Profesional sin identificar",
+    "unknownRoom": "Gabinete sin identificar",
+    "patientDeactivated": "Paciente dado de baja",
+    "specialCase": "Caso especial",
+    "specialCaseHelp": "Puede coincidir con otras citas del mismo profesional.",
+    "close": "Cerrar",
+    "openRecord": "Abrir ficha del paciente",
+    "fields": {
+      "date": "Fecha",
+      "time": "Hora",
+      "practitioner": "Profesional",
+      "room": "Gabinete",
+      "status": "Estado",
+      "visitType": "Tipo de visita",
+      "patientStatus": "Estado del paciente"
+    },
+    "statuses": {
+      "SCHEDULED": "Programada",
+      "CONFIRMED": "Confirmada",
+      "ARRIVED": "En sala",
+      "IN_PROGRESS": "En curso",
+      "FULFILLED": "Finalizada",
+      "NO_SHOW": "No presentada",
+      "CANCELLED": "Cancelada"
+    },
+    "visitTypes": {
+      "FIRST_VISIT": "Primera visita",
+      "CHECK_UP": "Revisión",
+      "TREATMENT": "Tratamiento",
+      "EMERGENCY": "Urgencia",
+      "OTHER": "Otra"
+    },
     "views": {
       "DAY": "Día por profesional",
       "DAY_ROOM": "Día por gabinete",
