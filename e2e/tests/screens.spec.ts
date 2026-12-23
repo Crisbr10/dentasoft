@@ -64,7 +64,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
   });
   const recordPath = new URL(dentist.url()).pathname;
   const agenda = await test.step('the clinic gets a practitioner, a room and appointments', () =>
-    prepareAgenda(dentist, recordPath.split('/')[2]));
+    prepareAgenda(dentist, recordPath.replace('/pacientes/', '')));
 
   const grid = (page: Page) => page.getByRole('application', { name: /^Agenda/ });
   const appointments = (page: Page) => grid(page).getByRole('button', { name: new RegExp(fullName) });

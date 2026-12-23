@@ -56,8 +56,8 @@ async function clinicApi(page: Page) {
   const asked = page.waitForRequest((request) => request.url().includes('/clinic/appointments?'));
   await page.goto('/agenda');
   const request = await asked;
-  const base = request.url().split('/appointments?')[0];
-  const { authorization, 'x-clinic-id': clinic } = await request.allHeaders();
+  const base = request.url().replace(/\/appointments\?.*$/, '');
+  const { authorization = '', 'x-clinic-id': clinic = '' } = await request.allHeaders();
   const headers = { authorization, 'x-clinic-id': clinic };
   return {
     async onlyId(path: string): Promise<string> {
@@ -65,7 +65,7 @@ async function clinicApi(page: Page) {
       expect(response.status()).toBe(200);
       const { content } = (await response.json()) as { content: { id: string }[] };
       expect(content).toHaveLength(1);
-      return content[0].id;
+      return content[0]?.id ?? '';
     },
     async post(path: string, data: object): Promise<{ id: string; version: number }> {
       const response = await page.request.post(base + path, {
