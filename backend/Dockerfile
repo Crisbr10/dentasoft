@@ -29,6 +29,11 @@ RUN --network=none \
     && java -Djarmode=tools -jar application.jar extract --layers --destination extracted
 
 FROM eclipse-temurin:25-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb
+# Ubuntu has fixed CVE-2026-150246 (login and passwd, 1:4.13+dfsg1-4ubuntu3.4), but the base image
+# does not bring the fix yet. Remove this step when its digest does (#277).
+RUN apt-get update \
+    && apt-get install --yes --only-upgrade --no-install-recommends login passwd \
+    && rm -rf /var/lib/apt/lists/*
 # Unprivileged user with a fixed UID, no home directory and no login shell.
 RUN groupadd --system --gid 10001 dentasoft \
     && useradd --system --uid 10001 --gid dentasoft --no-create-home \
