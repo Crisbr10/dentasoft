@@ -82,6 +82,11 @@ function firstInstant(midnight: number, timeZone: string): number {
   return offsetAt(late, timeZone) === after ? late : early;
 }
 
+/** The day `yyyy-mm-dd` it is in a time zone at an instant. */
+export function dateIn(instant: number, timeZone: string): string {
+  return new Date(instant + offsetAt(instant, timeZone)).toISOString().slice(0, 10);
+}
+
 /** The day `yyyy-mm-dd` in a time zone. */
 export function zonedDay(date: string, timeZone: string): ZonedDay {
   const midnight = Date.parse(`${date}T00:00:00Z`);
