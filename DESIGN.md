@@ -373,6 +373,7 @@ Todos los componentes son de Angular Material y CDK, ajustados con estos tokens.
 - **Avisos:** en línea dentro del formulario o la sección con fondo `-subtle` del estado y su texto; `mat-snack-bar` solo para confirmar acciones ya hechas («Gabinete guardado»), sin animación de entrada.
 - **Navegación:** barra lateral (`sidebar`) con el elemento activo marcado con `primary-subtle` y una franja de 3 px en `primary` a la izquierda.
 - **Rejilla de agenda (`app-time-grid`):** columnas con la cabecera en `surface-muted` y líneas de hora en `border-subtle`. Cada elemento es un bloque `surface` con borde `border`, esquinas de 4 px y una franja de 4 px a la izquierda con el color elegido; nunca mide menos de 24 px de alto. Los atenuados llevan fondo `surface-muted`, texto `text-secondary` y borde discontinuo. Al mover uno, se queda en su sitio con fondo `primary-subtle`, y un recuadro `primary` con la hora marca el destino.
+- **Color por estado en la agenda:** programada `info`, confirmada `primary`, en sala `warning`, en curso `success`, finalizada `text-secondary`, no presentada `error` y cancelada `text-disabled`, solo en la franja y siempre con el nombre del estado. Las no presentadas y las canceladas van atenuadas; las canceladas, además, ocultas tras un filtro que dice cuántas hay.
 - **Iconos:** los SVG del registro del proyecto (`core/icons`), de trazo sencillo, a 20 px. No se cargan fuentes de iconos externas.
 
 Aplicación en Angular Material (obligatorio):
