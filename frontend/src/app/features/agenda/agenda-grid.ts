@@ -107,7 +107,7 @@ export function columnsOf(content: AgendaContent): TimeGridColumn[] {
 function columnIds(
   known: readonly { id?: string; status?: 'ACTIVE' | 'INACTIVE' }[],
   only: string | null,
-  used: readonly (string | undefined)[],
+  used: readonly (string | null | undefined)[],
 ): string[] {
   if (only !== null) {
     return [only];
@@ -115,7 +115,7 @@ function columnIds(
   const ids = known
     .filter(({ id, status }) => status === 'ACTIVE' || used.includes(id))
     .map(({ id }) => id);
-  return [...new Set([...ids, ...used])].filter((id) => id !== undefined);
+  return [...new Set([...ids, ...used])].filter((id) => !!id) as string[];
 }
 
 export function itemsOf(content: AgendaContent): TimeGridItem[] {

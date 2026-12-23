@@ -116,7 +116,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
     },
     {
       name: 'agenda-semana',
-      open: (page) => openAgenda(page, 'Semana de un profesional'),
+      open: (page) => openAgenda(page, 'Semana'),
       ready: (page) => [heading(page, 'Agenda', 1), appointments(page).first()],
     },
     {

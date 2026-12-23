@@ -46,7 +46,8 @@ const LUIS: AppointmentSummary = {
   patientId: 'paciente-luis',
   patient: { givenName: 'Luis', familyName: 'Inventado', deactivated: false },
   practitionerRoleId: 'p2',
-  locationId: undefined,
+  // As the backend sends it, whatever the generated type says.
+  locationId: null as unknown as undefined,
   status: 'CANCELLED',
 };
 

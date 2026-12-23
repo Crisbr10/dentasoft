@@ -94,6 +94,15 @@ describe('the columns of the agenda', () => {
     expect(names(content({ view: 'DAY_ROOM', appointments: [] }))).toContain('Sin gabinete');
   });
 
+  it('has «Sin gabinete» once when the backend sends the room as null', () => {
+    // The generated type says «undefined», but the backend writes the field, with null.
+    const roomless = { ...APPOINTMENT, locationId: null as unknown as undefined };
+    const value = content({ view: 'DAY_ROOM', appointments: [roomless] });
+
+    expect(names(value)).toEqual(['Gabinete 1', 'Sin gabinete']);
+    expect(itemsOf(value)[0].columnId).toBe(NO_ROOM);
+  });
+
   it('has the days of the week, and each appointment in its day of the clinic', () => {
     // 23:30 UTC on Monday is 00:30 on Tuesday in Madrid.
     const late = {
