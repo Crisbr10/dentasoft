@@ -79,7 +79,7 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 
 ### M06-T05 · Pantallas de agenda
 
-- **Estado**: pendiente
+- **Estado**: en curso
 - **Depende de**: M06-T02, M06-T03, M06-T04
 - **Descripción**: vistas de día por profesional, día por gabinete y semana de un profesional sobre la rejilla propia (ADR 0041), crear y mover citas arrastrando, cambio de estado rápido y acceso a la ficha del paciente.
 - **Criterios de aceptación**:
@@ -97,6 +97,8 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 - **Nota (de M06-T02)**: el 409 `appointment-practitioner-busy` permite ofrecer «marcar como caso especial» con motivo; `appointment-room-busy`, no. El listado devuelve identificadores, no nombres: la pantalla tiene que resolver paciente, profesional y gabinete.
 - **Nota (de #266)**: dar una cita exige la cabecera `Idempotency-Key`, un UUID por formulario abierto. La pantalla la conserva al reintentar y genera otra si el usuario cambia algo tras un error. `Idempotent-Replayed: true` indica que la cita ya estaba dada; un 422 `appointment-idempotency-key-reused`, que la clave se usó con otros datos ([ADR 0042](../adr/0042-repetir-la-peticion-de-una-cita.md)).
 - **Nota (de M06-T03)**: dar o mover una cita no comprueba horarios ni bloqueos (ADR 0040). Al dar o mover una cita fuera del horario del profesional o sobre un bloqueo, la pantalla avisa y pide confirmación, sin bloquearlo en el backend. Los huecos vienen con el desfase de la clínica: en la hora que se repite en octubre hay dos con la misma hora de reloj.
+- **Nota (reparto, decidido por Cristhian)**: se entrega en 6 PR: backend previo, rejilla genérica, vistas de lectura, dar cita, mover cita, y casos especiales y estados. El de dar cita va después de M06-T07: sin horarios, la búsqueda no da huecos. Solo el último cierra el issue.
+- **Nota (decidida por Cristhian)**: el listado de citas incluye el nombre y los apellidos del paciente, y ningún otro dato suyo, para los roles de la agenda y con la lectura auditada. El color por profesional o por estado es una preferencia de cada usuario, por profesional de inicio. Las no presentadas se ven atenuadas y las canceladas, tras un filtro.
 
 ### M06-T06 · Sala de espera en tiempo real
 
@@ -106,3 +108,18 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 - **Criterios de aceptación**:
   - [ ] Cambiar una cita a `ARRIVED` (en sala) se ve en otro navegador en menos de 2 segundos
   - [ ] Funciona con dos instancias del backend
+
+### M06-T07 · Pantallas de horarios y bloqueos
+
+- **Estado**: pendiente
+- **Depende de**: M06-T03
+- **Descripción**: sección «Agenda» del apartado de Configuración (ver `configuracion.md`) sobre la API de M06-T03: horario semanal de cada profesional, y bloqueos de profesional, gabinete y clínica, incluidos los festivos. Va antes del PR de dar citas de M06-T05.
+- **Criterios de aceptación**:
+  - [ ] `ADMIN_CLINICA` y el propio profesional gestionan el horario semanal; `RECEPCION` lo ve, pero no lo cambia
+  - [ ] `ADMIN_CLINICA` y `RECEPCION` gestionan los bloqueos de profesional, gabinete y clínica; el propio profesional, solo los suyos
+  - [ ] El backend aplica esos permisos, con tests de cada rol
+  - [ ] Un ADR actualiza los permisos de los bloqueos del ADR 0040, y `configuracion.md` coincide con él
+  - [ ] Crear o cambiar un bloqueo muestra las citas que pisa, que no se cancelan
+  - [ ] Un bloqueo de un día entero va de medianoche a medianoche en la zona de la clínica, también los días del cambio de hora, con sus tests
+  - [ ] Las pantallas pasan axe en los tests de extremo a extremo
+- **Nota (permisos decididos por Cristhian)**: el ADR 0040 dejaba los bloqueos de otros, de gabinete y de clínica solo a `ADMIN_CLINICA`, y `configuracion.md` ya los daba a recepción. Se amplían a `RECEPCION`; el horario semanal, no.
