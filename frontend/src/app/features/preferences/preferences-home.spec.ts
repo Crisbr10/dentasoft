@@ -207,6 +207,20 @@ describe('PreferencesHome', () => {
     expect(changes.pending()).toBe(false);
   });
 
+  it('shows what the user had chosen for the agenda, so saving something else keeps it', async () => {
+    await show({
+      chosen: { agendaView: 'DAY_ROOM', agendaColorBy: 'STATUS' },
+      effective: { language: 'ES', agendaView: 'DAY_ROOM', agendaColorBy: 'STATUS' },
+      version: 1,
+    });
+
+    const component = fixture.componentInstance as unknown as { form: PreferencesHome['form'] };
+    expect(component.form.getRawValue()).toMatchObject({
+      agendaView: 'DAY_ROOM',
+      agendaColorBy: 'STATUS',
+    });
+  });
+
   it('says that a practitioner or room chosen before no longer counts once deactivated', async () => {
     await show({
       chosen: { defaultPractitionerId: 'p-gone', defaultLocationId: 'l-gone' },

@@ -133,12 +133,15 @@ describe('ClinicHome', () => {
   }
 
   /** Renders the section with each block's data. */
-  async function show(rooms: LocationDetails[] = [ROOM_1, ROOM_2]): Promise<void> {
+  async function show(
+    rooms: LocationDetails[] = [ROOM_1, ROOM_2],
+    options: SettingsDetails = OPTIONS,
+  ): Promise<void> {
     fixture = TestBed.createComponent(ClinicHome);
     fixture.detectChanges();
     (await expectRequest('GET', CLINIC)).flush(DETAILS);
     (await expectRequest('GET', LOGO)).flush({});
-    (await expectRequest('GET', SETTINGS)).flush(OPTIONS);
+    (await expectRequest('GET', SETTINGS)).flush(options);
     (await expectRequest('GET', HOURS)).flush(WEEK);
     (await expectRequest('GET', LOCATIONS)).flush(page(rooms));
     await vi.waitFor(async () => {
@@ -425,6 +428,25 @@ describe('ClinicHome', () => {
       request.flush({ ...OPTIONS, defaultAgendaView: 'DAY_ROOM', version: 2 });
 
       await vi.waitFor(() => expect(reloadPreferences).toHaveBeenCalledOnce());
+    });
+
+    it('keeps the view the clinic had when only something else changes', async () => {
+      await show(undefined, { ...OPTIONS, defaultAgendaView: 'WEEK' });
+
+      await type(field(settingsBlock(), 'defaultAppointmentMinutes'), '45');
+      await save(settingsBlock());
+      const request = await expectRequest('PUT', SETTINGS);
+
+      expect(request.request.body).toMatchObject({
+        defaultAppointmentMinutes: 45,
+        defaultAgendaView: 'WEEK',
+      });
+      request.flush({ ...OPTIONS, defaultAppointmentMinutes: 45, defaultAgendaView: 'WEEK' });
+      await vi.waitFor(async () => {
+        await settle();
+        expect(confirmation(settingsBlock())).toBe(es.clinic.settings.saved);
+      });
+      expect(reloadPreferences).not.toHaveBeenCalled();
     });
 
     it('checks the duration, the email and the phone as the backend does', async () => {
