@@ -146,6 +146,25 @@ class SecurityHeadersAndCorsTests {
                     .containsIgnoringCase("x-file-name");
         }
 
+        /** A new appointment names its request in Idempotency-Key (ADR 0042). */
+        @Test
+        void preflightOfANewAppointmentAllowsTheIdempotencyKey() {
+            MvcTestResult result = mvc.options()
+                    .uri("/api/v1/clinic/appointments")
+                    .header(HttpHeaders.ORIGIN, WithTestEnvironment.APP)
+                    .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                    .header(
+                            HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
+                            "authorization, content-type, x-clinic-id, idempotency-key")
+                    .exchange();
+
+            assertThat(result)
+                    .hasStatusOk()
+                    .hasHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, WithTestEnvironment.APP);
+            assertThat(result.getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS))
+                    .containsIgnoringCase("idempotency-key");
+        }
+
         /** Only the headers the API uses: no cookies, no forwarding headers from the browser. */
         @ParameterizedTest
         @ValueSource(strings = {"cookie", "x-forwarded-for"})
@@ -201,7 +220,7 @@ class SecurityHeadersAndCorsTests {
         }
 
         @Test
-        void actualRequestFromTheFrontendExposesRequestIdAndRetryAfter() {
+        void actualRequestFromTheFrontendExposesTheHeadersItReads() {
             MvcTestResult result = mvc.get()
                     .uri("/actuator/health")
                     .header(HttpHeaders.ORIGIN, WithTestEnvironment.APP)
@@ -212,7 +231,8 @@ class SecurityHeadersAndCorsTests {
                     .hasHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, WithTestEnvironment.APP);
             assertThat(result.getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
                     .contains("X-Request-Id")
-                    .contains("Retry-After");
+                    .contains("Retry-After")
+                    .contains("Idempotent-Replayed");
         }
 
         @Test

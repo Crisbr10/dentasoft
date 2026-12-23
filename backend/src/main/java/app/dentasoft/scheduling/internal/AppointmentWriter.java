@@ -52,6 +52,7 @@ class AppointmentWriter {
     private final AppointmentRepository appointments;
     private final AppointmentStatusChangeRepository history;
     private final AgendaLocks locks;
+    private final BookingFingerprints fingerprints;
     private final PatientsInUse patients;
     private final ActivePractitioners practitioners;
     private final ActiveLocations rooms;
@@ -63,6 +64,7 @@ class AppointmentWriter {
             AppointmentRepository appointments,
             AppointmentStatusChangeRepository history,
             AgendaLocks locks,
+            BookingFingerprints fingerprints,
             PatientsInUse patients,
             ActivePractitioners practitioners,
             ActiveLocations rooms,
@@ -72,6 +74,7 @@ class AppointmentWriter {
         this.appointments = appointments;
         this.history = history;
         this.locks = locks;
+        this.fingerprints = fingerprints;
         this.patients = patients;
         this.practitioners = practitioners;
         this.rooms = rooms;
@@ -80,11 +83,33 @@ class AppointmentWriter {
         this.events = events;
     }
 
-    /** Gives a patient in use an appointment with an active practitioner, in an active room or without one. */
+    /**
+     * What a request for a new appointment gives.
+     *
+     * @param repeated whether an earlier request with the same key gave it, so this one wrote nothing
+     */
+    record Given(Appointment appointment, boolean repeated) {}
+
+    /**
+     * Gives a patient in use an appointment with an active practitioner, in an active room or without one. If a
+     * request with the same key and content already gave one, it is that one, as it is now, and nothing else is
+     * checked: whatever it was given with may have been deactivated since, and its slot is taken by itself.
+     *
+     * @param idempotencyKey names the request: the same one again is a repetition (ADR 0042)
+     */
     @Transactional
-    public Appointment book(Booking booking) {
+    public Given book(UUID idempotencyKey, Booking booking) {
         Slot slot = booking.slot();
-        locks.lock(List.of(slot.practitionerRoleId()), present(slot.locationId()));
+        locks.lock(List.of(slot.practitionerRoleId()), present(slot.locationId()), List.of(idempotencyKey));
+        String fingerprint = fingerprints.of(booking);
+        // After the lock: of two requests at once, the second one sees what the first one gave.
+        Optional<Appointment> earlier = appointments.findByIdempotencyKey(idempotencyKey);
+        if (earlier.isPresent()) {
+            if (!fingerprint.equals(earlier.get().getIdempotencyFingerprint())) {
+                throw new AppointmentException(AppointmentProblem.IDEMPOTENCY_KEY_REUSED);
+            }
+            return new Given(earlier.get(), true);
+        }
         patients.require(booking.patientId());
         practitioners.requireActive(slot.practitionerRoleId());
         if (slot.locationId() != null) {
@@ -100,11 +125,12 @@ class AppointmentWriter {
                 booking.visitType(),
                 booking.reason(),
                 booking.notes());
+        appointment.givenBy(idempotencyKey, fingerprint);
         markIfAsked(appointment, slot.specialCaseReason());
         Appointment saved = write(appointment);
         history.save(new AppointmentStatusChange(saved.getId(), null, saved.getStatus()));
         events.publishEvent(new AppointmentEvent.AppointmentCreated(TenantContext.current(), saved.getId()));
-        return saved;
+        return new Given(saved, false);
     }
 
     /**
@@ -261,35 +287,48 @@ class AppointmentWriter {
         } catch (OptimisticLockingFailureException concurrentChange) {
             throw new AppointmentException(AppointmentProblem.VERSION_CONFLICT);
         } catch (DataAccessException refused) {
-            AppointmentProblem overlap = overlap(refused).orElseThrow(() -> refused);
+            AppointmentProblem problem = refusal(refused).orElseThrow(() -> refused);
             // Without the cause: the server's error carries the other appointment's values.
-            throw new AppointmentException(overlap);
+            throw new AppointmentException(problem);
         }
     }
 
     /**
-     * Which overlap PostgreSQL refused the write for, if it was one. The checks above find it first: this is for a row
-     * written without the locks. Read from the SQLSTATE and the constraint field of the server's error, not from its
+     * Which overlap PostgreSQL refused the write for, or whether its key was already used, if it was one of these. The
+     * checks above find them first: this is for a row written without the locks, and for the key of an appointment
+     * they cannot see, of a blocked patient (M04-T08). Read from the SQLSTATE and the constraint field of the server's error, not from its
      * message, which is in the server's language. Any other error is not an overlap, a deadlock included: the locks are
      * always taken in the same order, so one here would be a defect and not a busy slot.
      */
-    static Optional<AppointmentProblem> overlap(Throwable refused) {
+    static Optional<AppointmentProblem> refusal(Throwable refused) {
         for (Throwable cause = refused; cause != null; cause = cause.getCause()) {
             // A batched write reports the statement's own error as the next exception.
             for (Throwable error = cause; error instanceof SQLException sql; error = sql.getNextException()) {
-                if (error instanceof PSQLException psql
-                        && PSQLState.EXCLUSION_VIOLATION.getState().equals(psql.getSQLState())) {
+                if (error instanceof PSQLException psql) {
                     ServerErrorMessage server = psql.getServerErrorMessage();
-                    String constraint = server == null ? null : server.getConstraint();
-                    if (Appointment.ROOM_OVERLAP.equals(constraint)) {
-                        return Optional.of(AppointmentProblem.ROOM_BUSY);
-                    }
-                    if (Appointment.PRACTITIONER_OVERLAP.equals(constraint)) {
-                        return Optional.of(AppointmentProblem.PRACTITIONER_BUSY);
+                    AppointmentProblem problem =
+                            problemOf(psql.getSQLState(), server == null ? null : server.getConstraint());
+                    if (problem != null) {
+                        return Optional.of(problem);
                     }
                 }
             }
         }
         return Optional.empty();
+    }
+
+    private static @Nullable AppointmentProblem problemOf(@Nullable String state, @Nullable String constraint) {
+        if (PSQLState.EXCLUSION_VIOLATION.getState().equals(state)) {
+            if (Appointment.ROOM_OVERLAP.equals(constraint)) {
+                return AppointmentProblem.ROOM_BUSY;
+            }
+            if (Appointment.PRACTITIONER_OVERLAP.equals(constraint)) {
+                return AppointmentProblem.PRACTITIONER_BUSY;
+            }
+        }
+        return PSQLState.UNIQUE_VIOLATION.getState().equals(state)
+                        && Appointment.IDEMPOTENCY_KEY_UNIQUE.equals(constraint)
+                ? AppointmentProblem.IDEMPOTENCY_KEY_REUSED
+                : null;
     }
 }

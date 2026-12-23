@@ -27,8 +27,15 @@ class AppointmentWriterUnitTests {
         BatchUpdateException batch = new BatchUpdateException("Batch entry 0 was aborted", "23P01", new int[0]);
         batch.setNextException(error);
 
-        assertThat(AppointmentWriter.overlap(translated(error))).contains(problem);
-        assertThat(AppointmentWriter.overlap(translated(batch))).contains(problem);
+        assertThat(AppointmentWriter.refusal(translated(error))).contains(problem);
+        assertThat(AppointmentWriter.refusal(translated(batch))).contains(problem);
+    }
+
+    @Test
+    void tellsAKeyThatWasAlreadyUsed() {
+        PSQLException error = serverError("23505", "appointment_tenant_id_idempotency_key_idx");
+
+        assertThat(AppointmentWriter.refusal(translated(error))).contains(AppointmentProblem.IDEMPOTENCY_KEY_REUSED);
     }
 
     /** The locks are always taken in the same order: a deadlock would be a defect, never a busy slot. */
@@ -36,18 +43,20 @@ class AppointmentWriterUnitTests {
     void aDeadlockIsNotAnOverlap() {
         PSQLException deadlock = new PSQLException(new ServerErrorMessage("SERROR\0C40P01\0Mdeadlock detected\0"));
 
-        assertThat(AppointmentWriter.overlap(translated(deadlock))).isEmpty();
+        assertThat(AppointmentWriter.refusal(translated(deadlock))).isEmpty();
     }
 
     @ParameterizedTest
     @CsvSource({
         "23P01, another_table_excl",
+        "23505, another_table_idx",
+        "23P01, appointment_tenant_id_idempotency_key_idx",
         "23514, appointment_practitioner_overlap_excl",
         "23503, appointment_patient_fkey",
         "23514, appointment_duration_check"
     })
     void anyOtherRefusedWriteIsNotAnOverlap(String sqlState, String constraint) {
-        assertThat(AppointmentWriter.overlap(translated(serverError(sqlState, constraint))))
+        assertThat(AppointmentWriter.refusal(translated(serverError(sqlState, constraint))))
                 .isEmpty();
     }
 

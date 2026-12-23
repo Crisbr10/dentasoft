@@ -4,7 +4,7 @@ import org.springframework.http.HttpStatus;
 
 /**
  * Why the agenda refuses a request. The code is part of the API: it names the messages ({@code problemDetail.<code>})
- * and, for a 409, the stable type {@code urn:dentasoft:problem:<code>}.
+ * and, for a 409 and {@link #IDEMPOTENCY_KEY_REUSED}, the stable type {@code urn:dentasoft:problem:<code>}.
  */
 public enum AppointmentProblem {
     NOT_FOUND(HttpStatus.NOT_FOUND, "appointment-not-found"),
@@ -14,6 +14,10 @@ public enum AppointmentProblem {
     INVALID_PERIOD(HttpStatus.BAD_REQUEST, "appointment-period"),
     /** A change of status that takes no slot carries a special case's reason. */
     SPECIAL_CASE_NOT_APPLICABLE(HttpStatus.BAD_REQUEST, "appointment-special-case"),
+    /** The request for a new appointment has no {@code Idempotency-Key}, more than one, or one that is no UUID. */
+    IDEMPOTENCY_KEY_INVALID(HttpStatus.BAD_REQUEST, "appointment-idempotency-key"),
+    /** An earlier request used the same key to ask for something else. */
+    IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_CONTENT, "appointment-idempotency-key-reused"),
     /** Someone changed it since the client read it. The same code as in the other modules. */
     VERSION_CONFLICT(HttpStatus.CONFLICT, "version-conflict"),
     /** The practitioner has another appointment then: marking this one as a special case allows it. */

@@ -57,6 +57,15 @@ public final class ApiSecurity {
      */
     public static final String FILE_NAME_HEADER = "X-File-Name";
 
+    /**
+     * The header with the UUID that names one attempt to create something, so repeating the request whose answer was
+     * lost does not create it twice (ADR 0042). A form has one from when it is opened until its content changes.
+     */
+    public static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+
+    /** The response header, {@code true}, of an answer that created nothing: it repeats an earlier request (ADR 0042). */
+    public static final String IDEMPOTENT_REPLAYED_HEADER = "Idempotent-Replayed";
+
     private static final Logger log = LoggerFactory.getLogger(ApiSecurity.class);
 
     private ApiSecurity() {}

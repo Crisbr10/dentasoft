@@ -8,6 +8,10 @@ import app.dentasoft.scheduling.AppointmentSummary;
 import app.dentasoft.scheduling.VisitType;
 import app.dentasoft.scheduling.internal.AppointmentFilter;
 import app.dentasoft.scheduling.internal.Appointments;
+import app.dentasoft.scheduling.internal.Booked;
+import app.dentasoft.shared.ApiSecurity;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -26,6 +30,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -96,13 +101,34 @@ class AppointmentsController {
         return appointments.statusHistory(id);
     }
 
+    /**
+     * Gives an appointment. Repeating the request with the same {@code Idempotency-Key} and content gives no other: it
+     * answers with the first one as it is now and {@code Idempotent-Replayed: true} (ADR 0042). The same key with other
+     * content is a 422.
+     *
+     * @param idempotencyKey a UUID for each form opened, and a new one when its content changes
+     */
     @PostMapping
     ResponseEntity<AppointmentDetails> createAppointment(
-            @Valid @RequestBody AppointmentRequest body, HttpServletRequest request) {
-        AppointmentDetails appointment = appointments.book(body.toBooking());
+            // Checked by the service, after the roles: a missing key is a 400 like an invalid one.
+            @Parameter(required = true, schema = @Schema(type = "string", format = "uuid"))
+                    @RequestHeader(name = ApiSecurity.IDEMPOTENCY_KEY_HEADER, required = false)
+                    @Nullable
+                    String idempotencyKey,
+            @Valid @RequestBody AppointmentRequest body,
+            HttpServletRequest request) {
+        Booked booked = appointments.book(idempotencyKey, body.toBooking());
         // Relative, with the context path: never built from the request's Host header.
-        URI uri = URI.create(request.getContextPath() + PATH + "/" + appointment.id());
-        return ResponseEntity.created(uri).body(appointment);
+        URI uri = URI.create(request.getContextPath() + PATH + "/" + booked.id());
+        AppointmentDetails created = booked.created();
+        if (created != null) {
+            return ResponseEntity.created(uri).body(created);
+        }
+        // Here, outside the transaction that found it: the read is recorded once it has returned (ADR 0012).
+        AppointmentDetails current = appointments.get(booked.id());
+        return ResponseEntity.created(uri)
+                .header(ApiSecurity.IDEMPOTENT_REPLAYED_HEADER, "true")
+                .body(current);
     }
 
     /** Gives the appointment another time, practitioner or room. */

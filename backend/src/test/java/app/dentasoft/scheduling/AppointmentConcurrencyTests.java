@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.dentasoft.IntegrationTest;
 import app.dentasoft.TestPostgresConfiguration;
+import app.dentasoft.shared.ApiSecurity;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -18,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
@@ -146,6 +148,73 @@ class AppointmentConcurrencyTests {
         }
     }
 
+    /** A special case without a room: nothing but the key stops the second one. */
+    @Test
+    void ofTheSameRequestTwiceAtOnceOnlyOneGivesTheAppointment() throws Exception {
+        for (int round = 0; round < ROUNDS; round++) {
+            UUID key = UUID.randomUUID();
+            Map<String, Object> body =
+                    special(with(agenda.booking(TEN.plus(Duration.ofDays(round))), "locationId", null));
+
+            List<MvcTestResult> results =
+                    atOnce(() -> agenda.bookWithKey(key, body), () -> agenda.bookWithKey(key, body));
+
+            assertThat(results).extracting(AppointmentConcurrencyTests::status).containsExactly(201, 201);
+            assertThat(results).extracting(AppointmentConcurrencyTests::id).containsOnly(id(results.get(0)));
+            assertThat(results)
+                    .extracting(AppointmentConcurrencyTests::replayed)
+                    .containsExactlyInAnyOrder(false, true);
+        }
+        assertThat(AgendaFixture.<Integer>read(agenda.get(""), "$.page.totalElements"))
+                .isEqualTo(ROUNDS);
+    }
+
+    /** The same, always in the order that matters: the first one is still writing its row when the second arrives. */
+    @Test
+    void aRepetitionWaitsForTheRequestBeingWritten() throws Exception {
+        UUID key = UUID.randomUUID();
+        CompletableFuture<MvcTestResult> first;
+        CompletableFuture<MvcTestResult> repeated;
+        try (Connection holder = TestPostgresConfiguration.connectAsOwner()) {
+            holder.setAutoCommit(false);
+            try (Statement statement = holder.createStatement()) {
+                statement.execute("LOCK TABLE appointment IN SHARE ROW EXCLUSIVE MODE");
+            }
+            first = CompletableFuture.supplyAsync(() -> agenda.bookWithKey(key, agenda.booking(TEN)));
+            awaitWaiting(1);
+            repeated = CompletableFuture.supplyAsync(() -> agenda.bookWithKey(key, agenda.booking(TEN)));
+            awaitWaiting(2);
+            holder.rollback();
+        }
+
+        MvcTestResult given = first.get(30, TimeUnit.SECONDS);
+        MvcTestResult answer = repeated.get(30, TimeUnit.SECONDS);
+        assertThat(List.of(status(given), status(answer))).containsExactly(201, 201);
+        assertThat(id(answer)).isEqualTo(id(given));
+        assertThat(replayed(given)).isFalse();
+        assertThat(replayed(answer)).isTrue();
+    }
+
+    /**
+     * The same key at once for the same practitioner and room, with other content: both take the same three locks. If
+     * their order were not fixed, PostgreSQL would abort one for a deadlock, which would be a 500. That the key is
+     * sorted among the others, and not locked in a turn of its own, is {@code AppointmentTransitionsTests}'. Only two
+     * at once: the tests' pool has two connections.
+     */
+    @Test
+    void requestsWithTheSameKeyAndPlaceNeverDeadlock() throws Exception {
+        for (int round = 0; round < ROUNDS; round++) {
+            Instant start = TEN.plus(Duration.ofDays(round));
+            UUID key = UUID.randomUUID();
+
+            List<MvcTestResult> results = atOnce(
+                    () -> agenda.bookWithKey(key, agenda.booking(start)),
+                    () -> agenda.bookWithKey(key, with(agenda.booking(start), "notes", "Notas inventadas")));
+
+            assertThat(results).extracting(AppointmentConcurrencyTests::status).containsExactlyInAnyOrder(201, 422);
+        }
+    }
+
     /** Waits, polling {@code pg_locks}, until {@code count} transactions wait for the table or an advisory lock. */
     private static void awaitWaiting(int count) throws Exception {
         Instant limit = Instant.now().plusSeconds(20);
@@ -176,7 +245,15 @@ class AppointmentConcurrencyTests {
 
     /** UUID v7: the first 48 bits are the time it was created, and the next ones keep the order within it. */
     private static long createdAt(MvcTestResult created) {
-        return java.util.UUID.fromString(AgendaFixture.read(created, "$.id")).getMostSignificantBits();
+        return UUID.fromString(AgendaFixture.read(created, "$.id")).getMostSignificantBits();
+    }
+
+    private static String id(MvcTestResult result) {
+        return AgendaFixture.read(result, "$.id");
+    }
+
+    private static boolean replayed(MvcTestResult result) {
+        return "true".equals(result.getResponse().getHeader(ApiSecurity.IDEMPOTENT_REPLAYED_HEADER));
     }
 
     private static int status(MvcTestResult result) {

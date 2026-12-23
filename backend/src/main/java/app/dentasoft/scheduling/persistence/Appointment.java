@@ -15,7 +15,9 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.SQLRestriction;
+import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,6 +43,9 @@ public class Appointment extends TenantScopedEntity {
 
     /** The exclusion constraint that refuses two appointments that overlap in a room. */
     public static final String ROOM_OVERLAP = "appointment_location_overlap_excl";
+
+    /** The unique index that refuses a second appointment with the same key in a clinic (V032). */
+    public static final String IDEMPOTENCY_KEY_UNIQUE = "appointment_tenant_id_idempotency_key_idx";
 
     @Column(name = "patient_id", nullable = false, updatable = false)
     private UUID patientId;
@@ -88,6 +93,13 @@ public class Appointment extends TenantScopedEntity {
     @Column(name = "special_case_marked_at")
     private @Nullable Instant specialCaseMarkedAt;
 
+    @Column(name = "idempotency_key", updatable = false)
+    private @Nullable UUID idempotencyKey;
+
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "idempotency_fingerprint", length = 64, updatable = false)
+    private @Nullable String idempotencyFingerprint;
+
     protected Appointment() {}
 
     /** A new appointment, {@link AppointmentStatus#SCHEDULED}. */
@@ -106,6 +118,12 @@ public class Appointment extends TenantScopedEntity {
         this.reason = reason;
         this.notes = notes;
         moveTo(practitionerRoleId, startsAt, endsAt);
+    }
+
+    /** Keeps which request gives it, before it is stored: nothing changes it afterwards (V032). */
+    public void givenBy(UUID idempotencyKey, String fingerprint) {
+        this.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
+        this.idempotencyFingerprint = Objects.requireNonNull(fingerprint, "fingerprint");
     }
 
     /** Gives it another practitioner or time. */
@@ -188,6 +206,11 @@ public class Appointment extends TenantScopedEntity {
     /** Free text. Never log it. {@code null} unless it is a special case. */
     public @Nullable String getSpecialCaseReason() {
         return specialCaseReason;
+    }
+
+    /** What the request that gave it asked for ({@code BookingFingerprints}); {@code null} before V032. */
+    public @Nullable String getIdempotencyFingerprint() {
+        return idempotencyFingerprint;
     }
 
     public @Nullable UUID getSpecialCaseMarkedBy() {
