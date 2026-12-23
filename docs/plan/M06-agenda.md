@@ -86,7 +86,7 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - [ ] Los colores siguen el profesional o el estado (configurable)
   - [ ] Mover una cita a un hueco ocupado muestra el error sin perder el cambio visual
   - [ ] La agenda abre con la vista, el profesional y el gabinete de las preferencias del usuario (`GET /api/v1/clinic/preferences`, M02-T10)
-  - [ ] La clínica fija su vista de agenda por defecto, que se aplica cuando el usuario no ha elegido. Hasta entonces es «día», fija en `UserPreferences.DEFAULT_AGENDA_VIEW` (M02-T10)
+  - [x] La clínica fija su vista de agenda por defecto, que se aplica cuando el usuario no ha elegido (`clinic_settings.default_agenda_view`, V033)
   - [ ] La rejilla es un componente genérico en `src/app/shared`, sin lógica de citas ni llamadas a la API, con sus propios tests, y la agenda lo usa
   - [ ] La vista por gabinete tiene una columna «Sin gabinete» para las citas que no lo tienen
   - [ ] La acción «Mover cita…» abre un formulario que hace lo mismo que arrastrar (WCAG 2.2, criterio 2.5.7)

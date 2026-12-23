@@ -18,7 +18,7 @@ Leyenda: **E** = ve y edita · **V** = solo ve · — = no ve la sección.
 
 | Sección | Contenido | PLATFORM_ADMIN | ADMIN_CLINICA | ODONTOLOGO | HIGIENISTA | RECEPCION | FACTURACION | Tarea |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Clínica | Datos generales y fiscales (los fiscales, solo lectura: los corrige la plataforma, M01-T11), logo, horario, zona horaria, idioma, gabinetes | — | E | V | V | V | V | M01-T06, M01-T10, M05-T06 |
+| Clínica | Datos generales y fiscales (los fiscales, solo lectura: los corrige la plataforma, M01-T11), logo, horario, zona horaria, idioma, gabinetes, vista de la agenda por defecto | — | E | V | V | V | V | M01-T06, M01-T10, M05-T06 |
 | Usuarios y roles | Invitar, cambiar rol, desactivar | — | E | — | — | — | — | M02-T05, M02-T08 |
 | Profesionales | Colegiado, área clínica, color en agenda | — | E | V | V | V | V (1) | M02-T06, M02-T08 |
 | Agenda | Duración de cita por defecto, horarios de profesionales, festivos y cierres | — | E | V | V | E (festivos y bloqueos) | — | M06-T03 |
@@ -28,7 +28,7 @@ Leyenda: **E** = ve y edita · **V** = solo ve · — = no ve la sección.
 | Consentimientos y firma | Plantillas de consentimiento, tablets emparejadas | — | E | V (plantillas) | — | V (tablets) | — | M12-T03, M12-T07 |
 | Privacidad y RGPD | Textos legales, finalidades de consentimiento, plazo de conservación, exportación de datos | — | E | — | — | — | — | M04-T07 |
 | Seguridad y auditoría | Registro de auditoría consultable, sesiones activas de usuarios | — | E | — | — | — | — | M01-T09 |
-| Preferencias personales | Idioma, vista de agenda por defecto, profesional o gabinete por defecto; el odontólogo y el higienista, también el color de su ficha en la agenda | — (2) | E | E | E | E | E | M02-T10 |
+| Preferencias personales | Idioma, vista de agenda por defecto, colores de la agenda (por profesional o por estado), profesional o gabinete por defecto; el odontólogo y el higienista, también el color de su ficha en la agenda | — (2) | E | E | E | E | E | M02-T10 |
 | Plataforma | Clínicas, proveedor de email común, app de Meta y webhook, plantillas por defecto, funciones activables por clínica | E | — | — | — | — | — | M01-T05, M02-T11, M02-T08, M07-T07 |
 
 (1) FACTURACION ve los profesionales porque los necesita en presupuestos y facturas (M11).

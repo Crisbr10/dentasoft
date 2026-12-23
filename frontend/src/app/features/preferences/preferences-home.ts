@@ -22,6 +22,12 @@ import { list1 } from '../../api/fn/practitioner-roles-controller/list-1';
 import { PreferencesDetails } from '../../api/models/preferences-details';
 import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import {
+  AGENDA_COLORS_BY,
+  AGENDA_VIEWS,
+  AgendaColorBy,
+  AgendaView,
+} from '../../core/preferences/agenda-options';
+import {
   INTERFACE_LANGUAGES,
   InterfaceLanguage,
   UserPreferences,
@@ -35,10 +41,6 @@ import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { OwnAgendaColorForm } from './own-agenda-color-form';
 
-export type AgendaView = NonNullable<NonNullable<PreferencesDetails['chosen']>['agendaView']>;
-
-export const AGENDA_VIEWS: readonly AgendaView[] = ['DAY', 'WEEK'];
-
 /** The backend's page limit: a clinic has fewer active practitioners or rooms than that. */
 const OPTIONS_PAGE_SIZE = 100;
 
@@ -49,7 +51,7 @@ interface Option {
 
 /**
  * The user's own preferences in the active clinic (M02-T10), for every role: the interface
- * language, and the view, practitioner and room the agenda opens with. A practitioner or room that
+ * language, the view, practitioner and room the agenda opens with, and what its colours follow. A practitioner or room that
  * was chosen and is no longer active is not offered, and the page says it no longer counts. A
  * dentist or hygienist also changes the colour of their own record here.
  */
@@ -102,12 +104,23 @@ interface Option {
             <mat-select formControlName="agendaView">
               <mat-option [value]="null">{{ 'preferences.byDefault' | transloco }}</mat-option>
               @for (view of views; track view) {
-                <mat-option [value]="view">{{
-                  'preferences.views.' + view | transloco
-                }}</mat-option>
+                <mat-option [value]="view">{{ 'agenda.views.' + view | transloco }}</mat-option>
               }
             </mat-select>
             <mat-hint>{{ 'preferences.agendaViewHint' | transloco }}</mat-hint>
+          </mat-form-field>
+
+          <mat-form-field span="m" [subscriptSizing]="'dynamic'">
+            <mat-label>{{ 'preferences.agendaColorBy' | transloco }}</mat-label>
+            <mat-select formControlName="agendaColorBy">
+              <mat-option [value]="null">{{ 'preferences.byDefault' | transloco }}</mat-option>
+              @for (option of colorsBy; track option) {
+                <mat-option [value]="option">{{
+                  'agenda.colorBy.' + option | transloco
+                }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>{{ 'preferences.agendaColorByHint' | transloco }}</mat-hint>
           </mat-form-field>
 
           <mat-form-field span="m" [subscriptSizing]="'dynamic'">
@@ -183,6 +196,7 @@ export class PreferencesHome implements OnInit {
   /** While there is only one language, it is shown but cannot be changed. */
   protected readonly singleLanguage = INTERFACE_LANGUAGES.length < 2;
   protected readonly views = AGENDA_VIEWS;
+  protected readonly colorsBy = AGENDA_COLORS_BY;
 
   protected readonly practitioners = signal<readonly Option[]>([]);
   protected readonly locations = signal<readonly Option[]>([]);
@@ -222,6 +236,7 @@ export class PreferencesHome implements OnInit {
       disabled: this.singleLanguage,
     }),
     agendaView: new FormControl<AgendaView | null>(null),
+    agendaColorBy: new FormControl<AgendaColorBy | null>(null),
     defaultPractitionerId: new FormControl<string | null>(null),
     defaultLocationId: new FormControl<string | null>(null),
   });
@@ -279,6 +294,7 @@ export class PreferencesHome implements OnInit {
       const details = await this.preferences.save({
         // A missing value goes back to the clinic's default; a missing version, to the first save.
         agendaView: value.agendaView ?? undefined,
+        agendaColorBy: value.agendaColorBy ?? undefined,
         defaultPractitionerId: value.defaultPractitionerId ?? undefined,
         defaultLocationId: value.defaultLocationId ?? undefined,
         version: this.preferences.current()?.version ?? undefined,
@@ -305,6 +321,7 @@ export class PreferencesHome implements OnInit {
     loadForm(this.form, {
       language: details?.effective?.language ?? null,
       agendaView: chosen?.agendaView ?? null,
+      agendaColorBy: chosen?.agendaColorBy ?? null,
       defaultPractitionerId: this.offered(chosen?.defaultPractitionerId, this.practitioners()),
       defaultLocationId: this.offered(chosen?.defaultLocationId, this.locations()),
     });
