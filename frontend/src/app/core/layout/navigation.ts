@@ -37,6 +37,16 @@ export interface VisibleNavGroup extends NavGroup {
 /** The patients entry: the top bar shows the patient search to the same roles that see it. */
 export const PATIENTS_PATH = '/pacientes';
 
+export const AGENDA_PATH = '/agenda';
+
+/** Who sees the agenda, as the backend decides it (scheduling.internal.Appointments). */
+export const AGENDA_ROLES: readonly ClinicRole[] = [
+  'ADMIN_CLINICA',
+  'ODONTOLOGO',
+  'HIGIENISTA',
+  'RECEPCION',
+];
+
 export const NAVIGATION: readonly NavItem[] = [
   {
     path: '/',
@@ -45,6 +55,13 @@ export const NAVIGATION: readonly NavItem[] = [
     group: 'clinic',
     exact: true,
     clinicRoles: CLINIC_ROLES,
+  },
+  {
+    path: AGENDA_PATH,
+    labelKey: 'layout.nav.agenda',
+    icon: 'calendar',
+    group: 'clinic',
+    clinicRoles: AGENDA_ROLES,
   },
   {
     path: PATIENTS_PATH,

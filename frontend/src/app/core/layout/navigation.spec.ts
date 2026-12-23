@@ -6,8 +6,20 @@ function paths(items: { path: string }[]): string[] {
 }
 
 describe('visibleNavigation', () => {
-  it.each(CLINIC_ROLES)('shows %s the home page, the patients and the configuration', (role) => {
-    expect(paths(visibleNavigation(NAVIGATION, [role], false))).toEqual([
+  it.each(CLINIC_ROLES.filter((role) => role !== 'FACTURACION'))(
+    'shows %s the home page, the agenda, the patients and the configuration',
+    (role) => {
+      expect(paths(visibleNavigation(NAVIGATION, [role], false))).toEqual([
+        '/',
+        '/agenda',
+        '/pacientes',
+        '/configuracion',
+      ]);
+    },
+  );
+
+  it('hides the agenda from FACTURACION, which the backend refuses too', () => {
+    expect(paths(visibleNavigation(NAVIGATION, ['FACTURACION'], false))).toEqual([
       '/',
       '/pacientes',
       '/configuracion',
@@ -21,6 +33,7 @@ describe('visibleNavigation', () => {
   it('shows a platform administrator who also works in a clinic each entry once', () => {
     expect(paths(visibleNavigation(NAVIGATION, ['ADMIN_CLINICA'], true))).toEqual([
       '/',
+      '/agenda',
       '/pacientes',
       '/configuracion',
     ]);
@@ -70,7 +83,7 @@ describe('visibleNavigationGroups', () => {
 
   it('groups the entries as Clínica and Administración, and leaves Gestión out while it has none', () => {
     expect(summary(visibleNavigationGroups(NAVIGATION, ['RECEPCION'], false))).toEqual([
-      ['clinic', ['/', '/pacientes']],
+      ['clinic', ['/', '/agenda', '/pacientes']],
       ['administration', ['/configuracion']],
     ]);
   });
@@ -110,7 +123,7 @@ describe('visibleNavigationGroups', () => {
       ['administration', ['/configuracion']],
     ]);
     expect(summary(visibleNavigationGroups(items, ['RECEPCION'], false))).toEqual([
-      ['clinic', ['/', '/pacientes']],
+      ['clinic', ['/', '/agenda', '/pacientes']],
       ['administration', ['/configuracion']],
     ]);
   });

@@ -156,7 +156,10 @@ describe('Shell', () => {
 
     it('groups the entries under Clínica and Administración, and shows no empty Gestión', async () => {
       expect(groups(el(await render()))).toEqual([
-        [es.layout.groups.clinic, [es.layout.nav.home, es.layout.nav.patients]],
+        [
+          es.layout.groups.clinic,
+          [es.layout.nav.home, es.layout.nav.agenda, es.layout.nav.patients],
+        ],
         [es.layout.groups.administration, [es.layout.nav.configuration]],
       ]);
     });
@@ -185,6 +188,7 @@ describe('Shell', () => {
 
       expect(links(el(await render()))).toEqual([
         es.layout.nav.home,
+        es.layout.nav.agenda,
         es.layout.nav.patients,
         es.layout.nav.configuration,
       ]);
@@ -211,7 +215,7 @@ describe('Shell', () => {
       expect(toggle(root).getAttribute('aria-expanded')).toBe('true');
       expect(root.querySelector('nav a')?.getAttribute('aria-label')).toBeNull();
       const tooltips = navTooltips(fixture);
-      expect(tooltips).toHaveLength(3);
+      expect(tooltips).toHaveLength(4);
       expect(tooltips.every((tooltip) => tooltip.disabled)).toBe(true);
     });
 
@@ -226,12 +230,14 @@ describe('Shell', () => {
       expect(toggle(root).getAttribute('aria-expanded')).toBe('false');
       expect([...root.querySelectorAll('nav a')].map((a) => a.getAttribute('aria-label'))).toEqual([
         es.layout.nav.home,
+        es.layout.nav.agenda,
         es.layout.nav.patients,
         es.layout.nav.configuration,
       ]);
       const tooltips = navTooltips(fixture);
       expect(tooltips.map((tooltip) => tooltip.message)).toEqual([
         es.layout.nav.home,
+        es.layout.nav.agenda,
         es.layout.nav.patients,
         es.layout.nav.configuration,
       ]);

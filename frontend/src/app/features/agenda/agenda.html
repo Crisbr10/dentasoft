@@ -1,0 +1,135 @@
+<app-page>
+  <app-page-header [title]="'agenda.title' | transloco">
+    <!-- Announced, so moving to another day says which one and how many appointments it has. -->
+    <span pageMeta role="status">
+      {{ period() }}
+      @if (count() !== null) {
+        ·
+        {{ (count() === 1 ? 'agenda.countOne' : 'agenda.count') | transloco: { count: count() } }}
+      }
+    </span>
+  </app-page-header>
+
+  @if (setup()) {
+    <app-list-toolbar [labelKey]="'agenda.toolbar'">
+      <div toolbarFilters class="agenda__filters">
+        <div class="agenda__steps">
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="
+              (view() === 'WEEK' ? 'agenda.previousWeek' : 'agenda.previousDay') | transloco
+            "
+            [matTooltip]="
+              (view() === 'WEEK' ? 'agenda.previousWeek' : 'agenda.previousDay') | transloco
+            "
+            (click)="step(-1)"
+          >
+            <mat-icon svgIcon="chevron-left" />
+          </button>
+          <button mat-stroked-button type="button" (click)="goToday()">
+            {{ 'agenda.today' | transloco }}
+          </button>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="
+              (view() === 'WEEK' ? 'agenda.nextWeek' : 'agenda.nextDay') | transloco
+            "
+            [matTooltip]="(view() === 'WEEK' ? 'agenda.nextWeek' : 'agenda.nextDay') | transloco"
+            (click)="step(1)"
+          >
+            <mat-icon svgIcon="chevron-right" />
+          </button>
+        </div>
+
+        <mat-form-field [subscriptSizing]="'dynamic'">
+          <mat-label>{{ 'agenda.date' | transloco }}</mat-label>
+          <input
+            matInput
+            autocomplete="off"
+            [formControl]="dateControl"
+            [matDatepicker]="picker"
+            (dateChange)="pickDate()"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="picker" />
+          <mat-datepicker #picker />
+          <mat-error><app-control-error [control]="dateControl" /></mat-error>
+        </mat-form-field>
+
+        <mat-form-field [subscriptSizing]="'dynamic'">
+          <mat-label>{{ 'agenda.view' | transloco }}</mat-label>
+          <mat-select [value]="view()" (selectionChange)="view.set($event.value)">
+            @for (option of views; track option) {
+              <mat-option [value]="option">{{ 'agenda.views.' + option | transloco }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        @if (view() === 'DAY_ROOM') {
+          <mat-form-field [subscriptSizing]="'dynamic'">
+            <mat-label>{{ 'agenda.room' | transloco }}</mat-label>
+            <mat-select
+              [value]="roomId() ?? ''"
+              (selectionChange)="roomId.set($event.value || null)"
+            >
+              <mat-option [value]="''">{{ 'agenda.allRooms' | transloco }}</mat-option>
+              @for (room of rooms(); track room.id) {
+                <mat-option [value]="room.id">{{ room.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        } @else if (!nobody()) {
+          <mat-form-field [subscriptSizing]="'dynamic'">
+            <mat-label>{{ 'agenda.practitioner' | transloco }}</mat-label>
+            <mat-select
+              [value]="shownPractitionerId() ?? ''"
+              (selectionChange)="practitionerId.set($event.value || null)"
+            >
+              @if (view() === 'DAY') {
+                <mat-option [value]="''">{{ 'agenda.allPractitioners' | transloco }}</mat-option>
+              }
+              @for (practitioner of practitioners(); track practitioner.id) {
+                <mat-option [value]="practitioner.id">{{ practitioner.displayName }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+
+        <div class="agenda__steps">
+          <mat-checkbox [checked]="showCancelled()" (change)="showCancelled.set($event.checked)">
+            {{ 'agenda.showCancelled' | transloco: { count: cancelled() } }}
+          </mat-checkbox>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="'agenda.refresh' | transloco"
+            [matTooltip]="'agenda.refresh' | transloco"
+            (click)="retry()"
+          >
+            <mat-icon svgIcon="refresh" />
+          </button>
+        </div>
+      </div>
+    </app-list-toolbar>
+  }
+
+  <app-tab-state [state]="state()" (retry)="retry()">
+    @if (nobody()) {
+      <app-empty-state [messageKey]="'agenda.noPractitioners'" />
+    } @else if (setup(); as setup) {
+      <app-time-grid
+        class="agenda__grid"
+        [label]="
+          (weekOf() === null ? 'agenda.grid' : 'agenda.gridOf')
+            | transloco: { name: weekOf(), period: period() }
+        "
+        [timeZone]="setup.timeZone"
+        [columns]="columns()"
+        [items]="items()"
+        [readonly]="true"
+        (opened)="open($event)"
+      />
+    }
+  </app-tab-state>
+</app-page>
