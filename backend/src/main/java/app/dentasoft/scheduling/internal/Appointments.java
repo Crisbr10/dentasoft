@@ -4,12 +4,15 @@ import app.dentasoft.audit.AuditEntityType;
 import app.dentasoft.audit.AuditedEntityId;
 import app.dentasoft.audit.AuditedListRead;
 import app.dentasoft.audit.AuditedRead;
+import app.dentasoft.patients.PatientNames;
+import app.dentasoft.patients.PatientNames.PatientName;
 import app.dentasoft.scheduling.AppointmentCount;
 import app.dentasoft.scheduling.AppointmentDetails;
 import app.dentasoft.scheduling.AppointmentDetails.SpecialCase;
 import app.dentasoft.scheduling.AppointmentStatus;
 import app.dentasoft.scheduling.AppointmentStatusEntry;
 import app.dentasoft.scheduling.AppointmentSummary;
+import app.dentasoft.scheduling.AppointmentSummary.AppointmentPatient;
 import app.dentasoft.scheduling.persistence.Appointment;
 import app.dentasoft.scheduling.persistence.AppointmentRepository;
 import app.dentasoft.scheduling.persistence.AppointmentStatusChangeRepository;
@@ -18,6 +21,7 @@ import jakarta.persistence.criteria.Predicate;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -44,12 +48,17 @@ public class Appointments {
     private final AppointmentRepository appointments;
     private final AppointmentStatusChangeRepository history;
     private final AppointmentWriter writer;
+    private final PatientNames patientNames;
 
     Appointments(
-            AppointmentRepository appointments, AppointmentStatusChangeRepository history, AppointmentWriter writer) {
+            AppointmentRepository appointments,
+            AppointmentStatusChangeRepository history,
+            AppointmentWriter writer,
+            PatientNames patientNames) {
         this.appointments = appointments;
         this.history = history;
         this.writer = writer;
+        this.patientNames = patientNames;
     }
 
     /** @throws AppointmentException if the active clinic has no appointment with {@code id} */
@@ -74,7 +83,12 @@ public class Appointments {
                 .toList();
     }
 
-    /** @throws AppointmentException if the period ends before it begins */
+    /**
+     * One page of the appointments that match the filter, each with its patient's name. One audit entry covers both: the
+     * read of a list of appointments, which already says whose they are.
+     *
+     * @throws AppointmentException if the period ends before it begins
+     */
     @AuditedListRead(AuditEntityType.APPOINTMENT)
     @Transactional(readOnly = true)
     public Page<AppointmentSummary> list(AppointmentFilter filter, Pageable pageable) {
@@ -87,7 +101,12 @@ public class Appointments {
                 requested.getPageNumber(),
                 requested.getPageSize(),
                 requested.getSort().and(Sort.by("id")));
-        return appointments.findAll(matching(filter), bounded).map(Appointments::summary);
+        Page<Appointment> page = appointments.findAll(matching(filter), bounded);
+        Map<UUID, PatientName> names = patientNames.of(
+                page.getContent().stream().map(Appointment::getPatientId).toList());
+        // Missing only if the patient was blocked since the page was read: hidden, as any deactivated one.
+        return page.map(appointment ->
+                summary(appointment, names.getOrDefault(appointment.getPatientId(), PatientName.HIDDEN)));
     }
 
     /**
@@ -180,10 +199,11 @@ public class Appointments {
         };
     }
 
-    private static AppointmentSummary summary(Appointment appointment) {
+    private static AppointmentSummary summary(Appointment appointment, PatientName patient) {
         return new AppointmentSummary(
                 appointment.getId(),
                 appointment.getPatientId(),
+                new AppointmentPatient(patient.givenName(), patient.familyName(), patient.deactivated()),
                 appointment.getPractitionerRoleId(),
                 appointment.getLocationId(),
                 appointment.getStartsAt(),

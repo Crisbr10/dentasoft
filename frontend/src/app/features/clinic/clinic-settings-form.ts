@@ -13,6 +13,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { map, merge } from 'rxjs';
 
@@ -20,6 +21,8 @@ import { Api } from '../../api/api';
 import { settings } from '../../api/fn/clinic-configuration-controller/settings';
 import { updateSettings } from '../../api/fn/clinic-configuration-controller/update-settings';
 import { SettingsDetails } from '../../api/models/settings-details';
+import { AGENDA_VIEWS, AgendaView } from '../../core/preferences/agenda-options';
+import { UserPreferences } from '../../core/preferences/user-preferences';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
@@ -40,8 +43,8 @@ import {
 
 /**
  * The clinic's settings (GET and PUT /api/v1/clinic/settings, M01-T06): how long an appointment
- * lasts unless told otherwise, and the email and phone patients use to reach the clinic, both
- * optional. ADMIN_CLINICA edits them with the version they saw; the other roles see them as text.
+ * lasts unless told otherwise, the view the agenda opens with for whoever has not chosen one, and
+ * the email and phone patients use to reach the clinic, both optional. ADMIN_CLINICA edits them with the version they saw; the other roles see them as text.
  */
 @Component({
   selector: 'app-clinic-settings-form',
@@ -58,6 +61,7 @@ import {
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatSelectModule,
     ReactiveFormsModule,
     TranslocoPipe,
   ],
@@ -105,6 +109,16 @@ import {
                     <app-control-error [control]="form.controls.defaultAppointmentMinutes" />
                   }
                 </mat-error>
+              </mat-form-field>
+
+              <mat-form-field span="m" [subscriptSizing]="'dynamic'">
+                <mat-label>{{ 'clinic.settings.agendaView' | transloco }}</mat-label>
+                <mat-select formControlName="defaultAgendaView">
+                  @for (view of views; track view) {
+                    <mat-option [value]="view">{{ 'agenda.views.' + view | transloco }}</mat-option>
+                  }
+                </mat-select>
+                <mat-hint>{{ 'clinic.settings.agendaViewHint' | transloco }}</mat-hint>
               </mat-form-field>
 
               <mat-form-field span="m">
@@ -155,6 +169,9 @@ import {
                   | transloco: { minutes: details.defaultAppointmentMinutes }
               }}
             </div>
+            <div app-detail-item [labelKey]="'clinic.settings.agendaView'">
+              {{ 'agenda.views.' + (details.defaultAgendaView ?? 'DAY') | transloco }}
+            </div>
             <div app-detail-item [labelKey]="'clinic.settings.contactEmail'">
               {{ details.contactEmail ?? ('clinic.notGiven' | transloco) }}
             </div>
@@ -171,11 +188,13 @@ import {
 })
 export class ClinicSettingsForm implements OnInit {
   private readonly api = inject(Api);
+  private readonly preferences = inject(UserPreferences);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** ADMIN_CLINICA (access EDIT) edits; the other roles only see the settings. */
   readonly canEdit = input(false);
 
+  protected readonly views = AGENDA_VIEWS;
   protected readonly minutesMin = APPOINTMENT_MINUTES_MIN;
   protected readonly minutesMax = APPOINTMENT_MINUTES_MAX;
 
@@ -195,6 +214,7 @@ export class ClinicSettingsForm implements OnInit {
         Validators.pattern(/^\d+$/),
       ],
     }),
+    defaultAgendaView: new FormControl<AgendaView>('DAY', { nonNullable: true }),
     contactEmail: new FormControl('', {
       nonNullable: true,
       validators: [Validators.email, Validators.maxLength(CONTACT_EMAIL_MAX)],
@@ -247,13 +267,19 @@ export class ClinicSettingsForm implements OnInit {
       const details = await this.api.invoke(updateSettings, {
         body: {
           defaultAppointmentMinutes: value.defaultAppointmentMinutes!,
+          defaultAgendaView: value.defaultAgendaView,
           contactEmail: value.contactEmail.trim(),
           contactPhone: value.contactPhone.trim(),
           version: this.details()?.version ?? 0,
         },
       });
+      const viewChanged = details.defaultAgendaView !== this.details()?.defaultAgendaView;
       this.show(details);
       this.saved.set(true);
+      if (viewChanged) {
+        // What applies to this user may be the clinic's view: the agenda must not open with the old one.
+        void this.preferences.reload();
+      }
     } catch (error) {
       this.failure.set(toSaveFailure(this.form, error));
       focusFirstInvalid(this.form, this.host.nativeElement);
@@ -276,6 +302,7 @@ export class ClinicSettingsForm implements OnInit {
   private fill(details: SettingsDetails | null): void {
     loadForm(this.form, {
       defaultAppointmentMinutes: details?.defaultAppointmentMinutes ?? null,
+      defaultAgendaView: details?.defaultAgendaView ?? 'DAY',
       contactEmail: details?.contactEmail ?? '',
       contactPhone: details?.contactPhone ?? '',
     });

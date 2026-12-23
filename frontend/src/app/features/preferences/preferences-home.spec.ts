@@ -4,8 +4,10 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
@@ -90,13 +92,30 @@ describe('PreferencesHome', () => {
     });
   }
 
+  /** Opens the select and closes it, and returns its options. */
+  async function optionsOf(control: string): Promise<string[]> {
+    const select = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatSelectHarness.with({ selector: `[formcontrolname="${control}"]` }),
+    );
+    await select.open();
+    const texts = await Promise.all((await select.getOptions()).map((option) => option.getText()));
+    await select.close();
+    return texts;
+  }
+
   it('is a section of the settings page: its title, the choices in the form grid and an empty notice', async () => {
     await show();
 
     expect(root().querySelector('h1')).toBeNull();
     expect(root().querySelector('h2')?.textContent?.trim()).toBe(es.preferences.title);
     const fields = [...root().querySelectorAll('app-form-grid mat-form-field')];
-    expect(fields.map((field) => field.getAttribute('data-span'))).toEqual(['m', 'm', 'm', 'm']);
+    expect(fields.map((field) => field.getAttribute('data-span'))).toEqual([
+      'm',
+      'm',
+      'm',
+      'm',
+      'm',
+    ]);
     const notice = root().querySelector('form app-alert [role="status"]');
     expect(notice?.matches(':empty')).toBe(true);
     expect(root().querySelector('form app-action-bar .form-actions__save')).not.toBeNull();
@@ -125,6 +144,22 @@ describe('PreferencesHome', () => {
     await fixture.whenStable();
   });
 
+  it('offers the three views of the agenda and what its colours follow', async () => {
+    await show();
+
+    expect(await optionsOf('agendaView')).toEqual([
+      es.preferences.byDefault,
+      es.agenda.views.DAY,
+      es.agenda.views.DAY_ROOM,
+      es.agenda.views.WEEK,
+    ]);
+    expect(await optionsOf('agendaColorBy')).toEqual([
+      es.preferences.byDefault,
+      es.agenda.colorBy.PRACTITIONER,
+      es.agenda.colorBy.STATUS,
+    ]);
+  });
+
   it('saves the choices with the version it read', async () => {
     await show({ ...NOTHING_CHOSEN, chosen: { agendaView: 'DAY' }, version: 2 });
     const component = fixture.componentInstance as unknown as {
@@ -133,6 +168,7 @@ describe('PreferencesHome', () => {
     };
     component.form.patchValue({
       agendaView: 'WEEK',
+      agendaColorBy: 'STATUS',
       defaultPractitionerId: 'p-1',
       defaultLocationId: 'l-1',
     });
@@ -145,6 +181,7 @@ describe('PreferencesHome', () => {
 
     expect(request.request.body).toEqual({
       agendaView: 'WEEK',
+      agendaColorBy: 'STATUS',
       defaultPractitionerId: 'p-1',
       defaultLocationId: 'l-1',
       version: 2,
@@ -168,6 +205,20 @@ describe('PreferencesHome', () => {
       );
     });
     expect(changes.pending()).toBe(false);
+  });
+
+  it('shows what the user had chosen for the agenda, so saving something else keeps it', async () => {
+    await show({
+      chosen: { agendaView: 'DAY_ROOM', agendaColorBy: 'STATUS' },
+      effective: { language: 'ES', agendaView: 'DAY_ROOM', agendaColorBy: 'STATUS' },
+      version: 1,
+    });
+
+    const component = fixture.componentInstance as unknown as { form: PreferencesHome['form'] };
+    expect(component.form.getRawValue()).toMatchObject({
+      agendaView: 'DAY_ROOM',
+      agendaColorBy: 'STATUS',
+    });
   });
 
   it('says that a practitioner or room chosen before no longer counts once deactivated', async () => {

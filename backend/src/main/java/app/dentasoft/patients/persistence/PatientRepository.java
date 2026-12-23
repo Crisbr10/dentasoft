@@ -3,10 +3,12 @@ package app.dentasoft.patients.persistence;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -56,4 +58,23 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
      */
     @Query(value = "SELECT * FROM patient WHERE id = :id AND blocked_at IS NOT NULL", nativeQuery = true)
     Optional<Patient> findBlockedById(UUID id);
+
+    /** What {@code ids} are called, without reading, nor decrypting, anything else of them. */
+    @Query("select new app.dentasoft.patients.persistence.PatientRepository$NameRow("
+            + "p.id, p.givenName, p.familyName, p.deletedAt) from Patient p where p.id in :ids")
+    List<NameRow> findNames(Collection<UUID> ids);
+
+    /** A row of {@link #findNames}. */
+    record NameRow(
+            UUID id,
+            String givenName,
+            String familyName,
+            @Nullable Instant deletedAt) {
+
+        /** Never prints the name. */
+        @Override
+        public String toString() {
+            return "NameRow[id=" + id + "]";
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package app.dentasoft.tenancy.web;
 
+import app.dentasoft.tenancy.AgendaView;
 import app.dentasoft.tenancy.internal.ClinicConfiguration;
 import app.dentasoft.tenancy.internal.ClinicConfiguration.SettingsChanges;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -27,6 +28,7 @@ import org.jspecify.annotations.Nullable;
  *     empty or missing keeps the stored period
  * @param slotStepMinutes step of the grid of free slots: 5, 10, 15, 20, 30 or 60 minutes; empty or missing keeps it
  * @param afternoonStartsAt when the afternoon starts, as {@code HH:mm}; seconds are dropped; empty or missing keeps it
+ * @param defaultAgendaView the view the agenda opens with for whoever has not chosen one; empty or missing keeps it
  * @param version the version of the settings the client read; the change is refused with 409 if it is no longer
  *     current
  */
@@ -47,6 +49,9 @@ public record UpdateClinicSettingsRequest(
         @Schema(description = ClinicConfiguration.AFTERNOON_STARTS_AT_DESCRIPTION) @Nullable
         LocalTime afternoonStartsAt,
 
+        @Schema(description = ClinicConfiguration.DEFAULT_AGENDA_VIEW_DESCRIPTION) @Nullable
+        AgendaView defaultAgendaView,
+
         @NotNull @PositiveOrZero Long version) {
 
     SettingsChanges toChanges() {
@@ -58,6 +63,7 @@ public record UpdateClinicSettingsRequest(
                 erasureBlockingMonths,
                 slotStepMinutes,
                 afternoonStartsAt == null ? null : afternoonStartsAt.truncatedTo(ChronoUnit.MINUTES),
+                defaultAgendaView,
                 version);
     }
 

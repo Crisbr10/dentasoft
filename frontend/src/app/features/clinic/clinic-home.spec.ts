@@ -4,9 +4,11 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
@@ -15,6 +17,7 @@ import { LocationDetails } from '../../api/models/location-details';
 import { SettingsDetails } from '../../api/models/settings-details';
 import { Slot } from '../../api/models/slot';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
+import { UserPreferences } from '../../core/preferences/user-preferences';
 import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
 import { ConfigurationSections, SectionAccess } from '../configuration/configuration-sections';
 import { ClinicHome } from './clinic-home';
@@ -42,6 +45,7 @@ const OPTIONS: SettingsDetails = {
   retentionYears: 15,
   minimumRetentionYears: 5,
   effectiveRetentionYears: 15,
+  defaultAgendaView: 'DAY',
   version: 1,
 };
 /** Monday morning and afternoon, sent by the backend out of order, and Tuesday morning. */
@@ -80,9 +84,11 @@ describe('ClinicHome', () => {
   let fixture: ComponentFixture<ClinicHome>;
   let http: HttpTestingController;
   let access: SectionAccess;
+  let reloadPreferences: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     access = 'EDIT';
+    reloadPreferences = vi.fn(() => Promise.resolve());
     vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(ZONES);
     TestBed.configureTestingModule({
       imports: [ClinicHome, MatIconTestingModule, translocoTesting()],
@@ -91,6 +97,7 @@ describe('ClinicHome', () => {
         provideHttpClientTesting(),
         UnsavedChanges,
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
+        { provide: UserPreferences, useValue: { reload: reloadPreferences } },
         { provide: ConfigurationSections, useValue: { accessTo: () => access } },
       ],
     });
@@ -126,12 +133,15 @@ describe('ClinicHome', () => {
   }
 
   /** Renders the section with each block's data. */
-  async function show(rooms: LocationDetails[] = [ROOM_1, ROOM_2]): Promise<void> {
+  async function show(
+    rooms: LocationDetails[] = [ROOM_1, ROOM_2],
+    options: SettingsDetails = OPTIONS,
+  ): Promise<void> {
     fixture = TestBed.createComponent(ClinicHome);
     fixture.detectChanges();
     (await expectRequest('GET', CLINIC)).flush(DETAILS);
     (await expectRequest('GET', LOGO)).flush({});
-    (await expectRequest('GET', SETTINGS)).flush(OPTIONS);
+    (await expectRequest('GET', SETTINGS)).flush(options);
     (await expectRequest('GET', HOURS)).flush(WEEK);
     (await expectRequest('GET', LOCATIONS)).flush(page(rooms));
     await vi.waitFor(async () => {
@@ -390,6 +400,7 @@ describe('ClinicHome', () => {
       // Without the retention period: the backend keeps the stored one (ADR 0029).
       expect(request.request.body).toEqual({
         defaultAppointmentMinutes: 45,
+        defaultAgendaView: 'DAY',
         contactEmail: 'recepcion@clinica-norte.test',
         contactPhone: '',
         version: 1,
@@ -399,6 +410,43 @@ describe('ClinicHome', () => {
         await settle();
         expect(confirmation(settingsBlock())).toBe(es.clinic.settings.saved);
       });
+      expect(reloadPreferences).not.toHaveBeenCalled();
+    });
+
+    it('changes the default view of the agenda, and reads again what applies to the user', async () => {
+      await show();
+
+      const select = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+        MatSelectHarness.with({ selector: '[formcontrolname="defaultAgendaView"]' }),
+      );
+      expect(await select.getValueText()).toBe(es.agenda.views.DAY);
+      await select.clickOptions({ text: es.agenda.views.DAY_ROOM });
+      await save(settingsBlock());
+      const request = await expectRequest('PUT', SETTINGS);
+      expect(request.request.body).toMatchObject({ defaultAgendaView: 'DAY_ROOM', version: 1 });
+      expect(reloadPreferences).not.toHaveBeenCalled();
+      request.flush({ ...OPTIONS, defaultAgendaView: 'DAY_ROOM', version: 2 });
+
+      await vi.waitFor(() => expect(reloadPreferences).toHaveBeenCalledOnce());
+    });
+
+    it('keeps the view the clinic had when only something else changes', async () => {
+      await show(undefined, { ...OPTIONS, defaultAgendaView: 'WEEK' });
+
+      await type(field(settingsBlock(), 'defaultAppointmentMinutes'), '45');
+      await save(settingsBlock());
+      const request = await expectRequest('PUT', SETTINGS);
+
+      expect(request.request.body).toMatchObject({
+        defaultAppointmentMinutes: 45,
+        defaultAgendaView: 'WEEK',
+      });
+      request.flush({ ...OPTIONS, defaultAppointmentMinutes: 45, defaultAgendaView: 'WEEK' });
+      await vi.waitFor(async () => {
+        await settle();
+        expect(confirmation(settingsBlock())).toBe(es.clinic.settings.saved);
+      });
+      expect(reloadPreferences).not.toHaveBeenCalled();
     });
 
     it('checks the duration, the email and the phone as the backend does', async () => {
@@ -1019,7 +1067,8 @@ describe('ClinicHome', () => {
       expect(data().querySelectorAll('app-detail-grid dl > div[app-detail-item]')).toHaveLength(4);
       expect(
         settingsBlock().querySelectorAll('app-detail-grid dl > div[app-detail-item]'),
-      ).toHaveLength(3);
+      ).toHaveLength(4);
+      expect(settingsBlock().textContent).toContain(es.agenda.views.DAY);
       expect(root().querySelectorAll('dl')).toHaveLength(2);
       expect(data().textContent).toContain('Clínica Prueba Norte S.L.');
       expect(data().textContent).toContain('Europe/Madrid');

@@ -43,7 +43,7 @@ class ClinicAgendaSettingsTests extends ClinicConfigurationTestBase {
     void readsTheActiveClinicsOwnSettingsAndHours() {
         long version = asClinicA(configuration::settings).version();
         asClinicA(() -> configuration.updateSettings(
-                new SettingsChanges(30, null, null, null, null, 10, LocalTime.of(15, 0), version)));
+                new SettingsChanges(30, null, null, null, null, 10, LocalTime.of(15, 0), null, version)));
         asClinicA(() -> hours.replaceWeek(List.of(
                 new Slot(DayOfWeek.TUESDAY, LocalTime.of(16, 0), LocalTime.of(20, 0)),
                 new Slot(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(14, 0)))));

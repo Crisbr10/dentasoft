@@ -16,6 +16,9 @@ public interface ClinicAgendaSettings {
     /** The active clinic's settings, read in one go. */
     Settings current();
 
+    /** The view the agenda opens with for whoever has not chosen one (M06-T05). */
+    AgendaView defaultView();
+
     /**
      * @param zone the clinic's time zone, in which its wall-clock times are its own
      * @param slotStepMinutes free slots start at multiples of it, in minutes from midnight; it divides an hour

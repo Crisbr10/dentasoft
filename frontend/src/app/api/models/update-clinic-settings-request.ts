@@ -9,6 +9,11 @@ export interface UpdateClinicSettingsRequest {
   afternoonStartsAt?: string;
   contactEmail?: string;
   contactPhone?: string;
+
+  /**
+   * The view the agenda opens with for whoever has not chosen one in their preferences: DAY (one day, by practitioner), DAY_ROOM (one day, by room) or WEEK (one practitioner's week); DAY unless the clinic changes it. Saving the settings without it, or with null, keeps the stored view.
+   */
+  defaultAgendaView?: 'DAY' | 'DAY_ROOM' | 'WEEK';
   defaultAppointmentMinutes: number;
 
   /**

@@ -16,6 +16,7 @@ export type { AppointmentCount } from './models/appointment-count';
 export type { AppointmentDetails } from './models/appointment-details';
 export type { AppointmentLocationRequest } from './models/appointment-location-request';
 export type { AppointmentMoveRequest } from './models/appointment-move-request';
+export type { AppointmentPatient } from './models/appointment-patient';
 export type { AppointmentRequest } from './models/appointment-request';
 export type { AppointmentStatusEntry } from './models/appointment-status-entry';
 export type { AppointmentStatusRequest } from './models/appointment-status-request';

@@ -1,5 +1,6 @@
 package app.dentasoft.tenancy.internal;
 
+import app.dentasoft.tenancy.AgendaView;
 import app.dentasoft.tenancy.TenantContext;
 import app.dentasoft.tenancy.persistence.Clinic;
 import app.dentasoft.tenancy.persistence.ClinicRepository;
@@ -95,6 +96,9 @@ public class ClinicConfiguration {
         if (changes.afternoonStartsAt() != null) {
             current.setAfternoonStartsAt(changes.afternoonStartsAt());
         }
+        if (changes.defaultAgendaView() != null) {
+            current.setDefaultAgendaView(changes.defaultAgendaView());
+        }
         Versions.flush(settings);
         return SettingsDetails.of(current, retention);
     }
@@ -177,6 +181,9 @@ public class ClinicConfiguration {
             @Schema(description = AFTERNOON_STARTS_AT_DESCRIPTION)
             LocalTime afternoonStartsAt,
 
+            @Schema(description = DEFAULT_AGENDA_VIEW_DESCRIPTION)
+            AgendaView defaultAgendaView,
+
             long version) {
 
         static SettingsDetails of(ClinicSettings settings, RetentionProperties retention) {
@@ -190,6 +197,7 @@ public class ClinicConfiguration {
                     settings.getErasureBlockingMonths(),
                     settings.getSlotStepMinutes(),
                     settings.getAfternoonStartsAt(),
+                    settings.getDefaultAgendaView(),
                     settings.getVersion());
         }
     }
@@ -224,6 +232,12 @@ public class ClinicConfiguration {
             + " and the afternoon starts, for the search of free slots (HH:mm); 14:00 unless the clinic changes it."
             + " Saving the settings without it, or with null, keeps the stored time.";
 
+    /** What the API says of the clinic's default view of the agenda (M06-T05). */
+    public static final String DEFAULT_AGENDA_VIEW_DESCRIPTION = "The view the agenda opens with for whoever has not"
+            + " chosen one in their preferences: DAY (one day, by practitioner), DAY_ROOM (one day, by room) or WEEK"
+            + " (one practitioner's week); DAY unless the clinic changes it. Saving the settings without it, or with"
+            + " null, keeps the stored view.";
+
     /**
      * The settings the clinic changes; already validated by the web layer.
      *
@@ -231,6 +245,7 @@ public class ClinicConfiguration {
      * @param erasureBlockingMonths the new blocking period; {@code null} keeps the stored one
      * @param slotStepMinutes the new step of the grid; {@code null} keeps the stored one
      * @param afternoonStartsAt the new start of the afternoon, in whole minutes; {@code null} keeps the stored one
+     * @param defaultAgendaView the new default view of the agenda; {@code null} keeps the stored one
      */
     public record SettingsChanges(
             int defaultAppointmentMinutes,
@@ -240,5 +255,6 @@ public class ClinicConfiguration {
             @Nullable Integer erasureBlockingMonths,
             @Nullable Integer slotStepMinutes,
             @Nullable LocalTime afternoonStartsAt,
+            @Nullable AgendaView defaultAgendaView,
             long version) {}
 }

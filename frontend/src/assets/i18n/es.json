@@ -217,6 +217,8 @@
       "contactEmail": "Email de contacto",
       "contactPhone": "Teléfono de contacto",
       "contactPhoneHint": "Con prefijo internacional si hace falta, por ejemplo +34 910 000 000.",
+      "agendaView": "Vista de la agenda por defecto",
+      "agendaViewHint": "Con qué vista se abre la agenda a quien no ha elegido otra en sus preferencias.",
       "saved": "Ajustes guardados."
     },
     "hours": {
@@ -1283,6 +1285,17 @@
       }
     }
   },
+  "agenda": {
+    "views": {
+      "DAY": "Día por profesional",
+      "DAY_ROOM": "Día por gabinete",
+      "WEEK": "Semana de un profesional"
+    },
+    "colorBy": {
+      "PRACTITIONER": "Según el profesional",
+      "STATUS": "Según el estado de la cita"
+    }
+  },
   "preferences": {
     "title": "Preferencias",
     "intro": "Tus preferencias se guardan en tu cuenta, así que te siguen en cualquier navegador. Solo las ves y las cambias tú.",
@@ -1296,10 +1309,8 @@
     "onlySpanish": "De momento solo está disponible el español.",
     "agendaView": "Vista de la agenda",
     "agendaViewHint": "Con qué vista se abre la agenda. Si no eliges, se usa la de la clínica.",
-    "views": {
-      "DAY": "Día",
-      "WEEK": "Semana"
-    },
+    "agendaColorBy": "Colores de la agenda",
+    "agendaColorByHint": "Si no eliges, el color de cada cita es el de su profesional.",
     "byDefault": "Por defecto",
     "practitioner": "Profesional por defecto",
     "practitionerHint": "Qué agenda se abre. Si no eliges, la de tu propia ficha de profesional, si la tienes.",

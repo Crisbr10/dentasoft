@@ -140,6 +140,7 @@ public final class AgendaFixture {
                 "clinic_hours_of_operation",
                 "appointment_status_history",
                 "appointment",
+                "patient_status_change",
                 "patient",
                 "practitioner_role",
                 "location",
@@ -150,6 +151,25 @@ public final class AgendaFixture {
 
     public UUID addPatient(int recordNumber) {
         return transactions.call(CLINIC_A, () -> newPatient(recordNumber));
+    }
+
+    /** A new patient of clinic A with these invented names. */
+    public UUID addPatient(int recordNumber, String givenName, String familyName) {
+        return transactions.call(
+                CLINIC_A,
+                () -> patients.save(new Patient(recordNumber, givenName, familyName))
+                        .getId());
+    }
+
+    /** Deactivates the patient as a receptionist does, through the API (M04-T05). */
+    public void deactivatePatient(UUID id) {
+        assertThat(sendTo(
+                        HttpMethod.POST,
+                        "/api/v1/clinic/patients/" + id + "/deactivation",
+                        RECEPTIONIST,
+                        CLINIC_A,
+                        Map.of("reason", "TRANSFERRED")))
+                .hasStatus(HttpStatus.NO_CONTENT);
     }
 
     private UUID newPatient(int recordNumber) {

@@ -223,10 +223,11 @@ class AvailabilityDatabaseTests {
         try (Connection connection = inClinic(CLINIC_A);
                 Statement statement = connection.createStatement();
                 ResultSet row = statement.executeQuery(
-                        "SELECT slot_step_minutes, afternoon_starts_at::text FROM clinic_settings")) {
+                        "SELECT slot_step_minutes, afternoon_starts_at::text, default_agenda_view FROM clinic_settings")) {
             assertThat(row.next()).isTrue();
             assertThat(row.getInt(1)).isEqualTo(15);
             assertThat(row.getString(2)).isEqualTo("14:00:00");
+            assertThat(row.getString(3)).isEqualTo("DAY");
         }
     }
 
@@ -238,6 +239,16 @@ class AvailabilityDatabaseTests {
                 "clinic_settings_slot_step_minutes_check",
                 "INSERT INTO clinic_settings (id, tenant_id, slot_step_minutes, created_at, updated_at) VALUES"
                         + " (gen_random_uuid(), " + quoted(CLINIC_A) + ", " + step + ", now(), now())");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MONTH", "day", ""})
+    void theClinicsDefaultAgendaViewIsOneOfTheKnownViews(String view) {
+        assertRejected(
+                CHECK_VIOLATION,
+                "clinic_settings_default_agenda_view_check",
+                "INSERT INTO clinic_settings (id, tenant_id, default_agenda_view, created_at, updated_at) VALUES"
+                        + " (gen_random_uuid(), " + quoted(CLINIC_A) + ", '" + view + "', now(), now())");
     }
 
     @Test

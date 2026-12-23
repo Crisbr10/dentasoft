@@ -324,6 +324,50 @@ class AppointmentsApiTests {
         assertThat(text(list)).doesNotContain("Okapi", "Tapir", "Narval", "reason", "notes");
     }
 
+    /** The names, so the agenda says who comes, and nothing else of the patient (M06-T05). */
+    @Test
+    void theListNamesEachPatientAndNothingElseOfThem() {
+        UUID other = agenda.addPatient(2, "Lucía", "Inventada Narval");
+        agenda.booked(agenda.booking(TEN));
+        agenda.booked(with(agenda.booking(TEN.plusSeconds(3600)), "patientId", other));
+
+        for (UUID user : List.of(ADMIN, DENTIST, HYGIENIST, RECEPTIONIST)) {
+            MvcTestResult list = agenda.send(HttpMethod.GET, "", user, CLINIC_A, null);
+
+            assertThat(AgendaFixture.<Map<String, Object>>read(list, "$.content[0].patient"))
+                    .containsExactlyInAnyOrderEntriesOf(
+                            Map.of("givenName", "Paciente", "familyName", "Prueba", "deactivated", false));
+            assertThat(AgendaFixture.<Map<String, Object>>read(list, "$.content[1].patient"))
+                    .containsExactlyInAnyOrderEntriesOf(
+                            Map.of("givenName", "Lucía", "familyName", "Inventada Narval", "deactivated", false));
+        }
+    }
+
+    /** As in their record (ADR 0029): only the administrator knows who a deactivated patient is. */
+    @Test
+    void onlyTheAdministratorSeesTheNameOfADeactivatedPatient() {
+        UUID gone = agenda.addPatient(2, "Lucía", "Inventada Narval");
+        agenda.booked(with(agenda.booking(TEN), "patientId", gone));
+        agenda.booked(agenda.booking(TEN.plusSeconds(3600)));
+        agenda.deactivatePatient(gone);
+
+        for (UUID user : List.of(DENTIST, HYGIENIST, RECEPTIONIST)) {
+            MvcTestResult list = agenda.send(HttpMethod.GET, "", user, CLINIC_A, null);
+
+            assertThat(text(list)).doesNotContain("Lucía", "Narval");
+            Map<String, Object> patient = read(list, "$.content[0].patient");
+            assertThat(patient).containsEntry("deactivated", true);
+            assertThat(patient.get("givenName")).isNull();
+            assertThat(patient.get("familyName")).isNull();
+            assertThat(AgendaFixture.<String>read(list, "$.content[1].patient.givenName"))
+                    .isEqualTo("Paciente");
+        }
+        assertThat(AgendaFixture.<Map<String, Object>>read(
+                        agenda.send(HttpMethod.GET, "", ADMIN, CLINIC_A, null), "$.content[0].patient"))
+                .containsExactlyInAnyOrderEntriesOf(
+                        Map.of("givenName", "Lucía", "familyName", "Inventada Narval", "deactivated", true));
+    }
+
     @Test
     void theCountsAreByVisitTypeAndStatus() {
         agenda.booked(with(agenda.booking(TEN), "visitType", "FIRST_VISIT"));

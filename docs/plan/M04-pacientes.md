@@ -132,3 +132,19 @@
 - **Criterios de aceptación**:
   - [ ] El texto tiene versión y fecha, y una versión publicada no se edita
   - [ ] Consta qué versión se informó a cada paciente y cuándo
+
+### M04-T10 · Baja de un paciente con citas pendientes
+
+- **Estado**: pendiente
+- **Depende de**: M04-T05, M06-T02
+- **Descripción**: hoy dar de baja a un paciente (`Patients.deactivate`) no mira sus citas: las futuras siguen activas y ocupando su hueco, y solo `ADMIN_CLINICA` ve de quién son. La baja debe avisar de ellas y resolverlas, para que no queden citas pendientes de pacientes de baja.
+- **Criterios de aceptación**:
+  - [ ] Dar de baja a un paciente con citas futuras activas avisa de cuántas tiene y de cuándo son, y no lo da de baja sin resolverlas
+  - [ ] Después de la baja no queda ninguna cita futura activa del paciente; las ya atendidas, canceladas o no presentadas no cambian
+  - [ ] Cada cita anulada deja su fila en `appointment_status_history` y publica `AppointmentCancelled`, como cualquier otra
+  - [ ] Si la baja anula las citas, todo va en la misma transacción: o se hacen las dos cosas o ninguna
+  - [ ] Dar una cita a la vez que se da de baja al paciente no deja una cita activa, con su test
+  - [ ] Las citas futuras de pacientes que ya estaban de baja se detectan y se decide qué hacer con ellas
+  - [ ] Reactivar al paciente no recupera las citas anuladas, y la pantalla lo dice antes de confirmar
+- **Por decidir al planificarla**: pedir que se anulen antes una a una, o anularlas todas al confirmar la baja. También qué pasa con una cita de hoy en `ARRIVED` o `IN_PROGRESS`; una cita en curso no se puede cancelar (ADR 0038).
+- **Nota**: `scheduling` ya depende de `patients`, así que `patients` declara la interfaz y `scheduling` la implementa, como `PatientAttendances` (ADR 0038). `PatientAttendances.hasUpcoming` ya dice si hay citas futuras activas; hoy solo lo usa el bloqueo de M04-T08.

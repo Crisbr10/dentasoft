@@ -1,5 +1,6 @@
 package app.dentasoft.tenancy.internal;
 
+import app.dentasoft.tenancy.AgendaView;
 import app.dentasoft.tenancy.ClinicAgendaSettings;
 import app.dentasoft.tenancy.TenantContext;
 import app.dentasoft.tenancy.persistence.ClinicRepository;
@@ -34,13 +35,23 @@ class ClinicAgendaSettingsReader implements ClinicAgendaSettings {
         ZoneId zone = clinics.findById(TenantContext.current())
                 .map(clinic -> ZoneId.of(clinic.getTimezone()))
                 .orElseThrow(() -> new IllegalStateException("The active clinic does not exist"));
-        // Created with the clinic by the platform (M01-T05); Row Level Security shows only the active clinic's row.
-        ClinicSettings own = settings.findAll().stream()
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("The active clinic has no settings"));
+        ClinicSettings own = own();
         List<OpeningSlot> week = hours.findAllByOrderByDayOfWeekAscOpeningTimeAsc().stream()
                 .map(slot -> new OpeningSlot(slot.getDayOfWeek(), slot.getOpeningTime(), slot.getClosingTime()))
                 .toList();
         return new Settings(zone, own.getSlotStepMinutes(), own.getAfternoonStartsAt(), week);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AgendaView defaultView() {
+        return own().getDefaultAgendaView();
+    }
+
+    /** Created with the clinic by the platform (M01-T05); Row Level Security shows only the active clinic's row. */
+    private ClinicSettings own() {
+        return settings.findAll().stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("The active clinic has no settings"));
     }
 }
