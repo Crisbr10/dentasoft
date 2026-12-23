@@ -1296,6 +1296,20 @@
       "STATUS": "Según el estado de la cita"
     }
   },
+  "timeGrid": {
+    "help": "Usa las flechas para ir de un elemento a otro e Intro para abrirlo. Pulsa Espacio para moverlo: las flechas cambian la hora y la columna, con Mayúsculas de hora en hora, Intro confirma y Escape cancela.",
+    "helpReadonly": "Usa las flechas para ir de un elemento a otro e Intro para abrirlo.",
+    "until": "hasta las {{end}}, {{column}}",
+    "firstPass": "{{time}} (1.ª)",
+    "secondPass": "{{time}} (2.ª)",
+    "announce": {
+      "pickedUp": "Moviendo {{title}}. Flechas para cambiar la hora o la columna, Intro para confirmar y Escape para cancelar.",
+      "at": "{{time}}, {{column}}",
+      "dropped": "{{title}}, a las {{time}}, {{column}}",
+      "unchanged": "{{title}} se queda donde estaba.",
+      "cancelled": "Movimiento cancelado: {{title}} se queda donde estaba."
+    }
+  },
   "preferences": {
     "title": "Preferencias",
     "intro": "Tus preferencias se guardan en tu cuenta, así que te siguen en cualquier navegador. Solo las ves y las cambias tú.",

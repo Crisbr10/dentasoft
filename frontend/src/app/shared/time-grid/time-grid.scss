@@ -1,0 +1,229 @@
+// The screen sets --time-grid-block-size to give the grid the height it has left.
+:host {
+  display: block;
+  position: relative;
+  --time-grid-head: 2.5rem;
+  --time-grid-hours: 5rem;
+}
+
+.time-grid {
+  overflow: auto;
+  max-block-size: var(--time-grid-block-size, 75dvh);
+  // Keeps what gets the focus clear of the sticky headings and hours.
+  scroll-padding-block: calc(var(--time-grid-head) + var(--ds-space-2)) var(--ds-space-2);
+  scroll-padding-inline: calc(var(--time-grid-hours) + var(--ds-space-1)) var(--ds-space-1);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  background: var(--ds-color-surface);
+}
+
+// It gets the focus only when it is empty: Firefox would make it one more tab stop.
+.time-grid:focus-visible {
+  outline: var(--ds-focus-ring-width) solid var(--ds-color-focus);
+  outline-offset: var(--ds-focus-ring-offset);
+}
+
+.time-grid__head,
+.time-grid__body {
+  display: grid;
+  grid-template-columns:
+    var(--time-grid-hours)
+    repeat(var(--time-grid-columns), minmax(9rem, 1fr));
+  min-inline-size: calc(var(--time-grid-hours) + 9rem * var(--time-grid-columns));
+}
+
+.time-grid__head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 4;
+  block-size: var(--time-grid-head);
+  border-block-end: var(--ds-border-width) solid var(--ds-color-border);
+  background: var(--ds-color-surface-muted);
+}
+
+.time-grid__corner,
+.time-grid__hours {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 3;
+  background: inherit;
+}
+
+.time-grid__name {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  min-inline-size: 0;
+  padding-inline: var(--ds-space-2);
+  border-inline-start: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  font: var(--ds-font-label);
+  color: var(--ds-color-text);
+}
+
+.time-grid__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time-grid__dot {
+  flex: none;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: 50%;
+}
+
+// Clipped, so nothing makes the grid longer than its hours.
+.time-grid__body {
+  position: relative;
+  overflow: clip;
+  background: var(--ds-color-surface);
+}
+
+.time-grid__hour {
+  position: absolute;
+  inset-inline-end: var(--ds-space-2);
+  padding-block-start: var(--ds-space-1);
+  font: var(--ds-font-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-color-text-secondary);
+}
+
+.time-grid__column {
+  position: relative;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border-inline-start: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  list-style: none;
+  background: repeating-linear-gradient(
+    var(--ds-color-border-subtle) 0 var(--ds-border-width),
+    transparent var(--ds-border-width) var(--time-grid-hour)
+  );
+}
+
+.time-grid__missing,
+.time-grid__target,
+.time-grid__slot {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.time-grid__missing {
+  inset-inline: 0;
+  background: var(--ds-color-surface-muted);
+}
+
+.time-grid__slot {
+  padding: 0 var(--ds-border-width) var(--ds-border-width) 0;
+}
+
+.time-grid__item {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+  padding: 0.125rem var(--ds-space-2);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-inline-start: var(--ds-space-1) solid var(--ds-color-primary);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text);
+  font: var(--ds-font-caption);
+  text-align: start;
+  cursor: pointer;
+  // One finger scrolls the grid until the item is picked up.
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+// As high as the button, which centres what it holds.
+.time-grid__content {
+  display: block;
+  block-size: 100%;
+}
+
+.time-grid__item--movable {
+  cursor: grab;
+}
+
+.time-grid__item:hover {
+  background: var(--ds-color-surface-muted);
+}
+
+.time-grid__item:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: var(--ds-focus-ring-width) solid var(--ds-color-focus);
+  outline-offset: calc(-1 * var(--ds-focus-ring-width));
+}
+
+.time-grid__item--dimmed {
+  border-style: dashed;
+  border-inline-start-style: solid;
+  background: var(--ds-color-surface-muted);
+  color: var(--ds-color-text-secondary);
+}
+
+.time-grid__item--held {
+  position: relative;
+  z-index: 2;
+  border-color: var(--ds-color-primary);
+  background: var(--ds-color-primary-subtle);
+}
+
+// Only the outline of the target follows the pointer, as with the keyboard. The CDK moves the
+// item itself, and leaves it behind when the grid scrolls under it.
+.time-grid__item.cdk-drag-dragging {
+  transform: none !important;
+}
+
+.time-grid--dragging,
+.time-grid--dragging .time-grid__item {
+  cursor: grabbing;
+}
+
+.time-grid__time {
+  font-weight: var(--ds-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.time-grid__detail {
+  display: block;
+  color: var(--ds-color-text-secondary);
+}
+
+// See-through, to show what is already there; only its text has a background.
+.time-grid__target {
+  inset-inline: 0;
+  z-index: 3;
+  overflow: hidden;
+  border: var(--ds-focus-ring-width) solid var(--ds-color-primary);
+  border-radius: var(--ds-radius-sm);
+  pointer-events: none;
+}
+
+.time-grid__label {
+  display: block;
+  overflow: hidden;
+  padding-inline: var(--ds-space-2);
+  background: var(--ds-color-primary);
+  color: var(--ds-color-on-primary);
+  font: var(--ds-font-caption);
+  font-weight: var(--ds-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.time-grid__spoken {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

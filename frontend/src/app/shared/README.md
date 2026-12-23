@@ -19,6 +19,29 @@ Los componentes con los que se monta toda pantalla. Las reglas están en la secc
 | `app-empty-state`  | `messageKey` (obligatorio)                                                        | La acción opcional («Añadir paciente»)                                                                                                                                                                      |
 | `app-alert`        | `kind`: `'info'` (por defecto), `'success'`, `'warning'` o `'error'`; `title`     | El texto. `role="status"` salvo en `'error'`, que es `role="alert"`; sin texto no deja caja                                                                                                                 |
 
+## Rejilla de día o semana (`time-grid/`)
+
+`app-time-grid` muestra elementos con hora de inicio y de fin en columnas, una por día, persona o gabinete, y deja moverlos (ADR 0041). No sabe qué son los elementos ni llama a la API: emite `moved` con el destino y **siempre dibuja los `items` que recibe**. La pantalla decide si los cambia al momento, y explica los errores.
+
+```html
+<app-time-grid
+  [label]="título"
+  [timeZone]="zona de la clínica"
+  [columns]="columnas"
+  [items]="elementos"
+  (opened)="abrir($event)"
+  (moved)="mover($event)"
+/>
+```
+
+- **Horas**: los días de las columnas (`aaaa-mm-dd`) son de `timeZone`, nunca de la zona del navegador. `opensAt` y `closesAt` son minutos desde medianoche. Si un elemento queda fuera, la rejilla se amplía para que se vea.
+- **Cambios de hora**: en marzo, la hora que no existe queda en gris y no se puede soltar nada en ella. En octubre, la que se repite sale dos veces, como «02:00 (1.ª)» y «02:00 (2.ª)». Un elemento movido conserva su duración real.
+- **Teclado**: una sola parada de tabulación. Las flechas van de un elemento a otro, Intro abre y Espacio empieza a mover: flechas para la hora y la columna (con Mayúsculas, de hora en hora), Intro o Espacio confirma y Escape cancela. Cada paso se anuncia.
+- **Ratón y táctil**: cerca del borde, la rejilla se desplaza sola. Con el dedo, deslizar desplaza, y mantenerlo sobre un elemento lo coge. Escape cancela un arrastre.
+- `readonly` impide mover, y `fixed` lo impide en un solo elemento.
+- Lo que significan `color` y `dimmed` se dice también en `detail`: nunca solo con el aspecto.
+- La pantalla que la usa ofrece además un formulario para mover (WCAG 2.2, criterio 2.5.7), y puede fijar el alto con `--time-grid-block-size`.
+
 ## Formularios (`forms/`)
 
 Un formulario se rellena con lo que manda el servidor con `loadForm(form, valores)`, nunca con `form.reset(valores)`: `scripts/design-rules.test.mjs` falla si una pantalla de `features/` llama a `reset(…)` o `resetForm(…)` con valores. Como `reset`, deja el formulario sin cambios, así que salir no pide confirmación. Además, un campo con valor que ya no es válido muestra su error al momento, sin esperar a que se toque; los campos vacíos, como los de un formulario nuevo, esperan a que se toquen o a Guardar. Si el formulario puede haberse enviado con Intro, se le pasa también su `FormGroupDirective`. `reset()` sin argumentos, que vacía el formulario, sigue permitido.
