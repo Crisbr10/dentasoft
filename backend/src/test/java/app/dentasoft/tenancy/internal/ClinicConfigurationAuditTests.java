@@ -145,8 +145,8 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
                 .orElseThrow()));
         long version = asClinicA(() -> configuration.settings().version());
 
-        asClinicA(() ->
-                configuration.updateSettings(new SettingsChanges(45, null, null, null, null, null, null, version)));
+        asClinicA(() -> configuration.updateSettings(
+                new SettingsChanges(45, null, null, null, null, null, null, null, version)));
 
         assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
                 .extracting(StoredEntry::action, StoredEntry::entityType)
@@ -165,13 +165,13 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
 
         long raised = asClinicA(() -> configuration
                 .updateSettings(new SettingsChanges(
-                        ClinicSettings.DEFAULT_APPOINTMENT_MINUTES, null, null, 15, null, null, null, initial))
+                        ClinicSettings.DEFAULT_APPOINTMENT_MINUTES, null, null, 15, null, null, null, null, initial))
                 .version());
         long otherSettings = asClinicA(() -> configuration
-                .updateSettings(new SettingsChanges(45, null, null, null, null, null, null, raised))
+                .updateSettings(new SettingsChanges(45, null, null, null, null, null, null, null, raised))
                 .version());
         long raisedAgain = asClinicA(() -> configuration
-                .updateSettings(new SettingsChanges(45, null, null, 20, null, null, null, otherSettings))
+                .updateSettings(new SettingsChanges(45, null, null, 20, null, null, null, null, otherSettings))
                 .version());
         asClinicA(() -> configuration.resetRetention(raisedAgain));
 
@@ -203,13 +203,13 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
 
         long set = asClinicA(() -> configuration
                 .updateSettings(new SettingsChanges(
-                        ClinicSettings.DEFAULT_APPOINTMENT_MINUTES, null, null, null, 6, null, null, initial))
+                        ClinicSettings.DEFAULT_APPOINTMENT_MINUTES, null, null, null, 6, null, null, null, initial))
                 .version());
         long kept = asClinicA(() -> configuration
-                .updateSettings(new SettingsChanges(45, null, null, null, null, null, null, set))
+                .updateSettings(new SettingsChanges(45, null, null, null, null, null, null, null, set))
                 .version());
-        SettingsDetails changed = asClinicA(
-                () -> configuration.updateSettings(new SettingsChanges(45, null, null, null, 24, null, null, kept)));
+        SettingsDetails changed = asClinicA(() ->
+                configuration.updateSettings(new SettingsChanges(45, null, null, null, 24, null, null, null, kept)));
 
         assertThat(changed.erasureBlockingMonths()).isEqualTo(24);
         assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
@@ -228,7 +228,7 @@ class ClinicConfigurationAuditTests extends ClinicConfigurationTestBase {
         long version = asClinicA(() -> configuration.settings().version());
 
         asClinicA(() -> configuration.updateSettings(
-                new SettingsChanges(60, "recepcion@clinica-a.test", null, 20, null, null, null, version)));
+                new SettingsChanges(60, "recepcion@clinica-a.test", null, 20, null, null, null, null, version)));
 
         assertThat(AuditLogDatabase.entries(CLINIC_A, settings))
                 .extracting(StoredEntry::action, StoredEntry::details)

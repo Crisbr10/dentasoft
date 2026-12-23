@@ -8,7 +8,9 @@ import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -173,6 +175,8 @@ class EnumValuesApiTests {
             new EnumInput(HttpMethod.PUT, "/api/v1/clinic/consent-purposes", "purpose", "MARKETING", false),
             new EnumInput(HttpMethod.PUT, "/api/v1/me/language", "language", "ES", false),
             new EnumInput(HttpMethod.PUT, "/api/v1/clinic/preferences", "agendaView", "WEEK", false),
+            new EnumInput(HttpMethod.PUT, "/api/v1/clinic/preferences", "agendaColorBy", "STATUS", false),
+            new EnumInput(HttpMethod.PUT, "/api/v1/clinic/settings", "defaultAgendaView", "WEEK", false),
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/practitioner-roles", "status", "ACTIVE", true),
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/locations", "status", "ACTIVE", true),
             new EnumInput(HttpMethod.GET, "/api/v1/clinic/audit-log", "action", "READ", true),
@@ -236,12 +240,19 @@ class EnumValuesApiTests {
         TenancyTestDatabase.insertClinics();
         IdentityTestDatabase.insertUser(ADMIN);
         IdentityTestDatabase.insertMembership(CLINIC_A, ADMIN, ClinicRole.ADMIN_CLINICA, true);
+        // The platform creates every clinic with its settings.
+        try (Connection connection = TestPostgresConfiguration.connectAsOwner();
+                Statement statement = connection.createStatement()) {
+            statement.execute("SELECT set_config('app.tenant_id', '" + CLINIC_A + "', false)");
+            statement.execute("INSERT INTO clinic_settings (id, tenant_id, created_at, updated_at)"
+                    + " VALUES (gen_random_uuid(), '" + CLINIC_A + "', now(), now())");
+        }
     }
 
     @AfterEach
     void deleteData() throws SQLException {
         TenancyTestDatabase.deleteClinicsAnd(
-                List.of("user_clinic_preference", "consent_purpose_setting", "clinic_membership"));
+                List.of("user_clinic_preference", "consent_purpose_setting", "clinic_settings", "clinic_membership"));
         IdentityTestDatabase.deleteUsers(List.of(ADMIN));
     }
 

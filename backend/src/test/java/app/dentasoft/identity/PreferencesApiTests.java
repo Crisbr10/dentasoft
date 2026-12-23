@@ -63,12 +63,14 @@ class PreferencesApiTests {
         IdentityTestDatabase.insertMembership(CLINIC_A, RECEPTIONIST, ClinicRole.RECEPCION, true);
         IdentityTestDatabase.insertMembership(CLINIC_A, HYGIENIST, ClinicRole.HIGIENISTA, true);
         IdentityTestDatabase.insertMembership(CLINIC_A, BILLING, ClinicRole.FACTURACION, true);
+        insertSettings(CLINIC_A);
+        insertSettings(CLINIC_B);
     }
 
     @AfterEach
     void deleteData() throws SQLException {
-        TenancyTestDatabase.deleteClinicsAnd(
-                List.of("user_clinic_preference", "practitioner_role", "location", "clinic_membership"));
+        TenancyTestDatabase.deleteClinicsAnd(List.of(
+                "user_clinic_preference", "practitioner_role", "location", "clinic_settings", "clinic_membership"));
         IdentityTestDatabase.deleteUsers(USERS);
     }
 
@@ -103,7 +105,60 @@ class PreferencesApiTests {
                 .bodyJson()
                 .extractingPath("$.effective.defaultLocationId")
                 .isNull();
+        assertThat(preferences)
+                .bodyJson()
+                .extractingPath("$.chosen.agendaColorBy")
+                .isNull();
+        assertThat(preferences)
+                .bodyJson()
+                .extractingPath("$.effective.agendaColorBy")
+                .isEqualTo("PRACTITIONER");
         assertThat(preferences).bodyJson().extractingPath("$.version").isNull();
+    }
+
+    /** The user's choice first, then their clinic's; another clinic's never counts (M06-T05). */
+    @Test
+    void theClinicsViewAppliesUntilTheUserChooses() throws SQLException {
+        setClinicView(CLINIC_B, "WEEK");
+        assertThat(get(PATH, DENTIST))
+                .bodyJson()
+                .extractingPath("$.effective.agendaView")
+                .isEqualTo("DAY");
+
+        setClinicView(CLINIC_A, "DAY_ROOM");
+        MvcTestResult clinics = get(PATH, DENTIST);
+        assertThat(clinics).bodyJson().extractingPath("$.chosen.agendaView").isNull();
+        assertThat(clinics).bodyJson().extractingPath("$.effective.agendaView").isEqualTo("DAY_ROOM");
+
+        put(PATH, DENTIST, preferences("DAY", null, null, null));
+        assertThat(get(PATH, DENTIST))
+                .bodyJson()
+                .extractingPath("$.effective.agendaView")
+                .isEqualTo("DAY");
+        assertThat(get(PATH, RECEPTIONIST))
+                .bodyJson()
+                .extractingPath("$.effective.agendaView")
+                .isEqualTo("DAY_ROOM");
+    }
+
+    @Test
+    void theColoursFollowThePractitionerUntilTheUserChoosesTheStatus() {
+        MvcTestResult saved = put(PATH, DENTIST, "{\"agendaColorBy\":\"STATUS\"}");
+        assertThat(saved).hasStatusOk();
+        assertThat(get(PATH, DENTIST))
+                .bodyJson()
+                .extractingPath("$.effective.agendaColorBy")
+                .isEqualTo("STATUS");
+        assertThat(get(PATH, ADMIN))
+                .bodyJson()
+                .extractingPath("$.effective.agendaColorBy")
+                .isEqualTo("PRACTITIONER");
+
+        assertThat(put(PATH, DENTIST, "{\"version\":0}"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.effective.agendaColorBy")
+                .isEqualTo("PRACTITIONER");
     }
 
     /** A practitioner who has not chosen opens their own calendar. */
@@ -336,6 +391,27 @@ class PreferencesApiTests {
             statement.executeUpdate();
         }
         return id;
+    }
+
+    /** The clinic's settings, which the platform creates with it. */
+    private static void insertSettings(UUID clinic) throws SQLException {
+        try (Connection connection = asOwnerIn(clinic);
+                PreparedStatement statement = connection.prepareStatement(
+                        "INSERT INTO clinic_settings (id, tenant_id, created_at, updated_at)"
+                                + " VALUES (?, ?, now(), now())")) {
+            statement.setObject(1, UUID.randomUUID());
+            statement.setObject(2, clinic);
+            statement.executeUpdate();
+        }
+    }
+
+    private static void setClinicView(UUID clinic, String view) throws SQLException {
+        try (Connection connection = asOwnerIn(clinic);
+                PreparedStatement statement =
+                        connection.prepareStatement("UPDATE clinic_settings SET default_agenda_view = ?")) {
+            statement.setString(1, view);
+            assertThat(statement.executeUpdate()).isOne();
+        }
     }
 
     private static UUID insertRoom(UUID clinic, boolean active) throws SQLException {

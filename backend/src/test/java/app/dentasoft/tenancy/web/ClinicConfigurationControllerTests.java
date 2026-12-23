@@ -157,6 +157,33 @@ class ClinicConfigurationControllerTests extends ClinicConfigurationTestBase {
                 .containsExactly("slotStepMinutes");
     }
 
+    /** The view the agenda opens with for whoever has not chosen one: the day until the clinic changes it (V033). */
+    @Test
+    void storesTheDefaultAgendaViewAndKeepsItWhenItIsMissing() {
+        assertThat(asClinicA(() -> mvc.get().uri(CLINIC + "/settings").exchange()))
+                .bodyJson()
+                .extractingPath("$.defaultAgendaView")
+                .isEqualTo("DAY");
+
+        assertThat(asClinicA(() -> send(
+                        mvc.put().uri(CLINIC + "/settings"),
+                        "{\"defaultAppointmentMinutes\":30,\"defaultAgendaView\":\"DAY_ROOM\",\"version\":0}")))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.defaultAgendaView")
+                .isEqualTo("DAY_ROOM");
+        assertThat(asClinicA(() ->
+                        send(mvc.put().uri(CLINIC + "/settings"), "{\"defaultAppointmentMinutes\":45,\"version\":1}")))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.defaultAgendaView")
+                .isEqualTo("DAY_ROOM");
+        assertThat(asClinicB(() -> mvc.get().uri(CLINIC + "/settings").exchange()))
+                .bodyJson()
+                .extractingPath("$.defaultAgendaView")
+                .isEqualTo("DAY");
+    }
+
     /** Without a retention period of its own, the clinic keeps patient records for the platform's minimum, 15 years. */
     @Test
     void readsTheRetentionPeriodWithThePlatformsMinimumByDefault() {

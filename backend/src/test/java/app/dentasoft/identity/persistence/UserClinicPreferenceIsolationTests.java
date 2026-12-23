@@ -2,9 +2,9 @@ package app.dentasoft.identity.persistence;
 
 import app.dentasoft.TestData;
 import app.dentasoft.WithJwtUser;
-import app.dentasoft.identity.AgendaView;
 import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
+import app.dentasoft.tenancy.AgendaView;
 import app.dentasoft.tenancy.TenantIsolationTest;
 import java.sql.SQLException;
 import java.util.List;

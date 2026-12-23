@@ -151,6 +151,37 @@ class UserPreferenceDatabaseTests {
                 () -> update(CLINIC_A, DENTIST_A, "UPDATE user_clinic_preference SET agenda_view = '" + view + "'"));
     }
 
+    /** The three views of the agenda (V033, M06-T05). */
+    @ParameterizedTest
+    @ValueSource(strings = {"DAY", "DAY_ROOM", "WEEK"})
+    void everyViewOfTheAgendaIsStored(String view) throws SQLException {
+        insertPreference(CLINIC_A, DENTIST_A, null);
+
+        assertThat(update(CLINIC_A, DENTIST_A, "UPDATE user_clinic_preference SET agenda_view = '" + view + "'"))
+                .isOne();
+        assertThat(storedView(CLINIC_A, DENTIST_A)).isEqualTo(view);
+    }
+
+    @Test
+    void aUserChoosesWhatTheColoursOfTheAgendaFollow() throws SQLException {
+        insertPreference(CLINIC_A, DENTIST_A, null);
+
+        for (String colour : List.of("'PRACTITIONER'", "'STATUS'", "NULL")) {
+            assertThat(update(CLINIC_A, DENTIST_A, "UPDATE user_clinic_preference SET agenda_color_by = " + colour))
+                    .isOne();
+        }
+        assertThat(update(CLINIC_A, ADMIN_A, "UPDATE user_clinic_preference SET agenda_color_by = 'STATUS'"))
+                .isZero();
+        for (String unknown : List.of("ROOM", "status", "")) {
+            assertRejected(
+                    CHECK_VIOLATION,
+                    () -> update(
+                            CLINIC_A,
+                            DENTIST_A,
+                            "UPDATE user_clinic_preference SET agenda_color_by = '" + unknown + "'"));
+        }
+    }
+
     @Test
     void aUserChangesTheirLanguageAndNothingElseOfTheirAccount() throws SQLException {
         assertThat(update(null, DENTIST_A, "UPDATE user_account SET language = 'ES'"))

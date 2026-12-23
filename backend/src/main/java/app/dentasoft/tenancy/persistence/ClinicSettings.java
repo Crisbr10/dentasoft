@@ -3,9 +3,12 @@ package app.dentasoft.tenancy.persistence;
 import app.dentasoft.audit.AuditEntityType;
 import app.dentasoft.audit.AuditedEntity;
 import app.dentasoft.audit.RecordedByDatabase;
+import app.dentasoft.tenancy.AgendaView;
 import app.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.LocalTime;
 import java.util.Set;
@@ -71,6 +74,11 @@ public class ClinicSettings extends TenantScopedEntity {
     @Column(name = "afternoon_starts_at", nullable = false)
     private LocalTime afternoonStartsAt = DEFAULT_AFTERNOON_STARTS_AT;
 
+    /** The view the agenda opens with for whoever has not chosen one, as in the column's DEFAULT (V033). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "default_agenda_view", nullable = false, length = 10)
+    private AgendaView defaultAgendaView = AgendaView.DAY;
+
     protected ClinicSettings() {}
 
     public ClinicSettings(int defaultAppointmentMinutes) {
@@ -131,5 +139,13 @@ public class ClinicSettings extends TenantScopedEntity {
 
     public void setErasureBlockingMonths(@Nullable Integer erasureBlockingMonths) {
         this.erasureBlockingMonths = erasureBlockingMonths;
+    }
+
+    public AgendaView getDefaultAgendaView() {
+        return defaultAgendaView;
+    }
+
+    public void setDefaultAgendaView(AgendaView defaultAgendaView) {
+        this.defaultAgendaView = defaultAgendaView;
     }
 }

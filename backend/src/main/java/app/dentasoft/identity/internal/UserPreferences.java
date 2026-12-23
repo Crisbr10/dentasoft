@@ -1,7 +1,7 @@
 package app.dentasoft.identity.internal;
 
 import app.dentasoft.identity.ActivePractitioners;
-import app.dentasoft.identity.AgendaView;
+import app.dentasoft.identity.AgendaColorBy;
 import app.dentasoft.identity.InterfaceLanguage;
 import app.dentasoft.identity.PractitionerSummary;
 import app.dentasoft.identity.persistence.PractitionerRole;
@@ -10,6 +10,8 @@ import app.dentasoft.identity.persistence.UserClinicPreference;
 import app.dentasoft.identity.persistence.UserClinicPreferenceRepository;
 import app.dentasoft.shared.CurrentUser;
 import app.dentasoft.tenancy.ActiveLocations;
+import app.dentasoft.tenancy.AgendaView;
+import app.dentasoft.tenancy.ClinicAgendaSettings;
 import app.dentasoft.tenancy.ClinicDirectory;
 import app.dentasoft.tenancy.TenantContext;
 import java.util.List;
@@ -28,8 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Every member of the clinic has their own, and only reaches their own: Row Level Security hides everyone else's
  * (V015), also from {@code ADMIN_CLINICA}.
  *
- * <p>What the user did not choose comes from the clinic: its locale for the language, and for the agenda the day view
- * and the user's own practitioner record. A practitioner or room chosen before and deactivated since is ignored, not
+ * <p>What the user did not choose comes from the clinic: its locale for the language, and for the agenda its default
+ * view and the user's own practitioner record. A practitioner or room chosen before and deactivated since is ignored, not
  * an error: the choice is kept, and counts again if it is reactivated.
  */
 @Service
@@ -39,8 +41,8 @@ public class UserPreferences {
     private static final String MEMBER =
             "hasAnyRole('ADMIN_CLINICA', 'ODONTOLOGO', 'HIGIENISTA', 'RECEPCION', 'FACTURACION')";
 
-    /** The agenda view when neither the user nor the clinic chose one: the clinic's own setting comes with M06. */
-    static final AgendaView DEFAULT_AGENDA_VIEW = AgendaView.DAY;
+    /** What the colours of the agenda follow while the user has not chosen. */
+    static final AgendaColorBy DEFAULT_AGENDA_COLOR_BY = AgendaColorBy.PRACTITIONER;
 
     /** The interface language when the clinic's locale is none of the available ones. */
     static final InterfaceLanguage DEFAULT_LANGUAGE = InterfaceLanguage.ES;
@@ -51,6 +53,7 @@ public class UserPreferences {
     private final ActiveLocations locations;
     private final UserAccounts accounts;
     private final ClinicDirectory clinics;
+    private final ClinicAgendaSettings agenda;
 
     UserPreferences(
             UserClinicPreferenceRepository preferences,
@@ -58,13 +61,15 @@ public class UserPreferences {
             ActivePractitioners practitioners,
             ActiveLocations locations,
             UserAccounts accounts,
-            ClinicDirectory clinics) {
+            ClinicDirectory clinics,
+            ClinicAgendaSettings agenda) {
         this.preferences = preferences;
         this.practitionerRecords = practitionerRecords;
         this.practitioners = practitioners;
         this.locations = locations;
         this.accounts = accounts;
         this.clinics = clinics;
+        this.agenda = agenda;
     }
 
     /** The user's preferences in the active clinic: what they chose, and what applies. */
@@ -103,6 +108,7 @@ public class UserPreferences {
         }
         UserClinicPreference preference = found.orElseGet(() -> new UserClinicPreference(user));
         preference.setAgendaView(data.agendaView());
+        preference.setAgendaColorBy(data.agendaColorBy());
         preference.setDefaultPractitionerId(data.defaultPractitionerId());
         preference.setDefaultLocationId(data.defaultLocationId());
         preferences.save(preference);
@@ -112,9 +118,10 @@ public class UserPreferences {
 
     private PreferencesDetails details(@Nullable UserClinicPreference preference) {
         Choices chosen = preference == null
-                ? new Choices(null, null, null)
+                ? new Choices(null, null, null, null)
                 : new Choices(
                         preference.getAgendaView(),
+                        preference.getAgendaColorBy(),
                         preference.getDefaultPractitionerId(),
                         preference.getDefaultLocationId());
         InterfaceLanguage language = accounts.languageOfCurrentUser()
@@ -122,7 +129,8 @@ public class UserPreferences {
                 .orElse(DEFAULT_LANGUAGE);
         Effective effective = new Effective(
                 language,
-                chosen.agendaView() != null ? chosen.agendaView() : DEFAULT_AGENDA_VIEW,
+                chosen.agendaView() != null ? chosen.agendaView() : agenda.defaultView(),
+                chosen.agendaColorBy() != null ? chosen.agendaColorBy() : DEFAULT_AGENDA_COLOR_BY,
                 effectivePractitioner(chosen.defaultPractitionerId()),
                 effectiveLocation(chosen.defaultLocationId()));
         return new PreferencesDetails(chosen, effective, preference == null ? null : preference.getVersion());
@@ -173,12 +181,14 @@ public class UserPreferences {
     /** What the user chooses in the active clinic; already validated by the web layer. */
     public record PreferencesData(
             @Nullable AgendaView agendaView,
+            @Nullable AgendaColorBy agendaColorBy,
             @Nullable UUID defaultPractitionerId,
             @Nullable UUID defaultLocationId) {}
 
     /** What the user chose: {@code null} where they did not. */
     public record Choices(
             @Nullable AgendaView agendaView,
+            @Nullable AgendaColorBy agendaColorBy,
             @Nullable UUID defaultPractitionerId,
             @Nullable UUID defaultLocationId) {}
 
@@ -189,6 +199,7 @@ public class UserPreferences {
     public record Effective(
             InterfaceLanguage language,
             AgendaView agendaView,
+            AgendaColorBy agendaColorBy,
             @Nullable UUID defaultPractitionerId,
             @Nullable UUID defaultLocationId) {}
 

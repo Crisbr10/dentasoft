@@ -1,6 +1,7 @@
 package app.dentasoft.identity.persistence;
 
-import app.dentasoft.identity.AgendaView;
+import app.dentasoft.identity.AgendaColorBy;
+import app.dentasoft.tenancy.AgendaView;
 import app.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,6 +31,10 @@ public class UserClinicPreference extends TenantScopedEntity {
     @Column(name = "agenda_view", length = 10)
     private @Nullable AgendaView agendaView;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "agenda_color_by", length = 12)
+    private @Nullable AgendaColorBy agendaColorBy;
+
     @Column(name = "default_practitioner_id")
     private @Nullable UUID defaultPractitionerId;
 
@@ -52,6 +57,14 @@ public class UserClinicPreference extends TenantScopedEntity {
 
     public void setAgendaView(@Nullable AgendaView agendaView) {
         this.agendaView = agendaView;
+    }
+
+    public @Nullable AgendaColorBy getAgendaColorBy() {
+        return agendaColorBy;
+    }
+
+    public void setAgendaColorBy(@Nullable AgendaColorBy agendaColorBy) {
+        this.agendaColorBy = agendaColorBy;
     }
 
     public @Nullable UUID getDefaultPractitionerId() {
