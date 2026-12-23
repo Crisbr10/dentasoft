@@ -9,8 +9,8 @@ import app.dentasoft.tenancy.TenancyTestDatabase;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -242,10 +242,15 @@ class EnumValuesApiTests {
         IdentityTestDatabase.insertMembership(CLINIC_A, ADMIN, ClinicRole.ADMIN_CLINICA, true);
         // The platform creates every clinic with its settings.
         try (Connection connection = TestPostgresConfiguration.connectAsOwner();
-                Statement statement = connection.createStatement()) {
-            statement.execute("SELECT set_config('app.tenant_id', '" + CLINIC_A + "', false)");
-            statement.execute("INSERT INTO clinic_settings (id, tenant_id, created_at, updated_at)"
-                    + " VALUES (gen_random_uuid(), '" + CLINIC_A + "', now(), now())");
+                PreparedStatement session =
+                        connection.prepareStatement("SELECT set_config('app.tenant_id', ?, false)");
+                PreparedStatement settings = connection.prepareStatement(
+                        "INSERT INTO clinic_settings (id, tenant_id, created_at, updated_at)"
+                                + " VALUES (gen_random_uuid(), ?, now(), now())")) {
+            session.setString(1, CLINIC_A.toString());
+            session.execute();
+            settings.setObject(1, CLINIC_A);
+            settings.executeUpdate();
         }
     }
 
