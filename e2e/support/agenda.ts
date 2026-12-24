@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
-import { expect, Page } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
 // An agenda with something in it. The practitioner and the room are created on their screens, as a
-// person does. The appointments cannot be yet: no screen gives them until the next parts of
-// M06-T05, so they go through the API, with the session of the browser and only invented data.
+// person does. The appointments of today go through the API, with the session of the browser and only
+// invented data: their times are fixed, and the search of the screen never offers past ones.
 
 export interface InventedAgenda {
   readonly practitioner: string;
@@ -69,6 +69,19 @@ export async function blockToday(page: Page): Promise<void> {
   await block.locator('[formcontrolname=startsOn]').blur();
   await block.getByRole('button', { name: 'Añadir bloqueo' }).click();
   await expect(page.getByText('Al guardar el bloqueo, pisaba 2 citas.')).toBeVisible();
+}
+
+/** Fills «Nueva cita» for a check-up of the patient, all but its time (M06-T05). */
+export async function fillAppointment(page: Page, patient: string, practitioner: string): Promise<Locator> {
+  await page.goto('/agenda/nueva');
+  const form = page.getByRole('form', { name: 'Datos de la nueva cita' });
+  await form.getByRole('combobox', { name: 'Paciente' }).fill(patient);
+  await page.getByRole('option', { name: new RegExp(patient) }).click();
+  await form.getByRole('combobox', { name: 'Tipo de visita' }).click();
+  await page.getByRole('option', { name: 'Revisión' }).click();
+  await form.getByRole('combobox', { name: 'Profesional' }).click();
+  await page.getByRole('option', { name: practitioner }).click();
+  return form;
 }
 
 /** Opens the clinic on Monday mornings, and gives the practitioner a slot then (M06-T07). */

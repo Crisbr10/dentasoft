@@ -1,4 +1,5 @@
-import { blockPeriod, instantAt, intervalOf, listPeriod } from './block-times';
+import { instantAt } from '../agenda/clinic-times';
+import { blockPeriod, intervalOf, listPeriod } from './block-times';
 
 const MADRID = 'Europe/Madrid';
 const HOUR = 3_600_000;

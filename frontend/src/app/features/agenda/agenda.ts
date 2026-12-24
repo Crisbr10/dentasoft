@@ -19,7 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
@@ -35,6 +35,7 @@ import { AGENDA_VIEWS, AgendaView } from '../../core/preferences/agenda-options'
 import { UserPreferences } from '../../core/preferences/user-preferences';
 import { ControlError } from '../../shared/forms/control-error';
 import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
+import { Alert } from '../../shared/layout/alert';
 import { EmptyState } from '../../shared/layout/empty-state';
 import { ListToolbar } from '../../shared/layout/list-toolbar';
 import { Page } from '../../shared/layout/page';
@@ -54,7 +55,7 @@ import {
   practitionerName,
   roomName,
 } from './agenda-grid';
-import { AgendaState } from './agenda-state';
+import { AgendaState, GivenAppointment } from './agenda-state';
 import { DialogTime, openAppointment } from './appointment-dialog';
 
 /** Where most clinics are; only if the clinic has no time zone, which the backend requires. */
@@ -87,11 +88,12 @@ interface Answer {
 
 /**
  * «Agenda» (M06-T05): one day by practitioner, one day by room, or one practitioner's week, on the
- * generic grid (ADR 0041). For now it only shows appointments; giving and moving them come next.
+ * generic grid (ADR 0041). «Dar cita» leads to the form that gives one; moving them comes next.
  *
  * - It opens on today, in the clinic's time zone, with the view, the practitioner and the room of
  *   the user's preferences. Those two are filters in sight, with «Todos» to see everyone.
  * - A link may open it on a day (`?dia=yyyy-mm-dd`), with everyone's appointments (M06-T07).
+ * - After giving an appointment it opens on its day, and says it was given.
  * - It asks only for the appointments it shows, since each list read is recorded in the audit log:
  *   a change of view that shows the same ones asks for nothing.
  * - Cancelled appointments are hidden until asked for, and their number is always in sight.
@@ -99,6 +101,7 @@ interface Answer {
 @Component({
   selector: 'app-agenda',
   imports: [
+    Alert,
     ControlError,
     EmptyState,
     ListToolbar,
@@ -113,6 +116,7 @@ interface Answer {
     Page,
     PageHeader,
     ReactiveFormsModule,
+    RouterLink,
     TabState,
     TimeGrid,
     TranslocoPipe,
@@ -175,6 +179,18 @@ export class Agenda implements OnInit {
   protected readonly nobody = computed(
     () => this.setup() !== null && this.view() !== 'DAY_ROOM' && this.practitioners().length === 0,
   );
+
+  /** Whether there is somebody to give an appointment with. */
+  protected readonly mayGive = computed(
+    () => this.setup()?.practitioners.some(({ status }) => status === 'ACTIVE') === true,
+  );
+
+  private readonly given = signal<GivenAppointment | null>(null);
+  /** What happened with the appointment just given, while its day is the one on screen. */
+  protected readonly outcome = computed(() => {
+    const given = this.given();
+    return this.setup() && given && this.days()?.includes(given.date) ? given.outcome : null;
+  });
 
   private readonly query = computed<Query | null>(
     () => {
@@ -318,6 +334,7 @@ export class Agenda implements OnInit {
     this.roomId.set(known(setup.rooms, roomId));
     this.showCancelled.set(last?.showCancelled ?? false);
     this.openLinkedDay();
+    this.openGiven();
     this.setup.set(setup);
   }
 
@@ -340,6 +357,24 @@ export class Agenda implements OnInit {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  /** The day of the appointment just given, in the same view, with no filter that hides it. */
+  private openGiven(): void {
+    const given = this.saved.takeGiven();
+    if (!given) {
+      return;
+    }
+    this.given.set(given);
+    this.date.set(given.date);
+    if (this.view() === 'WEEK') {
+      this.practitionerId.set(given.practitionerId);
+    } else if (this.practitionerId() !== given.practitionerId) {
+      this.practitionerId.set(null);
+    }
+    if (this.roomId() !== given.roomId) {
+      this.roomId.set(null);
+    }
   }
 
   private async read(query: Query): Promise<void> {

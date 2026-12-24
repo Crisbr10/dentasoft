@@ -1,6 +1,6 @@
-import { TimeAxis, clockOf, clockText } from '../../shared/time-grid/time-axis';
-import { dateIn, repeatedHours, skippedHours, zonedDay } from '../../shared/time-grid/zoned-day';
+import { dateIn, zonedDay } from '../../shared/time-grid/zoned-day';
 import { addDays } from '../agenda/agenda-days';
+import { instantAt, timeAt } from '../agenda/clinic-times';
 
 // A block is two instants for the backend; a person writes days and hours of the clinic. Days are
 // `yyyy-mm-dd` texts and times `HH:mm`, always in the clinic's time zone.
@@ -23,33 +23,6 @@ export interface Interval {
 
 /** How many days the list covers: the backend accepts 366, and a clock change may add an hour. */
 const LIST_DAYS = 365;
-
-/**
- * The instant of a time of the clinic, or null if its clock skips it that day. An hour the clock
- * shows twice starts in the first pass and ends in the second one: a block leaves no gap in it.
- */
-export function instantAt(
-  date: string,
-  time: string,
-  timeZone: string,
-  edge: 'start' | 'end',
-): number | null {
-  const [hour, minute] = time.split(':').map(Number);
-  const minutes = hour * 60 + minute;
-  const day = zonedDay(date, timeZone);
-  const skipped = skippedHours(day);
-  if (skipped && minutes >= skipped.from && minutes < skipped.to) {
-    return null;
-  }
-  const axis = new TimeAxis([day]);
-  const repeated = repeatedHours(day);
-  const second =
-    edge === 'end' && repeated !== null && minutes > repeated.from && minutes < repeated.to;
-  return axis.instantAt(
-    day,
-    second ? minutes + (repeated.to - repeated.from) : axis.positionOfWall(minutes),
-  );
-}
 
 /** Whole days go from midnight to midnight, whatever they last; null if a time does not exist. */
 export function intervalOf(period: BlockPeriod, timeZone: string): Interval | null {
@@ -80,11 +53,6 @@ export function blockPeriod(startsAt: string, endsAt: string, timeZone: string):
     startTime: timeAt(start, timeZone),
     endTime: timeAt(end, timeZone),
   };
-}
-
-/** What the clinic's clock says at an instant. */
-export function timeAt(instant: number, timeZone: string): string {
-  return clockText(clockOf(zonedDay(dateIn(instant, timeZone), timeZone), instant).minutes);
 }
 
 /** The period of the list that starts on a day. */
