@@ -14,4 +14,10 @@ export const AGENDA_ROUTES: Routes = [
     data: { roles: AGENDA_ROLES },
     loadComponent: () => import('./agenda').then((m) => m.Agenda),
   },
+  {
+    path: 'nueva',
+    canActivate: [roleGuard],
+    data: { roles: AGENDA_ROLES },
+    loadComponent: () => import('./appointment-create').then((m) => m.AppointmentCreate),
+  },
 ];

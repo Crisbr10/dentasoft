@@ -8,7 +8,19 @@
         {{ (count() === 1 ? 'agenda.countOne' : 'agenda.count') | transloco: { count: count() } }}
       }
     </span>
+    @if (mayGive()) {
+      <a pageActions mat-flat-button routerLink="/agenda/nueva">
+        <mat-icon svgIcon="add" />
+        {{ 'agenda.give.action' | transloco }}
+      </a>
+    }
   </app-page-header>
+
+  <app-alert [kind]="outcome() === 'already' ? 'info' : 'success'">
+    @if (outcome(); as outcome) {
+      {{ 'agenda.give.outcomes.' + outcome | transloco }}
+    }
+  </app-alert>
 
   @if (setup()) {
     <app-list-toolbar [labelKey]="'agenda.toolbar'">

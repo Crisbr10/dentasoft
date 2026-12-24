@@ -18,6 +18,7 @@ import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
 import { UserPreferences } from '../../core/preferences/user-preferences';
 import { provideDates } from '../../shared/forms/dates';
 import { Agenda } from './agenda';
+import { AgendaState } from './agenda-state';
 
 const API = 'https://api.dentasoft.test/api/v1/clinic';
 
@@ -427,5 +428,59 @@ describe('Agenda', () => {
       await open();
       expect((await answer([])).get('from')).toBe('2027-01-11T23:00:00.000Z');
     });
+  });
+
+  describe('after giving an appointment', () => {
+    const announce = (outcome: 'given' | 'already') =>
+      TestBed.inject(AgendaState).announce({
+        outcome,
+        date: '2027-01-20',
+        practitionerId: 'p2',
+        roomId: null,
+      });
+
+    it('opens on its day with no filter that hides it, and says it only there', async () => {
+      effective = { agendaView: 'DAY', defaultPractitionerId: 'p1' };
+      announce('given');
+      await open();
+      const params = await answer([]);
+      expect(params.get('from')).toBe('2027-01-19T23:00:00.000Z');
+      expect(params.has('practitionerRoleId')).toBe(false);
+      expect(text(root().querySelector('app-alert'))).toBe('Cita dada.');
+
+      press('Día siguiente');
+      await answer([]);
+      expect(text(root().querySelector('app-alert'))).toBe('');
+    });
+
+    it('opens the week of its practitioner', async () => {
+      effective = { agendaView: 'WEEK', defaultPractitionerId: 'p1' };
+      announce('already');
+      await open();
+      expect((await answer([])).get('practitionerRoleId')).toBe('p2');
+      expect(text(root().querySelector('app-alert'))).toBe('La cita ya estaba dada.');
+    });
+
+    it('says it once', async () => {
+      announce('given');
+      await open();
+      await answer([]);
+      fixture.destroy();
+      await open();
+      await answer([]);
+      expect(text(root().querySelector('app-alert'))).toBe('');
+    });
+  });
+
+  it('offers to give an appointment only if there is somebody to give it with', async () => {
+    const link = () => root().querySelector('a[href="/agenda/nueva"]');
+    await open();
+    await answer([]);
+    expect(text(link())).toBe('Dar cita');
+
+    fixture.destroy();
+    await open(PRACTITIONERS.filter(({ status }) => status === 'INACTIVE'));
+    await fixture.whenStable();
+    expect(link()).toBeNull();
   });
 });

@@ -1,0 +1,162 @@
+<app-page width="form">
+  <app-page-header [title]="'agenda.give.title' | transloco">
+    <ol pageBreadcrumbs class="page-breadcrumbs">
+      <li>
+        <a routerLink="/agenda">{{ 'agenda.title' | transloco }}</a>
+      </li>
+      <li>
+        <a routerLink="." [attr.aria-current]="'page'">{{ 'agenda.give.title' | transloco }}</a>
+      </li>
+    </ol>
+  </app-page-header>
+
+  <app-tab-state [state]="state()" (retry)="start()">
+    @if (setup(); as setup) {
+      <form
+        novalidate
+        [attr.aria-label]="'agenda.give.label' | transloco"
+        [formGroup]="form"
+        (ngSubmit)="submit()"
+      >
+        <app-form-section [title]="'agenda.give.who' | transloco">
+          <app-form-grid>
+            <!-- The plain attribute is how focusFirstInvalid finds the field. -->
+            <app-patient-field
+              span="m"
+              [attr.formcontrolname]="'patient'"
+              [control]="form.controls.patient"
+            />
+            <mat-form-field span="m">
+              <mat-label>{{ 'agenda.give.visitType' | transloco }}</mat-label>
+              <mat-select formControlName="visitType" required>
+                @for (type of visitTypes; track type) {
+                  <mat-option [value]="type">{{
+                    'agenda.visitTypes.' + type | transloco
+                  }}</mat-option>
+                }
+              </mat-select>
+              <mat-error><app-control-error [control]="form.controls.visitType" /></mat-error>
+            </mat-form-field>
+            <mat-form-field span="m">
+              <mat-label>{{ 'agenda.give.practitioner' | transloco }}</mat-label>
+              <mat-select formControlName="practitionerRoleId" required>
+                @for (option of setup.practitioners; track option.id) {
+                  <mat-option [value]="option.id">{{ option.displayName }}</mat-option>
+                }
+              </mat-select>
+              <mat-error
+                ><app-control-error [control]="form.controls.practitionerRoleId"
+              /></mat-error>
+            </mat-form-field>
+            <mat-form-field span="m">
+              <mat-label>{{ 'agenda.give.room' | transloco }}</mat-label>
+              <mat-select formControlName="locationId">
+                <mat-option [value]="''">{{ 'agenda.noRoom' | transloco }}</mat-option>
+                @for (option of setup.rooms; track option.id) {
+                  <mat-option [value]="option.id">{{ option.name }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </app-form-grid>
+        </app-form-section>
+
+        <app-form-section [title]="'agenda.give.when' | transloco">
+          <app-form-grid>
+            <mat-form-field span="s">
+              <mat-label>{{ 'agenda.give.day' | transloco }}</mat-label>
+              <input
+                matInput
+                formControlName="day"
+                autocomplete="off"
+                inputmode="numeric"
+                required
+                [matDatepicker]="dayPicker"
+              />
+              <mat-datepicker-toggle matIconSuffix [for]="dayPicker" />
+              <mat-datepicker #dayPicker />
+              <mat-hint>{{ 'forms.dateHint' | transloco }}</mat-hint>
+              <mat-error><app-control-error [control]="form.controls.day" /></mat-error>
+            </mat-form-field>
+            <mat-form-field span="s">
+              <mat-label>{{ 'agenda.give.time' | transloco }}</mat-label>
+              <input matInput type="time" formControlName="time" required />
+              <mat-error><app-control-error [control]="form.controls.time" /></mat-error>
+            </mat-form-field>
+            <mat-form-field span="s" [subscriptSizing]="'dynamic'">
+              <mat-label>{{ 'agenda.give.duration' | transloco }}</mat-label>
+              <input
+                matInput
+                type="number"
+                formControlName="durationMinutes"
+                required
+                [min]="minutesMin"
+                [max]="minutesMax"
+              />
+              @if (endsAt(); as time) {
+                <mat-hint>{{ 'agenda.give.endsAt' | transloco: { time } }}</mat-hint>
+              }
+              <mat-error>
+                @if (form.controls.durationMinutes.hasError('required')) {
+                  <app-control-error [control]="form.controls.durationMinutes" />
+                } @else {
+                  {{
+                    'agenda.give.durationInvalid' | transloco: { min: minutesMin, max: minutesMax }
+                  }}
+                }
+              </mat-error>
+            </mat-form-field>
+          </app-form-grid>
+          <p class="appointment-form__error" role="alert">
+            @if (skipped()) {
+              {{ 'agenda.give.skippedHour' | transloco }}
+            }
+          </p>
+
+          <app-form-section [level]="3" [title]="'agenda.give.slots' | transloco">
+            <app-slot-finder
+              [timeZone]="setup.timeZone"
+              [startsOn]="setup.startsOn"
+              [practitioners]="setup.practitioners"
+              [durationMinutes]="duration()"
+              [practitionerRoleId]="values().practitionerRoleId"
+              [locationId]="values().locationId || null"
+              [start]="startInstant()"
+              (picked)="pick($event)"
+            />
+          </app-form-section>
+        </app-form-section>
+
+        <app-form-section [title]="'agenda.give.details' | transloco">
+          <app-form-grid>
+            <mat-form-field span="full">
+              <mat-label>{{ 'agenda.give.reason' | transloco }}</mat-label>
+              <textarea matInput rows="2" formControlName="reason" autocomplete="off"></textarea>
+              <mat-error><app-control-error [control]="form.controls.reason" /></mat-error>
+            </mat-form-field>
+            <mat-form-field span="full">
+              <mat-label>{{ 'agenda.give.notes' | transloco }}</mat-label>
+              <textarea matInput rows="3" formControlName="notes" autocomplete="off"></textarea>
+              <mat-error><app-control-error [control]="form.controls.notes" /></mat-error>
+            </mat-form-field>
+          </app-form-grid>
+        </app-form-section>
+
+        <app-failure-message [failure]="failure()" />
+        <app-alert kind="error">
+          @if (trouble(); as trouble) {
+            {{ 'agenda.give.' + trouble | transloco }}
+          }
+        </app-alert>
+
+        <app-action-bar>
+          <button mat-stroked-button type="button" [disabled]="saving()" (click)="leave()">
+            {{ 'dialogs.cancel' | transloco }}
+          </button>
+          <button mat-flat-button type="submit" [disabled]="saving()">
+            {{ (saving() ? 'agenda.give.saving' : 'agenda.give.submit') | transloco }}
+          </button>
+        </app-action-bar>
+      </form>
+    }
+  </app-tab-state>
+</app-page>
