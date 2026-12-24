@@ -132,6 +132,7 @@ function keyOf(start: number, practitionerRoleId: string | null | undefined): st
       </app-form-grid>
       <button
         mat-stroked-button
+        class="slots__search"
         type="button"
         [disabled]="searching() || durationMinutes() === null"
         (click)="search()"
@@ -210,6 +211,10 @@ function keyOf(start: number, practitionerRoleId: string | null | undefined): st
   styles: `
     :host {
       display: block;
+    }
+
+    .slots__search {
+      margin-block-start: var(--ds-space-4);
     }
 
     .slots__summary {
