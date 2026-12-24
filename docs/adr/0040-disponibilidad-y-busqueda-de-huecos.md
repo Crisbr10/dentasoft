@@ -1,6 +1,6 @@
 # 0040 — Disponibilidad y búsqueda de huecos
 
-Fecha: 2026-12-20 · Estado: aceptada
+Fecha: 2026-12-20 · Estado: aceptada · Actualizada: 2026-12-24 (recepción gestiona los bloqueos, M06-T07)
 
 ## Contexto
 
@@ -68,8 +68,10 @@ Entre buscar y dar la cita otra persona puede ocupar el hueco. Dar la cita vuelv
 
 ### Permisos y auditoría
 
-- `ADMIN_CLINICA` gestiona los horarios y bloqueos de todos, incluidos los de gabinete y clínica.
-- Odontólogos e higienistas gestionan solo los suyos: su ficha de profesional vinculada a su usuario.
+- **Horario semanal**: `ADMIN_CLINICA` gestiona el de todos. `RECEPCION` lo ve, pero no lo cambia.
+- **Bloqueos**: `ADMIN_CLINICA` y `RECEPCION` gestionan todos: de profesional, de gabinete y de clínica, incluidos los festivos. Hasta M06-T07 los de otros eran solo de `ADMIN_CLINICA`; recepción es quien lleva la agenda del día y mueve las citas que pisa un bloqueo.
+- Odontólogos e higienistas gestionan solo su horario y sus bloqueos: los de su ficha de profesional vinculada a su usuario. Nunca los de gabinete ni los de clínica.
+- `FACTURACION` no ve los horarios ni los bloqueos.
 - Busca huecos quien trabaja con la agenda: administración, odontología, higiene y recepción.
 - Horarios y bloqueos llevan `@AuditedEntity` (`PRACTITIONER_SCHEDULE`, `AVAILABILITY_BLOCK`); no contienen datos personales.
 

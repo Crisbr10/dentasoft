@@ -18,6 +18,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 import app.dentasoft.IntegrationTest;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.identity.ClinicRole;
 import java.sql.SQLException;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
@@ -215,45 +217,79 @@ class PractitionerSchedulesApiTests {
                 "practitioner-unavailable");
     }
 
-    @Test
-    void aPractitionerManagesTheirOwnSlotsOnly() {
-        MvcTestResult own = create(HYGIENIST, slot(agenda.practitioner, "MONDAY", "09:00", "12:00", null));
+    @ParameterizedTest
+    @EnumSource(names = {"ODONTOLOGO", "HIGIENISTA"})
+    void aPractitionerManagesTheirOwnSlotsOnly(ClinicRole role) {
+        UUID user = role == ClinicRole.ODONTOLOGO ? DENTIST : HYGIENIST;
+        UUID ownRecord = role == ClinicRole.ODONTOLOGO ? agenda.otherPractitioner : agenda.practitioner;
+        UUID othersRecord = role == ClinicRole.ODONTOLOGO ? agenda.practitioner : agenda.otherPractitioner;
+        agenda.linkPractitioner(agenda.otherPractitioner, DENTIST);
+
+        MvcTestResult own = create(user, slot(ownRecord, "MONDAY", "09:00", "12:00", null));
         assertThat(own).as(text(own)).hasStatus(HttpStatus.CREATED);
         String id = read(own, "$.id");
-        String othersId = read(create(ADMIN, slot(agenda.otherPractitioner, "MONDAY", "09:00", "12:00", null)), "$.id");
+        String othersId = read(create(ADMIN, slot(othersRecord, "MONDAY", "09:00", "12:00", null)), "$.id");
 
-        assertForbidden(create(HYGIENIST, slot(agenda.otherPractitioner, "TUESDAY", "09:00", "12:00", null)));
-        assertForbidden(send(
-                HttpMethod.PUT,
-                "/" + othersId,
-                HYGIENIST,
-                Map.of("startTime", "09:00", "endTime", "11:00", "validFrom", "2030-01-01", "version", 0)));
-        assertForbidden(send(HttpMethod.POST, "/" + othersId + "/removal", HYGIENIST, Map.of("version", 0)));
-        // A dentist without a practitioner record of their own, and reception, manage nobody's.
-        assertForbidden(create(DENTIST, slot(agenda.practitioner, "TUESDAY", "09:00", "12:00", null)));
-        assertForbidden(create(RECEPTIONIST, slot(agenda.practitioner, "TUESDAY", "09:00", "12:00", null)));
+        assertForbidden(create(user, slot(othersRecord, "TUESDAY", "09:00", "12:00", null)));
+        assertForbidden(send(HttpMethod.PUT, "/" + othersId, user, shorter()));
+        assertForbidden(send(HttpMethod.POST, "/" + othersId + "/removal", user, Map.of("version", 0)));
 
-        assertThat(send(
-                        HttpMethod.PUT,
-                        "/" + id,
-                        HYGIENIST,
-                        Map.of("startTime", "09:00", "endTime", "11:00", "validFrom", "2030-01-01", "version", 0)))
-                .hasStatus(HttpStatus.OK);
-        assertThat(send(HttpMethod.POST, "/" + id + "/removal", HYGIENIST, Map.of("version", 1)))
+        // They see everyone's schedule, not only their own.
+        assertThat(send(HttpMethod.GET, "", user, null))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$[*].id")
+                .asArray()
+                .containsExactlyInAnyOrder(id, othersId);
+        assertThat(send(HttpMethod.PUT, "/" + id, user, shorter())).hasStatus(HttpStatus.OK);
+        assertThat(send(HttpMethod.POST, "/" + id + "/removal", user, Map.of("version", 1)))
                 .hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    /** Reception manages the blocks (M06-T07), never the weekly schedule. */
+    @Test
+    void receptionSeesTheSchedulesButDoesNotChangeThem() {
+        String id = read(create(ADMIN, slot(agenda.practitioner, "MONDAY", "09:00", "12:00", null)), "$.id");
+
+        assertManagesNoSlot(RECEPTIONIST, id);
+        assertThat(send(HttpMethod.GET, "", RECEPTIONIST, null))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$[*].id")
+                .asArray()
+                .containsExactly(id);
+    }
+
+    @Test
+    void aDentistWithoutAPractitionerRecordManagesNoSlot() {
+        String id = read(create(ADMIN, slot(agenda.practitioner, "MONDAY", "09:00", "12:00", null)), "$.id");
+
+        assertManagesNoSlot(DENTIST, id);
     }
 
     @Test
     void billingDoesNotSeeTheSchedulesNorDoesAnotherClinic() {
-        create(ADMIN, slot(agenda.practitioner, "MONDAY", "09:00", "12:00", null));
+        String id = read(create(ADMIN, slot(agenda.practitioner, "MONDAY", "09:00", "12:00", null)), "$.id");
 
         assertForbidden(send(HttpMethod.GET, "", BILLING, null));
+        assertManagesNoSlot(BILLING, id);
         assertThat(agenda.sendTo(HttpMethod.GET, PATH, RECEPTIONIST_B, CLINIC_B, null))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson()
                 .extractingPath("$")
                 .asArray()
                 .isEmpty();
+    }
+
+    private void assertManagesNoSlot(UUID user, String id) {
+        assertForbidden(create(user, slot(agenda.practitioner, "TUESDAY", "09:00", "12:00", null)));
+        assertForbidden(send(HttpMethod.PUT, "/" + id, user, shorter()));
+        assertForbidden(send(HttpMethod.POST, "/" + id + "/removal", user, Map.of("version", 0)));
+    }
+
+    /** An earlier end, on the slot's first version. */
+    private static Map<String, Object> shorter() {
+        return Map.of("startTime", "09:00", "endTime", "11:00", "validFrom", "2030-01-01", "version", 0);
     }
 
     private MvcTestResult create(UUID user, Map<String, Object> body) {

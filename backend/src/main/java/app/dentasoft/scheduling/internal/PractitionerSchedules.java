@@ -28,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The practitioners' weekly schedules (M06-T03, ADR 0040). Whoever works with the agenda reads them; {@code
- * ADMIN_CLINICA} manages everyone's, and a dentist or hygienist their own ({@link AgendaAccess}).
+ * ADMIN_CLINICA} manages everyone's, and a dentist or hygienist their own ({@link AgendaAccess}). Reception manages the
+ * blocks, not the schedules.
  *
  * <p>A slot lies inside one of the clinic's opening slots of its day; the database refuses two slots of a practitioner
  * and day that overlap while both are valid. Changing the opening hours later does not change the slots: the search

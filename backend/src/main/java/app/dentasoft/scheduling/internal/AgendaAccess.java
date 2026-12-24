@@ -18,8 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Component("agendaAccess")
 class AgendaAccess {
 
-    /** Who manages everyone's schedules and blocks. */
+    /** Who manages everyone's weekly schedules. */
     static final String ADMIN = "hasRole('ADMIN_CLINICA')";
+
+    /** Who manages every block, of a practitioner, a room or the clinic (M06-T07). */
+    static final String ALL_BLOCKS = "hasAnyRole('ADMIN_CLINICA', 'RECEPCION')";
 
     /** Who may manage their own. */
     static final String CLINICAL = "hasAnyRole('ODONTOLOGO', 'HIGIENISTA')";

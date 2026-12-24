@@ -18,10 +18,10 @@ Leyenda: **E** = ve y edita · **V** = solo ve · — = no ve la sección.
 
 | Sección | Contenido | PLATFORM_ADMIN | ADMIN_CLINICA | ODONTOLOGO | HIGIENISTA | RECEPCION | FACTURACION | Tarea |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Clínica | Datos generales y fiscales (los fiscales, solo lectura: los corrige la plataforma, M01-T11), logo, horario, zona horaria, idioma, gabinetes, vista de la agenda por defecto | — | E | V | V | V | V | M01-T06, M01-T10, M05-T06 |
+| Clínica | Datos generales y fiscales (los fiscales, solo lectura: los corrige la plataforma, M01-T11), logo, horario, zona horaria, idioma, gabinetes, vista de la agenda y duración de cita por defecto | — | E | V | V | V | V | M01-T06, M01-T10, M05-T06 |
 | Usuarios y roles | Invitar, cambiar rol, desactivar | — | E | — | — | — | — | M02-T05, M02-T08 |
 | Profesionales | Colegiado, área clínica, color en agenda | — | E | V | V | V | V (1) | M02-T06, M02-T08 |
-| Agenda | Duración de cita por defecto, horarios de profesionales, festivos y cierres | — | E | V | V | E (festivos y bloqueos) | — | M06-T03 |
+| Agenda | Horario semanal de los profesionales y bloqueos de profesional, gabinete y clínica, incluidos los festivos | — | E | E (lo suyo) (3) | E (lo suyo) (3) | E (bloqueos) (3) | — | M06-T03, M06-T07 |
 | Comunicaciones | Email y WhatsApp: activación, remitente, credenciales, tipos de mensaje, recordatorios, horario permitido, plantillas, prueba de envío | — | E | — | — | V | — | M07-T07 |
 | Catálogo de tratamientos | Tratamientos, precios, duración, ámbito | — | E | V | V | V | E (precios) | M08-T03 |
 | Presupuestos | Validez por defecto, condiciones, prefijo de numeración, impuestos por defecto | — | E | V | — | — | E | M11-T06 |
@@ -34,6 +34,8 @@ Leyenda: **E** = ve y edita · **V** = solo ve · — = no ve la sección.
 (1) FACTURACION ve los profesionales porque los necesita en presupuestos y facturas (M11).
 
 (2) Las preferencias son de cada usuario en una clínica (tabla `user_clinic_preference`), y `PLATFORM_ADMIN` no tiene clínica. El idioma sí es del usuario (`user_account.language`), así que más adelante basta con enseñarle solo ese ajuste. Mientras solo haya español, no merece una sección (M02-T10).
+
+(3) El odontólogo y el higienista cambian solo su horario semanal y sus bloqueos, y ven los demás. RECEPCION gestiona todos los bloqueos y ve los horarios semanales, pero no los cambia (ADR 0040).
 
 `PLATFORM_ADMIN` nunca ve datos clínicos ni la configuración interna de una clínica salvo que la clínica le dé acceso de soporte (fuera del MVP).
 
