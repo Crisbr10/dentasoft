@@ -1,0 +1,112 @@
+// «Horario semanal» of Configuración › Agenda (M06-T07): a block of the settings page, whose width
+// comes from the page (DESIGN.md «Maquetación»).
+
+// The text of a notice that offers a button after it («No se han podido cargar…» and retry).
+.schedule__alert-text {
+  margin-block: 0 var(--ds-space-2);
+}
+
+// Responsive table (Modern Web Guidance), as in the other configuration lists: the wrapper
+// scrolls, can be reached with the keyboard and adapts to its own width; the day stays visible as
+// row header.
+.schedule__table-wrapper {
+  overflow: auto;
+  border: var(--ds-border-width) solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface);
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.schedule__table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+
+  caption {
+    text-align: start;
+    font: var(--mat-sys-title-small);
+    padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-2);
+  }
+
+  th,
+  td {
+    padding: var(--ds-space-2) var(--ds-space-3);
+    text-align: start;
+    border-block-end: var(--ds-border-width) solid var(--mat-sys-outline-variant);
+    white-space: nowrap;
+  }
+
+  thead th {
+    background: var(--ds-color-surface-muted);
+    font: var(--mat-sys-label-large);
+  }
+
+  // The wrapper's border closes the table.
+  tbody tr:last-child > * {
+    border-block-end: 0;
+  }
+
+  tbody th {
+    position: sticky;
+    inset-inline-start: 0;
+    background: var(--mat-sys-surface);
+    font-weight: var(--ds-font-weight-medium);
+  }
+}
+
+.schedule__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+
+.schedule__hint {
+  margin-block: 0 var(--ds-space-4);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.schedule__expired {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.schedule__outcome {
+  margin-block: var(--ds-space-4);
+}
+
+@container (width < 720px) {
+  .schedule__table {
+    &,
+    thead,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tr {
+      margin-block-end: var(--ds-space-4);
+      border: var(--ds-border-width) solid var(--mat-sys-outline-variant);
+    }
+
+    th,
+    td {
+      white-space: normal;
+    }
+
+    tbody th {
+      position: static;
+    }
+
+    // The column headers are hidden: each cell says what it is.
+    td[data-label]::before {
+      content: attr(data-label) ': ';
+      font-weight: var(--ds-font-weight-medium);
+    }
+  }
+}
