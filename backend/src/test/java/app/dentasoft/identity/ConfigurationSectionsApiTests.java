@@ -66,7 +66,10 @@ class ConfigurationSectionsApiTests {
     }
 
     static Stream<Arguments> matrix() {
-        String viewer =
+        String agendaUser =
+                "[{\"section\":\"CLINIC\",\"access\":\"VIEW\"},{\"section\":\"PRACTITIONERS\",\"access\":\"VIEW\"},"
+                        + "{\"section\":\"AGENDA\",\"access\":\"EDIT\"},{\"section\":\"PREFERENCES\",\"access\":\"EDIT\"}]";
+        String billing =
                 "[{\"section\":\"CLINIC\",\"access\":\"VIEW\"},{\"section\":\"PRACTITIONERS\",\"access\":\"VIEW\"},"
                         + "{\"section\":\"PREFERENCES\",\"access\":\"EDIT\"}]";
         return Stream.of(
@@ -75,13 +78,14 @@ class ConfigurationSectionsApiTests {
                         "[{\"section\":\"CLINIC\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"USERS_AND_ROLES\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"PRACTITIONERS\",\"access\":\"EDIT\"},"
+                                + "{\"section\":\"AGENDA\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"PRIVACY_AND_GDPR\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"SECURITY_AND_AUDIT\",\"access\":\"EDIT\"},"
                                 + "{\"section\":\"PREFERENCES\",\"access\":\"EDIT\"}]"),
-                Arguments.of(ClinicRole.ODONTOLOGO, viewer),
-                Arguments.of(ClinicRole.HIGIENISTA, viewer),
-                Arguments.of(ClinicRole.RECEPCION, viewer),
-                Arguments.of(ClinicRole.FACTURACION, viewer));
+                Arguments.of(ClinicRole.ODONTOLOGO, agendaUser),
+                Arguments.of(ClinicRole.HIGIENISTA, agendaUser),
+                Arguments.of(ClinicRole.RECEPCION, agendaUser),
+                Arguments.of(ClinicRole.FACTURACION, billing));
     }
 
     @ParameterizedTest

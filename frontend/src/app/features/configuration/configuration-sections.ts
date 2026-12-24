@@ -41,6 +41,7 @@ export const SECTIONS: readonly SectionEntry[] = [
     labelKey: 'configuration.sections.PRACTITIONERS',
     icon: 'person',
   },
+  { id: 'AGENDA', path: 'agenda', labelKey: 'configuration.sections.AGENDA', icon: 'calendar' },
   {
     id: 'PRIVACY_AND_GDPR',
     path: 'privacidad',

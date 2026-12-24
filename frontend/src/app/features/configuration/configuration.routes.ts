@@ -12,6 +12,7 @@ const SCREENS: Record<SectionId, NonNullable<Route['loadComponent']>> = {
   USERS_AND_ROLES: () => import('../clinic-users/clinic-users-home').then((m) => m.ClinicUsersHome),
   PRACTITIONERS: () =>
     import('../practitioners/practitioners-home').then((m) => m.PractitionersHome),
+  AGENDA: () => import('../agenda-settings/agenda-settings-home').then((m) => m.AgendaSettingsHome),
   PRIVACY_AND_GDPR: () => import('../privacy/privacy-home').then((m) => m.PrivacyHome),
   SECURITY_AND_AUDIT: () => import('../audit-log/audit-log-home').then((m) => m.AuditLogHome),
   PREFERENCES: () => import('../preferences/preferences-home').then((m) => m.PreferencesHome),
