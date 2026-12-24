@@ -25,6 +25,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -239,25 +241,50 @@ class AgendaBlocksApiTests {
         assertThat(list(DAY, DAY.plus(Duration.ofDays(366)))).hasStatus(HttpStatus.OK);
     }
 
-    @Test
-    void aPractitionerBlocksOnlyTheirOwnTime() {
-        MvcTestResult own = create(HYGIENIST, block("PRACTITIONER", agenda.practitioner, null, "TRAINING"));
-        assertThat(own).as(text(own)).hasStatus(HttpStatus.CREATED);
-        String othersId =
-                read(create(ADMIN, block("PRACTITIONER", agenda.otherPractitioner, null, "VACATION")), "$.block.id");
-        String clinicId = read(create(ADMIN, block("CLINIC", null, null, "HOLIDAY")), "$.block.id");
+    @ParameterizedTest
+    @EnumSource(names = {"ODONTOLOGO", "HIGIENISTA"})
+    void aPractitionerBlocksOnlyTheirOwnTime(ClinicRole role) {
+        UUID user = role == ClinicRole.ODONTOLOGO ? DENTIST : HYGIENIST;
+        UUID ownRecord = role == ClinicRole.ODONTOLOGO ? agenda.otherPractitioner : agenda.practitioner;
+        UUID othersRecord = role == ClinicRole.ODONTOLOGO ? agenda.practitioner : agenda.otherPractitioner;
+        agenda.linkPractitioner(agenda.otherPractitioner, DENTIST);
 
-        assertForbidden(create(HYGIENIST, block("PRACTITIONER", agenda.otherPractitioner, null, "VACATION")));
-        assertForbidden(create(HYGIENIST, block("ROOM", null, agenda.room, "OTHER")));
-        assertForbidden(create(HYGIENIST, block("CLINIC", null, null, "HOLIDAY")));
-        assertForbidden(send(HttpMethod.POST, "/" + othersId + "/removal", HYGIENIST, Map.of("version", 0)));
-        assertForbidden(send(HttpMethod.POST, "/" + clinicId + "/removal", HYGIENIST, Map.of("version", 0)));
-        assertForbidden(send(HttpMethod.PUT, "/" + othersId, HYGIENIST, change("OTHER")));
-        assertForbidden(send(HttpMethod.PUT, "/" + clinicId, HYGIENIST, change("OTHER")));
-        // A dentist without a practitioner record of their own manages nobody's.
-        assertForbidden(create(DENTIST, block("PRACTITIONER", agenda.practitioner, null, "VACATION")));
-        assertThat(send(HttpMethod.POST, "/" + read(own, "$.block.id") + "/removal", HYGIENIST, Map.of("version", 0)))
+        MvcTestResult own = create(user, block("PRACTITIONER", ownRecord, null, "TRAINING"));
+        assertThat(own).as(text(own)).hasStatus(HttpStatus.CREATED);
+        String ownPath = "/" + read(own, "$.block.id");
+        assertForbidden(create(user, block("PRACTITIONER", othersRecord, null, "VACATION")));
+        assertForbidden(create(user, block("ROOM", null, agenda.room, "OTHER")));
+        assertForbidden(create(user, block("CLINIC", null, null, "HOLIDAY")));
+
+        for (Map<String, Object> notTheirs : List.of(
+                block("PRACTITIONER", othersRecord, null, "VACATION"),
+                block("ROOM", null, agenda.room, "OTHER"),
+                block("CLINIC", null, null, "HOLIDAY"))) {
+            String path = "/" + read(create(ADMIN, notTheirs), "$.block.id");
+            assertForbidden(send(HttpMethod.PUT, path, user, change("OTHER")));
+            assertForbidden(send(HttpMethod.POST, path + "/removal", user, Map.of("version", 0)));
+        }
+
+        // They see every block, not only their own.
+        assertThat(agenda.sendTo(HttpMethod.GET, listUri(DAY, DAY.plus(Duration.ofDays(1))), user, CLINIC_A, null))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$")
+                .asArray()
+                .hasSize(4);
+        MvcTestResult changed = send(HttpMethod.PUT, ownPath, user, change("OTHER"));
+        assertThat(changed).as(text(changed)).hasStatus(HttpStatus.OK);
+        assertThat(send(HttpMethod.POST, ownPath + "/removal", user, Map.of("version", 1)))
                 .hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
+    void aDentistWithoutAPractitionerRecordManagesNoBlock() {
+        String path = "/" + read(create(ADMIN, blockOf("PRACTITIONER")), "$.block.id");
+
+        assertForbidden(create(DENTIST, blockOf("PRACTITIONER")));
+        assertForbidden(send(HttpMethod.PUT, path, DENTIST, change("OTHER")));
+        assertForbidden(send(HttpMethod.POST, path + "/removal", DENTIST, Map.of("version", 0)));
     }
 
     /** The administrator and reception manage every block; reception has no practitioner record (M06-T07). */
