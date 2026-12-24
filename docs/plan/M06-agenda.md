@@ -117,7 +117,7 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 - **Depende de**: M06-T03
 - **Descripción**: sección «Agenda» del apartado de Configuración (ver `configuracion.md`) sobre la API de M06-T03: horario semanal de cada profesional, y bloqueos de profesional, gabinete y clínica, incluidos los festivos. Va antes del PR de dar citas de M06-T05.
 - **Criterios de aceptación**:
-  - [ ] `ADMIN_CLINICA` y el propio profesional gestionan el horario semanal; `RECEPCION` lo ve, pero no lo cambia
+  - [x] `ADMIN_CLINICA` y el propio profesional gestionan el horario semanal; `RECEPCION` lo ve, pero no lo cambia
   - [ ] `ADMIN_CLINICA` y `RECEPCION` gestionan los bloqueos de profesional, gabinete y clínica; el propio profesional, solo los suyos
   - [x] El backend aplica esos permisos, con tests de cada rol
   - [x] Un ADR actualiza los permisos de los bloqueos del ADR 0040, y `configuracion.md` coincide con él
