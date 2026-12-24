@@ -18,6 +18,13 @@ import { WeeklySchedule } from './weekly-schedule';
     <app-weekly-schedule />
     <app-agenda-blocks />
   `,
+  styles: `
+    // Each block is alone in its component, so its section leaves no room for the next one.
+    app-weekly-schedule {
+      display: block;
+      margin-block-end: var(--ds-space-8);
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AgendaSettingsHome {}
