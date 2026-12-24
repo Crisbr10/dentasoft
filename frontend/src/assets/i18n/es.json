@@ -1449,6 +1449,75 @@
     "specialCaseHelp": "Puede coincidir con otras citas del mismo profesional.",
     "close": "Cerrar",
     "openRecord": "Abrir ficha del paciente",
+    "give": {
+      "action": "Dar cita",
+      "title": "Nueva cita",
+      "label": "Datos de la nueva cita",
+      "who": "Paciente y visita",
+      "patient": "Paciente",
+      "patientHint": "Nombre, DNI o NIE, teléfono o número de historia.",
+      "choosePatient": "Elige un paciente de la lista.",
+      "visitType": "Tipo de visita",
+      "practitioner": "Profesional",
+      "room": "Gabinete",
+      "when": "Fecha y hora",
+      "day": "Día",
+      "time": "Hora de inicio",
+      "duration": "Duración (minutos)",
+      "durationInvalid": "Escribe un número entero de {{min}} a {{max}} minutos.",
+      "endsAt": "Termina a las {{time}}.",
+      "skippedHour": "Esa hora no existe ese día: el reloj se adelanta. Elige otra.",
+      "slots": "Buscar un hueco",
+      "details": "Motivo y notas",
+      "reason": "Motivo de la visita",
+      "notes": "Notas",
+      "submit": "Dar cita",
+      "saving": "Dando la cita…",
+      "unsure": "No ha llegado la respuesta, así que la cita puede estar dada o no. Vuelve a pulsar «Dar cita» sin cambiar nada: no se dará dos veces.",
+      "unchecked": "No se ha podido comprobar el horario ni los bloqueos, así que la cita no se ha dado. Inténtalo de nuevo.",
+      "outcomes": {
+        "given": "Cita dada.",
+        "already": "La cita ya estaba dada."
+      }
+    },
+    "slots": {
+      "from": "Buscar desde",
+      "band": "Franja",
+      "bands": {
+        "ANY": "Todo el día",
+        "MORNING": "Mañana",
+        "AFTERNOON": "Tarde"
+      },
+      "anyone": "Con cualquier profesional",
+      "search": "Buscar huecos",
+      "searching": "Buscando huecos…",
+      "needsDuration": "Indica una duración válida para buscar huecos.",
+      "none": "No hay huecos hasta el {{until}}.",
+      "one": "1 hueco hasta el {{until}}.",
+      "many": "{{count}} huecos hasta el {{until}}.",
+      "more": "Ver más huecos",
+      "error": "No se han podido buscar los huecos. Inténtalo de nuevo."
+    },
+    "warnings": {
+      "title": "Revisa la hora de la cita",
+      "closed": "La clínica está cerrada a esa hora.",
+      "notWorking": "El profesional no trabaja a esa hora, según su horario.",
+      "block": {
+        "CLINIC": "La clínica tiene un bloqueo a esa hora ({{reason}}).",
+        "PRACTITIONER": "El profesional tiene un bloqueo a esa hora ({{reason}}).",
+        "ROOM": "El gabinete tiene un bloqueo a esa hora ({{reason}})."
+      },
+      "question": "¿Quieres dar la cita de todas formas?",
+      "back": "Volver a la cita",
+      "confirm": "Dar cita igualmente"
+    },
+    "special": {
+      "title": "El profesional ya tiene una cita a esa hora",
+      "message": "Puedes elegir otra hora, o dar la cita igualmente como caso especial. Las dos citas coincidirán en la agenda.",
+      "reason": "Motivo del caso especial",
+      "back": "Volver a la cita",
+      "confirm": "Dar igualmente como caso especial"
+    },
     "fields": {
       "date": "Fecha",
       "time": "Hora",
