@@ -26,8 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Blocks of a practitioner, a room or the whole clinic: holidays, vacations, training (M06-T03, ADR 0040). Whoever
- * works with the agenda reads them; {@code ADMIN_CLINICA} manages all of them, and a dentist or hygienist the blocks of
- * their own practitioner record ({@link AgendaAccess}).
+ * works with the agenda reads them; {@code ADMIN_CLINICA} and {@code RECEPCION} manage all of them (M06-T07), and a
+ * dentist or hygienist the blocks of their own practitioner record ({@link AgendaAccess}).
  *
  * <p>A block cancels no appointment: creating or changing one returns the appointments it overlaps, identifiers and
  * times only, so reception decides what to do with each. Nor does it stop new ones: giving an appointment checks
@@ -76,7 +76,7 @@ public class AgendaBlocks {
      * @throws app.dentasoft.identity.PractitionerUnavailableException if its practitioner is not active in the clinic
      * @throws app.dentasoft.tenancy.LocationUnavailableException if its room is not active in the clinic
      */
-    @PreAuthorize(AgendaAccess.ADMIN + " or (" + AgendaAccess.CLINICAL
+    @PreAuthorize(AgendaAccess.ALL_BLOCKS + " or (" + AgendaAccess.CLINICAL
             + " and @agendaAccess.mayCreate(#request.scope(), #request.practitionerRoleId()))")
     @Transactional
     public AgendaBlockResult create(NewBlock request) {
@@ -108,7 +108,7 @@ public class AgendaBlocks {
      *
      * @throws AvailabilityException if it does not exist, changed since {@code version} or its interval is not valid
      */
-    @PreAuthorize(AgendaAccess.ADMIN + " or (" + AgendaAccess.CLINICAL + " and @agendaAccess.ownsBlock(#id))")
+    @PreAuthorize(AgendaAccess.ALL_BLOCKS + " or (" + AgendaAccess.CLINICAL + " and @agendaAccess.ownsBlock(#id))")
     @Transactional
     public AgendaBlockResult change(UUID id, BlockReason reason, Instant startsAt, Instant endsAt, long version) {
         requireInterval(startsAt, endsAt);
@@ -122,7 +122,7 @@ public class AgendaBlocks {
      *
      * @throws AvailabilityException if it does not exist or changed since {@code version}
      */
-    @PreAuthorize(AgendaAccess.ADMIN + " or (" + AgendaAccess.CLINICAL + " and @agendaAccess.ownsBlock(#id))")
+    @PreAuthorize(AgendaAccess.ALL_BLOCKS + " or (" + AgendaAccess.CLINICAL + " and @agendaAccess.ownsBlock(#id))")
     @Transactional
     public void remove(UUID id, long version) {
         AvailabilityBlock block = find(id, version);

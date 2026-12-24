@@ -243,6 +243,26 @@ class PractitionerSchedulesApiTests {
                 .hasStatus(HttpStatus.NO_CONTENT);
     }
 
+    /** Reception manages the blocks (M06-T07), never the weekly schedule. */
+    @Test
+    void receptionSeesTheSchedulesButDoesNotChangeThem() {
+        String id = read(create(ADMIN, slot(agenda.practitioner, "MONDAY", "09:00", "12:00", null)), "$.id");
+
+        assertForbidden(create(RECEPTIONIST, slot(agenda.practitioner, "TUESDAY", "09:00", "12:00", null)));
+        assertForbidden(send(
+                HttpMethod.PUT,
+                "/" + id,
+                RECEPTIONIST,
+                Map.of("startTime", "09:00", "endTime", "11:00", "validFrom", "2030-01-01", "version", 0)));
+        assertForbidden(send(HttpMethod.POST, "/" + id + "/removal", RECEPTIONIST, Map.of("version", 0)));
+        assertThat(send(HttpMethod.GET, "", RECEPTIONIST, null))
+                .hasStatus(HttpStatus.OK)
+                .bodyJson()
+                .extractingPath("$[*].id")
+                .asArray()
+                .containsExactly(id);
+    }
+
     @Test
     void billingDoesNotSeeTheSchedulesNorDoesAnotherClinic() {
         create(ADMIN, slot(agenda.practitioner, "MONDAY", "09:00", "12:00", null));

@@ -5,6 +5,7 @@ import static app.dentasoft.scheduling.AgendaFixture.ADMIN;
 import static app.dentasoft.scheduling.AgendaFixture.BILLING;
 import static app.dentasoft.scheduling.AgendaFixture.CLINIC_A;
 import static app.dentasoft.scheduling.AgendaFixture.CLINIC_B;
+import static app.dentasoft.scheduling.AgendaFixture.DENTIST;
 import static app.dentasoft.scheduling.AgendaFixture.HYGIENIST;
 import static app.dentasoft.scheduling.AgendaFixture.RECEPTIONIST;
 import static app.dentasoft.scheduling.AgendaFixture.RECEPTIONIST_B;
@@ -19,6 +20,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 import app.dentasoft.IntegrationTest;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.identity.ClinicRole;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
@@ -249,9 +252,63 @@ class AgendaBlocksApiTests {
         assertForbidden(create(HYGIENIST, block("CLINIC", null, null, "HOLIDAY")));
         assertForbidden(send(HttpMethod.POST, "/" + othersId + "/removal", HYGIENIST, Map.of("version", 0)));
         assertForbidden(send(HttpMethod.POST, "/" + clinicId + "/removal", HYGIENIST, Map.of("version", 0)));
-        assertForbidden(create(RECEPTIONIST, block("CLINIC", null, null, "HOLIDAY")));
+        assertForbidden(send(HttpMethod.PUT, "/" + othersId, HYGIENIST, change("OTHER")));
+        assertForbidden(send(HttpMethod.PUT, "/" + clinicId, HYGIENIST, change("OTHER")));
+        // A dentist without a practitioner record of their own manages nobody's.
+        assertForbidden(create(DENTIST, block("PRACTITIONER", agenda.practitioner, null, "VACATION")));
         assertThat(send(HttpMethod.POST, "/" + read(own, "$.block.id") + "/removal", HYGIENIST, Map.of("version", 0)))
                 .hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    /** The administrator and reception manage every block; reception has no practitioner record (M06-T07). */
+    @ParameterizedTest
+    @CsvSource({
+        "ADMIN_CLINICA, PRACTITIONER", "ADMIN_CLINICA, ROOM", "ADMIN_CLINICA, CLINIC",
+        "RECEPCION, PRACTITIONER", "RECEPCION, ROOM", "RECEPCION, CLINIC"
+    })
+    void theAdministratorAndReceptionManageEveryBlock(ClinicRole role, String scope) {
+        UUID user = role == ClinicRole.RECEPCION ? RECEPTIONIST : ADMIN;
+
+        MvcTestResult created = create(user, blockOf(scope));
+        assertThat(created).as(text(created)).hasStatus(HttpStatus.CREATED);
+        String path = "/" + read(created, "$.block.id");
+
+        MvcTestResult changed = send(HttpMethod.PUT, path, user, change("OTHER"));
+        assertThat(changed).as(text(changed)).hasStatus(HttpStatus.OK);
+        assertThat(changed).bodyJson().extractingPath("$.block.reason").isEqualTo("OTHER");
+        assertThat(send(HttpMethod.POST, path + "/removal", user, Map.of("version", 1)))
+                .hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(list(DAY, DAY.plus(Duration.ofDays(1))))
+                .bodyJson()
+                .extractingPath("$")
+                .asArray()
+                .isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PRACTITIONER", "ROOM", "CLINIC"})
+    void billingManagesNoBlock(String scope) {
+        String path = "/" + read(create(ADMIN, blockOf(scope)), "$.block.id");
+
+        assertForbidden(create(BILLING, blockOf(scope)));
+        assertForbidden(send(HttpMethod.PUT, path, BILLING, change("OTHER")));
+        assertForbidden(send(HttpMethod.POST, path + "/removal", BILLING, Map.of("version", 0)));
+    }
+
+    @Test
+    void receptionDoesNotManageTheBlocksOfAnotherClinic() {
+        String path = PATH + "/" + read(create(ADMIN, blockOf("CLINIC")), "$.block.id");
+
+        assertThat(agenda.sendTo(HttpMethod.PUT, path, RECEPTIONIST_B, CLINIC_B, change("OTHER")))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(agenda.sendTo(HttpMethod.POST, path + "/removal", RECEPTIONIST_B, CLINIC_B, Map.of("version", 0)))
+                .hasStatus(HttpStatus.NOT_FOUND);
+        assertForbidden(agenda.sendTo(HttpMethod.POST, PATH, RECEPTIONIST_B, CLINIC_A, blockOf("CLINIC")));
+        assertThat(list(DAY, DAY.plus(Duration.ofDays(1))))
+                .bodyJson()
+                .extractingPath("$[*].reason")
+                .asArray()
+                .containsExactly("HOLIDAY");
     }
 
     @Test
@@ -283,6 +340,20 @@ class AgendaBlocksApiTests {
 
     private MvcTestResult send(HttpMethod method, String path, UUID user, @Nullable Object body) {
         return agenda.sendTo(method, PATH + path, user, CLINIC_A, body);
+    }
+
+    /** A block of each scope, with the reference it needs. */
+    private Map<String, Object> blockOf(String scope) {
+        return switch (scope) {
+            case "PRACTITIONER" -> block(scope, agenda.practitioner, null, "HOLIDAY");
+            case "ROOM" -> block(scope, null, agenda.room, "HOLIDAY");
+            default -> block(scope, null, null, "HOLIDAY");
+        };
+    }
+
+    /** Another reason for the same day, on the block's first version. */
+    private static Map<String, Object> change(String reason) {
+        return Map.of("reason", reason, "startsAt", DAY, "endsAt", DAY.plus(Duration.ofDays(1)), "version", 0);
     }
 
     /** A block of the whole invented day. */
