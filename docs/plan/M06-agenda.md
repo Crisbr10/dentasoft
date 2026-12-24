@@ -113,15 +113,31 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 
 ### M06-T07 · Pantallas de horarios y bloqueos
 
-- **Estado**: pendiente
+- **Estado**: en curso
 - **Depende de**: M06-T03
 - **Descripción**: sección «Agenda» del apartado de Configuración (ver `configuracion.md`) sobre la API de M06-T03: horario semanal de cada profesional, y bloqueos de profesional, gabinete y clínica, incluidos los festivos. Va antes del PR de dar citas de M06-T05.
 - **Criterios de aceptación**:
   - [ ] `ADMIN_CLINICA` y el propio profesional gestionan el horario semanal; `RECEPCION` lo ve, pero no lo cambia
   - [ ] `ADMIN_CLINICA` y `RECEPCION` gestionan los bloqueos de profesional, gabinete y clínica; el propio profesional, solo los suyos
-  - [ ] El backend aplica esos permisos, con tests de cada rol
-  - [ ] Un ADR actualiza los permisos de los bloqueos del ADR 0040, y `configuracion.md` coincide con él
+  - [x] El backend aplica esos permisos, con tests de cada rol
+  - [x] Un ADR actualiza los permisos de los bloqueos del ADR 0040, y `configuracion.md` coincide con él
   - [ ] Crear o cambiar un bloqueo muestra las citas que pisa, que no se cancelan
   - [ ] Un bloqueo de un día entero va de medianoche a medianoche en la zona de la clínica, también los días del cambio de hora, con sus tests
   - [ ] Las pantallas pasan axe en los tests de extremo a extremo
 - **Nota (permisos decididos por Cristhian)**: el ADR 0040 dejaba los bloqueos de otros, de gabinete y de clínica solo a `ADMIN_CLINICA`, y `configuracion.md` ya los daba a recepción. Se amplían a `RECEPCION`; el horario semanal, no.
+- **Nota (reparto, decidido por Cristhian)**: se entrega en 3 PR: permisos y documentación, sección con el horario semanal, y bloqueos. Solo el último cierra el issue. Las citas que pisa un bloqueo se muestran sin el nombre del paciente, con un enlace a ese día en la agenda. Los festivos se crean uno a uno; repetirlos o copiarlos cada año es M06-T08.
+
+### M06-T08 · Festivos anuales
+
+- **Estado**: pendiente
+- **Prioridad**: baja
+- **Depende de**: M06-T07
+- **Descripción**: hoy cada festivo es un bloqueo de clínica que se crea a mano, uno a uno y cada año. Esta tarea evita repetir ese trabajo: repetir un festivo cada año o copiar los del año anterior. Sin calendario oficial de festivos por ahora.
+- **Criterios de aceptación**:
+  - [ ] Los festivos de un año se pasan al siguiente sin escribirlos uno a uno, y se revisan antes de crearlos
+  - [ ] Repetir la operación no duplica los festivos que ya existen
+  - [ ] Cada festivo va de medianoche a medianoche en la zona de la clínica, también si el cambio de hora cae en otro día que el año anterior
+  - [ ] Un festivo del 29 de febrero no se pasa a un año que no lo tiene, y la pantalla lo dice
+  - [ ] Se muestran las citas que pisan los festivos nuevos, que no se cancelan
+  - [ ] Lo hacen los roles que gestionan los bloqueos de clínica (`ADMIN_CLINICA` y `RECEPCION`, ADR 0040), con tests de cada rol
+- **Por decidir al planificarla**: repetir un festivo cada año o copiar los del año anterior. Copiar encaja con el modelo actual, donde un bloqueo son dos instantes; repetir necesita una regla y seguramente una migración. Los festivos que cambian de fecha (Semana Santa) se corrigen a mano en los dos casos.
