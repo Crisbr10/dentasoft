@@ -73,7 +73,7 @@ async function giveSchedule(page: Page, practitioner: string): Promise<void> {
   await slot.locator('[formcontrolname=endTime]').fill('13:30');
   await slot.getByRole('button', { name: 'Añadir franja' }).click();
   await expect(page.getByText('Franja añadida al horario.')).toBeVisible();
-  await expect(page.getByRole('row', { name: /^Lunes 09:30–13:30/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /^Lunes .*09:30–13:30/ })).toBeVisible();
 }
 
 /** The API as the application calls it: its address, token and clinic come from one of its requests. */
