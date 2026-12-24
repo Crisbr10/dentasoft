@@ -53,6 +53,24 @@ export async function prepareAgenda(page: Page, patientId: string): Promise<Inve
   return agenda;
 }
 
+/**
+ * Blocks the whole clinic today, and leaves in sight the two appointments of today it overlaps: the
+ * cancelled one does not count (M06-T07).
+ */
+export async function blockToday(page: Page): Promise<void> {
+  await page.goto('/configuracion/agenda');
+  const block = page.getByRole('form', { name: 'Nuevo bloqueo' });
+  await block.getByRole('combobox', { name: 'Qué se bloquea' }).click();
+  await page.getByRole('option', { name: 'Toda la clínica' }).click();
+  await block.getByRole('combobox', { name: 'Motivo' }).click();
+  await page.getByRole('option', { name: 'Festivo' }).click();
+  const [year, month, day] = todayAt('00:00').slice(0, 10).split('-');
+  await block.locator('[formcontrolname=startsOn]').fill(`${day}/${month}/${year}`);
+  await block.locator('[formcontrolname=startsOn]').blur();
+  await block.getByRole('button', { name: 'Añadir bloqueo' }).click();
+  await expect(page.getByText('Al guardar el bloqueo, pisaba 2 citas.')).toBeVisible();
+}
+
 /** Opens the clinic on Monday mornings, and gives the practitioner a slot then (M06-T07). */
 async function giveSchedule(page: Page, practitioner: string): Promise<void> {
   const monday = page.locator('fieldset[data-day=MONDAY]');
