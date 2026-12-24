@@ -7,8 +7,8 @@ import { BlockedAppointment } from '../../api/models/blocked-appointment';
 import { Alert } from '../../shared/layout/alert';
 import { dateIn } from '../../shared/time-grid/zoned-day';
 import { periodText } from '../agenda/agenda-days';
+import { timeAt } from '../agenda/clinic-times';
 import { AgendaNames } from './agenda-names';
-import { timeAt } from './block-times';
 
 /**
  * The appointments a block overlaps, by day, with a link to that day in the agenda. The block

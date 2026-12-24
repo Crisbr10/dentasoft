@@ -45,9 +45,10 @@ import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { wallClock } from '../clinic/clinic-rules';
+import { instantAt } from '../agenda/clinic-times';
 import { AgendaNames } from './agenda-names';
 import { BLOCK_REASONS, BLOCK_SCOPES, BlockReason, BlockScope } from './block-rules';
-import { BlockPeriod, blockPeriod, instantAt, intervalOf } from './block-times';
+import { BlockPeriod, blockPeriod, intervalOf } from './block-times';
 
 /** What the form saved, with the appointments it overlaps. */
 export interface SavedBlock {
