@@ -523,7 +523,7 @@
   },
   "agendaSettings": {
     "title": "Agenda",
-    "intro": "Cuándo trabaja cada profesional. De aquí salen los huecos que se ofrecen al dar una cita.",
+    "intro": "Cuándo trabaja cada profesional y cuándo no se dan citas. De aquí salen los huecos que se ofrecen al dar una cita.",
     "retry": "Volver a intentarlo",
     "schedule": {
       "title": "Horario semanal",
@@ -574,6 +574,83 @@
         "opening": "La clínica abre {{hours}}.",
         "closed": "La clínica no abre este día.",
         "endsBeforeStart": "La franja debe terminar después de empezar."
+      }
+    },
+    "blocks": {
+      "title": "Bloqueos y festivos",
+      "intro": "Días u horas en los que no se ofrecen huecos: de un profesional, de un gabinete o de toda la clínica. Un bloqueo no cancela las citas que ya están dadas.",
+      "ownOnly": "Puedes gestionar tus propios bloqueos. Los demás los gestionan la administración de la clínica y recepción.",
+      "viewOnly": "Los bloqueos los gestionan la administración de la clínica y recepción, y cada profesional los suyos.",
+      "from": "Ver desde",
+      "until": "Se muestra un año, hasta el {{to}}.",
+      "loading": "Cargando los bloqueos…",
+      "loadError": "No se han podido cargar los bloqueos.",
+      "empty": "No hay bloqueos ni festivos en este periodo.",
+      "caption": "Bloqueos y festivos del periodo",
+      "whenColumn": "Cuándo",
+      "who": "A quién afecta",
+      "reason": "Motivo",
+      "actions": "Acciones",
+      "actionsFor": "Acciones para {{block}}",
+      "block": "{{who}}, {{when}}",
+      "when": {
+        "daysOne": "{{from}}",
+        "daysMany": "Del {{from}} al {{to}}",
+        "hoursOne": "{{from}}, de {{start}} a {{end}}",
+        "hoursMany": "Del {{from}} a las {{start}} al {{to}} a las {{end}}"
+      },
+      "scopes": {
+        "CLINIC": "Toda la clínica",
+        "PRACTITIONER": "Un profesional",
+        "ROOM": "Un gabinete"
+      },
+      "reasons": {
+        "HOLIDAY": "Festivo",
+        "VACATION": "Vacaciones",
+        "TRAINING": "Formación",
+        "OTHER": "Otro"
+      },
+      "edit": "Cambiar",
+      "remove": "Quitar",
+      "removeConfirm": {
+        "title": "¿Quitar el bloqueo?",
+        "message": "{{block}}: se volverán a ofrecer huecos en ese tiempo.",
+        "confirm": "Quitar bloqueo"
+      },
+      "discardConfirm": {
+        "message": "El formulario del bloqueo tiene cambios sin guardar. Si sigues, se pierden.",
+        "confirm": "Seguir sin guardar"
+      },
+      "notices": {
+        "created": "Bloqueo añadido.",
+        "createdOutside": "Bloqueo añadido. Queda fuera del periodo que se muestra.",
+        "updated": "Bloqueo guardado.",
+        "removed": "Bloqueo quitado."
+      },
+      "affected": {
+        "one": "Al guardar el bloqueo, pisaba 1 cita. No se ha cancelado: revísala en la agenda.",
+        "many": "Al guardar el bloqueo, pisaba {{count}} citas. No se han cancelado: revísalas en la agenda.",
+        "list": "Citas que pisa el bloqueo",
+        "openDay": "Ver en la agenda el {{day}}",
+        "appointment": "{{start}}–{{end}} · {{practitioner}} · {{room}}",
+        "dismiss": "Ocultar estas citas"
+      },
+      "form": {
+        "newTitle": "Nuevo bloqueo",
+        "editTitle": "Cambiar bloqueo",
+        "create": "Añadir bloqueo",
+        "cancelEdit": "Cancelar la edición",
+        "scope": "Qué se bloquea",
+        "practitioner": "Profesional bloqueado",
+        "room": "Gabinete bloqueado",
+        "allDay": "Días enteros",
+        "startsOn": "Primer día",
+        "endsOn": "Último día",
+        "endsOnHint": "Incluido en el bloqueo.",
+        "startTime": "Desde las",
+        "endTime": "Hasta las",
+        "endsBeforeStart": "El bloqueo debe terminar después de empezar.",
+        "skippedHour": "Una de las horas no existe: ese día se adelanta el reloj."
       }
     }
   },
