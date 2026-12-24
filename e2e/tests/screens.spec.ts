@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { blockToday, prepareAgenda } from '../support/agenda.ts';
+import { blockToday, fillAppointment, prepareAgenda } from '../support/agenda.ts';
 import { createClinic, inventedClinic, inviteOwner, joinClinic, platformAccount } from '../support/clinic.ts';
 import { passKeycloak } from '../support/keycloak.ts';
 import { attemptId, inventedAccount, inventedTaxId } from '../support/people.ts';
@@ -75,6 +75,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
     await expect(appointments(dentist)).toHaveCount(2);
     await expect(dentist).toHaveURL(/\/agenda$/);
   });
+  const freeSlots = (page: Page) => page.getByRole('button', { name: /^09:30/ });
   const chooseView = async (page: Page, view: string) => {
     await page.getByRole('combobox', { name: 'Vista' }).click();
     await page.getByRole('option', { name: view, exact: true }).click();
@@ -133,6 +134,29 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
         await appointments(page).first().click();
       },
       ready: (page) => [page.getByRole('dialog', { name: fullName })],
+    },
+    {
+      name: 'agenda-nueva',
+      open: async (page) => {
+        const form = await fillAppointment(page, patient.family, agenda.practitioner);
+        await form.getByRole('button', { name: 'Buscar huecos' }).click();
+        await freeSlots(page).first().click();
+      },
+      ready: (page) => [heading(page, 'Nueva cita', 1), freeSlots(page).first()],
+    },
+    {
+      name: 'agenda-nueva-aviso',
+      // At night: outside every schedule, whatever day it is.
+      open: async (page) => {
+        const form = await fillAppointment(page, patient.family, agenda.practitioner);
+        await form.locator('[formcontrolname=time]').fill('23:00');
+        await form.getByRole('button', { name: 'Dar cita' }).click();
+      },
+      ready: (page) => [
+        page
+          .getByRole('alertdialog', { name: 'Revisa la hora de la cita' })
+          .getByText('La clínica está cerrada a esa hora.'),
+      ],
     },
     {
       name: 'pacientes',
@@ -305,6 +329,23 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       await expect(heading(dentist, fullName, 1)).toBeVisible();
       await dentist.goBack();
       await expect(roomless.getByRole('button')).toHaveCount(1);
+    });
+
+    await test.step('a free slot becomes an appointment of the agenda (M06-T05)', async () => {
+      await openAgenda(dentist);
+      await dentist.getByRole('link', { name: 'Dar cita' }).click();
+      await expect(dentist).toHaveURL(/\/agenda\/nueva$/);
+      const form = await fillAppointment(dentist, patient.family, agenda.practitioner);
+      await form.getByRole('button', { name: 'Buscar huecos' }).click();
+      // The schedule is of Mondays, and today is a holiday: the first one is another day's.
+      await freeSlots(dentist).first().click();
+      await form.getByRole('button', { name: 'Dar cita' }).click();
+      await expect(dentist.getByText('Cita dada.')).toBeVisible();
+      await expect(dentist).toHaveURL(/\/agenda$/);
+      await expect(appointments(dentist)).toHaveCount(1);
+      await appointments(dentist).first().click();
+      await expect(dentist.getByRole('dialog', { name: fullName })).toContainText('09:30 – 10:00');
+      await dentist.keyboard.press('Escape');
     });
 
     await test.step('changing section with unsaved changes asks first (M00-T18)', async () => {
