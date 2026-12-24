@@ -19,6 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
@@ -90,6 +91,7 @@ interface Answer {
  *
  * - It opens on today, in the clinic's time zone, with the view, the practitioner and the room of
  *   the user's preferences. Those two are filters in sight, with «Todos» to see everyone.
+ * - A link may open it on a day (`?dia=yyyy-mm-dd`), with everyone's appointments (M06-T07).
  * - It asks only for the appointments it shows, since each list read is recorded in the audit log:
  *   a change of view that shows the same ones asks for nothing.
  * - Cancelled appointments are hidden until asked for, and their number is always in sight.
@@ -126,6 +128,8 @@ export class Agenda implements OnInit {
   private readonly saved = inject(AgendaState);
   private readonly dialog = inject(MatDialog);
   private readonly transloco = inject(TranslocoService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   protected readonly views = AGENDA_VIEWS;
 
@@ -313,7 +317,29 @@ export class Agenda implements OnInit {
     this.practitionerId.set(known(setup.practitioners, practitionerId));
     this.roomId.set(known(setup.rooms, roomId));
     this.showCancelled.set(last?.showCancelled ?? false);
+    this.openLinkedDay();
     this.setup.set(setup);
+  }
+
+  /** The day of a link, with everyone's appointments: a filter could hide the ones it is about. */
+  private openLinkedDay(): void {
+    const day = this.route.snapshot.queryParamMap.get('dia');
+    if (day === null) {
+      return;
+    }
+    if (fromIsoDate(day) !== null) {
+      this.view.set('DAY');
+      this.date.set(day);
+      this.practitionerId.set(null);
+      this.roomId.set(null);
+    }
+    // Only where it opens: the address does not follow the days the user looks at next.
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { dia: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private async read(query: Query): Promise<void> {

@@ -8,7 +8,7 @@ import { OverlayContainer } from '@angular/cdk/overlay';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
@@ -398,6 +398,34 @@ describe('Agenda', () => {
 
       expect(text(dialog.querySelector('dl'))).toContain(es.patients.status.DEACTIVATED);
       expect(dialog.querySelector('a')).not.toBeNull();
+    });
+  });
+
+  describe('opened from a link to a day', () => {
+    const at = (dia: string) => {
+      TestBed.inject(ActivatedRoute).snapshot.queryParams = { dia };
+      return vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    };
+
+    it('shows everyone that day whatever was chosen, and leaves the address', async () => {
+      effective = { agendaView: 'WEEK', defaultPractitionerId: 'p-1' };
+      const navigate = at('2027-03-28');
+      await open();
+      const params = await answer([]);
+
+      expect(params.get('from')).toBe('2027-03-27T23:00:00.000Z');
+      expect(params.get('to')).toBe('2027-03-28T22:00:00.000Z');
+      expect(params.has('practitionerRoleId')).toBe(false);
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { dia: null }, replaceUrl: true }),
+      );
+    });
+
+    it('opens as usual if it is not a day', async () => {
+      at('2027-02-30');
+      await open();
+      expect((await answer([])).get('from')).toBe('2027-01-11T23:00:00.000Z');
     });
   });
 });
