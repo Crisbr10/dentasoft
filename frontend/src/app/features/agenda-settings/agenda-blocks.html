@@ -1,0 +1,149 @@
+<app-form-section [level]="3" [title]="'agendaSettings.blocks.title' | transloco">
+  <p class="schedule__hint">{{ 'agendaSettings.blocks.intro' | transloco }}</p>
+
+  @if (setup() && !managesAll()) {
+    <p class="schedule__hint">
+      {{
+        (mayAdd() ? 'agendaSettings.blocks.ownOnly' : 'agendaSettings.blocks.viewOnly') | transloco
+      }}
+    </p>
+  }
+
+  @if (period(); as period) {
+    <app-form-grid>
+      <mat-form-field span="m">
+        <mat-label>{{ 'agendaSettings.blocks.from' | transloco }}</mat-label>
+        <input
+          matInput
+          autocomplete="off"
+          inputmode="numeric"
+          data-blocks-from
+          [formControl]="from"
+          [matDatepicker]="fromPicker"
+          (dateChange)="pickFrom()"
+        />
+        <mat-datepicker-toggle matIconSuffix [for]="fromPicker" />
+        <mat-datepicker #fromPicker />
+        <mat-hint>{{ 'agendaSettings.blocks.until' | transloco: { to: period.text } }}</mat-hint>
+        <mat-error><app-control-error [control]="from" /></mat-error>
+      </mat-form-field>
+    </app-form-grid>
+  }
+
+  <app-alert>
+    @if (loading()) {
+      {{ 'agendaSettings.blocks.loading' | transloco }}
+    }
+  </app-alert>
+  <app-alert kind="error">
+    @if (loadFailed()) {
+      <p class="schedule__alert-text">{{ 'agendaSettings.blocks.loadError' | transloco }}</p>
+      <button mat-stroked-button type="button" (click)="retry()">
+        <mat-icon svgIcon="refresh" />
+        {{ 'agendaSettings.retry' | transloco }}
+      </button>
+    }
+  </app-alert>
+
+  @if (blocks() !== null) {
+    <div data-block-list tabindex="-1">
+      @if (rows().length > 0) {
+        <div
+          class="schedule__table-wrapper"
+          tabindex="0"
+          role="region"
+          [attr.aria-labelledby]="'blocks-caption'"
+        >
+          <table class="schedule__table">
+            <caption id="blocks-caption">
+              {{
+                'agendaSettings.blocks.caption' | transloco
+              }}
+            </caption>
+            <thead>
+              <tr>
+                <th [attr.scope]="'col'">{{ 'agendaSettings.blocks.whenColumn' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'agendaSettings.blocks.who' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'agendaSettings.blocks.reason' | transloco }}</th>
+                @if (anyAction()) {
+                  <th [attr.scope]="'col'">{{ 'agendaSettings.blocks.actions' | transloco }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.block.id) {
+                <tr [attr.data-block]="row.block.id">
+                  <th [attr.scope]="'row'" tabindex="-1">{{ row.when }}</th>
+                  <td [attr.data-label]="'agendaSettings.blocks.who' | transloco">{{ row.who }}</td>
+                  <td [attr.data-label]="'agendaSettings.blocks.reason' | transloco">
+                    {{ 'agendaSettings.blocks.reasons.' + row.block.reason | transloco }}
+                  </td>
+                  @if (anyAction()) {
+                    <td>
+                      @if (row.mayChange) {
+                        <div
+                          class="schedule__actions"
+                          role="group"
+                          [attr.aria-label]="
+                            'agendaSettings.blocks.actionsFor'
+                              | transloco: { block: describe(row.block) }
+                          "
+                        >
+                          <button
+                            mat-stroked-button
+                            type="button"
+                            [disabled]="busy()"
+                            (click)="edit(row.block)"
+                          >
+                            {{ 'agendaSettings.blocks.edit' | transloco }}
+                          </button>
+                          <button
+                            mat-button
+                            type="button"
+                            [disabled]="busy()"
+                            (click)="removeOne(row.block)"
+                          >
+                            {{ 'agendaSettings.blocks.remove' | transloco }}
+                          </button>
+                        </div>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [messageKey]="'agendaSettings.blocks.empty'" />
+      }
+    </div>
+  }
+
+  <div class="schedule__outcome">
+    <app-failure-message [failure]="failure()" />
+    <app-alert kind="success">
+      @if (notice(); as notice) {
+        {{ 'agendaSettings.blocks.notices.' + notice | transloco }}
+      }
+    </app-alert>
+  </div>
+
+  @if (setup(); as setup) {
+    <app-affected-appointments
+      [appointments]="outcome.appointments()"
+      [timeZone]="setup.timeZone"
+      (dismissed)="outcome.clear()"
+    />
+    @if (mayAdd() || editing()) {
+      <app-agenda-block-form
+        [block]="editing()"
+        [timeZone]="setup.timeZone"
+        [ownId]="managesAll() ? null : setup.ownId"
+        (saved)="saved($event)"
+        (refused)="refresh($event)"
+        (cancelled)="cancelEdit()"
+      />
+    }
+  }
+</app-form-section>
