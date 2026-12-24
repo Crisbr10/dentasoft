@@ -141,4 +141,5 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - [ ] Un festivo del 29 de febrero no se pasa a un año que no lo tiene, y la pantalla lo dice
   - [ ] Se muestran las citas que pisan los festivos nuevos, que no se cancelan
   - [ ] Lo hacen los roles que gestionan los bloqueos de clínica (`ADMIN_CLINICA` y `RECEPCION`, ADR 0040), con tests de cada rol
+  - [ ] Crear a mano un bloqueo idéntico a otro que ya existe (mismo ámbito y misma franja) avisa antes de guardarlo, sin impedirlo
 - **Por decidir al planificarla**: repetir un festivo cada año o copiar los del año anterior. Copiar encaja con el modelo actual, donde un bloqueo son dos instantes; repetir necesita una regla y seguramente una migración. Los festivos que cambian de fecha (Semana Santa) se corrigen a mano en los dos casos.
