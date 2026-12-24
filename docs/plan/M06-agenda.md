@@ -83,12 +83,12 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 - **Depende de**: M06-T02, M06-T03, M06-T04
 - **Descripción**: vistas de día por profesional, día por gabinete y semana de un profesional sobre la rejilla propia (ADR 0041), crear y mover citas arrastrando, cambio de estado rápido y acceso a la ficha del paciente.
 - **Criterios de aceptación**:
-  - [ ] Los colores siguen el profesional o el estado (configurable)
+  - [x] Los colores siguen el profesional o el estado (configurable)
   - [ ] Mover una cita a un hueco ocupado muestra el error sin perder el cambio visual
-  - [ ] La agenda abre con la vista, el profesional y el gabinete de las preferencias del usuario (`GET /api/v1/clinic/preferences`, M02-T10)
+  - [x] La agenda abre con la vista, el profesional y el gabinete de las preferencias del usuario (`GET /api/v1/clinic/preferences`, M02-T10)
   - [x] La clínica fija su vista de agenda por defecto, que se aplica cuando el usuario no ha elegido (`clinic_settings.default_agenda_view`, V033)
-  - [ ] La rejilla es un componente genérico en `src/app/shared`, sin lógica de citas ni llamadas a la API, con sus propios tests, y la agenda lo usa
-  - [ ] La vista por gabinete tiene una columna «Sin gabinete» para las citas que no lo tienen
+  - [x] La rejilla es un componente genérico en `src/app/shared`, sin lógica de citas ni llamadas a la API, con sus propios tests, y la agenda lo usa
+  - [x] La vista por gabinete tiene una columna «Sin gabinete» para las citas que no lo tienen
   - [ ] La acción «Mover cita…» abre un formulario que hace lo mismo que arrastrar (WCAG 2.2, criterio 2.5.7)
   - [ ] Una cita se mueve de hora y de columna solo con el teclado, se puede cancelar, y cada paso se anuncia al lector de pantalla
   - [ ] Al arrastrar una cita hasta el borde de la rejilla, esta se desplaza sola y la cita cae en la hora que se ve
@@ -99,6 +99,7 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 - **Nota (de M06-T03)**: dar o mover una cita no comprueba horarios ni bloqueos (ADR 0040). Al dar o mover una cita fuera del horario del profesional o sobre un bloqueo, la pantalla avisa y pide confirmación, sin bloquearlo en el backend. Los huecos vienen con el desfase de la clínica: en la hora que se repite en octubre hay dos con la misma hora de reloj.
 - **Nota (reparto, decidido por Cristhian)**: se entrega en 6 PR: backend previo, rejilla genérica, vistas de lectura, dar cita, mover cita, y casos especiales y estados. El de dar cita va después de M06-T07: sin horarios, la búsqueda no da huecos. Solo el último cierra el issue.
 - **Nota (rejilla genérica, PR 2)**: `app-time-grid` (`src/app/shared/time-grid`) ya cubre el teclado con anuncios, el desplazamiento automático, el táctil y los cambios de hora, con sus tests. Está probada en Chromium, Firefox y WebKit, y el táctil en Chromium. Sus criterios se marcan cuando la agenda la use, con sus tests de extremo a extremo. Quedan por probar un iPad real y un lector de pantalla real.
+- **Nota (vistas de lectura, PR 3)**: la agenda está en `/agenda`, para los roles que la usan. El profesional y el gabinete por defecto son un filtro visible, con la opción «Todos». Abrir una cita no lee nada más: sus datos ya están en el listado. Cada lectura del listado se audita, así que solo se piden las citas que se muestran.
 - **Nota (decidida por Cristhian)**: el listado de citas incluye el nombre y los apellidos del paciente, y ningún otro dato suyo, para los roles de la agenda y con la lectura auditada. El color por profesional o por estado es una preferencia de cada usuario, por profesional de inicio. Las no presentadas se ven atenuadas y las canceladas, tras un filtro.
 
 ### M06-T06 · Sala de espera en tiempo real

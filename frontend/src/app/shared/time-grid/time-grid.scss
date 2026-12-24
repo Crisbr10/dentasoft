@@ -114,6 +114,7 @@
 }
 
 .time-grid__slot {
+  container-type: size;
   padding: 0 var(--ds-border-width) var(--ds-border-width) 0;
 }
 
@@ -193,6 +194,19 @@
 .time-grid__detail {
   display: block;
   color: var(--ds-color-text-secondary);
+}
+
+// Too short for two lines, as a quarter of an hour: the detail follows the title.
+@container (max-height: 2.5rem) {
+  .time-grid__content {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .time-grid__detail {
+    display: inline;
+  }
 }
 
 // See-through, to show what is already there; only its text has a background.

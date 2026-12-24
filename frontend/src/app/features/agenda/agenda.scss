@@ -1,0 +1,19 @@
+.agenda__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ds-space-2) var(--ds-space-4);
+}
+
+.agenda__steps {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  // Lines up with the fields, whose label sits on their top border.
+  margin-block-start: var(--ds-space-2);
+}
+
+// The height the header and the toolbar leave, so on a desktop only the grid scrolls.
+.agenda__grid {
+  --time-grid-block-size: max(24rem, calc(100dvh - 15rem));
+}

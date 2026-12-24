@@ -27,6 +27,9 @@ export const ICONS = [
   'info',
   'patients',
   'shield',
+  'calendar',
+  'chevron-left',
+  'chevron-right',
 ] as const;
 
 export function provideIcons(): EnvironmentProviders {

@@ -44,7 +44,7 @@ export interface TimeGridItem {
   readonly title: string;
   /** Second line. It also says what a colour or a dimmed item means: never the look alone. */
   readonly detail?: string;
-  /** `#RRGGBB` of the strip at its side. */
+  /** Colour of the strip at its side: `#RRGGBB`, or a token as `var(--ds-color-info)`. */
   readonly color?: string;
   /** Drawn with less weight. */
   readonly dimmed?: boolean;

@@ -1,0 +1,93 @@
+import { randomUUID } from 'node:crypto';
+
+import { expect, Page } from '@playwright/test';
+
+// An agenda with something in it. The practitioner and the room are created on their screens, as a
+// person does. The appointments cannot be yet: no screen gives them until the next parts of
+// M06-T05, so they go through the API, with the session of the browser and only invented data.
+
+export interface InventedAgenda {
+  readonly practitioner: string;
+  readonly room: string;
+}
+
+/** Leaves today's agenda of the clinic with three appointments of the patient, one of them cancelled. */
+export async function prepareAgenda(page: Page, patientId: string): Promise<InventedAgenda> {
+  const agenda = { practitioner: 'Dra. Alba Prueba', room: 'Gabinete Prueba' };
+
+  await page.goto('/configuracion/profesionales');
+  const practitioner = page.getByRole('form', { name: 'Nuevo profesional' });
+  await practitioner.locator('[formcontrolname=displayName]').fill(agenda.practitioner);
+  await practitioner.locator('[formcontrolname=specialty]').click();
+  await page.getByRole('option', { name: 'Higiene dental' }).click();
+  await practitioner.getByRole('button', { name: 'Añadir profesional' }).click();
+  await expect(page.getByText(`${agenda.practitioner} se ha añadido a los profesionales.`)).toBeVisible();
+
+  await page.goto('/configuracion/clinica');
+  const room = page.getByRole('region', { name: 'Nuevo gabinete' });
+  await room.locator('[formcontrolname=name]').fill(agenda.room);
+  await room.getByRole('button', { name: 'Añadir gabinete' }).click();
+  await expect(page.getByText(`${agenda.room} se ha añadido a los gabinetes.`)).toBeVisible();
+
+  const api = await clinicApi(page);
+  const practitionerRoleId = await api.onlyId('/practitioner-roles');
+  const locationId = await api.onlyId('/locations');
+  const give = (start: string, end: string, more: object) =>
+    api.post('/appointments', {
+      patientId,
+      practitionerRoleId,
+      startsAt: todayAt(start),
+      endsAt: todayAt(end),
+      ...more,
+    });
+  await give('09:00', '09:45', { locationId, visitType: 'CHECK_UP' });
+  // Short, and without a room.
+  await give('10:00', '10:15', { visitType: 'EMERGENCY' });
+  const cancelled = await give('11:00', '11:30', { locationId, visitType: 'TREATMENT' });
+  await api.post(`/appointments/${cancelled.id}/status`, {
+    version: cancelled.version,
+    status: 'CANCELLED',
+  });
+  return agenda;
+}
+
+/** The API as the application calls it: its address, token and clinic come from one of its requests. */
+async function clinicApi(page: Page) {
+  const asked = page.waitForRequest((request) => request.url().includes('/clinic/appointments?'));
+  await page.goto('/agenda');
+  const request = await asked;
+  const base = request.url().replace(/\/appointments\?.*$/, '');
+  const { authorization = '', 'x-clinic-id': clinic = '' } = await request.allHeaders();
+  const headers = { authorization, 'x-clinic-id': clinic };
+  return {
+    async onlyId(path: string): Promise<string> {
+      const response = await page.request.get(base + path, { headers });
+      expect(response.status()).toBe(200);
+      const { content } = (await response.json()) as { content: { id: string }[] };
+      expect(content).toHaveLength(1);
+      return content[0]?.id ?? '';
+    },
+    async post(path: string, data: object): Promise<{ id: string; version: number }> {
+      const response = await page.request.post(base + path, {
+        headers: { ...headers, 'idempotency-key': randomUUID() },
+        data,
+      });
+      expect(response.ok(), `${path} answered ${response.status()}`).toBe(true);
+      return (await response.json()) as { id: string; version: number };
+    },
+  };
+}
+
+/** Today at a time of the clinic, which is in Madrid, wherever the tests run. */
+function todayAt(time: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZoneName: 'longOffset',
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((candidate) => candidate.type === type)?.value ?? '';
+  const offset = part('timeZoneName').replace('GMT', '');
+  return `${part('year')}-${part('month')}-${part('day')}T${time}:00${offset}`;
+}

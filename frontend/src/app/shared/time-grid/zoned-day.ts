@@ -49,15 +49,23 @@ function formatOf(timeZone: string): Intl.DateTimeFormat {
   return format;
 }
 
+/** What the calendar and the clock of the zone show at an instant. */
+function partsAt(
+  instant: number,
+  timeZone: string,
+): (type: Intl.DateTimeFormatPartTypes) => number {
+  const parts = new Map(
+    formatOf(timeZone)
+      .formatToParts(instant)
+      .map(({ type, value }) => [type, Number(value)]),
+  );
+  return (type) => parts.get(type) ?? 0;
+}
+
 /** How far the zone's clock is ahead of UTC at an instant, in milliseconds. */
 function offsetAt(instant: number, timeZone: string): number {
   const second = Math.floor(instant / 1_000) * 1_000;
-  const parts = new Map(
-    formatOf(timeZone)
-      .formatToParts(second)
-      .map(({ type, value }) => [type, Number(value)]),
-  );
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.get(type) ?? 0;
+  const part = partsAt(second, timeZone);
   const local = Date.UTC(
     part('year'),
     part('month') - 1,
@@ -80,6 +88,13 @@ function firstInstant(midnight: number, timeZone: string): number {
   const late = midnight - after;
   // Neither fits when the clock skips midnight: the day starts at the change itself.
   return offsetAt(late, timeZone) === after ? late : early;
+}
+
+/** The day `yyyy-mm-dd` it is in a time zone at an instant. */
+export function dateIn(instant: number, timeZone: string): string {
+  const part = partsAt(instant, timeZone);
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${String(part('year')).padStart(4, '0')}-${two(part('month'))}-${two(part('day'))}`;
 }
 
 /** The day `yyyy-mm-dd` in a time zone. */

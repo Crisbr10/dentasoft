@@ -1,5 +1,5 @@
 import { TimeAxis, clockOf, clockText } from './time-axis';
-import { repeatedHours, skippedHours, zonedDay } from './zoned-day';
+import { repeatedHours, skippedHours, zonedDay, dateIn } from './zoned-day';
 
 const MADRID = 'Europe/Madrid';
 const at = (iso: string) => Date.parse(iso);
@@ -133,5 +133,18 @@ describe('TimeAxis', () => {
 describe('clockText', () => {
   it('is always HH:mm, and 24:00 at the end of the day', () => {
     expect([0, 545, 1439, 1440].map(clockText)).toEqual(['00:00', '09:05', '23:59', '24:00']);
+  });
+});
+
+describe('dateIn', () => {
+  it('is the day of the zone, also around midnight and the clock changes', () => {
+    const at = (instant: string) => dateIn(Date.parse(instant), 'Europe/Madrid');
+
+    expect(at('2027-01-11T22:59:59.999Z')).toBe('2027-01-11');
+    expect(at('2027-01-11T23:00:00Z')).toBe('2027-01-12');
+    expect(at('2027-03-28T21:59:59Z')).toBe('2027-03-28');
+    expect(at('2027-03-28T22:00:00Z')).toBe('2027-03-29');
+    expect(at('2027-10-31T22:59:59Z')).toBe('2027-10-31');
+    expect(dateIn(Date.parse('2027-01-12T02:00:00Z'), 'America/New_York')).toBe('2027-01-11');
   });
 });
