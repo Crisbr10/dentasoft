@@ -29,6 +29,8 @@ export async function prepareAgenda(page: Page, patientId: string): Promise<Inve
   await room.getByRole('button', { name: 'Añadir gabinete' }).click();
   await expect(page.getByText(`${agenda.room} se ha añadido a los gabinetes.`)).toBeVisible();
 
+  await giveSchedule(page, agenda.practitioner);
+
   const api = await clinicApi(page);
   const practitionerRoleId = await api.onlyId('/practitioner-roles');
   const locationId = await api.onlyId('/locations');
@@ -49,6 +51,29 @@ export async function prepareAgenda(page: Page, patientId: string): Promise<Inve
     status: 'CANCELLED',
   });
   return agenda;
+}
+
+/** Opens the clinic on Monday mornings, and gives the practitioner a slot then (M06-T07). */
+async function giveSchedule(page: Page, practitioner: string): Promise<void> {
+  const monday = page.locator('fieldset[data-day=MONDAY]');
+  await monday.getByRole('button', { name: 'Añadir tramo' }).click();
+  await monday.locator('[formcontrolname=openingTime]').fill('09:00');
+  await monday.locator('[formcontrolname=closingTime]').fill('14:00');
+  const hours = page.getByRole('region', { name: 'Horario de apertura' });
+  await hours.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('Horario guardado.')).toBeVisible();
+
+  await page.goto('/configuracion/agenda');
+  await expect(page.getByRole('combobox', { name: 'Profesional' })).toContainText(practitioner);
+  const slot = page.getByRole('form', { name: 'Nueva franja' });
+  await slot.getByRole('combobox', { name: 'Día' }).click();
+  await page.getByRole('option', { name: 'Lunes' }).click();
+  await expect(slot).toContainText('La clínica abre 09:00–14:00.');
+  await slot.locator('[formcontrolname=startTime]').fill('09:30');
+  await slot.locator('[formcontrolname=endTime]').fill('13:30');
+  await slot.getByRole('button', { name: 'Añadir franja' }).click();
+  await expect(page.getByText('Franja añadida al horario.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /^Lunes .*09:30–13:30/ })).toBeVisible();
 }
 
 /** The API as the application calls it: its address, token and clinic come from one of its requests. */

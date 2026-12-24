@@ -186,6 +186,14 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       ready: section('Profesionales'),
     },
     {
+      name: 'configuracion-agenda',
+      open: '/configuracion/agenda',
+      ready: (page) => [
+        ...section('Agenda')(page),
+        page.getByRole('row', { name: /^Lunes .*09:30–13:30/ }),
+      ],
+    },
+    {
       name: 'configuracion-privacidad',
       open: '/configuracion/privacidad',
       ready: section('Privacidad y RGPD'),

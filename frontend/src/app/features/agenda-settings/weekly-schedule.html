@@ -1,0 +1,165 @@
+<app-form-section [level]="3" [title]="'agendaSettings.schedule.title' | transloco">
+  <p class="schedule__hint">{{ 'agendaSettings.schedule.intro' | transloco }}</p>
+
+  <app-alert kind="error">
+    @if (setupFailed()) {
+      <p class="schedule__alert-text">{{ 'agendaSettings.schedule.loadError' | transloco }}</p>
+      <button mat-stroked-button type="button" (click)="start()">
+        <mat-icon svgIcon="refresh" />
+        {{ 'agendaSettings.retry' | transloco }}
+      </button>
+    }
+  </app-alert>
+
+  @if (setup(); as setup) {
+    @if (practitionerId(); as practitioner) {
+      <app-form-grid>
+        <mat-form-field span="m">
+          <mat-label>{{ 'agendaSettings.schedule.practitioner' | transloco }}</mat-label>
+          <mat-select [value]="practitioner" [disabled]="busy()" (selectionChange)="choose($event)">
+            @for (option of setup.practitioners; track option.id) {
+              <mat-option [value]="option.id">{{ option.displayName }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </app-form-grid>
+      @if (!canEdit()) {
+        <p class="schedule__hint">{{ 'agendaSettings.schedule.viewOnly' | transloco }}</p>
+      }
+    } @else {
+      <app-empty-state [messageKey]="'agendaSettings.schedule.noPractitioners'" />
+    }
+  }
+
+  <app-alert>
+    @if (loading()) {
+      {{ 'agendaSettings.schedule.loading' | transloco }}
+    }
+  </app-alert>
+  <app-alert kind="error">
+    @if (loadFailed()) {
+      <p class="schedule__alert-text">{{ 'agendaSettings.schedule.loadError' | transloco }}</p>
+      <button mat-stroked-button type="button" (click)="load()">
+        <mat-icon svgIcon="refresh" />
+        {{ 'agendaSettings.retry' | transloco }}
+      </button>
+    }
+  </app-alert>
+
+  @if (slots() !== null) {
+    <div data-schedule-list tabindex="-1">
+      @if (rows().length > 0) {
+        <div
+          class="schedule__table-wrapper"
+          tabindex="0"
+          role="region"
+          [attr.aria-labelledby]="'schedule-caption'"
+        >
+          <table class="schedule__table">
+            <caption id="schedule-caption">
+              {{
+                'agendaSettings.schedule.caption' | transloco
+              }}
+            </caption>
+            <thead>
+              <tr>
+                <th [attr.scope]="'col'">{{ 'agendaSettings.schedule.day' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'agendaSettings.schedule.hours' | transloco }}</th>
+                <th [attr.scope]="'col'">{{ 'agendaSettings.schedule.validity' | transloco }}</th>
+                @if (canEdit()) {
+                  <th [attr.scope]="'col'">{{ 'agendaSettings.schedule.actions' | transloco }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.slot.id) {
+                <tr [attr.data-slot]="row.slot.id">
+                  <th [attr.scope]="'row'" tabindex="-1">
+                    {{ 'clinic.hours.days.' + row.slot.dayOfWeek | transloco }}
+                  </th>
+                  <td [attr.data-label]="'agendaSettings.schedule.hours' | transloco">
+                    {{ 'agendaSettings.schedule.range' | transloco: row.hours }}
+                  </td>
+                  <td [attr.data-label]="'agendaSettings.schedule.validity' | transloco">
+                    @if (row.validTo) {
+                      {{
+                        'agendaSettings.schedule.between'
+                          | transloco
+                            : {
+                                from: row.validFrom | date: 'dd/MM/yyyy',
+                                to: row.validTo | date: 'dd/MM/yyyy',
+                              }
+                      }}
+                    } @else {
+                      {{
+                        'agendaSettings.schedule.since'
+                          | transloco: { from: row.validFrom | date: 'dd/MM/yyyy' }
+                      }}
+                    }
+                    @if (row.expired) {
+                      <span class="schedule__expired">{{
+                        'agendaSettings.schedule.expired' | transloco
+                      }}</span>
+                    }
+                  </td>
+                  @if (canEdit()) {
+                    <td>
+                      <div
+                        class="schedule__actions"
+                        role="group"
+                        [attr.aria-label]="
+                          'agendaSettings.schedule.actionsFor'
+                            | transloco: { slot: describe(row.slot) }
+                        "
+                      >
+                        <button
+                          mat-stroked-button
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="edit(row.slot)"
+                        >
+                          {{ 'agendaSettings.schedule.edit' | transloco }}
+                        </button>
+                        <button
+                          mat-button
+                          type="button"
+                          [disabled]="busy()"
+                          (click)="removeOne(row.slot)"
+                        >
+                          {{ 'agendaSettings.schedule.remove' | transloco }}
+                        </button>
+                      </div>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-empty-state [messageKey]="'agendaSettings.schedule.empty'" />
+      }
+    </div>
+  }
+
+  <div class="schedule__outcome">
+    <app-failure-message [failure]="failure()" />
+    <app-alert kind="success">
+      @if (notice(); as notice) {
+        {{ 'agendaSettings.schedule.notices.' + notice | transloco }}
+      }
+    </app-alert>
+  </div>
+
+  @if (canEdit() && setup(); as setup) {
+    <app-schedule-slot-form
+      [practitionerId]="practitionerId()!"
+      [slot]="editing()"
+      [openingHours]="setup.openingHours"
+      [today]="setup.today"
+      (saved)="saved($event)"
+      (refused)="refresh($event)"
+      (cancelled)="cancelEdit()"
+    />
+  }
+</app-form-section>

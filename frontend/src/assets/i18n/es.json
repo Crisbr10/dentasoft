@@ -173,6 +173,7 @@
       "CLINIC": "Clínica",
       "USERS_AND_ROLES": "Usuarios y roles",
       "PRACTITIONERS": "Profesionales",
+      "AGENDA": "Agenda",
       "PRIVACY_AND_GDPR": "Privacidad y RGPD",
       "SECURITY_AND_AUDIT": "Seguridad y auditoría",
       "PLATFORM": "Plataforma",
@@ -517,6 +518,62 @@
         "licenseNumber": "Escribe entre 3 y 12 letras o números, con como mucho un guion o una barra entre ellos.",
         "licenseComplete": "El número de colegiado y la provincia de su colegio van juntos.",
         "licenseGiven": "El colegiado es obligatorio salvo en higiene dental."
+      }
+    }
+  },
+  "agendaSettings": {
+    "title": "Agenda",
+    "intro": "Cuándo trabaja cada profesional. De aquí salen los huecos que se ofrecen al dar una cita.",
+    "retry": "Volver a intentarlo",
+    "schedule": {
+      "title": "Horario semanal",
+      "intro": "Las franjas de cada día de la semana, en la hora de la clínica y dentro de su horario de apertura. Para cambiar el horario a partir de un día, pon fin a la franja actual y añade otra. Las citas ya dadas no cambian.",
+      "practitioner": "Profesional",
+      "viewOnly": "Este horario solo lo cambian la administración de la clínica y el propio profesional.",
+      "noPractitioners": "Todavía no hay profesionales activos, así que no hay ningún horario que mostrar.",
+      "loading": "Cargando el horario…",
+      "loadError": "No se ha podido cargar el horario.",
+      "empty": "Este profesional no tiene horario: no se ofrecen huecos con él.",
+      "caption": "Franjas del horario semanal",
+      "day": "Día",
+      "hours": "Horas",
+      "validity": "Vigencia",
+      "actions": "Acciones",
+      "actionsFor": "Acciones para {{slot}}",
+      "slot": "{{day}}, de {{start}} a {{end}}",
+      "range": "{{start}}–{{end}}",
+      "since": "Desde el {{from}}",
+      "between": "Del {{from}} al {{to}}",
+      "expired": "(terminada)",
+      "edit": "Cambiar",
+      "remove": "Quitar",
+      "removeConfirm": {
+        "title": "¿Quitar la franja?",
+        "message": "{{slot}}: se quitará del horario de {{name}} y no se ofrecerán huecos en ella. Las citas ya dadas no cambian.",
+        "confirm": "Quitar franja"
+      },
+      "discardConfirm": {
+        "message": "La franja del formulario tiene cambios sin guardar. Si sigues, se pierden.",
+        "confirm": "Seguir sin guardar"
+      },
+      "notices": {
+        "created": "Franja añadida al horario.",
+        "updated": "Franja guardada.",
+        "removed": "Franja quitada del horario."
+      },
+      "form": {
+        "newTitle": "Nueva franja",
+        "editTitle": "Cambiar franja",
+        "create": "Añadir franja",
+        "cancelEdit": "Cancelar la edición",
+        "start": "Empieza",
+        "end": "Termina",
+        "validFrom": "Primer día",
+        "validTo": "Último día",
+        "validToHint": "Opcional. Vacío, sin fin.",
+        "opening": "La clínica abre {{hours}}.",
+        "closed": "La clínica no abre este día.",
+        "endsBeforeStart": "La franja debe terminar después de empezar."
       }
     }
   },

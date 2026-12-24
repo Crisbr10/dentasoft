@@ -1,5 +1,6 @@
 package app.dentasoft.identity;
 
+import static app.dentasoft.identity.ConfigurationSection.AGENDA;
 import static app.dentasoft.identity.ConfigurationSection.CLINIC;
 import static app.dentasoft.identity.ConfigurationSection.PLATFORM;
 import static app.dentasoft.identity.ConfigurationSection.PRACTITIONERS;
@@ -33,6 +34,7 @@ class ConfigurationSectionTests {
                                 new VisibleSection(CLINIC, EDIT),
                                 new VisibleSection(USERS_AND_ROLES, EDIT),
                                 new VisibleSection(PRACTITIONERS, EDIT),
+                                new VisibleSection(AGENDA, EDIT),
                                 new VisibleSection(PRIVACY_AND_GDPR, EDIT),
                                 new VisibleSection(SECURITY_AND_AUDIT, EDIT),
                                 new VisibleSection(PREFERENCES, EDIT))),
@@ -41,18 +43,21 @@ class ConfigurationSectionTests {
                         List.of(
                                 new VisibleSection(CLINIC, VIEW),
                                 new VisibleSection(PRACTITIONERS, VIEW),
+                                new VisibleSection(AGENDA, EDIT),
                                 new VisibleSection(PREFERENCES, EDIT))),
                 Arguments.of(
                         ClinicRole.HIGIENISTA,
                         List.of(
                                 new VisibleSection(CLINIC, VIEW),
                                 new VisibleSection(PRACTITIONERS, VIEW),
+                                new VisibleSection(AGENDA, EDIT),
                                 new VisibleSection(PREFERENCES, EDIT))),
                 Arguments.of(
                         ClinicRole.RECEPCION,
                         List.of(
                                 new VisibleSection(CLINIC, VIEW),
                                 new VisibleSection(PRACTITIONERS, VIEW),
+                                new VisibleSection(AGENDA, EDIT),
                                 new VisibleSection(PREFERENCES, EDIT))),
                 Arguments.of(
                         ClinicRole.FACTURACION,

@@ -40,6 +40,16 @@ public enum ConfigurationSection {
             ClinicRole.RECEPCION, VIEW,
             ClinicRole.FACTURACION, VIEW)),
     /**
+     * The practitioners' weekly schedules and the blocks (M06-T07), for the roles that work with the agenda. Each edits
+     * a part: the administrator, everything; reception, the blocks; a dentist or hygienist, their own schedule and
+     * blocks (ADR 0040).
+     */
+    AGENDA(Map.of(
+            ClinicRole.ADMIN_CLINICA, EDIT,
+            ClinicRole.ODONTOLOGO, EDIT,
+            ClinicRole.HIGIENISTA, EDIT,
+            ClinicRole.RECEPCION, EDIT)),
+    /**
      * The clinic's legal texts for consents, the consent purposes it offers, its retention period and the export of a
      * patient's data (M04-T07).
      */
