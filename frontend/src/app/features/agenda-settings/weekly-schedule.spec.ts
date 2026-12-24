@@ -14,7 +14,7 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
 import { provideDates } from '../../shared/forms/dates';
-import { AgendaSettingsHome } from './agenda-settings-home';
+import { WeeklySchedule } from './weekly-schedule';
 
 const API = 'https://api.dentasoft.test/api/v1/clinic';
 const SCHEDULES = `${API}/practitioner-schedules`;
@@ -49,8 +49,8 @@ const CONFLICT = {
   detail: 'Alguien ha cambiado estos datos.',
 };
 
-describe('AgendaSettingsHome: weekly schedule', () => {
-  let fixture: ComponentFixture<AgendaSettingsHome>;
+describe('WeeklySchedule', () => {
+  let fixture: ComponentFixture<WeeklySchedule>;
   let http: HttpTestingController;
   let roles: ReturnType<typeof signal<readonly ClinicRole[]>>;
 
@@ -58,7 +58,7 @@ describe('AgendaSettingsHome: weekly schedule', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-11T23:30:00Z') });
     roles = signal<readonly ClinicRole[]>(['ADMIN_CLINICA']);
     TestBed.configureTestingModule({
-      imports: [AgendaSettingsHome, MatIconTestingModule, translocoTesting()],
+      imports: [WeeklySchedule, MatIconTestingModule, translocoTesting()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -102,7 +102,7 @@ describe('AgendaSettingsHome: weekly schedule', () => {
 
   /** Opens the section up to where it asks for the slots; `own`, the user's record or none. */
   async function open(practitioners: unknown[] = [ALBA, BRUNO], own?: string): Promise<void> {
-    fixture = TestBed.createComponent(AgendaSettingsHome);
+    fixture = TestBed.createComponent(WeeklySchedule);
     fixture.detectChanges();
     (await request('GET', API)).flush({ timezone: 'Europe/Madrid' });
     (await request('GET', `${API}/hours-of-operation`)).flush([

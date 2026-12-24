@@ -23,13 +23,12 @@ import { Api } from '../../api/api';
 import { clinic } from '../../api/fn/clinic-configuration-controller/clinic';
 import { week } from '../../api/fn/opening-hours-controller/week';
 import { list1 } from '../../api/fn/practitioner-roles-controller/list-1';
-import { ownAgendaColor } from '../../api/fn/practitioner-roles-controller/own-agenda-color';
 import { listPractitionerSchedules } from '../../api/fn/practitioner-schedules-controller/list-practitioner-schedules';
 import { removePractitionerSchedule } from '../../api/fn/practitioner-schedules-controller/remove-practitioner-schedule';
 import { PractitionerDetails } from '../../api/models/practitioner-details';
 import { ScheduleSlot } from '../../api/models/schedule-slot';
 import { Slot } from '../../api/models/slot';
-import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
+import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { fromIsoDate } from '../../shared/forms/dates';
 import { FailureMessage } from '../../shared/forms/failure-message';
@@ -47,8 +46,9 @@ import { FormSpan } from '../../shared/layout/form-span';
 import { allPages } from '../../shared/lists/all-pages';
 import { dateIn } from '../../shared/time-grid/zoned-day';
 import { DEFAULT_TIME_ZONE, wallClock } from '../clinic/clinic-rules';
+import { ownPractitionerId } from './own-practitioner';
 import { SavedSlot, ScheduleSlotForm } from './schedule-slot-form';
-import { CLINICAL_ROLES, expired, managesSchedule } from './schedule-rules';
+import { expired, managesSchedule } from './schedule-rules';
 
 /** What does not change with the practitioner chosen. */
 interface Setup {
@@ -87,7 +87,7 @@ type Notice = 'created' | 'updated' | 'removed';
     TranslocoPipe,
   ],
   templateUrl: './weekly-schedule.html',
-  styleUrl: './weekly-schedule.scss',
+  styleUrl: './agenda-settings.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WeeklySchedule implements OnInit {
@@ -146,7 +146,7 @@ export class WeeklySchedule implements OnInit {
         this.api.invoke(week, {}),
         // Only the active ones: the others get no new slots, and no free ones are searched for them.
         allPages((pageable) => this.api.invoke(list1, { status: 'ACTIVE', pageable })),
-        this.readOwnId(),
+        ownPractitionerId(this.api, this.clinic.roles()),
       ]);
       this.setup.set({
         practitioners,
@@ -284,21 +284,6 @@ export class WeeklySchedule implements OnInit {
         confirmKey: 'agendaSettings.schedule.discardConfirm.confirm',
       })
     );
-  }
-
-  /** The user's own record: the backend finds it by their user, and answers 404 if they have none. */
-  private async readOwnId(): Promise<string | null> {
-    if (!hasAnyRole(this.clinic.roles(), CLINICAL_ROLES)) {
-      return null;
-    }
-    try {
-      return (await this.api.invoke(ownAgendaColor)).practitionerId ?? null;
-    } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 404) {
-        return null;
-      }
-      throw error;
-    }
   }
 
   private clearOutcome(): void {

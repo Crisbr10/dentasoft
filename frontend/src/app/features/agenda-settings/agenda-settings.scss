@@ -70,6 +70,11 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+// Below the help of the field that chooses the period.
+[data-block-list] {
+  margin-block-start: var(--ds-space-4);
+}
+
 .schedule__outcome {
   margin-block: var(--ds-space-4);
 }

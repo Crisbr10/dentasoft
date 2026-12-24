@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { prepareAgenda } from '../support/agenda.ts';
+import { blockToday, prepareAgenda } from '../support/agenda.ts';
 import { createClinic, inventedClinic, inviteOwner, joinClinic, platformAccount } from '../support/clinic.ts';
 import { passKeycloak } from '../support/keycloak.ts';
 import { attemptId, inventedAccount, inventedTaxId } from '../support/people.ts';
@@ -68,6 +68,13 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
 
   const grid = (page: Page) => page.getByRole('application', { name: /^Agenda/ });
   const appointments = (page: Page) => grid(page).getByRole('button', { name: new RegExp(fullName) });
+  await test.step('a block shows the appointments it overlaps, and leads to their day', async () => {
+    await blockToday(dentist);
+    await dentist.getByRole('link', { name: /^Ver en la agenda el/ }).click();
+    // Not cancelled: both are still there, and the day has left the address.
+    await expect(appointments(dentist)).toHaveCount(2);
+    await expect(dentist).toHaveURL(/\/agenda$/);
+  });
   const chooseView = async (page: Page, view: string) => {
     await page.getByRole('combobox', { name: 'Vista' }).click();
     await page.getByRole('option', { name: view, exact: true }).click();
@@ -191,6 +198,14 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       ready: (page) => [
         ...section('Agenda')(page),
         page.getByRole('row', { name: /^Lunes .*09:30–13:30/ }),
+      ],
+    },
+    {
+      name: 'configuracion-agenda-bloqueo',
+      open: blockToday,
+      ready: (page) => [
+        page.getByRole('row', { name: /Toda la clínica.*Festivo/ }).first(),
+        page.getByRole('link', { name: /^Ver en la agenda el/ }),
       ],
     },
     {
