@@ -5,6 +5,7 @@ import static app.dentasoft.scheduling.AgendaFixture.assertConflict;
 import static app.dentasoft.scheduling.AgendaFixture.text;
 import static app.dentasoft.scheduling.AgendaFixture.with;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import app.dentasoft.IntegrationTest;
 import app.dentasoft.TestPostgresConfiguration;
@@ -107,6 +108,31 @@ class PatientDeactivationConcurrencyTests {
 
         assertThat(status(result(booking))).isEqualTo(201);
         assertConflict(result(deactivation), "patient-appointments-changed");
+    }
+
+    /** The patient arrives when the first appointment is already cancelled: that one comes back too. */
+    @Test
+    void aStatusChangedInTheMiddleRollsEverythingBack() throws Exception {
+        String first = agenda.booked(agenda.booking(TEN));
+        String second = agenda.booked(agenda.booking(TEN.plus(Duration.ofDays(1))));
+        List<Map<String, Object>> seen = agenda.upcoming(agenda.patient);
+        CompletableFuture<MvcTestResult> deactivation;
+        try (Connection holder = AgendaFixture.asOwnerInClinicA()) {
+            holder.setAutoCommit(false);
+            try (PreparedStatement arrival = holder.prepareStatement(
+                    "UPDATE appointment SET status = 'ARRIVED', version = version + 1 WHERE id = ?")) {
+                arrival.setObject(1, UUID.fromString(second));
+                arrival.executeUpdate();
+            }
+            deactivation = CompletableFuture.supplyAsync(() -> agenda.deactivate(agenda.patient, seen));
+            awaitWaiting(1);
+            holder.commit();
+        }
+
+        assertConflict(result(deactivation), "patient-appointments-changed");
+        assertThat(activeAppointments()).isEqualTo(2);
+        // As it was, version included.
+        assertThat(agenda.upcoming(agenda.patient)).extracting("id", "version").containsExactly(tuple(first, 0));
     }
 
     /**
