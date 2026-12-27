@@ -225,18 +225,21 @@ export class PatientRecord {
     this.outcome.set(null);
     this.actionFailure.set(null);
     this.underWay.set([]);
+    const id = this.id;
     try {
-      await this.confirmDeactivation();
+      await this.confirmDeactivation(id);
     } catch (error) {
-      this.actionFailure.set(toActionFailure(error));
+      if (this.id === id) {
+        this.actionFailure.set(toActionFailure(error));
+      }
     } finally {
       this.busy.set(false);
       this.deactivating = false;
     }
   }
 
-  private async confirmDeactivation(): Promise<void> {
-    const id = this.id;
+  /** The router reuses this screen for another record: what arrives late never lands on it. */
+  private async confirmDeactivation(id: string): Promise<void> {
     let reason: DeactivationReason | null = null;
     let changed = false;
     for (;;) {
@@ -276,19 +279,24 @@ export class PatientRecord {
         this.busy.set(false);
       }
     }
-    const patient = this.patient();
+    if (this.id !== id) {
+      return;
+    }
     // Only an administrator still sees a deactivated patient (with the reason); for anyone else
     // the record stays on screen, marked as deactivated.
-    this.patient.set(
-      this.isAdmin()
-        ? await this.api.invoke(getPatient, { id })
-        : { ...patient, deactivatedAt: new Date().toISOString() },
-    );
+    const deactivated = this.isAdmin()
+      ? await this.api.invoke(getPatient, { id })
+      : { ...this.patient(), deactivatedAt: new Date().toISOString() };
+    if (this.id !== id) {
+      return;
+    }
+    this.patient.set(deactivated);
     this.editing.set(false);
     this.outcome.set('patients.record.deactivated');
   }
 
   protected async reactivate(): Promise<void> {
+    const id = this.id;
     const reason = await askReason(this.dialog, {
       titleKey: 'patients.reactivation.title',
       messageKey: 'patients.reactivation.message',
@@ -296,23 +304,30 @@ export class PatientRecord {
       reasonKeyPrefix: 'patients.reactivation.reasons.',
       confirmKey: 'patients.reactivation.confirm',
     });
-    if (reason === null) {
+    if (reason === null || this.id !== id) {
       return;
     }
     await this.act(async () => {
-      this.patient.set(await this.api.invoke(reactivatePatient, { id: this.id, body: { reason } }));
+      const reactivated = await this.api.invoke(reactivatePatient, { id, body: { reason } });
+      if (this.id !== id) {
+        return;
+      }
+      this.patient.set(reactivated);
       this.outcome.set('patients.record.reactivated');
     });
   }
 
   private async act(action: () => Promise<void>): Promise<void> {
+    const id = this.id;
     this.busy.set(true);
     this.outcome.set(null);
     this.actionFailure.set(null);
     try {
       await action();
     } catch (error) {
-      this.actionFailure.set(toActionFailure(error));
+      if (this.id === id) {
+        this.actionFailure.set(toActionFailure(error));
+      }
     } finally {
       this.busy.set(false);
     }

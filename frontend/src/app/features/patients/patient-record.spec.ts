@@ -396,6 +396,31 @@ describe('PatientRecord', () => {
       expect(root().querySelector('.record__status')).toBeNull();
     });
 
+    // The router reuses the screen when only the patient of the address changes.
+    it.each([
+      ['its answer', 204],
+      ['its failure', 500],
+    ])('never shows %s on the record of another patient', async (_, status) => {
+      const OTHER = { ...ANA, id: '0190a1b2-0000-7000-8000-000000000002', givenName: 'Eva' };
+      await ask({ upcoming: [FIRST] });
+      await dialogSays(FIRST_TEXT);
+      choose('DECEASED');
+      (await dialogButton('.reason-dialog__confirm')).click();
+      const request = await expectRequest('POST', `${URL_OF_ANA}/deactivation`);
+      await harness.navigateByUrl(`/pacientes/${OTHER.id}`);
+      (await expectRequest('GET', `${PATIENTS}/${OTHER.id}`)).flush(OTHER);
+      await shows('Prueba Ejemplo, Eva');
+
+      request.flush(null, { status, statusText: 'Late' });
+      await settle();
+      await settle();
+
+      expect(root().querySelector('h1')?.textContent).toContain('Prueba Ejemplo, Eva');
+      expect(root().querySelector('.record__status')).toBeNull();
+      expect(root().textContent).not.toContain(es.patients.record.deactivated);
+      expect(root().textContent).not.toContain(es.forms.unexpected);
+    });
+
     it('explains that the appointments could not be read, and deactivates nobody', async () => {
       await open(['RECEPCION']);
       (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
