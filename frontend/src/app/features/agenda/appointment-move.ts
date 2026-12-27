@@ -101,12 +101,7 @@ export interface AppointmentMoveData {
             <mat-label>{{ 'agenda.give.time' | transloco }}</mat-label>
             <input matInput type="time" formControlName="time" required />
             @if (endsAt(); as time) {
-              <mat-hint>
-                {{
-                  (firstPass() ? 'agenda.move.endsAtFirstPass' : 'agenda.give.endsAt')
-                    | transloco: { time }
-                }}
-              </mat-hint>
+              <mat-hint>{{ endsAtText() | transloco: { time } }}</mat-hint>
             }
             <mat-error><app-control-error [control]="form.controls.time" /></mat-error>
           </mat-form-field>
@@ -216,6 +211,10 @@ export class AppointmentMove {
     const start = this.start();
     return start === null ? null : timeAt(start + this.duration, this.data.timeZone);
   });
+  /** Drawn right after its tag: a space before the text of a hint moves it out of line. */
+  protected readonly endsAtText = computed(() =>
+    this.firstPass() ? 'agenda.move.endsAtFirstPass' : 'agenda.give.endsAt',
+  );
   /** The clock shows that time twice, and this is the first one. */
   protected readonly firstPass = computed(() => {
     const start = this.start();
