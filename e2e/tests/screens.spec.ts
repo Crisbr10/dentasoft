@@ -36,7 +36,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
 }, testInfo) => {
   // Two people sign up with OTP, the platform administrator signs in with one, and then every
   // screen is opened twice.
-  test.setTimeout(480_000);
+  test.setTimeout(600_000);
   const attempt = attemptId();
   const clinic = inventedClinic(attempt);
   const owner = inventedAccount('administradora', attempt);
@@ -284,6 +284,73 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       ready: section('Preferencias'),
     },
   ];
+
+  const dialogOf = (page: Page) => page.getByRole('dialog', { name: fullName });
+  /** Opens the appointment of today in that status, at midnight, and chooses what it becomes. */
+  const changeStatus = async (page: Page, from: string, action: string) => {
+    await appointments(page).filter({ hasText: from }).filter({ hasText: '00:00' }).click();
+    await dialogOf(page).getByRole('button', { name: action, exact: true }).click();
+  };
+  const chooseNoRoom = async (page: Page) => {
+    const question = page.getByRole('alertdialog', { name: 'El gabinete ya tiene una cita a esa hora' });
+    await question.getByRole('combobox', { name: 'Gabinete' }).click();
+    await page.getByRole('option', { name: 'Sin gabinete' }).click();
+    await question.getByRole('button', { name: 'Pasar a «En sala»' }).click();
+  };
+  const specialReason = 'El paciente ha llegado tarde';
+  // What the agenda asks and shows while the status of an appointment changes (M06-T05). Only once
+  // there is a missed appointment whose slot has been taken since.
+  const statusScreens: Screen[] = [
+    {
+      name: 'agenda-cita-cancelar',
+      open: async (page) => {
+        await openAgenda(page);
+        await changeStatus(page, 'Programada', 'Cancelar cita…');
+      },
+      ready: (page) => [
+        page
+          .getByRole('alertdialog', { name: 'Cancelar la cita' })
+          .getByRole('button', { name: 'No cancelarla' }),
+      ],
+    },
+    {
+      name: 'agenda-cita-otro-gabinete',
+      open: async (page) => {
+        await openAgenda(page);
+        await changeStatus(page, 'No presentada', 'Pasar a «En sala»');
+      },
+      ready: (page) => [
+        page
+          .getByRole('alertdialog', { name: 'El gabinete ya tiene una cita a esa hora' })
+          .getByRole('combobox', { name: 'Gabinete' }),
+      ],
+    },
+  ];
+  /** Once it has no room: only its practitioner is busy. */
+  const arrivalScreen: Screen = {
+    name: 'agenda-cita-llegada-caso-especial',
+    open: async (page) => {
+      await openAgenda(page);
+      await changeStatus(page, 'No presentada', 'Pasar a «En sala»');
+    },
+    ready: (page) => [
+      page
+        .getByRole('alertdialog', { name: 'El profesional ya tiene una cita a esa hora' })
+        .getByLabel('Motivo del caso especial'),
+    ],
+  };
+  const markScreen: Screen = {
+    name: 'agenda-cita-caso-especial',
+    open: async (page) => {
+      await openAgenda(page);
+      await appointments(page).filter({ hasText: 'Caso especial' }).click();
+    },
+    ready: (page) => [
+      dialogOf(page).getByText(specialReason),
+      dialogOf(page).getByText('Alba Administradora Prueba'),
+    ],
+  };
+
   // Only the platform administrator sees this section, and the clinics the platform has created.
   const platformScreens: Screen[] = [
     {
@@ -297,6 +364,46 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
     },
   ];
 
+  type Size = (typeof VIEWPORTS)[number];
+  /** Opens a screen, checks it with axe and takes its picture; what is wrong with it is a soft failure. */
+  const look = (visitor: Page, screen: Screen, viewport: Size) =>
+    test.step(screen.name, async () => {
+      try {
+        await openScreen(visitor, screen);
+      } catch (error) {
+        expect.soft(String(error), `${screen.name} at ${viewport.name} never got ready`).toBe('');
+        // What it looked like instead, to see why.
+        await captureScreen(visitor, testInfo, viewport, screen).catch(() => undefined);
+        return;
+      }
+      // At the resolution itself; the screenshot may grow the viewport to show it whole.
+      const violations = await checkAccessibility(visitor, testInfo, viewport, screen);
+      await captureScreen(visitor, testInfo, viewport, screen);
+      if (violations.length > 0) {
+        testInfo.annotations.push({
+          type: `axe ${viewport.name} ${screen.name}`,
+          description: violations
+            .map((v) => `${v.id} (${v.impact}, ${v.nodes}): ${v.example}`)
+            .join('; '),
+        });
+      }
+      expect
+        .soft(
+          blocking(violations),
+          `${screen.name} at ${viewport.name}: critical or serious accessibility violations`,
+        )
+        .toEqual([]);
+    });
+  /** The screens of the owner that only exist at one point of the test, at every resolution. */
+  const lookNow = async (screens: readonly Screen[]) => {
+    for (const viewport of VIEWPORTS) {
+      await dentist.setViewportSize(viewport);
+      for (const screen of screens) {
+        await look(dentist, screen, viewport);
+      }
+    }
+  };
+
   try {
     // Every screen is looked at before the test fails, so one finding never hides the others: a
     // screen that never gets ready is a soft failure too, and the loop goes on with the next one.
@@ -309,35 +416,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
           ...platformScreens.map((screen): [Page, Screen] => [page, screen]),
         ];
         for (const [visitor, screen] of visits) {
-          await test.step(screen.name, async () => {
-            try {
-              await openScreen(visitor, screen);
-            } catch (error) {
-              expect
-                .soft(String(error), `${screen.name} at ${viewport.name} never got ready`)
-                .toBe('');
-              // What it looked like instead, to see why.
-              await captureScreen(visitor, testInfo, viewport, screen).catch(() => undefined);
-              return;
-            }
-            // At the resolution itself; the screenshot may grow the viewport to show it whole.
-            const violations = await checkAccessibility(visitor, testInfo, viewport, screen);
-            await captureScreen(visitor, testInfo, viewport, screen);
-            if (violations.length > 0) {
-              testInfo.annotations.push({
-                type: `axe ${viewport.name} ${screen.name}`,
-                description: violations
-                  .map((v) => `${v.id} (${v.impact}, ${v.nodes}): ${v.example}`)
-                  .join('; '),
-              });
-            }
-            expect
-              .soft(
-                blocking(violations),
-                `${screen.name} at ${viewport.name}: critical or serious accessibility violations`,
-              )
-              .toEqual([]);
-          });
+          await look(visitor, screen, viewport);
         }
       });
     }
@@ -463,6 +542,63 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
         await moved('12:30');
         await at('12:30');
       });
+    });
+
+    await test.step('the status of an appointment changes from the agenda (M06-T05)', async () => {
+      // From midnight, so it has started whatever the time is.
+      await agenda.giveToday('00:00', '00:15');
+      await openAgenda(dentist);
+      const first = appointments(dentist).filter({ hasText: '00:00' });
+      const status = (name: string) =>
+        expect(
+          dentist.getByRole('status').filter({ hasText: `ha pasado a «${name}»` }),
+        ).toBeVisible();
+
+      await changeStatus(dentist, 'Programada', 'Confirmar');
+      await status('Confirmada');
+      await expect(first).toBeFocused();
+      await changeStatus(dentist, 'Confirmada', 'No presentada');
+      await status('No presentada');
+
+      // Its slot is free, and somebody else takes it.
+      await agenda.giveToday('00:00', '00:15');
+      await lookNow(statusScreens);
+
+      // Its room is busy, and nothing lets two share it; without one, its practitioner still is.
+      await openAgenda(dentist);
+      await changeStatus(dentist, 'No presentada', 'Pasar a «En sala»');
+      await chooseNoRoom(dentist);
+      const question = dentist.getByRole('alertdialog', {
+        name: 'El profesional ya tiene una cita a esa hora',
+      });
+      await question.getByRole('button', { name: 'Dejarla como no presentada' }).click();
+      await expect(
+        dentist.getByText('La cita sigue como no presentada, pero su gabinete ha cambiado: Sin gabinete.'),
+      ).toBeVisible();
+      await lookNow([arrivalScreen]);
+
+      await openAgenda(dentist);
+      await changeStatus(dentist, 'No presentada', 'Pasar a «En sala»');
+      await question.getByLabel('Motivo del caso especial').fill(specialReason);
+      await question.getByRole('button', { name: 'Pasar como caso especial' }).click();
+      await status('En sala');
+      await lookNow([markScreen]);
+
+      await openAgenda(dentist);
+      await changeStatus(dentist, 'En sala', 'Empezar');
+      await status('En curso');
+      await changeStatus(dentist, 'En curso', 'Finalizar');
+      await status('Finalizada');
+
+      // The one that took its place: cancelled, it waits behind its filter.
+      await changeStatus(dentist, 'Programada', 'Cancelar cita…');
+      await dentist
+        .getByRole('alertdialog', { name: 'Cancelar la cita' })
+        .getByRole('button', { name: 'Cancelar cita', exact: true })
+        .click();
+      await status('Cancelada');
+      await expect(dentist.getByRole('checkbox', { name: 'Mostrar canceladas (2)' })).toBeVisible();
+      await expect(first).toHaveCount(1);
     });
 
     await test.step('changing section with unsaved changes asks first (M00-T18)', async () => {

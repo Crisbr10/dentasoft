@@ -5,10 +5,12 @@ import app.dentasoft.scheduling.AppointmentDetails;
 import app.dentasoft.scheduling.AppointmentStatus;
 import app.dentasoft.scheduling.AppointmentStatusEntry;
 import app.dentasoft.scheduling.AppointmentSummary;
+import app.dentasoft.scheduling.SpecialCaseMark;
 import app.dentasoft.scheduling.VisitType;
 import app.dentasoft.scheduling.internal.AppointmentFilter;
 import app.dentasoft.scheduling.internal.Appointments;
 import app.dentasoft.scheduling.internal.Booked;
+import app.dentasoft.scheduling.internal.SpecialCaseMarks;
 import app.dentasoft.shared.ApiSecurity;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -50,9 +52,11 @@ class AppointmentsController {
     static final String PATH = "/api/v1/clinic/appointments";
 
     private final Appointments appointments;
+    private final SpecialCaseMarks marks;
 
-    AppointmentsController(Appointments appointments) {
+    AppointmentsController(Appointments appointments, SpecialCaseMarks marks) {
         this.appointments = appointments;
+        this.marks = marks;
     }
 
     /**
@@ -93,6 +97,12 @@ class AppointmentsController {
     @GetMapping("/{id}")
     AppointmentDetails getAppointment(@PathVariable UUID id) {
         return appointments.get(id);
+    }
+
+    /** Why the appointment is a special case, who marked it, by name, and when. An ordinary one is a 404. */
+    @GetMapping("/{id}/special-case")
+    SpecialCaseMark getAppointmentSpecialCase(@PathVariable UUID id) {
+        return marks.get(id);
     }
 
     /** Every status the appointment has had, oldest first. */

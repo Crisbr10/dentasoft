@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
  */
 public enum AppointmentProblem {
     NOT_FOUND(HttpStatus.NOT_FOUND, "appointment-not-found"),
+    /** Its mark was asked for, and it has none: someone may have moved it since. */
+    NOT_SPECIAL_CASE(HttpStatus.NOT_FOUND, "appointment-not-special-case"),
     /** It ends before it starts, or lasts more than the 12 hours the database allows (V027). */
     INVALID_INTERVAL(HttpStatus.BAD_REQUEST, "appointment-interval"),
     /** The list or the counts were asked for a period that ends before it begins. */

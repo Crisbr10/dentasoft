@@ -9,27 +9,29 @@ import { expect, Locator, Page } from '@playwright/test';
 export interface InventedAgenda {
   readonly practitioner: string;
   readonly room: string;
+  /** Gives the patient another check-up today, with that practitioner and in that room. */
+  giveToday(this: void, start: string, end: string): Promise<void>;
 }
 
 /** Leaves today's agenda of the clinic with three appointments of the patient, one of them cancelled. */
 export async function prepareAgenda(page: Page, patientId: string): Promise<InventedAgenda> {
-  const agenda = { practitioner: 'Dra. Alba Prueba', room: 'Gabinete Prueba' };
+  const names = { practitioner: 'Dra. Alba Prueba', room: 'Gabinete Prueba' };
 
   await page.goto('/configuracion/profesionales');
   const practitioner = page.getByRole('form', { name: 'Nuevo profesional' });
-  await practitioner.locator('[formcontrolname=displayName]').fill(agenda.practitioner);
+  await practitioner.locator('[formcontrolname=displayName]').fill(names.practitioner);
   await practitioner.locator('[formcontrolname=specialty]').click();
   await page.getByRole('option', { name: 'Higiene dental' }).click();
   await practitioner.getByRole('button', { name: 'Añadir profesional' }).click();
-  await expect(page.getByText(`${agenda.practitioner} se ha añadido a los profesionales.`)).toBeVisible();
+  await expect(page.getByText(`${names.practitioner} se ha añadido a los profesionales.`)).toBeVisible();
 
   await page.goto('/configuracion/clinica');
   const room = page.getByRole('region', { name: 'Nuevo gabinete' });
-  await room.locator('[formcontrolname=name]').fill(agenda.room);
+  await room.locator('[formcontrolname=name]').fill(names.room);
   await room.getByRole('button', { name: 'Añadir gabinete' }).click();
-  await expect(page.getByText(`${agenda.room} se ha añadido a los gabinetes.`)).toBeVisible();
+  await expect(page.getByText(`${names.room} se ha añadido a los gabinetes.`)).toBeVisible();
 
-  await giveSchedule(page, agenda.practitioner);
+  await giveSchedule(page, names.practitioner);
 
   const api = await clinicApi(page);
   const practitionerRoleId = await api.onlyId('/practitioner-roles');
@@ -50,7 +52,21 @@ export async function prepareAgenda(page: Page, patientId: string): Promise<Inve
     version: cancelled.version,
     status: 'CANCELLED',
   });
-  return agenda;
+  return {
+    ...names,
+    // With a session of its own each time: the token of the first one does not last the whole test.
+    giveToday: async (start, end) => {
+      const { post } = await clinicApi(page);
+      await post('/appointments', {
+        patientId,
+        practitionerRoleId,
+        locationId,
+        startsAt: todayAt(start),
+        endsAt: todayAt(end),
+        visitType: 'CHECK_UP',
+      });
+    },
+  };
 }
 
 /**

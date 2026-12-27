@@ -8,6 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { DetailGrid } from '../../shared/layout/detail-grid';
 import { DetailItem } from '../../shared/layout/detail-item';
 import { AppointmentStatus } from './agenda-grid';
+import { SpecialCaseMark } from './special-case-mark';
 
 /** A time on the clinic's clock; `pass` tells the two apart when October repeats the hour. */
 export interface DialogTime {
@@ -32,16 +33,31 @@ export interface AppointmentDialogData {
   readonly specialCase: boolean;
   /** Its status still lets it change its time, practitioner or room. */
   readonly movable: boolean;
+  readonly id: string;
+  readonly timeZone: string;
+  /** What its status may change to now. */
+  readonly next: readonly AppointmentStatus[];
 }
 
+/** What the user wants to do with an appointment: move it, or give it that status. */
+export type AppointmentChoice = 'move' | AppointmentStatus;
+
 /**
- * An appointment as the agenda already has it: it reads nothing else, so opening it is not another
- * access to the patient's data. The way to their record is here, and «Mover cita…», which does the same
- * as dragging it (WCAG 2.2, 2.5.7).
+ * An appointment as the agenda already has it: opening it is not another access to the patient's data.
+ * Only a special case reads something else, its mark. The way to their record is here, the statuses it
+ * may change to, and «Mover cita…», which does the same as dragging it (WCAG 2.2, 2.5.7).
  */
 @Component({
   selector: 'app-appointment-dialog',
-  imports: [DetailGrid, DetailItem, MatButtonModule, MatDialogModule, RouterLink, TranslocoPipe],
+  imports: [
+    DetailGrid,
+    DetailItem,
+    MatButtonModule,
+    MatDialogModule,
+    RouterLink,
+    SpecialCaseMark,
+    TranslocoPipe,
+  ],
   template: `
     <h2 mat-dialog-title>{{ data.patient }}</h2>
     <mat-dialog-content>
@@ -75,17 +91,29 @@ export interface AppointmentDialogData {
         <div app-detail-item [labelKey]="'agenda.fields.visitType'">
           {{ 'agenda.visitTypes.' + data.visitType | transloco }}
         </div>
-        @if (data.specialCase) {
-          <div app-detail-item [labelKey]="'agenda.specialCase'">
-            {{ 'agenda.specialCaseHelp' | transloco }}
-          </div>
-        }
         @if (data.deactivated) {
           <div app-detail-item [labelKey]="'agenda.fields.patientStatus'">
             {{ 'patients.status.DEACTIVATED' | transloco }}
           </div>
         }
       </app-detail-grid>
+      @if (data.specialCase) {
+        <app-special-case-mark [appointmentId]="data.id" [timeZone]="data.timeZone" />
+      }
+      @if (data.next.length > 0) {
+        <section role="group" [attr.aria-labelledby]="'appointment-status-title'">
+          <h3 id="appointment-status-title" class="appointment__title">
+            {{ 'agenda.status.title' | transloco }}
+          </h3>
+          <div class="appointment__statuses">
+            @for (status of data.next; track status) {
+              <button mat-stroked-button type="button" [mat-dialog-close]="status">
+                {{ 'agenda.status.actions.' + status | transloco }}
+              </button>
+            }
+          </div>
+        </section>
+      }
     </mat-dialog-content>
     <mat-dialog-actions [align]="'end'">
       <button mat-stroked-button type="button" mat-dialog-close cdkFocusInitial>
@@ -103,6 +131,18 @@ export interface AppointmentDialogData {
       }
     </mat-dialog-actions>
   `,
+  styles: `
+    .appointment__title {
+      margin-block: var(--ds-space-4) var(--ds-space-2);
+      font: var(--ds-font-section-title);
+    }
+
+    .appointment__statuses {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--ds-space-2);
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppointmentDialog {
@@ -113,9 +153,11 @@ export class AppointmentDialog {
 export function openAppointment(
   dialog: MatDialog,
   data: AppointmentDialogData,
-): Promise<'move' | undefined> {
-  const ref = dialog.open<AppointmentDialog, AppointmentDialogData, 'move'>(AppointmentDialog, {
-    data,
-  });
+): Promise<AppointmentChoice | undefined> {
+  const ref = dialog.open<AppointmentDialog, AppointmentDialogData, AppointmentChoice>(
+    AppointmentDialog,
+    // As wide as a dialog gets: the grid of its data does not ask for room by itself.
+    { data, width: '35rem' },
+  );
   return firstValueFrom(ref.afterClosed());
 }

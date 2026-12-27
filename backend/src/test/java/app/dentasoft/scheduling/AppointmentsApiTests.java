@@ -409,7 +409,7 @@ class AppointmentsApiTests {
 
     @Test
     void anotherClinicSeesAndChangesNothing() throws SQLException {
-        String id = agenda.booked(agenda.booking(TEN));
+        String id = agenda.booked(special(agenda.booking(TEN)));
         String stored = TenancyTestDatabase.storedRow("appointment", CLINIC_A, UUID.fromString(id))
                 .orElseThrow();
 
@@ -441,6 +441,7 @@ class AppointmentsApiTests {
         agenda.through(id, "CONFIRMED");
         agenda.get("/" + id);
         agenda.send(HttpMethod.GET, "/" + id, BILLING, CLINIC_A, null);
+        agenda.send(HttpMethod.GET, "/" + id + "/special-case", BILLING, CLINIC_A, null);
         agenda.get("");
 
         assertThat(AuditLogDatabase.entries(CLINIC_A, UUID.fromString(id)))
@@ -449,6 +450,7 @@ class AppointmentsApiTests {
                         tuple("CREATE", "APPOINTMENT", "SUCCESS", RECEPTIONIST),
                         tuple("UPDATE", "APPOINTMENT", "SUCCESS", RECEPTIONIST),
                         tuple("READ", "APPOINTMENT", "SUCCESS", RECEPTIONIST),
+                        tuple("READ", "APPOINTMENT", "DENIED", BILLING),
                         tuple("READ", "APPOINTMENT", "DENIED", BILLING));
         assertThat(AuditLogDatabase.entries(CLINIC_A, CLINIC_A))
                 .extracting(StoredEntry::action, StoredEntry::entityType)
@@ -458,6 +460,8 @@ class AppointmentsApiTests {
     private void assertAllRefused(String id, UUID user, UUID clinic, HttpStatus status) {
         assertThat(agenda.send(HttpMethod.GET, "/" + id, user, clinic, null)).hasStatus(status);
         assertThat(agenda.send(HttpMethod.GET, "/" + id + "/status-history", user, clinic, null))
+                .hasStatus(status);
+        assertThat(agenda.send(HttpMethod.GET, "/" + id + "/special-case", user, clinic, null))
                 .hasStatus(status);
         assertThat(agenda.send(HttpMethod.POST, "/" + id + "/move", user, clinic, with(agenda.slot(TEN), "version", 0)))
                 .hasStatus(status);

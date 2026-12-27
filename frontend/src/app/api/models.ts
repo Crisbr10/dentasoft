@@ -105,6 +105,7 @@ export type { SettingsDetails } from './models/settings-details';
 export type { Slot } from './models/slot';
 export type { SlotRequest } from './models/slot-request';
 export type { SpecialCase } from './models/special-case';
+export type { SpecialCaseMark } from './models/special-case-mark';
 export type { SpecialCaseRequest } from './models/special-case-request';
 export type { UpdateAllergyRequest } from './models/update-allergy-request';
 export type { UpdateClinicRequest } from './models/update-clinic-request';

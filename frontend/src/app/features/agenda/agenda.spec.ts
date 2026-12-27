@@ -367,14 +367,14 @@ describe('Agenda', () => {
     }
 
     it('shows it without reading anything else, with the way to the record', async () => {
-      const dialog = await dialogOf({ ...ANA, specialCase: true });
+      const dialog = await dialogOf(ANA);
 
       expect(text(dialog.querySelector('h2'))).toBe('Prueba, Ana');
       const details = text(dialog.querySelector('dl'));
       for (const part of ['09:00 – 09:30', 'Dra. Uno', 'Gabinete 1', 'Programada', 'Revisión']) {
         expect(details).toContain(part);
       }
-      expect(details).toContain(es.agenda.specialCaseHelp);
+      expect(text(dialog)).not.toContain(es.agenda.specialCase);
       expect(dialog.querySelector('a')?.getAttribute('href')).toBe('/pacientes/paciente-ana');
     });
 
