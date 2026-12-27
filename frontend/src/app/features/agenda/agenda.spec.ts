@@ -303,7 +303,9 @@ describe('Agenda', () => {
     (await request('appointments')).flush(null, { status: 500, statusText: 'Error' });
     await settle();
     expect(root().querySelector('app-time-grid')).toBeNull();
-    expect(root().querySelector('[role=alert]')?.textContent).toContain(es.states.failed);
+    expect(root().querySelector('app-tab-state [role=alert]')?.textContent).toContain(
+      es.states.failed,
+    );
     expect(summary()).toBe('martes, 12 de enero de 2027');
 
     press(es.states.retry);
@@ -482,5 +484,461 @@ describe('Agenda', () => {
     await open(PRACTITIONERS.filter(({ status }) => status === 'INACTIVE'));
     await fixture.whenStable();
     expect(link()).toBeNull();
+  });
+
+  describe('moving an appointment', () => {
+    const RULES = {
+      open: [{ dayOfWeek: 'TUESDAY', openingTime: '09:00:00', closingTime: '20:00:00' }],
+      working: (practitionerRoleId: string) => [
+        {
+          practitionerRoleId,
+          dayOfWeek: 'TUESDAY',
+          startTime: '09:00:00',
+          endTime: '20:00:00',
+          validFrom: '2027-01-01',
+          validTo: null,
+        },
+      ],
+    };
+    const problem = (code: string, title: string, detail: string) => ({
+      type: `urn:dentasoft:problem:${code}`,
+      title,
+      detail,
+    });
+    const PRACTITIONER_BUSY = problem(
+      'appointment-practitioner-busy',
+      'Franja ocupada',
+      'El profesional ya tiene una cita en esa franja.',
+    );
+    const ROOM_BUSY = problem(
+      'appointment-room-busy',
+      'Gabinete ocupado',
+      'El gabinete ya está ocupado en esa franja.',
+    );
+    const conflict = { status: 409, statusText: 'Conflict' };
+    const item = () => root().querySelector<HTMLElement>('[data-item=cita-ana]')!;
+    const column = () =>
+      text(
+        item().closest('ul')!.getAttribute('aria-labelledby') === null
+          ? null
+          : document.getElementById(item().closest('ul')!.getAttribute('aria-labelledby')!),
+      );
+    const alert = () => text(root().querySelector('app-alert [role=alert]'));
+    const status = () => text(root().querySelector('app-alert [role=status]'));
+    const dialog = () => overlay().querySelector('mat-dialog-container');
+
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    afterEach(() => {
+      fixture.nativeElement.remove();
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+
+    async function show(appointments: unknown[] = [{ ...ANA, version: 3 }]): Promise<void> {
+      await open();
+      document.body.append(fixture.nativeElement);
+      await answer(appointments);
+    }
+
+    async function keys(...names: string[]): Promise<void> {
+      for (const key of names) {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+        await fixture.whenStable();
+      }
+    }
+
+    /** With the keyboard: half an hour later, and with the practitioner beside. */
+    async function moveBeside(): Promise<void> {
+      item().focus();
+      await keys(' ', ...Array<string>(6).fill('ArrowDown'), 'ArrowRight', 'Enter');
+    }
+
+    async function rules(practitioner = 'p2', blocks: unknown[] = []): Promise<void> {
+      (await request('agenda-blocks')).flush(blocks);
+      (await request('hours-of-operation')).flush(RULES.open);
+      const asked = await request('practitioner-schedules');
+      expect(new URL(asked.request.urlWithParams).searchParams.get('practitionerRoleId')).toBe(
+        practitioner,
+      );
+      asked.flush(RULES.working(practitioner));
+      await fixture.whenStable();
+    }
+
+    async function sent(): Promise<TestRequest> {
+      const move = await request('appointments/cita-ana/move');
+      expect(move.request.method).toBe('POST');
+      return move;
+    }
+
+    async function done(): Promise<void> {
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        expect(alert() || status()).not.toBe('');
+      });
+    }
+
+    async function asked(): Promise<Element> {
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        expect(dialog()).not.toBeNull();
+      });
+      return dialog()!;
+    }
+
+    function click(label: string, within: Element = root()): void {
+      const button = [...within.querySelectorAll('button')].find(
+        (candidate) => text(candidate) === label,
+      );
+      expect(button, label).toBeDefined();
+      button!.click();
+    }
+
+    const saved = (body: object) => ({ ...ANA, ...body, version: 4, specialCase: null });
+
+    it('is drawn there at once, saved with its version, and keeps the focus', async () => {
+      await show();
+      await moveBeside();
+      expect(column()).toBe('Dr. Dos');
+      expect(text(item())).toContain('Sin guardar');
+
+      await rules();
+      const move = await sent();
+      expect(move.request.body).toEqual({
+        practitionerRoleId: 'p2',
+        locationId: 'g1',
+        startsAt: '2027-01-12T08:30:00.000Z',
+        endsAt: '2027-01-12T09:00:00.000Z',
+        version: 3,
+      });
+      move.flush(saved(move.request.body as object));
+      await done();
+
+      // Without another audited read of the list: http.verify.
+      expect(status()).toBe('Cita movida: martes, 12 de enero de 2027, a las 09:30.');
+      expect(column()).toBe('Dr. Dos');
+      expect(text(item())).not.toContain('Sin guardar');
+      expect(document.activeElement).toBe(item());
+
+      // The next move carries the new version.
+      await keys(' ', 'ArrowDown', 'Enter');
+      await rules();
+      const next = await sent();
+      expect(next.request.body).toMatchObject({ version: 4 });
+      next.flush(saved(next.request.body as object));
+      await done();
+    });
+
+    it('sends nothing when Escape cancels it', async () => {
+      await show();
+      item().focus();
+      await keys(' ', 'ArrowDown', 'Escape');
+      expect(text(item())).toContain('09:00');
+      expect(text(item())).not.toContain('Sin guardar');
+    });
+
+    it('asks before leaving it in the past, and puts it back if the user does not go on', async () => {
+      vi.setSystemTime(new Date('2027-01-12T12:00:00Z'));
+      await show();
+      await moveBeside();
+      await rules();
+      const question = await asked();
+      expect(text(question.querySelector('ul'))).toBe(es.agenda.warnings.past);
+      expect(text(question)).toContain('¿Quieres mover la cita de todas formas?');
+
+      click('No moverla', question);
+      await done();
+      expect(column()).toBe('Dra. Uno');
+      expect(status()).toBe('La cita sigue donde estaba.');
+      await vi.waitFor(() => expect(document.activeElement).toBe(item()));
+
+      await moveBeside();
+      await rules();
+      click('Mover igualmente', await asked());
+      const move = await sent();
+      move.flush(saved(move.request.body as object));
+      await done();
+      expect(column()).toBe('Dr. Dos');
+    });
+
+    it('asks once with every warning: past and a block', async () => {
+      vi.setSystemTime(new Date('2027-01-12T12:00:00Z'));
+      await show();
+      await moveBeside();
+      await rules('p2', [
+        {
+          scope: 'CLINIC',
+          reason: 'HOLIDAY',
+          startsAt: '2027-01-11T23:00:00Z',
+          endsAt: '2027-01-12T23:00:00Z',
+        },
+      ]);
+      expect((await asked()).querySelectorAll('li')).toHaveLength(2);
+      click('No moverla', dialog()!);
+      await done();
+    });
+
+    it('stays where it was left when the room is busy, until it is put back', async () => {
+      await show();
+      await moveBeside();
+      await rules();
+      (await sent()).flush(ROOM_BUSY, conflict);
+      await done();
+
+      expect(alert()).toContain('Gabinete ocupado');
+      expect(alert()).toContain('La cita no se ha movido.');
+      expect(dialog()).toBeNull();
+      expect(column()).toBe('Dr. Dos');
+      expect(text(item())).toContain('Sin guardar');
+
+      click(es.agenda.move.leave);
+      await fixture.whenStable();
+      expect(column()).toBe('Dra. Uno');
+      expect(alert()).toBe('');
+      expect(status()).toBe('La cita sigue donde estaba.');
+    });
+
+    it('opens the form where it was refused, to choose another place', async () => {
+      await show();
+      await moveBeside();
+      await rules();
+      (await sent()).flush(ROOM_BUSY, conflict);
+      await done();
+      click(es.agenda.move.another);
+      const form = await asked();
+      expect(form.querySelector<HTMLInputElement>('[formcontrolname=time]')!.value).toBe('09:30');
+      expect(text(form.querySelector('[formcontrolname=practitionerRoleId]'))).toBe('Dr. Dos');
+      click('Cancelar', form);
+      await vi.waitFor(() => expect(dialog()).toBeNull());
+      expect(column()).toBe('Dr. Dos');
+    });
+
+    it('offers a special case when the practitioner is busy, with its reason', async () => {
+      await show();
+      await moveBeside();
+      await rules();
+      (await sent()).flush(PRACTITIONER_BUSY, conflict);
+      const question = await asked();
+      const reason = question.querySelector('textarea')!;
+      reason.value = ' Urgencia ';
+      reason.dispatchEvent(new Event('input', { bubbles: true }));
+      click('Mover igualmente como caso especial', question);
+
+      const move = await sent();
+      expect(move.request.body).toMatchObject({ specialCase: { reason: 'Urgencia' } });
+      move.flush({ ...saved(move.request.body as object), specialCase: { reason: 'Urgencia' } });
+      await done();
+      expect(text(item())).toContain('Caso especial');
+    });
+
+    it('keeps it in sight with the error when no special case is wanted', async () => {
+      await show();
+      await moveBeside();
+      await rules();
+      (await sent()).flush(PRACTITIONER_BUSY, conflict);
+      click('Elegir otra hora', await asked());
+      await done();
+      expect(alert()).toContain('Franja ocupada');
+      expect(column()).toBe('Dr. Dos');
+    });
+
+    it('sends nothing when the schedules cannot be read', async () => {
+      await show();
+      await moveBeside();
+      (await request('agenda-blocks')).error(new ProgressEvent('error'));
+      http.expectOne(`${API}/hours-of-operation`);
+      http.expectOne((req) => req.url === `${API}/practitioner-schedules`);
+      await done();
+      expect(alert()).toBe(es.agenda.move.unchecked);
+      expect(text(item())).toContain('Sin guardar');
+    });
+
+    it('reads the agenda again when someone else changed it, or the answer is lost', async () => {
+      await show();
+      await moveBeside();
+      await rules();
+      (await sent()).flush(problem('version-conflict', 'Datos modificados', '…'), conflict);
+      await answer([
+        { ...ANA, version: 9, startsAt: '2027-01-12T10:00:00Z', endsAt: '2027-01-12T10:30:00Z' },
+      ]);
+      expect(alert()).toBe(es.agenda.move.changed);
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        expect(text(item())).toContain('11:00');
+      });
+      expect(column()).toBe('Dra. Uno');
+
+      item().focus();
+      await keys(' ', 'ArrowDown', 'Enter');
+      await rules('p1');
+      const move = await sent();
+      expect(move.request.body).toMatchObject({ version: 9 });
+      move.error(new ProgressEvent('error'));
+      await answer([{ ...ANA, version: 10 }]);
+      expect(alert()).toBe(es.agenda.move.unsure);
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        expect(text(item())).toContain('09:00');
+      });
+    });
+
+    it('does not move one that is over', async () => {
+      await show([{ ...ANA, status: 'FULFILLED' }]);
+      item().focus();
+      await keys(' ', 'ArrowDown', 'Enter');
+      expect(text(item())).not.toContain('Sin guardar');
+
+      item().click();
+      expect(text(await asked())).not.toContain(es.agenda.move.action);
+    });
+
+    it('gives it no room when it is left in «Sin gabinete»', async () => {
+      effective = { agendaView: 'DAY_ROOM' };
+      await show();
+      item().focus();
+      await keys(' ', 'ArrowRight', 'Enter');
+      await rules('p1');
+      const move = await sent();
+      expect(move.request.body).not.toHaveProperty('locationId');
+      move.flush({ ...saved(move.request.body as object), locationId: null });
+      await done();
+      expect(column()).toBe('Sin gabinete');
+    });
+
+    it('moves it to the right hour of another day when the clock goes forward', async () => {
+      // From Saturday 27 to Sunday 28 March 2027, at 10:00 of the clinic both days.
+      effective = { agendaView: 'WEEK', defaultPractitionerId: 'p1' };
+      vi.setSystemTime(new Date('2027-03-25T08:00:00Z'));
+      await show([
+        { ...ANA, startsAt: '2027-03-27T09:00:00Z', endsAt: '2027-03-27T09:30:00Z', version: 0 },
+      ]);
+      item().focus();
+      await keys(' ', 'ArrowRight', 'Enter');
+      (await request('agenda-blocks')).flush([]);
+      (await request('hours-of-operation')).flush([]);
+      (await request('practitioner-schedules')).flush([]);
+      click('Mover igualmente', await asked());
+      const move = await sent();
+      expect(move.request.body).toMatchObject({
+        startsAt: '2027-03-28T08:00:00.000Z',
+        endsAt: '2027-03-28T08:30:00.000Z',
+      });
+      move.flush(saved(move.request.body as object));
+      await done();
+      expect(text(item())).toContain('10:00');
+    });
+
+    describe('with the form', () => {
+      const field = (name: string) =>
+        dialog()!.querySelector<HTMLInputElement>(`[formcontrolname=${name}]`)!;
+
+      async function openForm(): Promise<void> {
+        item().click();
+        click(es.agenda.move.action, await asked());
+        await vi.waitFor(async () => {
+          await fixture.whenStable();
+          expect(dialog()?.querySelector('form')).toBeTruthy();
+        });
+      }
+
+      function write(name: string, value: string): void {
+        field(name).value = value;
+        field(name).dispatchEvent(new Event('input', { bubbles: true }));
+        field(name).dispatchEvent(new Event('blur'));
+      }
+
+      it('moves it to a day out of sight, and goes there', async () => {
+        effective = { agendaView: 'DAY', defaultPractitionerId: 'p1' };
+        await show();
+        await openForm();
+        expect(field('day').value).toBe('12/01/2027');
+        expect(field('time').value).toBe('09:00');
+        write('day', '19/01/2027');
+        write('time', '16:00');
+        await fixture.whenStable();
+        expect(text(dialog())).toContain('Termina a las 16:30.');
+        click('Mover cita', dialog()!);
+        await rules('p1');
+        const move = await sent();
+        expect(move.request.body).toEqual({
+          practitionerRoleId: 'p1',
+          locationId: 'g1',
+          startsAt: '2027-01-19T15:00:00.000Z',
+          endsAt: '2027-01-19T15:30:00.000Z',
+          version: 3,
+        });
+        const moved = saved(move.request.body as object);
+        move.flush(moved);
+        const read = await answer([moved]);
+        expect(read.get('from')).toBe('2027-01-18T23:00:00.000Z');
+        expect(read.get('practitionerRoleId')).toBe('p1');
+        expect(status()).toBe('Cita movida: martes, 19 de enero de 2027, a las 16:00.');
+        await vi.waitFor(() => expect(document.activeElement).toBe(item()));
+      });
+
+      it('stays open when the place is refused', async () => {
+        await show();
+        await openForm();
+        write('time', '10:00');
+        click('Mover cita', dialog()!);
+        await rules('p1');
+        (await sent()).flush(ROOM_BUSY, conflict);
+        await vi.waitFor(async () => {
+          await fixture.whenStable();
+          expect(text(dialog())).toContain('Gabinete ocupado');
+        });
+        click('Cancelar', dialog()!);
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        expect(text(item())).toContain('09:00');
+      });
+
+      it('sends nothing if nothing changes, nor for an hour that does not exist', async () => {
+        await show();
+        await openForm();
+        write('day', '28/03/2027');
+        write('time', '02:30');
+        await fixture.whenStable();
+        click('Mover cita', dialog()!);
+        await fixture.whenStable();
+        expect(text(dialog())).toContain(es.agenda.give.skippedHour);
+
+        write('day', '12/01/2027');
+        write('time', '09:00');
+        click('Mover cita', dialog()!);
+        await done();
+        expect(status()).toBe('La cita sigue donde estaba.');
+      });
+
+      it('keeps the second pass of the hour October repeats, and says when it is the first', async () => {
+        vi.setSystemTime(new Date('2027-10-30T22:30:00Z'));
+        const night = { startsAt: '2027-10-31T01:30:00Z', endsAt: '2027-10-31T02:00:00Z' };
+        await show([{ ...ANA, ...night, version: 3 }]);
+        await openForm();
+        expect(field('time').value).toBe('02:30');
+        expect(text(dialog())).not.toContain(es.agenda.move.firstPass);
+        write('time', '02:15');
+        await fixture.whenStable();
+        expect(text(dialog())).toContain(es.agenda.move.firstPass);
+        write('time', '02:30');
+        field('locationId').click();
+        await fixture.whenStable();
+        [...overlay().querySelectorAll<HTMLElement>('mat-option')]
+          .find((option) => text(option) === es.agenda.noRoom)!
+          .click();
+        click('Mover cita', dialog()!);
+        (await request('agenda-blocks')).flush([]);
+        (await request('hours-of-operation')).flush([]);
+        (await request('practitioner-schedules')).flush([]);
+        await vi.waitFor(() => expect(overlay().textContent).toContain('Mover igualmente'));
+        click('Mover igualmente', overlay());
+        const move = await sent();
+        expect(move.request.body).toMatchObject({ startsAt: '2027-10-31T01:30:00.000Z' });
+        move.flush({ ...saved(move.request.body as object), locationId: null });
+        await done();
+      });
+    });
   });
 });
