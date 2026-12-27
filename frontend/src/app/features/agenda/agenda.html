@@ -16,11 +16,30 @@
     }
   </app-page-header>
 
-  <app-alert [kind]="outcome() === 'already' ? 'info' : 'success'">
-    @if (outcome(); as outcome) {
-      {{ 'agenda.give.outcomes.' + outcome | transloco }}
+  <app-alert [kind]="notice()?.kind ?? 'success'">
+    @if (notice(); as notice) {
+      {{ notice.key | transloco: notice.params }}
     }
   </app-alert>
+  <app-alert kind="error" [title]="trouble()?.title">
+    @if (trouble(); as trouble) {
+      @if (trouble.key) {
+        {{ 'agenda.move.' + trouble.key | transloco }}
+      } @else {
+        {{ trouble.detail ?? '' }} {{ 'agenda.move.notSaved' | transloco }}
+      }
+    }
+  </app-alert>
+  @if (trouble() && unsaved(); as unsaved) {
+    <div class="agenda__choices">
+      <button mat-stroked-button type="button" (click)="moveWithForm(unsaved.id)">
+        {{ 'agenda.move.another' | transloco }}
+      </button>
+      <button mat-stroked-button type="button" (click)="putBack()">
+        {{ 'agenda.move.leave' | transloco }}
+      </button>
+    </div>
+  }
 
   @if (setup()) {
     <app-list-toolbar [labelKey]="'agenda.toolbar'">
@@ -139,8 +158,9 @@
         [timeZone]="setup.timeZone"
         [columns]="columns()"
         [items]="items()"
-        [readonly]="true"
+        [readonly]="moving()"
         (opened)="open($event)"
+        (moved)="drop($event)"
       />
     }
   </app-tab-state>

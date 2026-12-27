@@ -7,6 +7,7 @@ import {
   STATUS_COLORS,
   columnsOf,
   itemsOf,
+  placeAfter,
 } from './agenda-grid';
 
 /** The real texts, as Transloco gives them. */
@@ -48,6 +49,7 @@ function content(change: Partial<AgendaContent> = {}): AgendaContent {
     roomId: null,
     colorBy: 'PRACTITIONER',
     appointments: [APPOINTMENT],
+    unsavedId: null,
     translate,
     ...change,
   };
@@ -135,6 +137,7 @@ describe('the appointments of the agenda', () => {
       title: 'Prueba Ejemplo, Ana',
       detail: 'Confirmada · Revisión · Gabinete 1',
       color: '#2563EB',
+      fixed: false,
       dimmed: false,
     });
     expect(item({}, { view: 'DAY_ROOM' }).detail).toBe('Confirmada · Revisión · Dra. Uno');
@@ -165,5 +168,44 @@ describe('the appointments of the agenda', () => {
       (status) => item({ status }).dimmed,
     );
     expect(dimmed).toEqual(['NO_SHOW', 'CANCELLED']);
+  });
+
+  it('lets move only the statuses the backend does', () => {
+    const movable = (Object.keys(STATUS_COLORS) as AppointmentStatus[]).filter(
+      (status) => !item({ status }).fixed,
+    );
+    expect(movable).toEqual(['SCHEDULED', 'CONFIRMED', 'ARRIVED']);
+  });
+
+  it('says first which one is not saved where it is drawn', () => {
+    expect(item({}, { unsavedId: 'cita-1' }).detail).toMatch(/^Sin guardar · /);
+    expect(item({}, { unsavedId: 'cita-2' }).detail).not.toContain('Sin guardar');
+  });
+});
+
+describe('where a move leaves an appointment', () => {
+  const start = new Date('2027-01-13T09:00:00Z');
+  const end = new Date('2027-01-13T09:30:00Z');
+  const to = (columnId: string) => ({ id: 'cita-1', columnId, start, end });
+  const at = { start: start.getTime(), end: end.getTime() };
+
+  it('changes what the column is, and nothing else', () => {
+    const own = { practitionerRoleId: 'p1', locationId: 'g1' };
+    expect(placeAfter('DAY', APPOINTMENT, to('p2'))).toEqual({
+      ...at,
+      ...own,
+      practitionerRoleId: 'p2',
+    });
+    expect(placeAfter('DAY_ROOM', APPOINTMENT, to('g2'))).toEqual({
+      ...at,
+      ...own,
+      locationId: 'g2',
+    });
+    expect(placeAfter('DAY_ROOM', APPOINTMENT, to(NO_ROOM))).toEqual({
+      ...at,
+      ...own,
+      locationId: null,
+    });
+    expect(placeAfter('WEEK', APPOINTMENT, to('2027-01-13'))).toEqual({ ...at, ...own });
   });
 });

@@ -1480,6 +1480,22 @@
         "already": "La cita ya estaba dada."
       }
     },
+    "move": {
+      "action": "Mover cita…",
+      "title": "Mover la cita de {{patient}}",
+      "submit": "Mover cita",
+      "saving": "Moviendo la cita…",
+      "firstPass": "El reloj repite esa hora ese día: es la primera.",
+      "unsaved": "Sin guardar",
+      "done": "Cita movida: {{date}}, a las {{time}}.",
+      "stays": "La cita sigue donde estaba.",
+      "notSaved": "La cita no se ha movido.",
+      "unchecked": "No se ha podido comprobar el horario ni los bloqueos, así que la cita no se ha movido. Inténtalo de nuevo.",
+      "changed": "Alguien ha cambiado la cita mientras la movías, así que no se ha movido. La agenda ya se ha actualizado: revísala e inténtalo de nuevo.",
+      "unsure": "No ha llegado la respuesta, así que la cita puede haberse movido o no. La agenda se ha vuelto a leer: comprueba dónde está.",
+      "another": "Elegir otro sitio…",
+      "leave": "Dejarla donde estaba"
+    },
     "slots": {
       "from": "Buscar desde",
       "band": "Franja",

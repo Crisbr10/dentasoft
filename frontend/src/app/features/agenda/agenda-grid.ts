@@ -2,9 +2,10 @@ import { AppointmentSummary } from '../../api/models/appointment-summary';
 import { LocationDetails } from '../../api/models/location-details';
 import { PractitionerDetails } from '../../api/models/practitioner-details';
 import { AgendaColorBy, AgendaView } from '../../core/preferences/agenda-options';
-import { TimeGridColumn, TimeGridItem } from '../../shared/time-grid/time-grid';
+import { TimeGridColumn, TimeGridItem, TimeGridMove } from '../../shared/time-grid/time-grid';
 import { dateIn } from '../../shared/time-grid/zoned-day';
 import { shortDayText } from './agenda-days';
+import { AppointmentPlace } from './appointment-warnings';
 
 export type AppointmentStatus = NonNullable<AppointmentSummary['status']>;
 
@@ -25,6 +26,13 @@ export const STATUS_COLORS: Record<AppointmentStatus, string> = {
   CANCELLED: 'var(--ds-color-text-disabled)',
 };
 
+/** The statuses that let an appointment move, as the backend has them (ADR 0038). */
+const MOVABLE: readonly AppointmentStatus[] = ['SCHEDULED', 'CONFIRMED', 'ARRIVED'];
+
+export function isMovable({ status = 'SCHEDULED' }: AppointmentSummary): boolean {
+  return MOVABLE.includes(status);
+}
+
 /** Translates a key of es.json. */
 export type Translate = (key: string, params?: Record<string, unknown>) => string;
 
@@ -40,6 +48,8 @@ export interface AgendaContent {
   readonly roomId: string | null;
   readonly colorBy: AgendaColorBy;
   readonly appointments: readonly AppointmentSummary[];
+  /** The appointment drawn where the user left it, which is not saved there. */
+  readonly unsavedId: string | null;
   readonly translate: Translate;
 }
 
@@ -138,6 +148,7 @@ function itemOf(content: AgendaContent, appointment: AppointmentSummary): TimeGr
     end: new Date(appointment.endsAt ?? ''),
     title: patientName(appointment, translate),
     detail: [
+      ...(appointment.id === content.unsavedId ? [translate('agenda.move.unsaved')] : []),
       translate(`agenda.statuses.${status}`),
       ...(appointment.specialCase ? [translate('agenda.specialCase')] : []),
       translate(`agenda.visitTypes.${visitType}`),
@@ -149,6 +160,39 @@ function itemOf(content: AgendaContent, appointment: AppointmentSummary): TimeGr
       colorBy === 'STATUS'
         ? STATUS_COLORS[status]
         : practitioners.find((practitioner) => practitioner.id === practitionerRoleId)?.agendaColor,
+    fixed: !isMovable(appointment),
     dimmed: status === 'NO_SHOW' || status === 'CANCELLED',
+  };
+}
+
+/**
+ * Where a move of the grid leaves an appointment: its column is a practitioner, a room or a day, and
+ * whatever the column does not say stays as it was.
+ */
+export function placeAfter(
+  view: AgendaView,
+  { practitionerRoleId, locationId }: AppointmentSummary,
+  { columnId, start, end }: TimeGridMove,
+): AppointmentPlace {
+  const roomId = view === 'DAY_ROOM' ? columnId : (locationId ?? null);
+  return {
+    start: start.getTime(),
+    end: end.getTime(),
+    practitionerRoleId: view === 'DAY' ? columnId : (practitionerRoleId ?? ''),
+    locationId: roomId === NO_ROOM ? null : roomId,
+  };
+}
+
+/** The appointment as it would be in another place. */
+export function atPlace(
+  appointment: AppointmentSummary,
+  { start, end, practitionerRoleId, locationId }: AppointmentPlace,
+): AppointmentSummary {
+  return {
+    ...appointment,
+    startsAt: new Date(start).toISOString(),
+    endsAt: new Date(end).toISOString(),
+    practitionerRoleId,
+    locationId: locationId ?? undefined,
   };
 }
