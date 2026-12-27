@@ -135,6 +135,8 @@ export type { GetAppointment$Params as GetAppointment$Params } from './fn/appoin
 export { getAppointment as getAppointment } from './fn/appointments-controller/get-appointment';
 export type { GetAppointmentStatusHistory$Params as GetAppointmentStatusHistory$Params } from './fn/appointments-controller/get-appointment-status-history';
 export { getAppointmentStatusHistory as getAppointmentStatusHistory } from './fn/appointments-controller/get-appointment-status-history';
+export type { GetAppointmentSpecialCase$Params as GetAppointmentSpecialCase$Params } from './fn/appointments-controller/get-appointment-special-case';
+export { getAppointmentSpecialCase as getAppointmentSpecialCase } from './fn/appointments-controller/get-appointment-special-case';
 export type { CountAppointments$Params as CountAppointments$Params } from './fn/appointments-controller/count-appointments';
 export { countAppointments as countAppointments } from './fn/appointments-controller/count-appointments';
 export type { ChangeAgendaBlock$Params as ChangeAgendaBlock$Params } from './fn/agenda-blocks-controller/change-agenda-block';
