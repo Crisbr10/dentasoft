@@ -24,9 +24,9 @@
   <app-alert kind="error" [title]="trouble()?.title">
     @if (trouble(); as trouble) {
       @if (trouble.key) {
-        {{ 'agenda.move.' + trouble.key | transloco }}
+        {{ 'agenda.' + trouble.about + '.' + trouble.key | transloco }}
       } @else {
-        {{ trouble.detail ?? '' }} {{ 'agenda.move.notSaved' | transloco }}
+        {{ trouble.detail ?? '' }} {{ 'agenda.' + trouble.about + '.notSaved' | transloco }}
       }
     }
   </app-alert>

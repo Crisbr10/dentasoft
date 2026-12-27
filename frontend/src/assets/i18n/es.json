@@ -1496,6 +1496,43 @@
       "another": "Elegir otro sitio…",
       "leave": "Dejarla donde estaba"
     },
+    "status": {
+      "title": "Cambiar estado",
+      "actions": {
+        "CONFIRMED": "Confirmar",
+        "ARRIVED": "Pasar a «En sala»",
+        "IN_PROGRESS": "Empezar",
+        "FULFILLED": "Finalizar",
+        "NO_SHOW": "No presentada",
+        "CANCELLED": "Cancelar cita…"
+      },
+      "cancel": {
+        "title": "Cancelar la cita",
+        "message": "La cita de {{patient}} del {{date}}, a las {{time}}, se cancelará y su hueco quedará libre. No se puede deshacer: para recuperarla hay que dar otra cita.",
+        "back": "No cancelarla",
+        "confirm": "Cancelar cita"
+      },
+      "done": "{{patient}}, a las {{time}}: la cita ha pasado a «{{status}}».",
+      "stays": "El estado de la cita no ha cambiado.",
+      "onlyRoom": "La cita sigue como no presentada, pero su gabinete ha cambiado: {{room}}.",
+      "notSaved": "El estado de la cita no ha cambiado.",
+      "changed": "Alguien ha cambiado la cita a la vez, así que su estado no se ha cambiado. La agenda ya se ha actualizado: revísala e inténtalo de nuevo.",
+      "unsure": "No ha llegado la respuesta, así que el estado puede haber cambiado o no. La agenda se ha vuelto a leer: comprueba la cita."
+    },
+    "arrivalRoom": {
+      "title": "El gabinete ya tiene una cita a esa hora",
+      "message": "Mientras la cita estaba como no presentada, se ha ocupado su gabinete. Elige otro, o déjala sin gabinete, para pasarla a «En sala».",
+      "room": "Gabinete",
+      "back": "Dejarla como no presentada",
+      "confirm": "Pasar a «En sala»"
+    },
+    "mark": {
+      "by": "Marcada por",
+      "at": "Marcada el",
+      "when": "{{date}}, a las {{time}}",
+      "unknown": "Nombre no disponible",
+      "gone": "La cita ya no está marcada como caso especial. Actualiza la agenda."
+    },
     "slots": {
       "from": "Buscar desde",
       "band": "Franja",
@@ -1547,6 +1584,11 @@
         "message": "Puedes elegir otra hora, o mover la cita igualmente como caso especial. Las dos citas coincidirán en la agenda.",
         "back": "Elegir otra hora",
         "confirm": "Mover igualmente como caso especial"
+      },
+      "arrive": {
+        "message": "Mientras la cita estaba como no presentada, se ha ocupado su hora. Puedes pasarla a «En sala» igualmente como caso especial. Las dos citas coincidirán en la agenda.",
+        "back": "Dejarla como no presentada",
+        "confirm": "Pasar a «En sala» como caso especial"
       }
     },
     "fields": {

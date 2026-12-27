@@ -27,6 +27,9 @@ const REASON_MAX = 500;
 /** What the dialogs ask about: each action has its own words. */
 export type AppointmentAction = 'give' | 'move';
 
+/** What a special case lets do; `arrive`: a missed patient has come after all. */
+export type SpecialCaseAction = AppointmentAction | 'arrive';
+
 interface WarningsData {
   readonly action: AppointmentAction;
   readonly warnings: readonly AppointmentWarning[];
@@ -93,8 +96,8 @@ function notBlank({ value }: AbstractControl<string>): ValidationErrors | null {
 }
 
 /**
- * The practitioner already has an appointment then: it may be given or moved there anyway as a special
- * case, which always says why (M06-T02).
+ * The practitioner already has an appointment then: it may be given, moved there or go on anyway as a
+ * special case, which always says why (M06-T02).
  */
 @Component({
   selector: 'app-special-case-dialog',
@@ -136,7 +139,7 @@ function notBlank({ value }: AbstractControl<string>): ValidationErrors | null {
 export class SpecialCaseDialog {
   private readonly ref = inject<MatDialogRef<SpecialCaseDialog, string>>(MatDialogRef);
 
-  protected readonly action = inject<AppointmentAction>(MAT_DIALOG_DATA);
+  protected readonly action = inject<SpecialCaseAction>(MAT_DIALOG_DATA);
   protected readonly reason = new FormControl('', {
     nonNullable: true,
     validators: [notBlank, Validators.maxLength(REASON_MAX)],
@@ -154,9 +157,9 @@ export class SpecialCaseDialog {
 /** Resolves to the reason of the special case, or null if the user does not want one. */
 export async function askSpecialCase(
   dialog: MatDialog,
-  action: AppointmentAction,
+  action: SpecialCaseAction,
 ): Promise<string | null> {
-  const ref = dialog.open<SpecialCaseDialog, AppointmentAction, string>(SpecialCaseDialog, {
+  const ref = dialog.open<SpecialCaseDialog, SpecialCaseAction, string>(SpecialCaseDialog, {
     data: action,
     role: 'alertdialog',
   });

@@ -36,6 +36,7 @@ import { PractitionerDetails } from '../../api/models/practitioner-details';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { AGENDA_VIEWS, AgendaView } from '../../core/preferences/agenda-options';
 import { UserPreferences } from '../../core/preferences/user-preferences';
+import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
 import { toActionFailure } from '../../shared/forms/save-failure';
@@ -53,6 +54,7 @@ import { dateIn, zonedDay } from '../../shared/time-grid/zoned-day';
 import { daysOf, periodOf, periodText, stepFrom } from './agenda-days';
 import {
   AgendaContent,
+  AppointmentStatus,
   atPlace,
   columnsOf,
   isMovable,
@@ -66,6 +68,8 @@ import { AgendaState, GivenAppointment } from './agenda-state';
 import { DialogTime, openAppointment } from './appointment-dialog';
 import { openMove } from './appointment-move';
 import { AppointmentMover, MoveResult, placeOf, samePlace } from './appointment-mover';
+import { nextStatuses } from './appointment-status';
+import { AppointmentStatusChanger, StatusResult } from './appointment-status-changer';
 import { AppointmentPlace } from './appointment-warnings';
 import { timeAt } from './clinic-times';
 
@@ -112,10 +116,11 @@ interface Notice {
   readonly date: string;
 }
 
-/** Why an appointment was not moved: the backend's own words, or a key of es.json. */
-type Trouble =
+/** Why an appointment was not moved, or its status not changed: the backend's words, or a key of es.json. */
+type Trouble = { readonly about: 'move' | 'status' } & (
   | { readonly key: 'unchecked' | 'changed' | 'unsure'; readonly title?: undefined }
-  | { readonly key: null; readonly title?: string; readonly detail: string | null };
+  | { readonly key: null; readonly title?: string; readonly detail: string | null }
+);
 
 /**
  * «Agenda» (M06-T05): one day by practitioner, one day by room, or one practitioner's week, on the
@@ -130,6 +135,8 @@ type Trouble =
  * - An appointment moves with the mouse, a finger, the keyboard or the form of «Mover cita…», always
  *   through `AppointmentMover`. It is drawn in its new place at once; if that place is refused it
  *   stays there, marked as not saved, until the user chooses another or puts it back.
+ * - An open appointment offers the statuses it may change to, through `AppointmentStatusChanger`;
+ *   cancelling asks first.
  * - Cancelled appointments are hidden until asked for, and their number is always in sight.
  */
 @Component({
@@ -166,6 +173,7 @@ export class Agenda implements OnInit {
   private readonly saved = inject(AgendaState);
   private readonly dialog = inject(MatDialog);
   private readonly mover = inject(AppointmentMover);
+  private readonly statuses = inject(AppointmentStatusChanger);
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -227,7 +235,7 @@ export class Agenda implements OnInit {
   });
 
   protected readonly unsaved = signal<Unsaved | null>(null);
-  /** An appointment is being moved: until the answer comes, no other one can be. */
+  /** An appointment is being moved or its status changed: until the answer comes, no other one can be. */
   protected readonly moving = signal(false);
   protected readonly trouble = signal<Trouble | null>(null);
   /** The appointment to take the focus back to once it is drawn. */
@@ -523,16 +531,114 @@ export class Agenda implements OnInit {
       visitType: appointment.visitType ?? 'OTHER',
       specialCase: appointment.specialCase === true,
       movable: isMovable(appointment) && !this.moving(),
+      id,
+      timeZone: content.timeZone,
+      // Where it really is, not where it is drawn while a move is not saved.
+      next: this.moving()
+        ? []
+        : nextStatuses(this.appointmentOf(id) ?? appointment, Date.now(), content.timeZone),
     });
     if (next === 'move') {
       await this.moveWithForm(id);
+    } else if (next) {
+      await this.changeStatus(id, next);
     }
+  }
+
+  private appointmentOf(id: string): AppointmentSummary | undefined {
+    return this.appointments().find((candidate) => candidate.id === id);
+  }
+
+  private async changeStatus(id: string, status: AppointmentStatus): Promise<void> {
+    const setup = this.setup();
+    const appointment = this.appointmentOf(id);
+    if (!setup || !appointment || this.moving()) {
+      return;
+    }
+    const { date, time } = clockTexts(appointment, setup.timeZone);
+    const patient = patientName(appointment, (key, params) =>
+      this.transloco.translate(key, params),
+    );
+    this.moving.set(true);
+    try {
+      if (
+        status === 'CANCELLED' &&
+        !(await confirm(this.dialog, {
+          titleKey: 'agenda.status.cancel.title',
+          messageKey: 'agenda.status.cancel.message',
+          messageParams: { patient, date, time },
+          confirmKey: 'agenda.status.cancel.confirm',
+          backKey: 'agenda.status.cancel.back',
+        }))
+      ) {
+        return;
+      }
+      const rooms = setup.rooms.filter((room) => room.status === 'ACTIVE');
+      const result = await this.statuses.change(appointment, status, rooms, () => !this.destroyed);
+      if (!this.destroyed) {
+        this.settleStatus(id, status, patient, result);
+      }
+    } finally {
+      this.moving.set(false);
+    }
+  }
+
+  private settleStatus(
+    id: string,
+    status: AppointmentStatus,
+    patient: string,
+    result: StatusResult,
+  ): void {
+    this.lastNotice.set(null);
+    this.trouble.set(null);
+    // A place that was refused is forgotten: what is on screen is what the backend has.
+    this.unsaved.set(null);
+    const saved = result.kind === 'changed' ? result.appointment : result.withRoom;
+    if (saved) {
+      this.keep(saved);
+      const { day, time } = clockTexts(saved, this.setup()!.timeZone);
+      const content = this.content()!;
+      this.lastNotice.set(
+        result.kind === 'changed'
+          ? {
+              kind: 'success',
+              key: 'agenda.status.done',
+              params: {
+                patient,
+                time,
+                status: this.transloco.translate(`agenda.statuses.${status}`),
+              },
+              date: day,
+            }
+          : {
+              kind: 'info',
+              key: 'agenda.status.onlyRoom',
+              params: { room: roomName(content, saved.locationId) },
+              date: day,
+            },
+      );
+    } else if (result.kind === 'declined') {
+      this.lastNotice.set({ kind: 'info', key: 'agenda.status.stays', date: this.date() });
+    }
+    if (result.kind === 'refused') {
+      this.trouble.set(explained('status', result.error));
+    } else if (result.kind === 'stale') {
+      this.trouble.set(
+        result.reason === 'fixed'
+          ? explained('status', result.error)
+          : { about: 'status', key: result.reason },
+      );
+      this.readAgain();
+    }
+    // A cancelled one may have left the screen: the focus goes to the first that remains.
+    const shown = this.shown();
+    this.toFocus.set(shown.some((one) => one.id === id) ? id : (shown[0]?.id ?? null));
   }
 
   /** The user left an appointment somewhere else in the grid. */
   protected async drop(move: TimeGridMove): Promise<void> {
     const setup = this.setup();
-    const saved = this.appointments().find(({ id }) => id === move.id);
+    const saved = this.appointmentOf(move.id);
     const drawn = this.shown().find(({ id }) => id === move.id);
     if (!setup || !saved || !drawn || this.moving()) {
       return;
@@ -561,7 +667,7 @@ export class Agenda implements OnInit {
   /** «Mover cita…», from the appointment or to choose another place for one that was refused. */
   protected async moveWithForm(id: string): Promise<void> {
     const setup = this.setup();
-    const appointment = this.appointments().find((candidate) => candidate.id === id);
+    const appointment = this.appointmentOf(id);
     if (!setup || !appointment || this.moving()) {
       return;
     }
@@ -605,22 +711,25 @@ export class Agenda implements OnInit {
       case 'moved':
         this.unsaved.set(null);
         this.keep(result.appointment);
+        this.sayMoved(result.appointment);
         break;
       case 'declined':
         this.unsaved.set(null);
         this.lastNotice.set({ kind: 'info', key: 'agenda.move.stays', date: this.date() });
         break;
       case 'unchecked':
-        this.trouble.set({ key: 'unchecked' });
+        this.trouble.set({ about: 'move', key: 'unchecked' });
         // Nothing to take the focus to: it is still where it was dropped.
         return;
       case 'refused':
-        this.trouble.set(explained(result.error));
+        this.trouble.set(explained('move', result.error));
         return;
       case 'stale':
         this.unsaved.set(null);
         this.trouble.set(
-          result.reason === 'fixed' ? explained(result.error) : { key: result.reason },
+          result.reason === 'fixed'
+            ? explained('move', result.error)
+            : { about: 'move', key: result.reason },
         );
         this.readAgain();
         break;
@@ -628,36 +737,37 @@ export class Agenda implements OnInit {
     this.toFocus.set(id);
   }
 
-  /** The appointment as the backend saved it: its answer is enough, without another audited read. */
-  private keep(moved: AppointmentDetails): void {
-    const timeZone = this.setup()!.timeZone;
-    const start = Date.parse(moved.startsAt ?? '');
-    const date = dateIn(start, timeZone);
+  private sayMoved(moved: AppointmentDetails): void {
+    const { day, date, time } = clockTexts(moved, this.setup()!.timeZone);
     this.lastNotice.set({
       kind: 'success',
       key: 'agenda.move.done',
-      params: { date: periodText([date]), time: timeAt(start, timeZone) },
-      date,
+      params: { date, time },
+      date: day,
     });
+  }
+
+  /** The appointment as the backend saved it: its answer is enough, without another audited read. */
+  private keep(saved: AppointmentDetails): void {
     this.answer.update(
       (answer) =>
         answer && {
           ...answer,
           appointments: answer.appointments.map((appointment) =>
-            appointment.id === moved.id
+            appointment.id === saved.id
               ? {
                   ...appointment,
-                  ...atPlace(appointment, placeOf(moved)),
-                  status: moved.status,
-                  version: moved.version,
-                  specialCase: !!moved.specialCase,
+                  ...atPlace(appointment, placeOf(saved)),
+                  status: saved.status,
+                  version: saved.version,
+                  specialCase: !!saved.specialCase,
                 }
               : appointment,
           ),
         },
     );
     if (this.reading) {
-      // That answer may be from before the move.
+      // That answer may be from before the change.
       this.readAgain();
     }
   }
@@ -677,11 +787,21 @@ export class Agenda implements OnInit {
   }
 }
 
-function explained(error: unknown): Trouble {
+function explained(about: Trouble['about'], error: unknown): Trouble {
   const failure = toActionFailure(error);
   return failure.kind === 'problem'
-    ? { key: null, title: failure.title ?? undefined, detail: failure.detail }
-    : { key: null, detail: null };
+    ? { about, key: null, title: failure.title ?? undefined, detail: failure.detail }
+    : { about, key: null, detail: null };
+}
+
+/** When an appointment starts on the clinic's clock: `day` is `yyyy-mm-dd`, `date` is written out. */
+function clockTexts(
+  { startsAt }: Pick<AppointmentSummary, 'startsAt'>,
+  timeZone: string,
+): { day: string; date: string; time: string } {
+  const start = Date.parse(startsAt ?? '');
+  const day = dateIn(start, timeZone);
+  return { day, date: periodText([day]), time: timeAt(start, timeZone) };
 }
 
 function dialogTime(instant: Date, timeZone: string): DialogTime {

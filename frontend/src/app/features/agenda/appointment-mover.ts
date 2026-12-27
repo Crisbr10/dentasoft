@@ -118,7 +118,10 @@ export class AppointmentMover {
   }
 }
 
-function failed(error: unknown): MoveResult {
+/** What a change that failed means for whoever asked for it. */
+export function failed(
+  error: unknown,
+): Extract<MoveResult, { readonly kind: 'refused' | 'stale' }> {
   if (toActionFailure(error).kind === 'unexpected') {
     return { kind: 'stale', reason: 'unsure', error };
   }
