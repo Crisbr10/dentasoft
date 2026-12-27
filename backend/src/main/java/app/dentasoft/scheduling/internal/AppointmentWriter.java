@@ -208,6 +208,7 @@ class AppointmentWriter {
             requireFree(id, slot, appointment.isSpecialCase() || specialCaseReason != null);
         }
         if (to == AppointmentStatus.CANCELLED) {
+            // No mark is lost here: a reason with anything but ARRIVED was refused above.
             return cancel(appointment, CancellationOrigin.AGENDA);
         }
         appointment.setStatus(to);

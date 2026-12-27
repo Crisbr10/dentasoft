@@ -308,6 +308,24 @@ class AppointmentOverlapsApiTests {
                 .containsExactly(RECEPTIONIST, DENTIST);
     }
 
+    /** Its reason is never dropped in silence: the change is refused whole. */
+    @ParameterizedTest
+    @ValueSource(strings = {"CANCELLED", "CONFIRMED"})
+    void onlyAnArrivalIsMarkedWhenTheStatusChanges(String status) throws SQLException {
+        String id = agenda.booked(agenda.booking(TEN));
+
+        MvcTestResult refused = agenda.send(
+                HttpMethod.POST,
+                "/" + id + "/status",
+                RECEPTIONIST,
+                CLINIC_A,
+                special(new java.util.HashMap<>(Map.of("status", status, "version", 0))));
+
+        assertThat(refused).as(text(refused)).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(AuditLogDatabase.actions(CLINIC_A, UUID.fromString(id))).containsExactly("CREATE");
+        assertThat(agenda.changeStatus(id, 0, status)).hasStatusOk();
+    }
+
     @Test
     void anAppointmentGetsItsRoomLater() {
         agenda.booked(agenda.booking(TEN));
