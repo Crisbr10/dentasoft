@@ -273,11 +273,12 @@ class PatientDeactivationApiTests {
     void ifOneCancellationFailsNothingChanges() throws SQLException {
         String one = booked(1);
         String other = booked(2);
-        // The owner makes the database refuse the history of the second one.
+        agenda.through(other, "CONFIRMED");
+        // The owner makes the database refuse the history of the second one, the only confirmed one.
         try (Connection connection = AgendaFixture.asOwnerInClinicA();
                 Statement statement = connection.createStatement()) {
             statement.execute("ALTER TABLE appointment_status_history ADD CONSTRAINT test_refuses_one"
-                    + " CHECK (to_status <> 'CANCELLED' OR appointment_id <> '" + other + "')");
+                    + " CHECK (to_status <> 'CANCELLED' OR from_status <> 'CONFIRMED') NOT VALID");
         }
         try {
             assertThat(agenda.deactivate(agenda.patient, agenda.upcoming(agenda.patient)))
@@ -290,7 +291,7 @@ class PatientDeactivationApiTests {
         }
 
         assertThat(status(one)).isEqualTo("SCHEDULED");
-        assertThat(status(other)).isEqualTo("SCHEDULED");
+        assertThat(status(other)).isEqualTo("CONFIRMED");
         assertThat(history(one)).hasSize(1);
         assertThat(patientInUse()).isTrue();
     }
