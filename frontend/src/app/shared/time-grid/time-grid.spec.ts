@@ -97,6 +97,20 @@ describe('TimeGrid', () => {
     }
   }
 
+  it('takes the focus back to an item drawn anew, and never from something else', async () => {
+    await show();
+    button('1').focus();
+    fixture.componentRef.setInput('items', [{ ...ITEMS[0], columnId: 'b' }, ...ITEMS.slice(1)]);
+    fixture.componentInstance.focusItem('1');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button('1'));
+
+    button('2').focus();
+    fixture.componentInstance.focusItem('3');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(button('2'));
+  });
+
   describe('what it shows', () => {
     it('draws each item in its column, at its time and with its length', async () => {
       await show();

@@ -57,6 +57,7 @@ import { MINUTE, dateIn } from '../../shared/time-grid/zoned-day';
 import { DEFAULT_TIME_ZONE, wallClock } from '../clinic/clinic-rules';
 import { AgendaState } from './agenda-state';
 import { AppointmentChecks } from './appointment-checks';
+import { PRACTITIONER_BUSY } from './appointment-mover';
 import { AppointmentWarning } from './appointment-warnings';
 import { instantAt, timeAt } from './clinic-times';
 import { askSpecialCase, confirmWarnings } from './give-dialogs';
@@ -81,8 +82,6 @@ const REASON_MAX = 500;
 const NOTES_MAX = 2000;
 /** Only if the clinic's settings do not say it, which the backend requires. */
 const DEFAULT_MINUTES = 30;
-
-const PRACTITIONER_BUSY = 'urn:dentasoft:problem:appointment-practitioner-busy';
 
 interface Setup {
   readonly timeZone: string;
