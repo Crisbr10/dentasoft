@@ -103,7 +103,7 @@ export async function dragDown(page: Page, item: Locator, minutes: number): Prom
   await page.mouse.up();
 }
 
-/** Holds an appointment at the bottom edge of the grid until it has scrolled, and lets it go. */
+/** Holds an appointment at the bottom edge of the grid until it has scrolled some hours, and lets it go. */
 export async function dragToEdge(page: Page, item: Locator, scroller: Locator): Promise<string> {
   const scrolled = () => scroller.evaluate((element) => element.scrollTop);
   const from = await middle(item);
@@ -114,7 +114,7 @@ export async function dragToEdge(page: Page, item: Locator, scroller: Locator): 
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x, bottom - 5, { steps: 8 });
-  await expect.poll(scrolled).toBeGreaterThan(before + 150);
+  await expect.poll(scrolled).toBeGreaterThan(before + 400);
   // Away from the edge it stops, so what is read is where it lands.
   await page.mouse.move(from.x, bottom - 120, { steps: 4 });
   const target = await scroller.locator('.time-grid__target').innerText();

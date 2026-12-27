@@ -390,6 +390,12 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       const moved = (time: string) =>
         expect(dentist.getByText(new RegExp(`^\\s*Cita movida: lunes, .* a las ${time}\\.`))).toBeVisible();
       const said = dentist.locator('.cdk-live-announcer-element');
+      const scroller = dentist.getByRole('region', { name: /^Agenda/ });
+      /** Leaves the appointment away from the edges, where dragging it would scroll the grid. */
+      const scrollTo = (top: number) =>
+        scroller.evaluate((element, position) => {
+          element.scrollTop = position;
+        }, top);
 
       await test.step('with the keyboard, saying each step', async () => {
         await appointment.focus();
@@ -410,11 +416,12 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       });
 
       await test.step('with the mouse, also to the hours out of sight', async () => {
+        await scrollTo(200);
         await dragDown(dentist, appointment, 30);
         await moved('11:00');
         await at('11:00');
 
-        const scroller = dentist.getByRole('region', { name: /^Agenda/ });
+        await scrollTo(200);
         const target = await dragToEdge(dentist, appointment, scroller);
         // Past the schedule of the morning: it is drawn there, and it asks.
         const question = dentist.getByRole('alertdialog', { name: 'Revisa la hora de la cita' });
@@ -436,11 +443,10 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       });
 
       await test.step('with a finger, which scrolls unless it rests on it', async () => {
-        const scroller = dentist.getByRole('region', { name: /^Agenda/ });
         const scrolled = () => scroller.evaluate((element) => element.scrollTop);
-        await scroller.evaluate((element) => (element.scrollTop = 200));
+        await scrollTo(300);
         await touch(dentist, appointment, -100, 0);
-        await expect.poll(scrolled).toBeGreaterThan(230);
+        await expect.poll(scrolled).toBeGreaterThan(330);
         await at('12:00');
 
         // Once the scroll has died down.
