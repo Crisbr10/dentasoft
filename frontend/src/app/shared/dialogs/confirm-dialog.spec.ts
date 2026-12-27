@@ -39,9 +39,20 @@ describe('confirm', () => {
 
   it('resolves to false when the user cancels', async () => {
     const answer = confirm(dialog, CONFIRMATION);
-    await vi.waitFor(() => button('.confirm-dialog__cancel'));
+    await vi.waitFor(() =>
+      expect(button('.confirm-dialog__cancel').textContent?.trim()).toBe(es.dialogs.cancel),
+    );
     button('.confirm-dialog__cancel').click();
     await expect(answer).resolves.toBe(false);
+  });
+
+  it('may call going back something else', async () => {
+    const answer = confirm(dialog, { ...CONFIRMATION, backKey: 'states.retry' });
+    await vi.waitFor(() =>
+      expect(button('.confirm-dialog__cancel').textContent?.trim()).toBe(es.states.retry),
+    );
+    dialog.closeAll();
+    await answer;
   });
 
   it('resolves to false when the dialog is closed any other way', async () => {

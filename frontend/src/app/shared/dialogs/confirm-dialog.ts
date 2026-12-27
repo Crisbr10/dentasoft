@@ -10,6 +10,8 @@ export interface Confirmation {
   readonly messageKey: string;
   readonly messageParams?: Record<string, unknown>;
   readonly confirmKey: string;
+  /** For an action that is itself called «Cancelar…»; `dialogs.cancel` by default. */
+  readonly backKey?: string;
 }
 
 /**
@@ -33,7 +35,7 @@ export interface Confirmation {
         [mat-dialog-close]="false"
         cdkFocusInitial
       >
-        {{ 'dialogs.cancel' | transloco }}
+        {{ data.backKey ?? 'dialogs.cancel' | transloco }}
       </button>
       <button
         mat-flat-button
