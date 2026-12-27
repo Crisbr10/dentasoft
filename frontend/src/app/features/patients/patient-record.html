@@ -1,5 +1,6 @@
 <app-page width="wide">
-  @if (patient(); as patient) {
+  <!-- One record per patient: @for draws it again, with all its tabs, when the patient changes. -->
+  @for (patient of shown(); track patient.id) {
     @let name =
       'patients.list.name' | transloco: { family: patient.familyName, given: patient.givenName };
     <app-page-header [title]="name">
@@ -212,7 +213,7 @@
         <mat-tab [label]="'patients.tabs.' + tab | transloco" [disabled]="true" />
       }
     </mat-tab-group>
-  } @else {
+  } @empty {
     <app-page-header [title]="'patients.record.title' | transloco">
       <ol pageBreadcrumbs class="page-breadcrumbs">
         <li>
