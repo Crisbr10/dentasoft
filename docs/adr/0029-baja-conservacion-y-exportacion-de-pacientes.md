@@ -1,6 +1,6 @@
 # 0029 — Baja de pacientes reversible, plazo de conservación por clínica y exportación del derecho de acceso
 
-Fecha: 2026-12-06 · Estado: aceptada, modificada por la [0039](0039-supresion-de-pacientes-al-vencer-la-conservacion.md)
+Fecha: 2026-12-06 · Estado: aceptada, modificada por la [0039](0039-supresion-de-pacientes-al-vencer-la-conservacion.md) y la [0043](0043-baja-de-un-paciente-con-citas.md)
 
 ## Contexto
 
@@ -27,7 +27,7 @@ M04-T05 decide qué pasa cuando un paciente deja de serlo y cómo se le entregan
   - `PatientDeactivationReason`: `DUPLICATE`, `ENTERED_IN_ERROR`, `TRANSFERRED`, `DECEASED`, `PATIENT_REQUEST`, `NO_LONGER_ATTENDING`.
   - `PatientReactivationReason`: `DEACTIVATED_IN_ERROR`, `PATIENT_RETURNED`.
 - **Quién**: dan de baja `ADMIN_CLINICA` y `RECEPCION`. Solo `ADMIN_CLINICA` reactiva, porque es el único que ve a los pacientes de baja.
-- **La baja no toca nada más.** Contactos, antecedentes, alergias y consentimientos quedan tal cual. Retirar las alergias con un motivo clínico falsearía la historia, y además la baja dejaría de ser reversible: una reactivación devuelve al paciente exactamente como estaba.
+- **La baja no toca nada más** de la ficha; desde el [ADR 0043](0043-baja-de-un-paciente-con-citas.md) sí anula las citas futuras. Contactos, antecedentes, alergias y consentimientos quedan tal cual. Retirar las alergias con un motivo clínico falsearía la historia, y además la baja dejaría de ser reversible: una reactivación devuelve al paciente exactamente como estaba.
 - **Un paciente de baja es de solo lectura.** Para cambiar algo hay que reactivarlo. `ContactConsents` responde `PATIENT_INACTIVE`, así que no se le escribe.
 
 ### Quién ve a los pacientes de baja

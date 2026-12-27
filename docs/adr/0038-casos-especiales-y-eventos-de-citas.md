@@ -1,6 +1,6 @@
 # 0038 — Casos especiales, estados y eventos de las citas
 
-Fecha: 2026-12-17 · Estado: aceptada · Modifica a [0037](0037-citas-sin-solapes.md)
+Fecha: 2026-12-17 · Estado: aceptada · Modifica a [0037](0037-citas-sin-solapes.md) · Modificada por la [0043](0043-baja-de-un-paciente-con-citas.md)
 
 ## Contexto
 
@@ -68,7 +68,7 @@ Si chocan los dos, responde el del gabinete: marcarla no lo resolvería. Ninguno
 
 ### Eventos con registro
 
-Las citas publican `AppointmentCreated`, `AppointmentMoved`, `AppointmentCancelled` y `AppointmentFulfilled`. Cambiar solo el gabinete no publica nada.
+Las citas publican `AppointmentCreated`, `AppointmentMoved`, `AppointmentCancelled` y `AppointmentFulfilled`. Cambiar solo el gabinete no publica nada. `AppointmentCancelled` dice además si la anuló la agenda o la baja del paciente ([ADR 0043](0043-baja-de-un-paciente-con-citas.md)).
 
 Se activa el registro de publicaciones de Spring Modulith (`spring-modulith-starter-jpa`), que guarda una fila por evento y listener en la misma transacción:
 

@@ -32,7 +32,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0026](0026-cifrado-de-campos-sensibles.md) | Cifrado de campos sensibles con AES-GCM, ligado a la clínica y a la columna, e índice ciego para buscar | Aceptada |
 | [0027](0027-historial-clinico-con-copias-de-solo-insercion.md) | Historial clínico con copias de solo inserción, exigidas por la base de datos | Aceptada |
 | [0028](0028-consentimientos-de-comunicacion.md) | Consentimientos de comunicación: por finalidad y canal, de solo inserción y «no» por defecto | Aceptada |
-| [0029](0029-baja-conservacion-y-exportacion-de-pacientes.md) | Baja de pacientes reversible, plazo de conservación por clínica y exportación del derecho de acceso | Aceptada, modificada por la 0039 |
+| [0029](0029-baja-conservacion-y-exportacion-de-pacientes.md) | Baja de pacientes reversible, plazo de conservación por clínica y exportación del derecho de acceso | Aceptada, modificada por la 0039 y la 0043 |
 | [0030](0030-tipo-estable-en-los-conflictos.md) | Tipo estable en los conflictos (409) del ProblemDetail | Aceptada |
 | [0031](0031-finalidades-de-consentimiento-que-ofrece-la-clinica.md) | Finalidades de consentimiento que ofrece la clínica | Aceptada |
 | [0032](0032-almacenamiento-de-documentos-en-s3.md) | Almacenamiento de documentos en S3 | Aceptada |
@@ -41,11 +41,12 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0035](0035-generacion-de-pdf.md) | Generación de PDF | Aceptada |
 | [0036](0036-logo-de-la-clinica.md) | Logo de la clínica | Aceptada |
 | [0037](0037-citas-sin-solapes.md) | Citas sin solapes en la base de datos | Aceptada, modificada por la 0038 |
-| [0038](0038-casos-especiales-y-eventos-de-citas.md) | Casos especiales, estados y eventos de las citas | Aceptada |
+| [0038](0038-casos-especiales-y-eventos-de-citas.md) | Casos especiales, estados y eventos de las citas | Aceptada, modificada por la 0043 |
 | [0039](0039-supresion-de-pacientes-al-vencer-la-conservacion.md) | Supresión de pacientes al vencer la conservación | Aceptada |
 | [0040](0040-disponibilidad-y-busqueda-de-huecos.md) | Disponibilidad y búsqueda de huecos | Aceptada |
 | [0041](0041-rejilla-de-agenda-propia.md) | Rejilla de agenda propia con Angular CDK, sin librería de calendario | Aceptada |
 | [0042](0042-repetir-la-peticion-de-una-cita.md) | Repetir la petición de una cita no la duplica (`Idempotency-Key`) | Aceptada |
+| [0043](0043-baja-de-un-paciente-con-citas.md) | La baja de un paciente anula sus citas futuras | Aceptada |
 
 ## Plantilla
 
