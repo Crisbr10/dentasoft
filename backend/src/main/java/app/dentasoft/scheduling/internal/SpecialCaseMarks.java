@@ -11,16 +11,16 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 /**
- * The mark of a special case with the name of who gave it (M06-T05), for the same roles as {@link Appointments}. Of a
- * colleague only the name comes out, never the email. Nothing here runs inside a transaction: {@link Appointments}
- * ends its own before the user directory is called.
+ * The mark of a special case with the name of who gave it (M06-T05). Of a colleague only the name comes out, never the
+ * email. Nothing here runs inside a transaction: {@link Appointments} ends its own before the user directory is called.
+ *
+ * <p>The roles are checked by {@link Appointments#markOf}, called before anything else, and on purpose not here: a
+ * refusal at this door would never reach the audited read, which records it (ADR 0012).
  */
 @Service
-@PreAuthorize("hasAnyRole('ADMIN_CLINICA', 'ODONTOLOGO', 'HIGIENISTA', 'RECEPCION')")
 public class SpecialCaseMarks {
 
     private static final Logger log = LoggerFactory.getLogger(SpecialCaseMarks.class);

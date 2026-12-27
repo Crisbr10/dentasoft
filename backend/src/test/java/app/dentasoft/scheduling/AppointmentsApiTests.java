@@ -441,6 +441,7 @@ class AppointmentsApiTests {
         agenda.through(id, "CONFIRMED");
         agenda.get("/" + id);
         agenda.send(HttpMethod.GET, "/" + id, BILLING, CLINIC_A, null);
+        agenda.send(HttpMethod.GET, "/" + id + "/special-case", BILLING, CLINIC_A, null);
         agenda.get("");
 
         assertThat(AuditLogDatabase.entries(CLINIC_A, UUID.fromString(id)))
@@ -449,6 +450,7 @@ class AppointmentsApiTests {
                         tuple("CREATE", "APPOINTMENT", "SUCCESS", RECEPTIONIST),
                         tuple("UPDATE", "APPOINTMENT", "SUCCESS", RECEPTIONIST),
                         tuple("READ", "APPOINTMENT", "SUCCESS", RECEPTIONIST),
+                        tuple("READ", "APPOINTMENT", "DENIED", BILLING),
                         tuple("READ", "APPOINTMENT", "DENIED", BILLING));
         assertThat(AuditLogDatabase.entries(CLINIC_A, CLINIC_A))
                 .extracting(StoredEntry::action, StoredEntry::entityType)
