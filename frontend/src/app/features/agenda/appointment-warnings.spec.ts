@@ -29,6 +29,7 @@ const MORNING: ScheduleSlot = {
 function rules(more: Partial<AgendaRules> = {}): AgendaRules {
   return {
     timeZone: 'Europe/Madrid',
+    now: Date.parse('2027-01-01T00:00:00Z'),
     openingHours: [{ dayOfWeek: 'TUESDAY', openingTime: '09:00:00', closingTime: '20:00:00' }],
     schedules: [MORNING],
     blocks: [],
@@ -43,6 +44,16 @@ describe('warningsOf', () => {
     expect(warningsOf(ORDINARY, rules())).toEqual([]);
     // Up to the last minute.
     expect(warningsOf(place('2027-01-12T10:30:00Z', '2027-01-12T11:00:00Z'), rules())).toEqual([]);
+  });
+
+  it('warns when it starts in the past, before anything else', () => {
+    const at = (now: string) => warningsOf(ORDINARY, rules({ now: Date.parse(now) }));
+    expect(at('2027-01-12T08:01:00Z')).toEqual([{ kind: 'past' }]);
+    // The minute on the clock is not past yet: a patient who walks in is given it.
+    expect(at('2027-01-12T08:00:59Z')).toEqual([]);
+
+    const closed = rules({ now: Date.parse('2027-02-01T00:00:00Z'), openingHours: [] });
+    expect(warningsOf(ORDINARY, closed)).toEqual([{ kind: 'past' }, { kind: 'closed' }]);
   });
 
   it('warns when it ends after the practitioner leaves', () => {

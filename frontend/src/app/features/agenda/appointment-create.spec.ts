@@ -317,6 +317,22 @@ describe('AppointmentCreate', () => {
     await settled();
   });
 
+  it('asks before giving it in the past, and gives it if the user goes on', async () => {
+    vi.setSystemTime(new Date('2027-01-12T10:00:00Z'));
+    await fill('09:30');
+    press('Dar cita');
+    await rules();
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    expect(text(dialog()!.querySelector('ul'))).toBe(
+      'La cita queda en el pasado: esa hora ya ha pasado.',
+    );
+
+    press('Dar cita igualmente', dialog()!);
+    (await sent()).req.flush(GIVEN, { status: 201, statusText: 'Created' });
+    await settled();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/agenda']);
+  });
+
   it('sends nothing when the schedules cannot be read', async () => {
     await fill();
     press('Dar cita');
