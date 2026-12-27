@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -53,6 +54,7 @@ export class ConsentsTab {
   private readonly api = inject(Api);
   private readonly clinic = inject(ActiveClinic);
   private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly patientId = input.required<string>();
   /** The patient's language, to choose the version of the legal text. */
@@ -181,6 +183,10 @@ export class ConsentsTab {
     this.outcome.set(null);
     try {
       await change();
+      if (this.destroyRef.destroyed) {
+        // The user has left the record: reading it again would only be one more audited read.
+        return;
+      }
       this.outcome.set(outcomeKey);
       const statuses = await this.api.invoke(getPatientConsents, { patientId: this.patientId() });
       this.consents.set(statuses.consents ?? []);

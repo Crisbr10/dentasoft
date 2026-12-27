@@ -79,6 +79,12 @@ const UPCOMING_TABS = ['appointments', 'odontogram', 'carePlans'] as const;
  * own search in memory (`PatientSearchState`). The sections depend on the role: the medical
  * history and the allergies, and the alert, only for the clinical roles, and the legal holds only
  * for ADMIN_CLINICA; the backend refuses the rest anyway.
+ *
+ * The router reuses this screen when only the patient of the address changes. Nothing of one
+ * patient may show on the record of another (#293), so each change is a new visit: it empties the
+ * record, closes the dialogs and drops whatever the previous one was waiting for. The tabs need
+ * nothing of their own: they are created again for each patient, and what arrives late reaches one
+ * that is no longer on the screen.
  */
 @Component({
   selector: 'app-patient-record',
@@ -116,6 +122,11 @@ export class PatientRecord {
   protected readonly upcomingTabs = UPCOMING_TABS;
 
   protected readonly patient = signal<PatientDetails | null>(null);
+  /** The patient as a list of one or none: the template draws the record again for each one. */
+  protected readonly shown = computed(() => {
+    const patient = this.patient();
+    return patient ? [patient] : [];
+  });
   protected readonly patientState = signal<LoadState>('loading');
   protected readonly clinical = signal<PatientClinicalDetails | null>(null);
   protected readonly clinicalState = signal<LoadState>('loading');
@@ -143,6 +154,14 @@ export class PatientRecord {
   protected readonly canReactivate = computed(() => this.isAdmin() && this.deactivated());
 
   private id = '';
+  /**
+   * Counts the records opened. Not the id: a patient opened again must not get an answer of the
+   * first time.
+   */
+  private visit = 0;
+  /** Count the reads: only the latest one may change what is shown. */
+  private patientReads = 0;
+  private clinicalReads = 0;
   private deactivating = false;
 
   constructor() {
@@ -150,38 +169,63 @@ export class PatientRecord {
       .paramMap.pipe(takeUntilDestroyed())
       .subscribe((params) => {
         this.id = params.get('id') ?? '';
-        this.editing.set(false);
-        this.outcome.set(null);
-        this.actionFailure.set(null);
-        this.underWay.set([]);
+        this.forgetPatient();
         void this.loadPatient();
         void this.loadClinical();
       });
   }
 
+  /** Empties the record: nothing of the previous patient stays, nor may arrive later. */
+  private forgetPatient(): void {
+    this.visit++;
+    this.patient.set(null);
+    this.clinical.set(null);
+    this.clinicalState.set('loading');
+    this.editing.set(false);
+    this.busy.set(false);
+    this.deactivating = false;
+    this.outcome.set(null);
+    this.actionFailure.set(null);
+    this.underWay.set([]);
+    // They name the patient, and confirming one would act on a record no longer on the screen.
+    this.dialog.closeAll();
+  }
+
   protected async loadPatient(): Promise<void> {
+    const read = ++this.patientReads;
     this.patientState.set('loading');
     try {
-      this.patient.set(await this.api.invoke(getPatient, { id: this.id }));
-      this.patientState.set('ready');
+      const patient = await this.api.invoke(getPatient, { id: this.id });
+      if (read === this.patientReads) {
+        this.patient.set(patient);
+        this.patientState.set('ready');
+      }
     } catch (error) {
-      this.patient.set(null);
-      this.patientState.set(failedState(error));
+      if (read === this.patientReads) {
+        this.patient.set(null);
+        this.patientState.set(failedState(error));
+      }
     }
   }
 
   /** The medical history and the allergies: only the clinical roles ask for them. */
   protected async loadClinical(): Promise<void> {
+    const read = ++this.clinicalReads;
     if (!this.isClinical()) {
       return;
     }
     this.clinicalState.set('loading');
     try {
-      this.clinical.set(await this.api.invoke(getPatientClinicalData, { patientId: this.id }));
-      this.clinicalState.set('ready');
+      const clinical = await this.api.invoke(getPatientClinicalData, { patientId: this.id });
+      if (read === this.clinicalReads) {
+        this.clinical.set(clinical);
+        this.clinicalState.set('ready');
+      }
     } catch (error) {
-      this.clinical.set(null);
-      this.clinicalState.set(failedState(error));
+      if (read === this.clinicalReads) {
+        this.clinical.set(null);
+        this.clinicalState.set(failedState(error));
+      }
     }
   }
 
@@ -190,12 +234,18 @@ export class PatientRecord {
    * its content, and what the user is typing in another section of it.
    */
   protected async refreshClinical(): Promise<void> {
+    const read = ++this.clinicalReads;
     try {
-      this.clinical.set(await this.api.invoke(getPatientClinicalData, { patientId: this.id }));
-      this.clinicalState.set('ready');
-      this.clinicalRevision.update((revision) => revision + 1);
+      const clinical = await this.api.invoke(getPatientClinicalData, { patientId: this.id });
+      if (read === this.clinicalReads) {
+        this.clinical.set(clinical);
+        this.clinicalState.set('ready');
+        this.clinicalRevision.update((revision) => revision + 1);
+      }
     } catch (error) {
-      this.clinicalState.set(failedState(error));
+      if (read === this.clinicalReads) {
+        this.clinicalState.set(failedState(error));
+      }
     }
   }
 
@@ -205,6 +255,10 @@ export class PatientRecord {
   }
 
   protected saved(patient: PatientDetails): void {
+    // The form of the previous patient lives until the screen is drawn again.
+    if (patient.id !== this.id) {
+      return;
+    }
     this.patient.set(patient);
     this.editing.set(false);
     this.outcome.set('patients.record.saved');
@@ -225,26 +279,27 @@ export class PatientRecord {
     this.outcome.set(null);
     this.actionFailure.set(null);
     this.underWay.set([]);
-    const id = this.id;
+    const visit = this.visit;
     try {
-      await this.confirmDeactivation(id);
+      await this.confirmDeactivation(this.id, visit);
     } catch (error) {
-      if (this.id === id) {
+      if (visit === this.visit) {
         this.actionFailure.set(toActionFailure(error));
       }
     } finally {
-      this.busy.set(false);
-      this.deactivating = false;
+      if (visit === this.visit) {
+        this.busy.set(false);
+        this.deactivating = false;
+      }
     }
   }
 
-  /** The router reuses this screen for another record: what arrives late never lands on it. */
-  private async confirmDeactivation(id: string): Promise<void> {
+  private async confirmDeactivation(id: string, visit: number): Promise<void> {
     let reason: DeactivationReason | null = null;
     let changed = false;
     for (;;) {
       const pending = await this.api.invoke(getPatientPendingAppointments, { id });
-      if (this.id !== id) {
+      if (visit !== this.visit) {
         return;
       }
       if (pending.underWay?.length) {
@@ -260,7 +315,7 @@ export class PatientRecord {
         reasonKeyPrefix: 'patients.deactivation.reasons.',
         confirmKey: 'patients.deactivation.confirm',
       });
-      if (reason === null) {
+      if (reason === null || visit !== this.visit) {
         return;
       }
       this.busy.set(true);
@@ -271,6 +326,9 @@ export class PatientRecord {
         });
         break;
       } catch (error) {
+        if (visit !== this.visit) {
+          return;
+        }
         const type = problemType(error);
         if (type !== APPOINTMENTS_CHANGED && type !== APPOINTMENT_UNDER_WAY) {
           throw error;
@@ -279,7 +337,7 @@ export class PatientRecord {
         this.busy.set(false);
       }
     }
-    if (this.id !== id) {
+    if (visit !== this.visit) {
       return;
     }
     // Only an administrator still sees a deactivated patient (with the reason); for anyone else
@@ -287,7 +345,7 @@ export class PatientRecord {
     const deactivated = this.isAdmin()
       ? await this.api.invoke(getPatient, { id })
       : { ...this.patient(), deactivatedAt: new Date().toISOString() };
-    if (this.id !== id) {
+    if (visit !== this.visit) {
       return;
     }
     this.patient.set(deactivated);
@@ -296,7 +354,7 @@ export class PatientRecord {
   }
 
   protected async reactivate(): Promise<void> {
-    const id = this.id;
+    const { id, visit } = this;
     const reason = await askReason(this.dialog, {
       titleKey: 'patients.reactivation.title',
       messageKey: 'patients.reactivation.message',
@@ -304,12 +362,12 @@ export class PatientRecord {
       reasonKeyPrefix: 'patients.reactivation.reasons.',
       confirmKey: 'patients.reactivation.confirm',
     });
-    if (reason === null || this.id !== id) {
+    if (reason === null || visit !== this.visit) {
       return;
     }
     await this.act(async () => {
       const reactivated = await this.api.invoke(reactivatePatient, { id, body: { reason } });
-      if (this.id !== id) {
+      if (visit !== this.visit) {
         return;
       }
       this.patient.set(reactivated);
@@ -318,18 +376,20 @@ export class PatientRecord {
   }
 
   private async act(action: () => Promise<void>): Promise<void> {
-    const id = this.id;
+    const visit = this.visit;
     this.busy.set(true);
     this.outcome.set(null);
     this.actionFailure.set(null);
     try {
       await action();
     } catch (error) {
-      if (this.id === id) {
+      if (visit === this.visit) {
         this.actionFailure.set(toActionFailure(error));
       }
     } finally {
-      this.busy.set(false);
+      if (visit === this.visit) {
+        this.busy.set(false);
+      }
     }
   }
 }

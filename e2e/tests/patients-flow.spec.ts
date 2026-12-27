@@ -92,5 +92,64 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
     await expect(alert).toContainText('Alergias graves: Penicilina');
   });
 
+  await test.step('a late answer of one patient never lands on the record of another (#293)', async () => {
+    const patientId = new URL(dentist.url()).pathname.split('/').at(-1)!;
+    const other = { given: 'Marta', family: `Distinta ${attempt}` };
+    const otherName = `${other.family}, ${other.given}`;
+    await dentist.goto('/pacientes/nuevo');
+    const form = dentist.getByRole('form', { name: 'Datos del nuevo paciente' });
+    await form.locator('[formcontrolname=givenName]').fill(other.given);
+    await form.locator('[formcontrolname=familyName]').fill(other.family);
+    await form.getByRole('button', { name: 'Dar de alta' }).click();
+    await expect(dentist.getByRole('heading', { name: otherName })).toBeVisible();
+    await expect(alert).toContainText('Alergias: no consta.');
+
+    // From here on, what the first patient's record reads waits until it is released.
+    let release = (): void => undefined;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const reads = [`/patients/${patientId}`, `/patients/${patientId}/clinical`];
+    const isRead = (url: URL) => reads.some((path) => url.pathname.endsWith(path));
+    await dentist.route(isRead, async (route) => {
+      await released;
+      await route.continue();
+    });
+    const late = reads.map((path) =>
+      dentist.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' && new URL(response.url()).pathname.endsWith(path),
+      ),
+    );
+
+    // The search of the top bar goes from one record to another without leaving the screen.
+    const jumpTo = async (family: string, name: string) => {
+      await dentist.getByRole('combobox', { name: 'Buscar paciente por nombre' }).fill(family);
+      await dentist.getByRole('option', { name }).click();
+    };
+    await jumpTo(patient.family, fullName);
+    await expect(dentist).toHaveURL(new RegExp(`/pacientes/${patientId}$`));
+    // Nothing of the previous patient stays while the next one loads.
+    await expect(dentist.getByRole('heading', { name: 'Ficha del paciente' })).toBeVisible();
+    await expect(dentist.getByRole('heading', { name: otherName })).toHaveCount(0);
+    await expect(alert).toHaveCount(0);
+
+    await jumpTo(other.family, otherName);
+    await expect(dentist.getByRole('heading', { name: otherName })).toBeVisible();
+    await expect(alert).toContainText('Alergias: no consta.');
+
+    release();
+    for (const response of await Promise.all(late)) {
+      expect(response.status()).toBe(200);
+      await response.finished();
+    }
+    // Two frames: the application has had the time to draw them, had it kept them.
+    await dentist.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    await expect(dentist.getByRole('heading', { name: otherName })).toBeVisible();
+    await expect(dentist.getByRole('heading', { name: fullName })).toHaveCount(0);
+    await expect(alert).toContainText('Alergias: no consta.');
+    await expect(alert).not.toContainText('Penicilina');
+  });
+
   await context.close();
 });

@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   LOCALE_ID,
   effect,
   inject,
@@ -81,6 +82,7 @@ function notBlank(control: AbstractControl<string>): ValidationErrors | null {
 export class LegalHoldsTab {
   private readonly api = inject(Api);
   private readonly dialog = inject(MatDialog);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly transloco = inject(TranslocoService);
   private readonly locale = inject(LOCALE_ID);
 
@@ -183,6 +185,9 @@ export class LegalHoldsTab {
       this.outcome.set('patients.legalHolds.released');
     } catch (error) {
       this.failure.set(toActionFailure(error));
+      if (this.destroyRef.destroyed) {
+        return;
+      }
       // Someone else released it, or it is gone: read the list again, without hiding the reason.
       if (error instanceof HttpErrorResponse && (error.status === 404 || error.status === 409)) {
         await this.refresh();
