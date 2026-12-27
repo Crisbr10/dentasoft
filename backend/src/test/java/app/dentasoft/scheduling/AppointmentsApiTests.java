@@ -459,6 +459,8 @@ class AppointmentsApiTests {
         assertThat(agenda.send(HttpMethod.GET, "/" + id, user, clinic, null)).hasStatus(status);
         assertThat(agenda.send(HttpMethod.GET, "/" + id + "/status-history", user, clinic, null))
                 .hasStatus(status);
+        assertThat(agenda.send(HttpMethod.GET, "/" + id + "/special-case", user, clinic, null))
+                .hasStatus(status);
         assertThat(agenda.send(HttpMethod.POST, "/" + id + "/move", user, clinic, with(agenda.slot(TEN), "version", 0)))
                 .hasStatus(status);
         assertThat(agenda.send(HttpMethod.PUT, "/" + id + "/location", user, clinic, Map.of("version", 0)))

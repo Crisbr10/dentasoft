@@ -11,9 +11,12 @@ import static app.dentasoft.scheduling.AgendaFixture.text;
 import static app.dentasoft.scheduling.AgendaFixture.with;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.FakeKeycloak;
 import app.dentasoft.IntegrationTest;
 import app.dentasoft.audit.AuditLogDatabase;
 import app.dentasoft.audit.AuditLogDatabase.StoredEntry;
+import app.dentasoft.identity.ClinicRole;
+import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.tenancy.TenancyTestDatabase;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -54,10 +57,14 @@ class AppointmentOverlapsApiTests {
     @Autowired
     private WebApplicationContext context;
 
+    @Autowired
+    private FakeKeycloak keycloak;
+
     private AgendaFixture agenda;
 
     @BeforeEach
     void seed() throws SQLException {
+        keycloak.reset();
         agenda = new AgendaFixture(mvc, context);
         agenda.seed();
     }
@@ -104,6 +111,53 @@ class AppointmentOverlapsApiTests {
                 .doesNotContain("Narval");
         assertThat(subtypes(id)).containsExactly("APPOINTMENT_SPECIAL_CASE_MARKED");
         assertThat(AuditLogDatabase.actions(CLINIC_A, id)).containsExactlyInAnyOrder("CREATE", "UPDATE");
+    }
+
+    /** Whoever works with the agenda sees who marked it by name, and nothing else of them nor of the appointment. */
+    @Test
+    void theMarkOfASpecialCaseIsReadWithTheNameOfWhoMarkedIt() throws SQLException {
+        UUID marker = keycloak.addUser("recepcion@clinica-a.test", "Recepción", "Pruebas", true, List.of());
+        IdentityTestDatabase.insertUser(marker);
+        try {
+            IdentityTestDatabase.insertMembership(CLINIC_A, marker, ClinicRole.RECEPCION, true);
+            Map<String, Object> body = with(special(agenda.booking(TEN)), "notes", "Nota inventada Okapi");
+            MvcTestResult booked = agenda.send(HttpMethod.POST, "", marker, CLINIC_A, body);
+            assertThat(booked).hasStatus(HttpStatus.CREATED);
+            String id = read(booked, "$.id");
+
+            MvcTestResult mark = agenda.send(HttpMethod.GET, "/" + id + "/special-case", DENTIST, CLINIC_A, null);
+
+            assertThat(mark).hasStatus(HttpStatus.OK).bodyJson().isStrictlyEqualTo("""
+                            {"reason": "Motivo inventado Narval", "markedByName": "Recepción Pruebas", "markedAt": "%s"}""".formatted(
+                            AgendaFixture.<String>read(booked, "$.specialCase.markedAt")));
+            assertThat(AuditLogDatabase.actions(CLINIC_A, UUID.fromString(id))).contains("READ");
+        } finally {
+            agenda.delete();
+            IdentityTestDatabase.deleteUsers(List.of(marker));
+        }
+    }
+
+    @Test
+    void theMarkIsReadWithoutTheNameIfKeycloakFails() {
+        String id = agenda.booked(special(agenda.booking(TEN)));
+        keycloak.failNext("GET", "/users", 503);
+
+        MvcTestResult mark = agenda.get("/" + id + "/special-case");
+
+        assertThat(mark).hasStatus(HttpStatus.OK);
+        assertThat(AgendaFixture.<String>read(mark, "$.reason")).isEqualTo("Motivo inventado Narval");
+        assertThat(AgendaFixture.<Object>read(mark, "$.markedByName")).isNull();
+    }
+
+    @Test
+    void anOrdinaryAppointmentHasNoMarkToRead() {
+        String id = agenda.booked(agenda.booking(TEN));
+
+        assertThat(agenda.get("/" + id + "/special-case"))
+                .hasStatus(HttpStatus.NOT_FOUND)
+                .bodyJson()
+                .extractingPath("$.title")
+                .isEqualTo("La cita no es un caso especial");
     }
 
     @Test

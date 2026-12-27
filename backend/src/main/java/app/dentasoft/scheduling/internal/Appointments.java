@@ -69,6 +69,21 @@ public class Appointments {
     }
 
     /**
+     * Why the appointment is a special case, without its other texts.
+     *
+     * @throws AppointmentException if the active clinic has no appointment with {@code id}, or it is an ordinary one
+     */
+    @AuditedRead(AuditEntityType.APPOINTMENT)
+    @Transactional(readOnly = true)
+    public SpecialCase markOf(@AuditedEntityId UUID id) {
+        SpecialCase mark = specialCase(find(id));
+        if (mark == null) {
+            throw new AppointmentException(AppointmentProblem.NOT_SPECIAL_CASE);
+        }
+        return mark;
+    }
+
+    /**
      * Every status the appointment has had, oldest first.
      *
      * @throws AppointmentException if the active clinic has no appointment with {@code id}
