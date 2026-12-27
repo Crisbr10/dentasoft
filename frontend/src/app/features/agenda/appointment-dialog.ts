@@ -156,7 +156,8 @@ export function openAppointment(
 ): Promise<AppointmentChoice | undefined> {
   const ref = dialog.open<AppointmentDialog, AppointmentDialogData, AppointmentChoice>(
     AppointmentDialog,
-    { data },
+    // As wide as a dialog gets: the grid of its data does not ask for room by itself.
+    { data, width: '35rem' },
   );
   return firstValueFrom(ref.afterClosed());
 }

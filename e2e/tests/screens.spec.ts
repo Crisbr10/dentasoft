@@ -580,7 +580,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       await openAgenda(dentist);
       await changeStatus(dentist, 'No presentada', 'Pasar a «En sala»');
       await question.getByLabel('Motivo del caso especial').fill(specialReason);
-      await question.getByRole('button', { name: 'Pasar a «En sala» como caso especial' }).click();
+      await question.getByRole('button', { name: 'Pasar como caso especial' }).click();
       await status('En sala');
       await lookNow([markScreen]);
 

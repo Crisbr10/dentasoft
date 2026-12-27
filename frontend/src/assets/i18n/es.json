@@ -1588,7 +1588,7 @@
       "arrive": {
         "message": "Mientras la cita estaba como no presentada, se ha ocupado su hora. Puedes pasarla a «En sala» igualmente como caso especial. Las dos citas coincidirán en la agenda.",
         "back": "Dejarla como no presentada",
-        "confirm": "Pasar a «En sala» como caso especial"
+        "confirm": "Pasar como caso especial"
       }
     },
     "fields": {
