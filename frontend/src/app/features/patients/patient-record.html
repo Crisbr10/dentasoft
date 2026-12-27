@@ -70,6 +70,20 @@
           {{ outcome | transloco }}
         }
       </app-alert>
+      @if (underWay().length > 0) {
+        <app-alert kind="error" class="record__under-way">
+          {{ 'patients.deactivation.appointments.underWay' | transloco }}
+          <ul>
+            @for (appointment of underWay(); track $index) {
+              <li>
+                <a routerLink="/agenda" [queryParams]="{ dia: appointment.day }">{{
+                  appointment.text
+                }}</a>
+              </li>
+            }
+          </ul>
+        </app-alert>
+      }
       <app-failure-message [failure]="actionFailure()" />
     </div>
 

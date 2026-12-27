@@ -38,6 +38,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -709,7 +710,7 @@ class ConsentsTests {
 
     private void deactivate(UUID patient) {
         inClinic(CLINIC_A, () -> {
-            patientRecords.deactivate(patient, PatientDeactivationReason.DUPLICATE);
+            patientRecords.deactivate(patient, PatientDeactivationReason.DUPLICATE, Set.of());
             return null;
         });
     }

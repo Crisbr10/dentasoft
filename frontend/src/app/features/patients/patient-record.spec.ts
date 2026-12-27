@@ -33,6 +33,8 @@ const ANA: PatientDetails = {
 };
 const URL_OF_ANA = `${PATIENTS}/${ANA.id}`;
 const CLINICAL_OF_ANA = `${URL_OF_ANA}/clinical`;
+const PENDING_OF_ANA = `${URL_OF_ANA}/pending-appointments`;
+const NOTHING_PENDING = { timeZone: 'Europe/Madrid', upcoming: [], underWay: [], unclosed: [] };
 
 describe('PatientRecord', () => {
   let harness: RouterTestingHarness;
@@ -106,6 +108,14 @@ describe('PatientRecord', () => {
       expect(found?.textContent?.trim()).toBeTruthy();
     });
     return found!;
+  }
+
+  /** Chooses the reason in the dialog on top. */
+  function choose(reason: string): void {
+    [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
+      .filter((radio) => radio.value === reason)
+      .at(-1)!
+      .click();
   }
 
   it('shows a clinician the header, the allergy alert and the details', async () => {
@@ -233,14 +243,14 @@ describe('PatientRecord', () => {
     expect(root().querySelector('.record__outcome [role="status"]')?.matches(':empty')).toBe(true);
 
     button(es.patients.deactivation.action)!.click();
+    (await expectRequest('GET', PENDING_OF_ANA)).flush(NOTHING_PENDING);
     await dialogButton('.reason-dialog__confirm');
-    [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
-      .find((radio) => radio.value === 'DUPLICATE')!
-      .click();
+    expect(document.querySelector('mat-dialog-container app-alert')).toBeNull();
+    choose('DUPLICATE');
     (await dialogButton('.reason-dialog__confirm')).click();
 
     const request = await expectRequest('POST', `${URL_OF_ANA}/deactivation`);
-    expect(request.request.body).toEqual({ reason: 'DUPLICATE' });
+    expect(request.request.body).toEqual({ reason: 'DUPLICATE', appointments: [] });
     request.flush(null, { status: 204, statusText: 'No Content' });
     await shows(es.patients.record.deactivated);
 
@@ -254,6 +264,178 @@ describe('PatientRecord', () => {
     expect(button(es.patients.deactivation.action)).toBeUndefined();
   });
 
+  describe('the appointments of the deactivation (M04-T10)', () => {
+    // 11:30 in Madrid, whatever the browser's time zone.
+    const FIRST = {
+      id: 'appointment-1',
+      version: 2,
+      startsAt: '2030-03-04T10:30:00Z',
+      endsAt: '2030-03-04T11:00:00Z',
+    };
+    const SECOND = {
+      id: 'appointment-2',
+      version: 0,
+      startsAt: '2030-07-01T22:30:00Z',
+      endsAt: '2030-07-01T23:00:00Z',
+    };
+    const FIRST_TEXT = 'lunes, 4 de marzo de 2030, 11:30';
+    const SECOND_TEXT = 'martes, 2 de julio de 2030, 0:30';
+
+    async function ask(pending: object): Promise<void> {
+      await open(['RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      await shows('Prueba Ejemplo, Ana');
+      button(es.patients.deactivation.action)!.click();
+      await answer(pending);
+    }
+
+    async function answer(pending: object): Promise<void> {
+      (await expectRequest('GET', PENDING_OF_ANA)).flush({ ...NOTHING_PENDING, ...pending });
+      await settle();
+    }
+
+    /** The dialog on top once it says `text`: a closing one may still be there. */
+    async function dialogSays(...texts: string[]): Promise<HTMLElement> {
+      let found: HTMLElement | undefined;
+      await vi.waitFor(() => {
+        found = [...document.querySelectorAll<HTMLElement>('mat-dialog-container')].at(-1);
+        for (const text of texts) {
+          expect(found?.textContent).toContain(text);
+        }
+      });
+      return found!;
+    }
+
+    function refuse(request: TestRequest, code: string): void {
+      // The generated client reads the answers of a 204 endpoint as text.
+      request.flush(JSON.stringify({ type: `urn:dentasoft:problem:${code}`, status: 409 }), {
+        status: 409,
+        statusText: 'Conflict',
+      });
+    }
+
+    it('says how many it cancels and when they are, and sends back the ones it showed', async () => {
+      await ask({ upcoming: [FIRST, SECOND] });
+      const dialog = await dialogSays('todas sus citas futuras (2)', FIRST_TEXT, SECOND_TEXT);
+      expect(dialog.getAttribute('aria-describedby')).toBe('reason-dialog-about');
+      choose('DECEASED');
+      (await dialogButton('.reason-dialog__confirm')).click();
+
+      const request = await expectRequest('POST', `${URL_OF_ANA}/deactivation`);
+      expect(request.request.body).toEqual({
+        reason: 'DECEASED',
+        appointments: [
+          { id: 'appointment-1', version: 2 },
+          { id: 'appointment-2', version: 0 },
+        ],
+      });
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await shows(es.patients.record.deactivated);
+    });
+
+    it('says which past ones nobody closed, and does not send them', async () => {
+      await ask({ unclosed: [FIRST] });
+      await dialogSays('citas pasadas sin cerrar (1)', 'plazo de conservación', FIRST_TEXT);
+      choose('TRANSFERRED');
+      (await dialogButton('.reason-dialog__confirm')).click();
+
+      const request = await expectRequest('POST', `${URL_OF_ANA}/deactivation`);
+      expect(request.request.body).toEqual({ reason: 'TRANSFERRED', appointments: [] });
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await shows(es.patients.record.deactivated);
+    });
+
+    it('does not ask while one is under way: it says when it is, with a link to that day', async () => {
+      await ask({ underWay: [SECOND], upcoming: [FIRST] });
+      await shows(SECOND_TEXT);
+
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+      const notice = root().querySelector('.record__under-way [role="alert"]')!;
+      expect(notice.textContent).toContain(es.patients.deactivation.appointments.underWay);
+      expect(notice.querySelector('a')!.getAttribute('href')).toBe('/agenda?dia=2030-07-02');
+      expect(button(es.patients.deactivation.action)!.disabled).toBe(false);
+    });
+
+    it('warns again, with the reason kept, if they changed meanwhile', async () => {
+      await ask({ upcoming: [FIRST] });
+      await dialogSays(FIRST_TEXT);
+      choose('DECEASED');
+      (await dialogButton('.reason-dialog__confirm')).click();
+      refuse(
+        await expectRequest('POST', `${URL_OF_ANA}/deactivation`),
+        'patient-appointments-changed',
+      );
+      await answer({ upcoming: [{ ...FIRST, version: 3 }, SECOND] });
+
+      await dialogSays(es.patients.deactivation.appointments.changed, FIRST_TEXT, SECOND_TEXT);
+      (await dialogButton('.reason-dialog__confirm')).click();
+      const request = await expectRequest('POST', `${URL_OF_ANA}/deactivation`);
+      expect(request.request.body).toEqual({
+        reason: 'DECEASED',
+        appointments: [
+          { id: 'appointment-1', version: 3 },
+          { id: 'appointment-2', version: 0 },
+        ],
+      });
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await shows(es.patients.record.deactivated);
+    });
+
+    it('says when it is if the patient arrived meanwhile', async () => {
+      await ask({ upcoming: [FIRST] });
+      await dialogSays(FIRST_TEXT);
+      choose('DECEASED');
+      (await dialogButton('.reason-dialog__confirm')).click();
+      refuse(
+        await expectRequest('POST', `${URL_OF_ANA}/deactivation`),
+        'patient-appointment-under-way',
+      );
+      await answer({ underWay: [FIRST] });
+
+      await shows(FIRST_TEXT);
+      expect(root().querySelector('.record__status')).toBeNull();
+    });
+
+    // The router reuses the screen when only the patient of the address changes.
+    it.each([
+      ['its answer', 204],
+      ['its failure', 500],
+    ])('never shows %s on the record of another patient', async (_, status) => {
+      const OTHER = { ...ANA, id: '0190a1b2-0000-7000-8000-000000000002', givenName: 'Eva' };
+      await ask({ upcoming: [FIRST] });
+      await dialogSays(FIRST_TEXT);
+      choose('DECEASED');
+      (await dialogButton('.reason-dialog__confirm')).click();
+      const request = await expectRequest('POST', `${URL_OF_ANA}/deactivation`);
+      await harness.navigateByUrl(`/pacientes/${OTHER.id}`);
+      (await expectRequest('GET', `${PATIENTS}/${OTHER.id}`)).flush(OTHER);
+      await shows('Prueba Ejemplo, Eva');
+
+      request.flush(null, { status, statusText: 'Late' });
+      await settle();
+      await settle();
+
+      expect(root().querySelector('h1')?.textContent).toContain('Prueba Ejemplo, Eva');
+      expect(root().querySelector('.record__status')).toBeNull();
+      expect(root().textContent).not.toContain(es.patients.record.deactivated);
+      expect(root().textContent).not.toContain(es.forms.unexpected);
+    });
+
+    it('explains that the appointments could not be read, and deactivates nobody', async () => {
+      await open(['RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      await shows('Prueba Ejemplo, Ana');
+      button(es.patients.deactivation.action)!.click();
+      (await expectRequest('GET', PENDING_OF_ANA)).flush(null, {
+        status: 500,
+        statusText: 'Error',
+      });
+
+      await shows(es.forms.unexpected);
+      expect(document.querySelector('mat-dialog-container')).toBeNull();
+    });
+  });
+
   it('lets an administrator reactivate a deactivated patient', async () => {
     await open(['ADMIN_CLINICA']);
     (await expectRequest('GET', URL_OF_ANA)).flush({
@@ -265,6 +447,9 @@ describe('PatientRecord', () => {
 
     button(es.patients.reactivation.action)!.click();
     await dialogButton('.reason-dialog__confirm');
+    expect(document.querySelector('mat-dialog-container')?.textContent).toContain(
+      'Las citas que se anularon al darlo de baja no se recuperan',
+    );
     [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')]
       .find((radio) => radio.value === 'PATIENT_RETURNED')!
       .click();

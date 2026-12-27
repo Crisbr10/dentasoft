@@ -351,6 +351,41 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
     ],
   };
 
+  const deactivation = (page: Page) => page.getByRole('alertdialog', { name: '¿Dar de baja al paciente?' });
+  const askToDeactivate = async (page: Page) => {
+    await page.goto(recordPath);
+    await page.getByRole('button', { name: 'Dar de baja', exact: true }).click();
+  };
+  // What the deactivation of a patient says about their appointments (M04-T10).
+  const refusedDeactivation: Screen = {
+    name: 'paciente-baja-cita-en-sala',
+    open: askToDeactivate,
+    ready: (page) => [
+      page.getByRole('alert').filter({ hasText: 'tiene una cita en sala o en curso' }).getByRole('link'),
+    ],
+  };
+  const deactivationWarning: Screen = {
+    name: 'paciente-baja-con-citas',
+    open: askToDeactivate,
+    ready: (page) => [
+      deactivation(page).getByText(/se anulan todas sus citas futuras \(\d+\)/),
+      deactivation(page).getByText(/^lunes, .*12:30$/),
+      deactivation(page).getByText(/citas pasadas sin cerrar \(\d+\)/),
+    ],
+  };
+  const reactivation: Screen = {
+    name: 'paciente-reactivar',
+    open: async (page) => {
+      await page.goto(recordPath);
+      await page.getByRole('button', { name: 'Reactivar', exact: true }).click();
+    },
+    ready: (page) => [
+      page
+        .getByRole('alertdialog', { name: '¿Reactivar al paciente?' })
+        .getByText('Las citas que se anularon al darlo de baja no se recuperan'),
+    ],
+  };
+
   // Only the platform administrator sees this section, and the clinics the platform has created.
   const platformScreens: Screen[] = [
     {
@@ -582,7 +617,8 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       await question.getByLabel('Motivo del caso especial').fill(specialReason);
       await question.getByRole('button', { name: 'Pasar como caso especial' }).click();
       await status('En sala');
-      await lookNow([markScreen]);
+      // While the patient is in the waiting room, nobody deactivates them (M04-T10).
+      await lookNow([markScreen, refusedDeactivation]);
 
       await openAgenda(dentist);
       await changeStatus(dentist, 'En sala', 'Empezar');
@@ -599,6 +635,26 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       await status('Cancelada');
       await expect(dentist.getByRole('checkbox', { name: 'Mostrar canceladas (2)' })).toBeVisible();
       await expect(first).toHaveCount(1);
+    });
+
+    await test.step('deactivating the patient cancels their appointments to come (M04-T10)', async () => {
+      // Ended, and nobody said whether the patient came.
+      await agenda.giveToday('00:20', '00:35');
+      await lookNow([deactivationWarning]);
+
+      await askToDeactivate(dentist);
+      await deactivation(dentist).getByRole('radio', { name: 'Trasladado a otra clínica' }).check();
+      await deactivation(dentist).getByRole('button', { name: 'Dar de baja', exact: true }).click();
+      await expect(dentist.getByText('El paciente se ha dado de baja.')).toBeVisible();
+      await lookNow([reactivation]);
+
+      // The one nobody closed is still there, and can still be closed.
+      await openAgenda(dentist);
+      await appointments(dentist).filter({ hasText: '00:20' }).click();
+      await dialogOf(dentist).getByRole('button', { name: 'No presentada', exact: true }).click();
+      await expect(
+        dentist.getByRole('status').filter({ hasText: 'ha pasado a «No presentada»' }),
+      ).toBeVisible();
     });
 
     await test.step('changing section with unsaved changes asks first (M00-T18)', async () => {

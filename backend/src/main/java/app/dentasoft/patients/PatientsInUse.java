@@ -16,4 +16,20 @@ public interface PatientsInUse {
      * @throws org.springframework.web.ErrorResponseException 404 if not
      */
     void require(UUID patientId);
+
+    /**
+     * As {@link #require}, and keeps the patient in use until the caller's transaction ends: their deactivation waits
+     * for it, and this one waits for a deactivation under way. Editing their record or their clinical data neither
+     * waits nor makes this wait (ADR 0043).
+     *
+     * @throws org.springframework.web.ErrorResponseException 404 if they are not in use
+     */
+    void requireHeld(UUID patientId);
+
+    /**
+     * As {@link #requireHeld}, without an exception.
+     *
+     * @return whether the patient is in use, and so held
+     */
+    boolean hold(UUID patientId);
 }

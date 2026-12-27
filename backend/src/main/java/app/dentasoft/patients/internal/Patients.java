@@ -5,10 +5,14 @@ import app.dentasoft.audit.AuditedEntityId;
 import app.dentasoft.audit.AuditedListRead;
 import app.dentasoft.audit.AuditedRead;
 import app.dentasoft.patients.AdministrativeSex;
+import app.dentasoft.patients.PatientAppointments;
+import app.dentasoft.patients.PatientAppointments.PendingAppointment;
+import app.dentasoft.patients.PatientAppointments.PendingAppointments;
 import app.dentasoft.patients.PatientDeactivationReason;
 import app.dentasoft.patients.PatientReactivationReason;
 import app.dentasoft.patients.PatientStatusAction;
 import app.dentasoft.patients.PatientStatusFilter;
+import app.dentasoft.patients.internal.PatientAppointmentsException.Problem;
 import app.dentasoft.patients.persistence.NationalIds;
 import app.dentasoft.patients.persistence.Patient;
 import app.dentasoft.patients.persistence.PatientRecordNumbers;
@@ -17,14 +21,18 @@ import app.dentasoft.patients.persistence.PatientSearchTerms;
 import app.dentasoft.patients.persistence.PatientStatusChange;
 import app.dentasoft.patients.persistence.PatientStatusChangeRepository;
 import app.dentasoft.shared.PageLimits;
+import app.dentasoft.tenancy.ClinicDirectory;
+import app.dentasoft.tenancy.TenantContext;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
@@ -86,6 +94,8 @@ public class Patients {
     /** The authority of {@code ADMIN_CLINICA} in the active clinic (ADR 0015). */
     private static final String ADMIN_AUTHORITY = "ROLE_ADMIN_CLINICA";
 
+    private static final ZoneId DEFAULT_ZONE = ZoneId.of("Europe/Madrid");
+
     /** The most words a search by name takes. */
     static final int MAX_NAME_WORDS = 6;
 
@@ -93,16 +103,22 @@ public class Patients {
     private final PatientStatusChangeRepository statusChanges;
     private final PatientRecordNumbers recordNumbers;
     private final NationalIds nationalIds;
+    private final PatientAppointments appointments;
+    private final ClinicDirectory clinics;
 
     Patients(
             PatientRepository patients,
             PatientStatusChangeRepository statusChanges,
             PatientRecordNumbers recordNumbers,
-            NationalIds nationalIds) {
+            NationalIds nationalIds,
+            PatientAppointments appointments,
+            ClinicDirectory clinics) {
         this.patients = patients;
         this.statusChanges = statusChanges;
         this.recordNumbers = recordNumbers;
         this.nationalIds = nationalIds;
+        this.appointments = appointments;
+        this.clinics = clinics;
     }
 
     /**
@@ -147,16 +163,42 @@ public class Patients {
     }
 
     /**
-     * Deactivates the patient: nothing is deleted or changed but their status, and the change is stored with its
-     * reason. Their contacts, clinical data and consents stay exactly as they were (ADR 0029).
+     * The appointments that the patient's deactivation has to deal with, to warn of them before it (ADR 0043). A
+     * deactivated patient is found by {@code ADMIN_CLINICA} only. Audited as a read of the clinic's appointments.
      *
+     * @throws PatientNotFoundException if the active clinic has no patient with {@code id} that the user may see
+     */
+    @AuditedListRead(AuditEntityType.APPOINTMENT)
+    @PreAuthorize(DEACTIVATORS)
+    @Transactional(readOnly = true)
+    public PatientPendingAppointments pendingAppointments(UUID id) {
+        if (find(id).isDeleted() && !isClinicAdmin()) {
+            throw new PatientNotFoundException();
+        }
+        PendingAppointments pending = appointments.pendingOf(id);
+        ZoneId zone = clinics.timeZone(TenantContext.current()).orElse(DEFAULT_ZONE);
+        return new PatientPendingAppointments(zone.getId(), pending.upcoming(), pending.underWay(), pending.unclosed());
+    }
+
+    /**
+     * Deactivates the patient and cancels their appointments to come, all in one transaction (ADR 0043). Nothing is
+     * deleted, and the change is stored with its reason. Their contacts, clinical data and consents stay exactly as
+     * they were (ADR 0029), and so do their other appointments.
+     *
+     * <p>The locks, always in this order: the agenda, the patient and the appointments. Giving or moving an appointment
+     * takes them in the same one.
+     *
+     * @param seen the appointments to come that the user was warned of: exactly the ones there are, or nothing changes
+     * @throws PatientAppointmentsException if one is under way, or they are not the ones in {@code seen}
      * @throws PatientNotFoundException if the active clinic has no patient in use with {@code id}, or the user, not
      *     being {@code ADMIN_CLINICA}, asks for a deactivated one
      * @throws PatientStatusConflictException if an administrator deactivates a deactivated patient
      */
     @PreAuthorize(DEACTIVATORS)
     @Transactional
-    public void deactivate(UUID id, PatientDeactivationReason reason) {
+    public void deactivate(UUID id, PatientDeactivationReason reason, Set<SeenAppointment> seen) {
+        appointments.lockAgendaOf(id);
+        patients.lockToTakeOutOfUse(id);
         Patient patient = lock(id);
         if (patient.isDeleted()) {
             if (!isClinicAdmin()) {
@@ -165,13 +207,25 @@ public class Patients {
             }
             throw new PatientStatusConflictException(true);
         }
+        // Read again: while this waited for the locks, the agenda may have changed.
+        PendingAppointments pending = appointments.pendingOf(id);
+        if (!pending.underWay().isEmpty()) {
+            throw new PatientAppointmentsException(Problem.UNDER_WAY);
+        }
+        Set<SeenAppointment> found = pending.upcoming().stream()
+                .map(appointment -> new SeenAppointment(appointment.id(), appointment.version()))
+                .collect(Collectors.toSet());
+        if (!found.equals(seen) || !appointments.cancel(pending.upcoming())) {
+            throw new PatientAppointmentsException(Problem.CHANGED);
+        }
         patient.deactivate(Instant.now());
         statusChanges.save(PatientStatusChange.deactivation(patient.getId(), reason, nextVersion(patient)));
         flush();
     }
 
     /**
-     * Puts a deactivated patient back in use, exactly as they were, and stores the change with its reason.
+     * Puts a deactivated patient back in use, exactly as they were, and stores the change with its reason. The
+     * appointments that the deactivation cancelled stay cancelled: their slots may be taken.
      *
      * @throws PatientNotFoundException if the active clinic has no patient with {@code id}
      * @throws PatientStatusConflictException if the patient is in use
@@ -562,4 +616,15 @@ public class Patients {
                     List.copyOf(reasons));
         }
     }
+
+    /**
+     * What a deactivation finds in the agenda, as {@link PatientAppointments.PendingAppointments}.
+     *
+     * @param timeZone the clinic's, in which the times are to be shown
+     */
+    public record PatientPendingAppointments(
+            String timeZone,
+            List<PendingAppointment> upcoming,
+            List<PendingAppointment> underWay,
+            List<PendingAppointment> unclosed) {}
 }

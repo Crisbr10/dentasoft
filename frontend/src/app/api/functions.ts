@@ -93,6 +93,8 @@ export type { SearchPatients$Params as SearchPatients$Params } from './fn/patien
 export { searchPatients as searchPatients } from './fn/patients-controller/search-patients';
 export type { FindPatientDuplicates$Params as FindPatientDuplicates$Params } from './fn/patients-controller/find-patient-duplicates';
 export { findPatientDuplicates as findPatientDuplicates } from './fn/patients-controller/find-patient-duplicates';
+export type { GetPatientPendingAppointments$Params as GetPatientPendingAppointments$Params } from './fn/patients-controller/get-patient-pending-appointments';
+export { getPatientPendingAppointments as getPatientPendingAppointments } from './fn/patients-controller/get-patient-pending-appointments';
 export type { GetClinicLogo$Params as GetClinicLogo$Params } from './fn/clinic-logo-controller/get-clinic-logo';
 export { getClinicLogo as getClinicLogo } from './fn/clinic-logo-controller/get-clinic-logo';
 export type { UploadClinicLogo$Params as UploadClinicLogo$Params } from './fn/clinic-logo-controller/upload-clinic-logo';

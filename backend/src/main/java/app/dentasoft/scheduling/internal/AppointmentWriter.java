@@ -4,6 +4,7 @@ import app.dentasoft.identity.ActivePractitioners;
 import app.dentasoft.patients.PatientsInUse;
 import app.dentasoft.scheduling.AppointmentEvent;
 import app.dentasoft.scheduling.AppointmentStatus;
+import app.dentasoft.scheduling.CancellationOrigin;
 import app.dentasoft.scheduling.persistence.Appointment;
 import app.dentasoft.scheduling.persistence.AppointmentRepository;
 import app.dentasoft.scheduling.persistence.AppointmentStatusChange;
@@ -30,6 +31,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -110,7 +112,7 @@ class AppointmentWriter {
             }
             return new Given(earlier.get(), true);
         }
-        patients.require(booking.patientId());
+        patients.requireHeld(booking.patientId());
         practitioners.requireActive(slot.practitionerRoleId());
         if (slot.locationId() != null) {
             rooms.requireActive(slot.locationId());
@@ -143,6 +145,7 @@ class AppointmentWriter {
         Appointment appointment = find(id, version);
         AppointmentTransitions.requireMovable(appointment.getStatus());
         lockBeforeAndAfter(appointment, version, slot);
+        requirePatientInUse(appointment);
         boolean anotherPractitioner = !appointment.getPractitionerRoleId().equals(slot.practitionerRoleId());
         boolean moved = anotherPractitioner
                 || !appointment.getStartsAt().equals(slot.startsAt())
@@ -201,18 +204,53 @@ class AppointmentWriter {
         if (from == AppointmentStatus.NO_SHOW) {
             Slot slot = slotOf(appointment, appointment.getLocationId());
             lockBeforeAndAfter(appointment, version, slot);
+            requirePatientInUse(appointment);
             requireFree(id, slot, appointment.isSpecialCase() || specialCaseReason != null);
+        }
+        if (to == AppointmentStatus.CANCELLED) {
+            // No mark is lost here: a reason with anything but ARRIVED was refused above.
+            return cancel(appointment, CancellationOrigin.AGENDA);
         }
         appointment.setStatus(to);
         markIfAsked(appointment, specialCaseReason);
         Appointment saved = write(appointment);
         history.save(new AppointmentStatusChange(id, from, to));
-        if (to == AppointmentStatus.CANCELLED) {
-            events.publishEvent(new AppointmentEvent.AppointmentCancelled(TenantContext.current(), id));
-        } else if (to == AppointmentStatus.FULFILLED) {
+        if (to == AppointmentStatus.FULFILLED) {
             events.publishEvent(new AppointmentEvent.AppointmentFulfilled(TenantContext.current(), id));
         }
         return saved;
+    }
+
+    /**
+     * Cancels an appointment to come because its patient is being deactivated, in that transaction (ADR 0043). The
+     * caller holds the agenda and the patient, and has checked that it is still to come.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelForDeactivation(UUID id, long version) {
+        Appointment appointment = find(id, version);
+        if (!AppointmentTransitions.allows(appointment.getStatus(), AppointmentStatus.CANCELLED)) {
+            throw new AppointmentException(AppointmentProblem.INVALID_TRANSITION);
+        }
+        cancel(appointment, CancellationOrigin.PATIENT_DEACTIVATION);
+    }
+
+    private Appointment cancel(Appointment appointment, CancellationOrigin origin) {
+        AppointmentStatus from = appointment.getStatus();
+        appointment.setStatus(AppointmentStatus.CANCELLED);
+        Appointment saved = write(appointment);
+        history.save(new AppointmentStatusChange(saved.getId(), from, AppointmentStatus.CANCELLED));
+        events.publishEvent(new AppointmentEvent.AppointmentCancelled(TenantContext.current(), saved.getId(), origin));
+        return saved;
+    }
+
+    /**
+     * Holds the appointment's patient until the transaction ends, so that nobody deactivates them meanwhile: always
+     * after the agenda, as every writer does. Only this patient, and without waiting for whoever edits their record.
+     */
+    private void requirePatientInUse(Appointment appointment) {
+        if (!patients.hold(appointment.getPatientId())) {
+            throw new AppointmentException(AppointmentProblem.PATIENT_DEACTIVATED);
+        }
     }
 
     private Appointment find(UUID id, long version) {

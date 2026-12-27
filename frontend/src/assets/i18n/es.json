@@ -835,6 +835,12 @@
       "title": "¿Dar de baja al paciente?",
       "message": "La ficha deja de aparecer en las búsquedas y solo un administrador de la clínica puede reactivarla. Sus datos se conservan.",
       "confirm": "Dar de baja",
+      "appointments": {
+        "changed": "Las citas del paciente han cambiado y no se ha anulado ninguna. Revísalas antes de confirmar.",
+        "upcoming": "Al confirmar se anulan todas sus citas futuras ({{count}}) y no se recuperan aunque se reactive al paciente:",
+        "unclosed": "Tiene citas pasadas sin cerrar ({{count}}). Si vino, conviene cerrarlas en la agenda antes de la baja: mientras no se cierren no cuentan como última asistencia, y el plazo de conservación de sus datos vencería antes.",
+        "underWay": "No se puede dar de baja al paciente porque tiene una cita en sala o en curso. Antes hay que terminarla o, si aún está en sala, anularla en la agenda:"
+      },
       "reasons": {
         "DUPLICATE": "Ficha duplicada",
         "ENTERED_IN_ERROR": "Alta por error",
@@ -847,7 +853,7 @@
     "reactivation": {
       "action": "Reactivar",
       "title": "¿Reactivar al paciente?",
-      "message": "La ficha vuelve a aparecer en las búsquedas de la clínica.",
+      "message": "La ficha vuelve a aparecer en las búsquedas de la clínica. Las citas que se anularon al darlo de baja no se recuperan: hay que darlas de nuevo.",
       "confirm": "Reactivar",
       "reasons": {
         "DEACTIVATED_IN_ERROR": "Se dio de baja por error",

@@ -29,6 +29,8 @@ public enum AppointmentProblem {
     INVALID_TRANSITION(HttpStatus.CONFLICT, "appointment-transition"),
     /** Its status no longer lets it change its time, practitioner or room. */
     NOT_MOVABLE(HttpStatus.CONFLICT, "appointment-not-movable"),
+    /** Its patient is deactivated: it is only cancelled or closed, until they are reactivated (ADR 0043). */
+    PATIENT_DEACTIVATED(HttpStatus.CONFLICT, "appointment-patient-deactivated"),
     /** Nobody is missing before the time comes: it would free a future slot. */
     NOT_STARTED(HttpStatus.CONFLICT, "appointment-not-started"),
     /** A missed appointment is only recovered on its own day. */

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -91,6 +92,29 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
             + " app.dentasoft.scheduling.AppointmentStatus.NO_SHOW,"
             + " app.dentasoft.scheduling.AppointmentStatus.FULFILLED)")
     boolean existsUpcomingOfPatient(UUID patientId, Instant now);
+
+    /**
+     * The patient's appointments that nobody has closed yet, whatever their day, by start. Rows and not entities, so
+     * it always says what the database has now, whatever the transaction read before.
+     */
+    @Query("SELECT new app.dentasoft.scheduling.persistence.AppointmentRepository$OpenAppointment("
+            + "a.id, a.version, a.practitionerRoleId, a.locationId, a.startsAt, a.endsAt, a.status) FROM Appointment a"
+            + " WHERE a.patientId = :patientId"
+            + " AND a.status NOT IN (app.dentasoft.scheduling.AppointmentStatus.CANCELLED,"
+            + " app.dentasoft.scheduling.AppointmentStatus.NO_SHOW,"
+            + " app.dentasoft.scheduling.AppointmentStatus.FULFILLED)"
+            + " ORDER BY a.startsAt, a.id")
+    List<OpenAppointment> findOpenOfPatient(UUID patientId);
+
+    /** A row of {@link #findOpenOfPatient}. */
+    record OpenAppointment(
+            UUID id,
+            Long version,
+            UUID practitionerRoleId,
+            @Nullable UUID locationId,
+            Instant startsAt,
+            Instant endsAt,
+            AppointmentStatus status) {}
 
     /** One row of {@link #countByVisitTypeAndStatus}. */
     interface StatusCount {

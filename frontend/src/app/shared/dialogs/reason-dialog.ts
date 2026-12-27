@@ -11,6 +11,16 @@ import { MatRadioModule } from '@angular/material/radio';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 
+import { Alert, AlertKind } from '../layout/alert';
+
+/** Something to know before confirming, with an optional list: `items` are already in words. */
+export interface ReasonNotice {
+  readonly kind: AlertKind;
+  readonly messageKey: string;
+  readonly messageParams?: Record<string, unknown>;
+  readonly items?: readonly string[];
+}
+
 /**
  * A confirmation that needs a reason, chosen from a closed list (deactivating a patient,
  * withdrawing an allergy…): translation keys, the reasons and the key prefix of their labels.
@@ -19,7 +29,11 @@ export interface ReasonRequest<R extends string> {
   readonly titleKey: string;
   readonly messageKey: string;
   readonly messageParams?: Record<string, unknown>;
+  /** Shown between the message and the reasons. */
+  readonly notices?: readonly ReasonNotice[];
   readonly reasons: readonly R[];
+  /** The reason already chosen, when the same question is asked again. */
+  readonly initialReason?: R;
   /** The label of the options; «Motivo» by default. */
   readonly labelKey?: string;
   /** `prefix + reason` is the reason's label. */
@@ -34,11 +48,34 @@ export interface ReasonRequest<R extends string> {
  */
 @Component({
   selector: 'app-reason-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatRadioModule, ReactiveFormsModule, TranslocoPipe],
+  imports: [
+    Alert,
+    MatButtonModule,
+    MatDialogModule,
+    MatRadioModule,
+    ReactiveFormsModule,
+    TranslocoPipe,
+  ],
   template: `
     <h2 mat-dialog-title>{{ data.titleKey | transloco }}</h2>
     <mat-dialog-content>
-      <p class="reason-dialog__message">{{ data.messageKey | transloco: data.messageParams }}</p>
+      <div id="reason-dialog-about" class="reason-dialog__about">
+        <p class="reason-dialog__message">
+          {{ data.messageKey | transloco: data.messageParams }}
+        </p>
+        @for (notice of data.notices; track notice.messageKey) {
+          <app-alert [kind]="notice.kind">
+            {{ notice.messageKey | transloco: notice.messageParams }}
+            @if (notice.items?.length) {
+              <ul class="reason-dialog__items">
+                @for (item of notice.items; track $index) {
+                  <li>{{ item }}</li>
+                }
+              </ul>
+            }
+          </app-alert>
+        }
+      </div>
       <p id="reason-dialog-label" class="reason-dialog__label">
         {{ data.labelKey ?? 'dialogs.reason' | transloco }}
       </p>
@@ -81,6 +118,11 @@ export interface ReasonRequest<R extends string> {
       white-space: pre-line;
     }
 
+    .reason-dialog__items {
+      margin: var(--ds-space-1) 0 0;
+      padding-inline-start: var(--ds-space-4);
+    }
+
     .reason-dialog__label {
       margin-block-end: var(--ds-space-1);
       font: var(--ds-font-label);
@@ -103,7 +145,10 @@ export class ReasonDialog<R extends string> {
   protected readonly data = inject<ReasonRequest<R>>(MAT_DIALOG_DATA);
   private readonly ref = inject<MatDialogRef<ReasonDialog<R>, R>>(MatDialogRef);
 
-  protected readonly reason = new FormControl<R | null>(null, Validators.required);
+  protected readonly reason = new FormControl<R | null>(
+    this.data.initialReason ?? null,
+    Validators.required,
+  );
 
   protected get showError(): boolean {
     return this.reason.invalid && this.reason.touched;
@@ -126,6 +171,8 @@ export async function askReason<R extends string>(
   const ref = dialog.open<ReasonDialog<R>, ReasonRequest<R>, R>(ReasonDialog, {
     data: request,
     role: 'alertdialog',
+    // The focus starts on cancelling, after them: without this, a screen reader would skip them.
+    ariaDescribedBy: request.notices?.length ? 'reason-dialog-about' : null,
     // The safe action first: the radio buttons come before it, and Enter must not confirm.
     autoFocus: '.reason-dialog__cancel',
   });

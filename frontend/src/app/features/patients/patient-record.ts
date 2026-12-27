@@ -11,6 +11,7 @@ import { Api } from '../../api/api';
 import { getPatientClinicalData } from '../../api/fn/patient-clinical-controller/get-patient-clinical-data';
 import { deactivatePatient } from '../../api/fn/patients-controller/deactivate-patient';
 import { getPatient } from '../../api/fn/patients-controller/get-patient';
+import { getPatientPendingAppointments } from '../../api/fn/patients-controller/get-patient-pending-appointments';
 import { reactivatePatient } from '../../api/fn/patients-controller/reactivate-patient';
 import { PatientClinicalDetails } from '../../api/models/patient-clinical-details';
 import { PatientDeactivationRequest } from '../../api/models/patient-deactivation-request';
@@ -19,7 +20,7 @@ import { PatientReactivationRequest } from '../../api/models/patient-reactivatio
 import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import { askReason } from '../../shared/dialogs/reason-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
-import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { SaveFailure, problemType, toActionFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
 import { DetailGrid } from '../../shared/layout/detail-grid';
 import { DetailItem } from '../../shared/layout/detail-item';
@@ -40,6 +41,14 @@ import {
   PATIENT_DEACTIVATORS,
   PATIENT_EDITORS,
 } from './patient-roles';
+import {
+  APPOINTMENTS_CHANGED,
+  APPOINTMENT_UNDER_WAY,
+  AppointmentMoment,
+  deactivationNotices,
+  momentsOf,
+  warnedOf,
+} from './pending-appointments';
 import { TabState } from '../../shared/state/tab-state';
 
 type DeactivationReason = PatientDeactivationRequest['reason'];
@@ -118,6 +127,8 @@ export class PatientRecord {
   /** The last action done, announced to screen readers (a translation key). */
   protected readonly outcome = signal<string | null>(null);
   protected readonly actionFailure = signal<SaveFailure | null>(null);
+  /** When the appointments that refuse the deactivation are. */
+  protected readonly underWay = signal<readonly AppointmentMoment[]>([]);
 
   private readonly roles = this.clinic.roles;
   protected readonly isClinical = computed(() => hasAnyRole(this.roles(), CLINICAL_ROLES));
@@ -132,6 +143,7 @@ export class PatientRecord {
   protected readonly canReactivate = computed(() => this.isAdmin() && this.deactivated());
 
   private id = '';
+  private deactivating = false;
 
   constructor() {
     inject(ActivatedRoute)
@@ -141,6 +153,7 @@ export class PatientRecord {
         this.editing.set(false);
         this.outcome.set(null);
         this.actionFailure.set(null);
+        this.underWay.set([]);
         void this.loadPatient();
         void this.loadClinical();
       });
@@ -197,33 +210,93 @@ export class PatientRecord {
     this.outcome.set('patients.record.saved');
   }
 
+  /**
+   * Warns of the patient's appointments and deactivates them, which cancels the ones to come. If
+   * they changed since the warning, the server cancels nothing and this warns again. One under way
+   * refuses it: the strip of alerts says when it is.
+   */
   protected async deactivate(): Promise<void> {
-    const reason = await askReason(this.dialog, {
-      titleKey: 'patients.deactivation.title',
-      messageKey: 'patients.deactivation.message',
-      reasons: DEACTIVATION_REASONS,
-      reasonKeyPrefix: 'patients.deactivation.reasons.',
-      confirmKey: 'patients.deactivation.confirm',
-    });
-    if (reason === null) {
+    // The button stays enabled while this asks: a disabled one would lose the focus that the
+    // dialog gives back.
+    if (this.deactivating) {
       return;
     }
-    await this.act(async () => {
-      await this.api.invoke(deactivatePatient, { id: this.id, body: { reason } });
-      const patient = this.patient();
-      // Only an administrator still sees a deactivated patient (with the reason); for anyone else
-      // the record stays on screen, marked as deactivated.
-      this.patient.set(
-        this.isAdmin()
-          ? await this.api.invoke(getPatient, { id: this.id })
-          : { ...patient, deactivatedAt: new Date().toISOString() },
-      );
-      this.editing.set(false);
-      this.outcome.set('patients.record.deactivated');
-    });
+    this.deactivating = true;
+    this.outcome.set(null);
+    this.actionFailure.set(null);
+    this.underWay.set([]);
+    const id = this.id;
+    try {
+      await this.confirmDeactivation(id);
+    } catch (error) {
+      if (this.id === id) {
+        this.actionFailure.set(toActionFailure(error));
+      }
+    } finally {
+      this.busy.set(false);
+      this.deactivating = false;
+    }
+  }
+
+  /** The router reuses this screen for another record: what arrives late never lands on it. */
+  private async confirmDeactivation(id: string): Promise<void> {
+    let reason: DeactivationReason | null = null;
+    let changed = false;
+    for (;;) {
+      const pending = await this.api.invoke(getPatientPendingAppointments, { id });
+      if (this.id !== id) {
+        return;
+      }
+      if (pending.underWay?.length) {
+        this.underWay.set(momentsOf(pending.underWay, pending.timeZone));
+        return;
+      }
+      reason = await askReason<DeactivationReason>(this.dialog, {
+        titleKey: 'patients.deactivation.title',
+        messageKey: 'patients.deactivation.message',
+        notices: deactivationNotices(pending, changed),
+        reasons: DEACTIVATION_REASONS,
+        initialReason: reason ?? undefined,
+        reasonKeyPrefix: 'patients.deactivation.reasons.',
+        confirmKey: 'patients.deactivation.confirm',
+      });
+      if (reason === null) {
+        return;
+      }
+      this.busy.set(true);
+      try {
+        await this.api.invoke(deactivatePatient, {
+          id,
+          body: { reason, appointments: warnedOf(pending) },
+        });
+        break;
+      } catch (error) {
+        const type = problemType(error);
+        if (type !== APPOINTMENTS_CHANGED && type !== APPOINTMENT_UNDER_WAY) {
+          throw error;
+        }
+        changed = true;
+        this.busy.set(false);
+      }
+    }
+    if (this.id !== id) {
+      return;
+    }
+    // Only an administrator still sees a deactivated patient (with the reason); for anyone else
+    // the record stays on screen, marked as deactivated.
+    const deactivated = this.isAdmin()
+      ? await this.api.invoke(getPatient, { id })
+      : { ...this.patient(), deactivatedAt: new Date().toISOString() };
+    if (this.id !== id) {
+      return;
+    }
+    this.patient.set(deactivated);
+    this.editing.set(false);
+    this.outcome.set('patients.record.deactivated');
   }
 
   protected async reactivate(): Promise<void> {
+    const id = this.id;
     const reason = await askReason(this.dialog, {
       titleKey: 'patients.reactivation.title',
       messageKey: 'patients.reactivation.message',
@@ -231,23 +304,30 @@ export class PatientRecord {
       reasonKeyPrefix: 'patients.reactivation.reasons.',
       confirmKey: 'patients.reactivation.confirm',
     });
-    if (reason === null) {
+    if (reason === null || this.id !== id) {
       return;
     }
     await this.act(async () => {
-      this.patient.set(await this.api.invoke(reactivatePatient, { id: this.id, body: { reason } }));
+      const reactivated = await this.api.invoke(reactivatePatient, { id, body: { reason } });
+      if (this.id !== id) {
+        return;
+      }
+      this.patient.set(reactivated);
       this.outcome.set('patients.record.reactivated');
     });
   }
 
   private async act(action: () => Promise<void>): Promise<void> {
+    const id = this.id;
     this.busy.set(true);
     this.outcome.set(null);
     this.actionFailure.set(null);
     try {
       await action();
     } catch (error) {
-      this.actionFailure.set(toActionFailure(error));
+      if (this.id === id) {
+        this.actionFailure.set(toActionFailure(error));
+      }
     } finally {
       this.busy.set(false);
     }

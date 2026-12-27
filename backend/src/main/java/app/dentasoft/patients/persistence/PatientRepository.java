@@ -38,13 +38,33 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
             String nameSearch, LocalDate birthDate);
 
     /**
-     * The patient, locked ({@code SELECT … FOR UPDATE}) until the caller's transaction ends. Every change of a patient's
+     * The patient, locked ({@code SELECT … FOR NO KEY UPDATE}, as Hibernate writes this lock) until the caller's transaction ends. Every change of a patient's
      * clinical data takes this lock first, before reading or locking anything else of theirs: changes of one patient
      * run one after the other, and always lock in the same order, so they never deadlock.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Patient p where p.id = :id")
     Optional<Patient> findByIdForUpdate(UUID id);
+
+    /**
+     * Locks the patient until the transaction ends for taking them out of use: the only lock that waits for the
+     * appointments being given to them ({@link #holdInUse}) and makes the next ones wait (ADR 0043). It says nothing
+     * of the patient: read them afterwards with {@link #findByIdForUpdate}. Native SQL, because Hibernate's strongest
+     * lock is weaker.
+     */
+    @Query(value = "SELECT id FROM patient WHERE id = :id FOR UPDATE", nativeQuery = true)
+    Optional<UUID> lockToTakeOutOfUse(UUID id);
+
+    /**
+     * The id of the patient if they are in use, who stays so until the transaction ends. {@code FOR KEY SHARE} only
+     * clashes with {@link #lockToTakeOutOfUse}, never with an edition of the record. If it had to wait, PostgreSQL
+     * checks the conditions again on the row as it was left.
+     */
+    @Query(
+            value = "SELECT id FROM patient WHERE id = :id AND deleted_at IS NULL AND blocked_at IS NULL"
+                    + " FOR KEY SHARE",
+            nativeQuery = true)
+    Optional<UUID> holdInUse(UUID id);
 
     /**
      * The patients admitted before {@code admittedBefore}, in use or deactivated, oldest record first: those whose
