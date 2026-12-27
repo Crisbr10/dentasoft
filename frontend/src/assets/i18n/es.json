@@ -1480,6 +1480,22 @@
         "already": "La cita ya estaba dada."
       }
     },
+    "move": {
+      "action": "Mover cita…",
+      "title": "Mover la cita de {{patient}}",
+      "submit": "Mover cita",
+      "saving": "Moviendo la cita…",
+      "endsAtFirstPass": "Termina a las {{time}}. El reloj repite esa hora ese día: es la primera.",
+      "unsaved": "Sin guardar",
+      "done": "Cita movida: {{date}}, a las {{time}}.",
+      "stays": "La cita sigue donde estaba.",
+      "notSaved": "La cita no se ha movido.",
+      "unchecked": "No se ha podido comprobar el horario ni los bloqueos, así que la cita no se ha movido. Inténtalo de nuevo.",
+      "changed": "Alguien ha cambiado la cita mientras la movías, así que no se ha movido. La agenda ya se ha actualizado: revísala e inténtalo de nuevo.",
+      "unsure": "No ha llegado la respuesta, así que la cita puede haberse movido o no. La agenda se ha vuelto a leer: comprueba dónde está.",
+      "another": "Elegir otro sitio…",
+      "leave": "Dejarla donde estaba"
+    },
     "slots": {
       "from": "Buscar desde",
       "band": "Franja",
@@ -1500,6 +1516,7 @@
     },
     "warnings": {
       "title": "Revisa la hora de la cita",
+      "past": "La cita queda en el pasado: esa hora ya ha pasado.",
       "closed": "La clínica está cerrada a esa hora.",
       "notWorking": "El profesional no trabaja a esa hora, según su horario.",
       "block": {
@@ -1507,16 +1524,30 @@
         "PRACTITIONER": "El profesional tiene un bloqueo a esa hora ({{reason}}).",
         "ROOM": "El gabinete tiene un bloqueo a esa hora ({{reason}})."
       },
-      "question": "¿Quieres dar la cita de todas formas?",
-      "back": "Volver a la cita",
-      "confirm": "Dar cita igualmente"
+      "give": {
+        "question": "¿Quieres dar la cita de todas formas?",
+        "back": "Volver a la cita",
+        "confirm": "Dar cita igualmente"
+      },
+      "move": {
+        "question": "¿Quieres mover la cita de todas formas?",
+        "back": "No moverla",
+        "confirm": "Mover igualmente"
+      }
     },
     "special": {
       "title": "El profesional ya tiene una cita a esa hora",
-      "message": "Puedes elegir otra hora, o dar la cita igualmente como caso especial. Las dos citas coincidirán en la agenda.",
       "reason": "Motivo del caso especial",
-      "back": "Volver a la cita",
-      "confirm": "Dar igualmente como caso especial"
+      "give": {
+        "message": "Puedes elegir otra hora, o dar la cita igualmente como caso especial. Las dos citas coincidirán en la agenda.",
+        "back": "Volver a la cita",
+        "confirm": "Dar igualmente como caso especial"
+      },
+      "move": {
+        "message": "Puedes elegir otra hora, o mover la cita igualmente como caso especial. Las dos citas coincidirán en la agenda.",
+        "back": "Elegir otra hora",
+        "confirm": "Mover igualmente como caso especial"
+      }
     },
     "fields": {
       "date": "Fecha",

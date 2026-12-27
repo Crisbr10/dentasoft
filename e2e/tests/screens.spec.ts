@@ -1,6 +1,13 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { blockToday, fillAppointment, prepareAgenda } from '../support/agenda.ts';
+import {
+  blockToday,
+  dragDown,
+  dragToEdge,
+  fillAppointment,
+  prepareAgenda,
+  touch,
+} from '../support/agenda.ts';
 import { createClinic, inventedClinic, inviteOwner, joinClinic, platformAccount } from '../support/clinic.ts';
 import { passKeycloak } from '../support/keycloak.ts';
 import { attemptId, inventedAccount, inventedTaxId } from '../support/people.ts';
@@ -134,6 +141,35 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
         await appointments(page).first().click();
       },
       ready: (page) => [page.getByRole('dialog', { name: fullName })],
+    },
+    {
+      name: 'agenda-mover',
+      open: async (page) => {
+        await openAgenda(page);
+        await appointments(page).first().click();
+        await page.getByRole('button', { name: 'Mover cita…' }).click();
+      },
+      ready: (page) => [
+        page.getByRole('dialog', { name: `Mover la cita de ${fullName}` }).getByLabel('Hora de inicio'),
+      ],
+    },
+    {
+      name: 'agenda-mover-ocupado',
+      // From 09:00 to 10:00, where there is another one. Today is a holiday: it asks first.
+      open: async (page) => {
+        await openAgenda(page);
+        await appointments(page).first().focus();
+        for (const key of ['Space', 'Shift+ArrowDown', 'Enter']) {
+          await page.keyboard.press(key);
+        }
+        await page.getByRole('button', { name: 'Mover igualmente', exact: true }).click();
+        await page.getByRole('button', { name: 'Elegir otra hora' }).click();
+      },
+      ready: (page) => [
+        page.getByRole('alert').filter({ hasText: 'Franja ocupada' }),
+        appointments(page).filter({ hasText: 'Sin guardar' }),
+        page.getByRole('button', { name: 'Dejarla donde estaba' }),
+      ],
     },
     {
       name: 'agenda-nueva',
@@ -346,6 +382,87 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       await appointments(dentist).first().click();
       await expect(dentist.getByRole('dialog', { name: fullName })).toContainText('09:30 – 10:00');
       await dentist.keyboard.press('Escape');
+    });
+
+    await test.step('that appointment moves in every way there is (M06-T05)', async () => {
+      const appointment = appointments(dentist);
+      const at = (time: string) => expect(appointment).toHaveAccessibleName(new RegExp(`^${time}`));
+      const moved = (time: string) =>
+        expect(dentist.getByText(new RegExp(`^\\s*Cita movida: lunes, .* a las ${time}\\.`))).toBeVisible();
+      const said = dentist.locator('.cdk-live-announcer-element');
+      const scroller = dentist.getByRole('region', { name: /^Agenda/ });
+      /** Leaves the appointment away from the edges, where dragging it would scroll the grid. */
+      const scrollTo = (top: number) =>
+        scroller.evaluate((element, position) => {
+          element.scrollTop = position;
+        }, top);
+
+      await test.step('with the keyboard, saying each step', async () => {
+        await appointment.focus();
+        await dentist.keyboard.press('Space');
+        await expect(said).toContainText(`Moviendo ${fullName}`);
+        await dentist.keyboard.press('Shift+ArrowDown');
+        await expect(said).toContainText(`10:30, ${agenda.practitioner}`);
+        await dentist.keyboard.press('Escape');
+        await expect(said).toContainText('Movimiento cancelado');
+        await at('09:30');
+
+        await dentist.keyboard.press('Space');
+        await dentist.keyboard.press('Shift+ArrowDown');
+        await dentist.keyboard.press('Enter');
+        await moved('10:30');
+        await at('10:30');
+        await expect(appointment).toBeFocused();
+      });
+
+      await test.step('with the mouse, also to the hours out of sight', async () => {
+        await scrollTo(200);
+        await dragDown(dentist, appointment, 30);
+        await moved('11:00');
+        await at('11:00');
+
+        await scrollTo(200);
+        const target = await dragToEdge(dentist, appointment, scroller);
+        // Past the schedule of the morning: it is drawn there, and it asks.
+        const question = dentist.getByRole('alertdialog', { name: 'Revisa la hora de la cita' });
+        await expect(question).toContainText('La clínica está cerrada a esa hora.');
+        // By its element: behind a dialog nothing has a role.
+        await expect(dentist.locator('[data-item]')).toContainText(target);
+        await question.getByRole('button', { name: 'No moverla' }).click();
+        await expect(dentist.getByText('La cita sigue donde estaba.')).toBeVisible();
+        await at('11:00');
+      });
+
+      await test.step('with the form', async () => {
+        await appointment.click();
+        await dentist.getByRole('button', { name: 'Mover cita…' }).click();
+        const form = dentist.getByRole('dialog', { name: `Mover la cita de ${fullName}` });
+        await form.locator('[formcontrolname=time]').fill('12:00');
+        await form.getByRole('button', { name: 'Mover cita', exact: true }).click();
+        await moved('12:00');
+        await at('12:00');
+      });
+
+      await test.step('with a finger, which scrolls unless it rests on it', async () => {
+        const scrolled = () => scroller.evaluate((element) => element.scrollTop);
+        await scrollTo(300);
+        await touch(dentist, appointment, -100, 0);
+        await expect.poll(scrolled).toBeGreaterThan(330);
+        await at('12:00');
+
+        // Once the scroll has died down.
+        let last = -1;
+        await expect
+          .poll(async () => {
+            const before = last;
+            last = await scrolled();
+            return last === before;
+          })
+          .toBe(true);
+        await touch(dentist, appointment, 60, 600);
+        await moved('12:30');
+        await at('12:30');
+      });
     });
 
     await test.step('changing section with unsaved changes asks first (M00-T18)', async () => {

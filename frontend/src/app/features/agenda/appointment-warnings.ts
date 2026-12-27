@@ -1,13 +1,20 @@
 import { AgendaBlock } from '../../api/models/agenda-block';
 import { ScheduleSlot } from '../../api/models/schedule-slot';
 import { Slot } from '../../api/models/slot';
-import { DAY_MINUTES, dateIn, wallMinutes, zonedDay } from '../../shared/time-grid/zoned-day';
+import {
+  DAY_MINUTES,
+  MINUTE,
+  dateIn,
+  wallMinutes,
+  zonedDay,
+} from '../../shared/time-grid/zoned-day';
 
 // The backend gives an appointment at any time (ADR 0040): it is the screen that says it falls
-// outside the schedules or on a block, and asks before going on.
+// outside the schedules, on a block or in the past, and asks before going on.
 
 /** Why someone may not want an appointment there. */
 export type AppointmentWarning =
+  | { readonly kind: 'past' }
   | { readonly kind: 'closed' }
   | { readonly kind: 'notWorking' }
   | {
@@ -27,6 +34,8 @@ export interface AppointmentPlace {
 
 export interface AgendaRules {
   readonly timeZone: string;
+  /** The instant it is asked at, in milliseconds. */
+  readonly now: number;
   readonly openingHours: readonly Slot[];
   readonly schedules: readonly ScheduleSlot[];
   readonly blocks: readonly AgendaBlock[];
@@ -49,8 +58,8 @@ const DAYS: readonly NonNullable<Slot['dayOfWeek']>[] = [
 ];
 
 /**
- * What is unusual about the time of an appointment, by the same rules as the search of free slots:
- * the clinic is closed, the practitioner does not work then, or a block of the clinic, of the
+ * What is unusual about the time of an appointment. It has already passed, or, by the same rules as
+ * the search of free slots, the clinic is closed, the practitioner does not work then, or a block of the clinic, of the
  * practitioner or of its room takes it. None if it is an ordinary one.
  */
 export function warningsOf(place: AppointmentPlace, rules: AgendaRules): AppointmentWarning[] {
@@ -77,6 +86,10 @@ export function warningsOf(place: AppointmentPlace, rules: AgendaRules): Appoint
     .map(({ startTime, endTime }) => stretch(startTime, endTime));
 
   const warnings: AppointmentWarning[] = [];
+  // By the minute, as the clock shows it: one that starts right now is not past.
+  if (place.start < Math.floor(rules.now / MINUTE) * MINUTE) {
+    warnings.push({ kind: 'past' });
+  }
   if (!covers(opening, time)) {
     warnings.push({ kind: 'closed' });
   }

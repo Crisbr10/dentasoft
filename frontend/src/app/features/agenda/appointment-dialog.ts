@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { firstValueFrom } from 'rxjs';
 
 import { DetailGrid } from '../../shared/layout/detail-grid';
 import { DetailItem } from '../../shared/layout/detail-item';
@@ -29,11 +30,14 @@ export interface AppointmentDialogData {
   readonly status: AppointmentStatus;
   readonly visitType: string;
   readonly specialCase: boolean;
+  /** Its status still lets it change its time, practitioner or room. */
+  readonly movable: boolean;
 }
 
 /**
  * An appointment as the agenda already has it: it reads nothing else, so opening it is not another
- * access to the patient's data. The way to their record is here.
+ * access to the patient's data. The way to their record is here, and «Mover cita…», which does the same
+ * as dragging it (WCAG 2.2, 2.5.7).
  */
 @Component({
   selector: 'app-appointment-dialog',
@@ -87,6 +91,11 @@ export interface AppointmentDialogData {
       <button mat-stroked-button type="button" mat-dialog-close cdkFocusInitial>
         {{ 'agenda.close' | transloco }}
       </button>
+      @if (data.movable) {
+        <button mat-stroked-button type="button" [mat-dialog-close]="'move'">
+          {{ 'agenda.move.action' | transloco }}
+        </button>
+      }
       @if (data.recordId; as id) {
         <a mat-flat-button mat-dialog-close [routerLink]="['/pacientes', id]">
           {{ 'agenda.openRecord' | transloco }}
@@ -100,6 +109,13 @@ export class AppointmentDialog {
   protected readonly data = inject<AppointmentDialogData>(MAT_DIALOG_DATA);
 }
 
-export function openAppointment(dialog: MatDialog, data: AppointmentDialogData): void {
-  dialog.open<AppointmentDialog, AppointmentDialogData>(AppointmentDialog, { data });
+/** Resolves to what the user wants to do with it next, if anything. */
+export function openAppointment(
+  dialog: MatDialog,
+  data: AppointmentDialogData,
+): Promise<'move' | undefined> {
+  const ref = dialog.open<AppointmentDialog, AppointmentDialogData, 'move'>(AppointmentDialog, {
+    data,
+  });
+  return firstValueFrom(ref.afterClosed());
 }

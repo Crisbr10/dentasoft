@@ -84,6 +84,68 @@ export async function fillAppointment(page: Page, patient: string, practitioner:
   return form;
 }
 
+/** The point in the middle of what is on screen, or `down` pixels below it. */
+async function middle(item: Locator, down = 0): Promise<{ x: number; y: number }> {
+  await item.scrollIntoViewIfNeeded();
+  const box = await item.boundingBox();
+  if (!box) {
+    throw new Error('The appointment is not on screen');
+  }
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 + down };
+}
+
+/** Drags an appointment with the mouse. The grid draws two pixels a minute. */
+export async function dragDown(page: Page, item: Locator, minutes: number): Promise<void> {
+  const from = await middle(item);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + minutes * 2, { steps: 8 });
+  await page.mouse.up();
+}
+
+/** Holds an appointment at the bottom edge of the grid until it has scrolled some hours, and lets it go. */
+export async function dragToEdge(page: Page, item: Locator, scroller: Locator): Promise<string> {
+  const scrolled = () => scroller.evaluate((element) => element.scrollTop);
+  const from = await middle(item);
+  const before = await scrolled();
+  const bottom = await scroller.evaluate((element) =>
+    Math.min(window.innerHeight, element.getBoundingClientRect().bottom),
+  );
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, bottom - 5, { steps: 8 });
+  await expect.poll(scrolled).toBeGreaterThan(before + 400);
+  // Away from the edge it stops, so what is read is where it lands.
+  await page.mouse.move(from.x, bottom - 120, { steps: 4 });
+  const target = await scroller.locator('.time-grid__target').innerText();
+  await page.mouse.up();
+  return target.slice(0, 5);
+}
+
+/** A finger on an appointment that moves down or, with a negative distance, up. */
+export async function touch(page: Page, item: Locator, distance: number, restMs: number): Promise<void> {
+  const from = await middle(item);
+  const browser = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+    browser.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: y === undefined ? [] : [{ x: from.x, y }],
+    });
+  await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  try {
+    await send('touchStart', from.y);
+    // How long it rests is what tells moving an appointment from scrolling.
+    await page.waitForTimeout(restMs);
+    for (let step = 1; step <= 10; step++) {
+      await send('touchMove', from.y + (distance * step) / 10);
+    }
+    await send('touchEnd');
+  } finally {
+    await browser.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await browser.detach();
+  }
+}
+
 /** Opens the clinic on Monday mornings, and gives the practitioner a slot then (M06-T07). */
 async function giveSchedule(page: Page, practitioner: string): Promise<void> {
   const monday = page.locator('fieldset[data-day=MONDAY]');

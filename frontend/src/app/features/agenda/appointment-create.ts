@@ -27,14 +27,11 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { map, startWith } from 'rxjs';
 
 import { Api } from '../../api/api';
-import { listAgendaBlocks } from '../../api/fn/agenda-blocks-controller/list-agenda-blocks';
 import { createAppointment } from '../../api/fn/appointments-controller/create-appointment';
 import { clinic } from '../../api/fn/clinic-configuration-controller/clinic';
 import { settings } from '../../api/fn/clinic-configuration-controller/settings';
 import { list2 } from '../../api/fn/locations-controller/list-2';
-import { week } from '../../api/fn/opening-hours-controller/week';
 import { list1 } from '../../api/fn/practitioner-roles-controller/list-1';
-import { listPractitionerSchedules } from '../../api/fn/practitioner-schedules-controller/list-practitioner-schedules';
 import { AppointmentRequest } from '../../api/models/appointment-request';
 import { AvailableSlot } from '../../api/models/available-slot';
 import { LocationDetails } from '../../api/models/location-details';
@@ -59,7 +56,9 @@ import { TabState } from '../../shared/state/tab-state';
 import { MINUTE, dateIn } from '../../shared/time-grid/zoned-day';
 import { DEFAULT_TIME_ZONE, wallClock } from '../clinic/clinic-rules';
 import { AgendaState } from './agenda-state';
-import { AppointmentWarning, warningsOf } from './appointment-warnings';
+import { AppointmentChecks } from './appointment-checks';
+import { PRACTITIONER_BUSY } from './appointment-mover';
+import { AppointmentWarning } from './appointment-warnings';
 import { instantAt, timeAt } from './clinic-times';
 import { askSpecialCase, confirmWarnings } from './give-dialogs';
 import { PatientChoice, PatientField, chosenPatient } from './patient-field';
@@ -84,8 +83,6 @@ const NOTES_MAX = 2000;
 /** Only if the clinic's settings do not say it, which the backend requires. */
 const DEFAULT_MINUTES = 30;
 
-const PRACTITIONER_BUSY = 'urn:dentasoft:problem:appointment-practitioner-busy';
-
 interface Setup {
   readonly timeZone: string;
   /** The day the form opens on. */
@@ -104,8 +101,8 @@ function wholeMinutes({ value }: AbstractControl<number | null>): ValidationErro
  * go in the address.
  *
  * - The backend does not look at schedules or blocks (ADR 0040): before sending, the form reads them
- *   and asks if the appointment falls outside the hours or on a block. If it cannot read them, it
- *   sends nothing.
+ *   and asks if the appointment falls outside the hours, on a block or in the past. If it cannot
+ *   read them, it sends nothing.
  * - Every request carries an `Idempotency-Key` (ADR 0042), so trying again after an answer that was
  *   lost gives no second appointment. See `RequestKeys`.
  * - If the practitioner is busy, it offers to give it as a special case, with a reason. A busy room
@@ -147,6 +144,7 @@ function wholeMinutes({ value }: AbstractControl<number | null>): ValidationErro
 })
 export class AppointmentCreate implements OnInit {
   private readonly api = inject(Api);
+  private readonly checks = inject(AppointmentChecks);
   private readonly preferences = inject(UserPreferences);
   private readonly agenda = inject(AgendaState);
   private readonly dialog = inject(MatDialog);
@@ -350,19 +348,14 @@ export class AppointmentCreate implements OnInit {
     let warnings: readonly AppointmentWarning[];
     try {
       const { startsAt, endsAt, practitionerRoleId } = appointment;
-      const [openingHours, schedules, blocks] = await Promise.all([
-        this.api.invoke(week, {}),
-        this.api.invoke(listPractitionerSchedules, { practitionerRoleId }),
-        this.api.invoke(listAgendaBlocks, { from: startsAt, to: endsAt }),
-      ]);
-      warnings = warningsOf(
+      warnings = await this.checks.warnings(
         {
           start: Date.parse(startsAt),
           end: Date.parse(endsAt),
           practitionerRoleId,
           locationId: appointment.locationId ?? null,
         },
-        { timeZone: this.setup()!.timeZone, openingHours, schedules, blocks },
+        this.setup()!.timeZone,
       );
     } catch {
       this.trouble.set('unchecked');
@@ -372,7 +365,7 @@ export class AppointmentCreate implements OnInit {
     if (warnings.length === 0 || this.accepted === asked) {
       return true;
     }
-    if (!(await confirmWarnings(this.dialog, warnings))) {
+    if (!(await confirmWarnings(this.dialog, 'give', warnings))) {
       return false;
     }
     this.accepted = asked;
@@ -384,7 +377,7 @@ export class AppointmentCreate implements OnInit {
     const known = this.special?.appointment === content ? this.special.reason : null;
     let error = await this.send(appointment, known);
     if (error !== null && known === null && problemType(error) === PRACTITIONER_BUSY) {
-      const reason = await askSpecialCase(this.dialog);
+      const reason = await askSpecialCase(this.dialog, 'give');
       if (reason !== null) {
         this.special = { appointment: content, reason };
         error = await this.send(appointment, reason);

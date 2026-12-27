@@ -24,8 +24,17 @@ import { AppointmentWarning } from './appointment-warnings';
 /** `SpecialCaseRequest.reason`. */
 const REASON_MAX = 500;
 
+/** What the dialogs ask about: each action has its own words. */
+export type AppointmentAction = 'give' | 'move';
+
+interface WarningsData {
+  readonly action: AppointmentAction;
+  readonly warnings: readonly AppointmentWarning[];
+}
+
 /**
- * Asks before giving an appointment outside the schedules or on a block, with every reason not to.
+ * Asks before giving or moving an appointment to the past, outside the schedules or on a block, with
+ * every reason not to.
  * Cancelling is the first button and has the focus, as in `ConfirmDialog`.
  */
 @Component({
@@ -35,7 +44,7 @@ const REASON_MAX = 500;
     <h2 mat-dialog-title>{{ 'agenda.warnings.title' | transloco }}</h2>
     <mat-dialog-content>
       <ul>
-        @for (warning of warnings; track $index) {
+        @for (warning of data.warnings; track $index) {
           <li>
             @if (warning.kind === 'block') {
               {{
@@ -49,30 +58,31 @@ const REASON_MAX = 500;
           </li>
         }
       </ul>
-      <p>{{ 'agenda.warnings.question' | transloco }}</p>
+      <p>{{ 'agenda.warnings.' + data.action + '.question' | transloco }}</p>
     </mat-dialog-content>
     <mat-dialog-actions [align]="'end'">
       <button mat-stroked-button type="button" cdkFocusInitial [mat-dialog-close]="false">
-        {{ 'agenda.warnings.back' | transloco }}
+        {{ 'agenda.warnings.' + data.action + '.back' | transloco }}
       </button>
       <button mat-flat-button type="button" [mat-dialog-close]="true">
-        {{ 'agenda.warnings.confirm' | transloco }}
+        {{ 'agenda.warnings.' + data.action + '.confirm' | transloco }}
       </button>
     </mat-dialog-actions>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WarningsDialog {
-  protected readonly warnings = inject<readonly AppointmentWarning[]>(MAT_DIALOG_DATA);
+  protected readonly data = inject<WarningsData>(MAT_DIALOG_DATA);
 }
 
 /** Resolves to true only if the user goes on in spite of the warnings. */
 export async function confirmWarnings(
   dialog: MatDialog,
+  action: AppointmentAction,
   warnings: readonly AppointmentWarning[],
 ): Promise<boolean> {
-  const ref = dialog.open<WarningsDialog, readonly AppointmentWarning[], boolean>(WarningsDialog, {
-    data: warnings,
+  const ref = dialog.open<WarningsDialog, WarningsData, boolean>(WarningsDialog, {
+    data: { action, warnings },
     role: 'alertdialog',
   });
   return (await firstValueFrom(ref.afterClosed())) === true;
@@ -83,8 +93,8 @@ function notBlank({ value }: AbstractControl<string>): ValidationErrors | null {
 }
 
 /**
- * The practitioner already has an appointment then: it may be given anyway as a special case, which
- * always says why (M06-T02).
+ * The practitioner already has an appointment then: it may be given or moved there anyway as a special
+ * case, which always says why (M06-T02).
  */
 @Component({
   selector: 'app-special-case-dialog',
@@ -100,7 +110,7 @@ function notBlank({ value }: AbstractControl<string>): ValidationErrors | null {
   template: `
     <h2 mat-dialog-title>{{ 'agenda.special.title' | transloco }}</h2>
     <mat-dialog-content>
-      <p>{{ 'agenda.special.message' | transloco }}</p>
+      <p>{{ 'agenda.special.' + action + '.message' | transloco }}</p>
       <mat-form-field class="special-case__reason">
         <mat-label>{{ 'agenda.special.reason' | transloco }}</mat-label>
         <textarea matInput required rows="3" [formControl]="reason"></textarea>
@@ -109,10 +119,10 @@ function notBlank({ value }: AbstractControl<string>): ValidationErrors | null {
     </mat-dialog-content>
     <mat-dialog-actions [align]="'end'">
       <button mat-stroked-button type="button" cdkFocusInitial [mat-dialog-close]="undefined">
-        {{ 'agenda.special.back' | transloco }}
+        {{ 'agenda.special.' + action + '.back' | transloco }}
       </button>
       <button mat-flat-button type="button" (click)="confirm()">
-        {{ 'agenda.special.confirm' | transloco }}
+        {{ 'agenda.special.' + action + '.confirm' | transloco }}
       </button>
     </mat-dialog-actions>
   `,
@@ -126,6 +136,7 @@ function notBlank({ value }: AbstractControl<string>): ValidationErrors | null {
 export class SpecialCaseDialog {
   private readonly ref = inject<MatDialogRef<SpecialCaseDialog, string>>(MatDialogRef);
 
+  protected readonly action = inject<AppointmentAction>(MAT_DIALOG_DATA);
   protected readonly reason = new FormControl('', {
     nonNullable: true,
     validators: [notBlank, Validators.maxLength(REASON_MAX)],
@@ -141,8 +152,12 @@ export class SpecialCaseDialog {
 }
 
 /** Resolves to the reason of the special case, or null if the user does not want one. */
-export async function askSpecialCase(dialog: MatDialog): Promise<string | null> {
-  const ref = dialog.open<SpecialCaseDialog, undefined, string>(SpecialCaseDialog, {
+export async function askSpecialCase(
+  dialog: MatDialog,
+  action: AppointmentAction,
+): Promise<string | null> {
+  const ref = dialog.open<SpecialCaseDialog, AppointmentAction, string>(SpecialCaseDialog, {
+    data: action,
     role: 'alertdialog',
   });
   return (await firstValueFrom(ref.afterClosed())) ?? null;

@@ -1,12 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -27,6 +29,7 @@ import { listAppointments } from '../../api/fn/appointments-controller/list-appo
 import { clinic } from '../../api/fn/clinic-configuration-controller/clinic';
 import { list2 } from '../../api/fn/locations-controller/list-2';
 import { list1 } from '../../api/fn/practitioner-roles-controller/list-1';
+import { AppointmentDetails } from '../../api/models/appointment-details';
 import { AppointmentSummary } from '../../api/models/appointment-summary';
 import { LocationDetails } from '../../api/models/location-details';
 import { PractitionerDetails } from '../../api/models/practitioner-details';
@@ -35,6 +38,7 @@ import { AGENDA_VIEWS, AgendaView } from '../../core/preferences/agenda-options'
 import { UserPreferences } from '../../core/preferences/user-preferences';
 import { ControlError } from '../../shared/forms/control-error';
 import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
+import { toActionFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
 import { EmptyState } from '../../shared/layout/empty-state';
 import { ListToolbar } from '../../shared/layout/list-toolbar';
@@ -44,19 +48,26 @@ import { allPages } from '../../shared/lists/all-pages';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { TabState } from '../../shared/state/tab-state';
 import { clockOf, clockText } from '../../shared/time-grid/time-axis';
-import { TimeGrid } from '../../shared/time-grid/time-grid';
+import { TimeGrid, TimeGridMove } from '../../shared/time-grid/time-grid';
 import { dateIn, zonedDay } from '../../shared/time-grid/zoned-day';
 import { daysOf, periodOf, periodText, stepFrom } from './agenda-days';
 import {
   AgendaContent,
+  atPlace,
   columnsOf,
+  isMovable,
   itemsOf,
   patientName,
+  placeAfter,
   practitionerName,
   roomName,
 } from './agenda-grid';
 import { AgendaState, GivenAppointment } from './agenda-state';
 import { DialogTime, openAppointment } from './appointment-dialog';
+import { openMove } from './appointment-move';
+import { AppointmentMover, MoveResult, placeOf, samePlace } from './appointment-mover';
+import { AppointmentPlace } from './appointment-warnings';
+import { timeAt } from './clinic-times';
 
 /** Where most clinics are; only if the clinic has no time zone, which the backend requires. */
 const DEFAULT_TIME_ZONE = 'Europe/Madrid';
@@ -86,9 +97,29 @@ interface Answer {
   readonly appointments: readonly AppointmentSummary[];
 }
 
+/** An appointment drawn where the user wants it, until it is saved there. */
+interface Unsaved {
+  readonly id: string;
+  readonly place: AppointmentPlace;
+}
+
+/** What the last action did, in the words of es.json. */
+interface Notice {
+  readonly kind: 'success' | 'info';
+  readonly key: string;
+  readonly params?: Record<string, string>;
+  /** The day it is about: it is only said while that day is on screen. */
+  readonly date: string;
+}
+
+/** Why an appointment was not moved: the backend's own words, or a key of es.json. */
+type Trouble =
+  | { readonly key: 'unchecked' | 'changed' | 'unsure'; readonly title?: undefined }
+  | { readonly key: null; readonly title?: string; readonly detail: string | null };
+
 /**
  * «Agenda» (M06-T05): one day by practitioner, one day by room, or one practitioner's week, on the
- * generic grid (ADR 0041). «Dar cita» leads to the form that gives one; moving them comes next.
+ * generic grid (ADR 0041). «Dar cita» leads to the form that gives one.
  *
  * - It opens on today, in the clinic's time zone, with the view, the practitioner and the room of
  *   the user's preferences. Those two are filters in sight, with «Todos» to see everyone.
@@ -96,6 +127,9 @@ interface Answer {
  * - After giving an appointment it opens on its day, and says it was given.
  * - It asks only for the appointments it shows, since each list read is recorded in the audit log:
  *   a change of view that shows the same ones asks for nothing.
+ * - An appointment moves with the mouse, a finger, the keyboard or the form of «Mover cita…», always
+ *   through `AppointmentMover`. It is drawn in its new place at once; if that place is refused it
+ *   stays there, marked as not saved, until the user chooses another or puts it back.
  * - Cancelled appointments are hidden until asked for, and their number is always in sight.
  */
 @Component({
@@ -131,6 +165,7 @@ export class Agenda implements OnInit {
   private readonly preferences = inject(UserPreferences);
   private readonly saved = inject(AgendaState);
   private readonly dialog = inject(MatDialog);
+  private readonly mover = inject(AppointmentMover);
   private readonly transloco = inject(TranslocoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -185,12 +220,20 @@ export class Agenda implements OnInit {
     () => this.setup()?.practitioners.some(({ status }) => status === 'ACTIVE') === true,
   );
 
-  private readonly given = signal<GivenAppointment | null>(null);
-  /** What happened with the appointment just given, while its day is the one on screen. */
-  protected readonly outcome = computed(() => {
-    const given = this.given();
-    return this.setup() && given && this.days()?.includes(given.date) ? given.outcome : null;
+  private readonly lastNotice = signal<Notice | null>(null);
+  protected readonly notice = computed(() => {
+    const notice = this.lastNotice();
+    return this.setup() && notice && this.days()?.includes(notice.date) ? notice : null;
   });
+
+  protected readonly unsaved = signal<Unsaved | null>(null);
+  /** An appointment is being moved: until the answer comes, no other one can be. */
+  protected readonly moving = signal(false);
+  protected readonly trouble = signal<Trouble | null>(null);
+  /** The appointment to take the focus back to once it is drawn. */
+  private readonly toFocus = signal<string | null>(null);
+  private readonly grid = viewChild(TimeGrid);
+  private destroyed = false;
 
   private readonly query = computed<Query | null>(
     () => {
@@ -211,6 +254,7 @@ export class Agenda implements OnInit {
   private readonly answer = signal<Answer | null>(null);
   /** How many times the appointments were asked for: only the last answer counts. */
   private reads = 0;
+  private reading = false;
 
   /** An answer to another question is never shown: the day changes with its appointments. */
   private readonly current = computed(() => {
@@ -228,11 +272,14 @@ export class Agenda implements OnInit {
   protected readonly cancelled = computed(
     () => this.appointments().filter(({ status }) => status === 'CANCELLED').length,
   );
-  private readonly shown = computed(() =>
-    this.showCancelled()
-      ? this.appointments()
-      : this.appointments().filter(({ status }) => status !== 'CANCELLED'),
-  );
+  private readonly shown = computed(() => {
+    const unsaved = this.unsaved();
+    return this.appointments()
+      .filter(({ status }) => this.showCancelled() || status !== 'CANCELLED')
+      .map((appointment) =>
+        appointment.id === unsaved?.id ? atPlace(appointment, unsaved!.place) : appointment,
+      );
+  });
   /** How many appointments are on screen; null while they are not known. */
   protected readonly count = computed(() =>
     this.current()?.state === 'ready' ? this.shown().length : null,
@@ -256,6 +303,7 @@ export class Agenda implements OnInit {
       roomId: this.roomId(),
       colorBy: this.preferences.current()?.effective?.agendaColorBy ?? 'PRACTITIONER',
       appointments: this.shown(),
+      unsavedId: this.unsaved()?.id ?? null,
       translate: (key, params) => this.transloco.translate(key, params),
     };
   });
@@ -276,10 +324,23 @@ export class Agenda implements OnInit {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     effect(() => {
       const query = this.query();
-      if (query) {
-        untracked(() => void this.read(query));
+      untracked(() => {
+        // What was not saved belongs to the appointments that were on screen.
+        this.forgetUnsaved();
+        if (query) {
+          void this.read(query);
+        }
+      });
+    });
+    effect(() => {
+      const id = this.toFocus();
+      const grid = this.grid();
+      if (id !== null && grid && this.state() === 'ready') {
+        grid.focusItem(id);
+        this.toFocus.set(null);
       }
     });
     effect(() => {
@@ -359,32 +420,49 @@ export class Agenda implements OnInit {
     });
   }
 
-  /** The day of the appointment just given, in the same view, with no filter that hides it. */
   private openGiven(): void {
     const given = this.saved.takeGiven();
     if (!given) {
       return;
     }
-    this.given.set(given);
-    this.date.set(given.date);
+    this.lastNotice.set({
+      kind: given.outcome === 'already' ? 'info' : 'success',
+      key: `agenda.give.outcomes.${given.outcome}`,
+      date: given.date,
+    });
+    this.goTo(given);
+  }
+
+  /** The day of an appointment, in the same view, with no filter that hides it. */
+  private goTo({
+    date,
+    practitionerId,
+    roomId,
+  }: Pick<GivenAppointment, 'date' | 'practitionerId' | 'roomId'>): void {
+    this.date.set(date);
     if (this.view() === 'WEEK') {
-      this.practitionerId.set(given.practitionerId);
-    } else if (this.practitionerId() !== given.practitionerId) {
+      this.practitionerId.set(practitionerId);
+    } else if (this.practitionerId() !== practitionerId) {
       this.practitionerId.set(null);
     }
-    if (this.roomId() !== given.roomId) {
+    if (this.roomId() !== roomId) {
       this.roomId.set(null);
     }
   }
 
-  private async read(query: Query): Promise<void> {
+  /** @param quiet the appointments on screen stay there until the new ones arrive */
+  private async read(query: Query, quiet = false): Promise<void> {
     const read = ++this.reads;
+    this.reading = true;
     const answered = (state: LoadState, appointments: readonly AppointmentSummary[] = []) => {
       if (read === this.reads) {
+        this.reading = state === 'loading';
         this.answer.set({ query, state, appointments });
       }
     };
-    answered('loading');
+    if (!quiet) {
+      answered('loading');
+    }
     try {
       const appointments = await allPages((pageable) =>
         this.api.invoke(listAppointments, { ...query, pageable }),
@@ -397,6 +475,7 @@ export class Agenda implements OnInit {
 
   protected retry(): void {
     const query = this.query();
+    this.forgetUnsaved();
     if (query) {
       void this.read(query);
     } else {
@@ -422,7 +501,7 @@ export class Agenda implements OnInit {
     }
   }
 
-  protected open(id: string): void {
+  protected async open(id: string): Promise<void> {
     const content = this.content();
     const appointment = content?.appointments.find((candidate) => candidate.id === id);
     if (!content || !appointment) {
@@ -431,7 +510,7 @@ export class Agenda implements OnInit {
     const start = new Date(appointment.startsAt ?? '');
     const deactivated = appointment.patient?.deactivated === true;
     const mayOpen = !deactivated || this.clinic.roles().includes('ADMIN_CLINICA');
-    openAppointment(this.dialog, {
+    const next = await openAppointment(this.dialog, {
       patient: patientName(appointment, content.translate),
       recordId: mayOpen ? (appointment.patientId ?? null) : null,
       deactivated,
@@ -443,8 +522,166 @@ export class Agenda implements OnInit {
       status: appointment.status ?? 'SCHEDULED',
       visitType: appointment.visitType ?? 'OTHER',
       specialCase: appointment.specialCase === true,
+      movable: isMovable(appointment) && !this.moving(),
     });
+    if (next === 'move') {
+      await this.moveWithForm(id);
+    }
   }
+
+  /** The user left an appointment somewhere else in the grid. */
+  protected async drop(move: TimeGridMove): Promise<void> {
+    const setup = this.setup();
+    const saved = this.appointments().find(({ id }) => id === move.id);
+    const drawn = this.shown().find(({ id }) => id === move.id);
+    if (!setup || !saved || !drawn || this.moving()) {
+      return;
+    }
+    const place = placeAfter(this.view(), drawn, move);
+    if (samePlace(place, placeOf(saved))) {
+      this.putBack();
+      return;
+    }
+    this.lastNotice.set(null);
+    this.trouble.set(null);
+    this.unsaved.set({ id: move.id, place });
+    this.moving.set(true);
+    const query = this.query();
+    try {
+      const result = await this.mover.move(saved, place, setup.timeZone, () => !this.destroyed);
+      this.settle(move.id, result);
+      if (this.query() !== query) {
+        this.unsaved.set(null);
+      }
+    } finally {
+      this.moving.set(false);
+    }
+  }
+
+  /** «Mover cita…», from the appointment or to choose another place for one that was refused. */
+  protected async moveWithForm(id: string): Promise<void> {
+    const setup = this.setup();
+    const appointment = this.appointments().find((candidate) => candidate.id === id);
+    if (!setup || !appointment || this.moving()) {
+      return;
+    }
+    const unsaved = this.unsaved();
+    const place = unsaved?.id === id ? unsaved.place : placeOf(appointment);
+    const result = await openMove(this.dialog, {
+      appointment,
+      place,
+      patient: patientName(appointment, (key, params) => this.transloco.translate(key, params)),
+      timeZone: setup.timeZone,
+      practitioners: offered(setup.practitioners, place.practitionerRoleId),
+      rooms: offered(setup.rooms, place.locationId),
+    });
+    if (result) {
+      this.settle(id, result);
+      if (result.kind === 'moved') {
+        this.goTo({
+          date: dateIn(Date.parse(result.appointment.startsAt ?? ''), setup.timeZone),
+          practitionerId: result.appointment.practitionerRoleId ?? null,
+          roomId: result.appointment.locationId ?? null,
+        });
+      }
+    }
+  }
+
+  /** The user gives up a place that was refused. */
+  protected putBack(): void {
+    const unsaved = this.unsaved();
+    if (unsaved) {
+      this.settle(unsaved.id, { kind: 'declined' });
+    }
+  }
+
+  private settle(id: string, result: MoveResult): void {
+    if (this.destroyed) {
+      return;
+    }
+    this.lastNotice.set(null);
+    this.trouble.set(null);
+    switch (result.kind) {
+      case 'moved':
+        this.unsaved.set(null);
+        this.keep(result.appointment);
+        break;
+      case 'declined':
+        this.unsaved.set(null);
+        this.lastNotice.set({ kind: 'info', key: 'agenda.move.stays', date: this.date() });
+        break;
+      case 'unchecked':
+        this.trouble.set({ key: 'unchecked' });
+        // Nothing to take the focus to: it is still where it was dropped.
+        return;
+      case 'refused':
+        this.trouble.set(explained(result.error));
+        return;
+      case 'stale':
+        this.unsaved.set(null);
+        this.trouble.set(
+          result.reason === 'fixed' ? explained(result.error) : { key: result.reason },
+        );
+        this.readAgain();
+        break;
+    }
+    this.toFocus.set(id);
+  }
+
+  /** The appointment as the backend saved it: its answer is enough, without another audited read. */
+  private keep(moved: AppointmentDetails): void {
+    const timeZone = this.setup()!.timeZone;
+    const start = Date.parse(moved.startsAt ?? '');
+    const date = dateIn(start, timeZone);
+    this.lastNotice.set({
+      kind: 'success',
+      key: 'agenda.move.done',
+      params: { date: periodText([date]), time: timeAt(start, timeZone) },
+      date,
+    });
+    this.answer.update(
+      (answer) =>
+        answer && {
+          ...answer,
+          appointments: answer.appointments.map((appointment) =>
+            appointment.id === moved.id
+              ? {
+                  ...appointment,
+                  ...atPlace(appointment, placeOf(moved)),
+                  status: moved.status,
+                  version: moved.version,
+                  specialCase: !!moved.specialCase,
+                }
+              : appointment,
+          ),
+        },
+    );
+    if (this.reading) {
+      // That answer may be from before the move.
+      this.readAgain();
+    }
+  }
+
+  private readAgain(): void {
+    const query = this.query();
+    if (query) {
+      void this.read(query, true);
+    }
+  }
+
+  private forgetUnsaved(): void {
+    this.trouble.set(null);
+    if (!this.moving()) {
+      this.unsaved.set(null);
+    }
+  }
+}
+
+function explained(error: unknown): Trouble {
+  const failure = toActionFailure(error);
+  return failure.kind === 'problem'
+    ? { key: null, title: failure.title ?? undefined, detail: failure.detail }
+    : { key: null, detail: null };
 }
 
 function dialogTime(instant: Date, timeZone: string): DialogTime {

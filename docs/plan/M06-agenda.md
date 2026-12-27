@@ -84,16 +84,16 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 - **Descripción**: vistas de día por profesional, día por gabinete y semana de un profesional sobre la rejilla propia (ADR 0041), crear y mover citas arrastrando, cambio de estado rápido y acceso a la ficha del paciente.
 - **Criterios de aceptación**:
   - [x] Los colores siguen el profesional o el estado (configurable)
-  - [ ] Mover una cita a un hueco ocupado muestra el error sin perder el cambio visual
+  - [x] Mover una cita a un hueco ocupado muestra el error sin perder el cambio visual
   - [x] La agenda abre con la vista, el profesional y el gabinete de las preferencias del usuario (`GET /api/v1/clinic/preferences`, M02-T10)
   - [x] La clínica fija su vista de agenda por defecto, que se aplica cuando el usuario no ha elegido (`clinic_settings.default_agenda_view`, V033)
   - [x] La rejilla es un componente genérico en `src/app/shared`, sin lógica de citas ni llamadas a la API, con sus propios tests, y la agenda lo usa
   - [x] La vista por gabinete tiene una columna «Sin gabinete» para las citas que no lo tienen
-  - [ ] La acción «Mover cita…» abre un formulario que hace lo mismo que arrastrar (WCAG 2.2, criterio 2.5.7)
-  - [ ] Una cita se mueve de hora y de columna solo con el teclado, se puede cancelar, y cada paso se anuncia al lector de pantalla
-  - [ ] Al arrastrar una cita hasta el borde de la rejilla, esta se desplaza sola y la cita cae en la hora que se ve
+  - [x] La acción «Mover cita…» abre un formulario que hace lo mismo que arrastrar (WCAG 2.2, criterio 2.5.7)
+  - [x] Una cita se mueve de hora y de columna solo con el teclado, se puede cancelar, y cada paso se anuncia al lector de pantalla
+  - [x] Al arrastrar una cita hasta el borde de la rejilla, esta se desplaza sola y la cita cae en la hora que se ve
   - [ ] En un iPad se puede desplazar la agenda y mover una cita con el dedo, sin mover citas por accidente al desplazarse
-  - [ ] Los días del cambio de hora (marzo y octubre) muestran y mueven las citas a la hora correcta, con sus tests
+  - [x] Los días del cambio de hora (marzo y octubre) muestran y mueven las citas a la hora correcta, con sus tests
 - **Nota (de M06-T02)**: el 409 `appointment-practitioner-busy` permite ofrecer «marcar como caso especial» con motivo; `appointment-room-busy`, no. El listado devuelve identificadores, no nombres: la pantalla tiene que resolver paciente, profesional y gabinete.
 - **Nota (de #266)**: dar una cita exige la cabecera `Idempotency-Key`, un UUID por formulario abierto. La pantalla la conserva al reintentar y genera otra si el usuario cambia algo tras un error. `Idempotent-Replayed: true` indica que la cita ya estaba dada; un 422 `appointment-idempotency-key-reused`, que la clave se usó con otros datos ([ADR 0042](../adr/0042-repetir-la-peticion-de-una-cita.md)).
 - **Nota (de M06-T03)**: dar o mover una cita no comprueba horarios ni bloqueos (ADR 0040). Al dar o mover una cita fuera del horario del profesional o sobre un bloqueo, la pantalla avisa y pide confirmación, sin bloquearlo en el backend. Los huecos vienen con el desfase de la clínica: en la hora que se repite en octubre hay dos con la misma hora de reloj.
@@ -101,6 +101,8 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
 - **Nota (rejilla genérica, PR 2)**: `app-time-grid` (`src/app/shared/time-grid`) ya cubre el teclado con anuncios, el desplazamiento automático, el táctil y los cambios de hora, con sus tests. Está probada en Chromium, Firefox y WebKit, y el táctil en Chromium. Sus criterios se marcan cuando la agenda la use, con sus tests de extremo a extremo. Quedan por probar un iPad real y un lector de pantalla real.
 - **Nota (vistas de lectura, PR 3)**: la agenda está en `/agenda`, para los roles que la usan. El profesional y el gabinete por defecto son un filtro visible, con la opción «Todos». Abrir una cita no lee nada más: sus datos ya están en el listado. Cada lectura del listado se audita, así que solo se piden las citas que se muestran.
 - **Nota (dar cita, PR 4)**: «Dar cita» abre `/agenda/nueva` con el día, el profesional y el gabinete de la agenda, que no van en la dirección. La hora se escribe o se elige de la búsqueda de huecos, que abarca 31 días. Antes de enviar, la pantalla lee el horario de apertura, el del profesional y los bloqueos: si la cita cae fuera o encima, pide confirmación, y si no puede leerlos, no la da. La clave de la petición se conserva por contenido: repetir lo mismo repite la clave, también al volver a un contenido ya enviado y con el motivo de un caso especial. Un profesional ocupado ofrece el caso especial con motivo; un gabinete ocupado, no.
+- **Nota (mover cita, PR 5)**: una cita se mueve arrastrándola, con el dedo, con el teclado o con «Mover cita…», que está en la cita abierta y también la lleva a otro día u otro profesional. Los cuatro caminos hacen las mismas comprobaciones que al dar una cita. Solo se mueven las programadas, las confirmadas y las que están en sala. Si el hueco está ocupado, la cita se queda dibujada donde se ha dejado, marcada «Sin guardar», con el error y dos salidas: elegir otro sitio o dejarla donde estaba. Si otra persona la ha cambiado o no llega la respuesta, la agenda se vuelve a leer. En la hora que se repite en octubre, el formulario usa la primera, salvo que la hora no se cambie. El táctil está probado con emulación en Chromium: su criterio se marca al probarlo en un iPad real.
+- **Nota (aviso de pasado, decidida por Cristhian)**: al dar o mover una cita que queda en el pasado, la pantalla avisa y pide confirmación, junto a los avisos de horario y bloqueo. No se prohíbe. Cuenta como pasada si empieza antes del minuto actual.
 - **Nota (decidida por Cristhian)**: el listado de citas incluye el nombre y los apellidos del paciente, y ningún otro dato suyo, para los roles de la agenda y con la lectura auditada. El color por profesional o por estado es una preferencia de cada usuario, por profesional de inicio. Las no presentadas se ven atenuadas y las canceladas, tras un filtro.
 
 ### M06-T06 · Sala de espera en tiempo real

@@ -395,6 +395,15 @@ export class TimeGrid {
     });
   }
 
+  /**
+   * Takes the focus back to an item that is drawn anew, for the screen that puts it elsewhere. It
+   * never takes it away from something else.
+   */
+  focusItem(id: string): void {
+    this.active.set(id);
+    this.returnFocusTo.set(id);
+  }
+
   protected headingId(column: TimeGridColumn): string {
     return `${this.uid}-${column.id}`;
   }

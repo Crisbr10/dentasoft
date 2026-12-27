@@ -13,6 +13,13 @@
   margin-block-start: var(--ds-space-2);
 }
 
+.agenda__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin-block-end: var(--ds-space-4);
+}
+
 // The height the header and the toolbar leave, so on a desktop only the grid scrolls.
 .agenda__grid {
   --time-grid-block-size: max(24rem, calc(100dvh - 15rem));
