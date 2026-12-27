@@ -918,10 +918,10 @@ describe('Agenda', () => {
         await show([{ ...ANA, ...night, version: 3 }]);
         await openForm();
         expect(field('time').value).toBe('02:30');
-        expect(text(dialog())).not.toContain(es.agenda.move.firstPass);
+        expect(text(dialog())).not.toContain('El reloj repite esa hora');
         write('time', '02:15');
         await fixture.whenStable();
-        expect(text(dialog())).toContain(es.agenda.move.firstPass);
+        expect(text(dialog())).toContain('El reloj repite esa hora');
         write('time', '02:30');
         field('locationId').click();
         await fixture.whenStable();

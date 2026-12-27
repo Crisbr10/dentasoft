@@ -102,10 +102,10 @@ export interface AppointmentMoveData {
             <input matInput type="time" formControlName="time" required />
             @if (endsAt(); as time) {
               <mat-hint>
-                {{ 'agenda.give.endsAt' | transloco: { time } }}
-                @if (firstPass()) {
-                  {{ 'agenda.move.firstPass' | transloco }}
-                }
+                {{
+                  (firstPass() ? 'agenda.move.endsAtFirstPass' : 'agenda.give.endsAt')
+                    | transloco: { time }
+                }}
               </mat-hint>
             }
             <mat-error><app-control-error [control]="form.controls.time" /></mat-error>

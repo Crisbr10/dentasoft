@@ -1485,7 +1485,7 @@
       "title": "Mover la cita de {{patient}}",
       "submit": "Mover cita",
       "saving": "Moviendo la cita…",
-      "firstPass": "El reloj repite esa hora ese día: es la primera.",
+      "endsAtFirstPass": "Termina a las {{time}}. El reloj repite esa hora ese día: es la primera.",
       "unsaved": "Sin guardar",
       "done": "Cita movida: {{date}}, a las {{time}}.",
       "stays": "La cita sigue donde estaba.",
