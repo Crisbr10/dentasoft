@@ -35,7 +35,7 @@ bash infra/e2e/stack.sh down    # borra los contenedores, los volúmenes y los s
 
 ## Capturas de pantalla y accesibilidad
 
-`tests/screens.spec.ts` (etiqueta `@screens`) abre todas las pantallas que existen (inicio, selector de clínica, las tres vistas de la agenda, una cita abierta, su formulario para moverla una cita que no se ha podido mover, las preguntas al cambiar su estado y un caso especial con su motivo, listado, alta y ficha de pacientes con su pestaña de documentos, las secciones de Configuración de la administradora y la de plataforma) a **1440×900** y a **1366×768**. En cada una espera a que esté lista (su encabezado, sus datos y ningún indicador de carga), la captura entera y la pasa por [axe](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright) (`@axe-core/playwright`, MPL-2.0, solo en estos tests).
+`tests/screens.spec.ts` (etiqueta `@screens`) abre todas las pantallas que existen (inicio, selector de clínica, las tres vistas de la agenda, una cita abierta, su formulario para moverla, una cita que no se ha podido mover, las preguntas al cambiar su estado y un caso especial con su motivo, listado, alta y ficha de pacientes con su pestaña de documentos, las secciones de Configuración de la administradora y la de plataforma) a **1440×900** y a **1366×768**. En cada una espera a que esté lista (su encabezado, sus datos y ningún indicador de carga), la captura entera y la pasa por [axe](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright) (`@axe-core/playwright`, MPL-2.0, solo en estos tests).
 
 ```bash
 bash infra/e2e/stack.sh test --grep @screens      # solo las capturas

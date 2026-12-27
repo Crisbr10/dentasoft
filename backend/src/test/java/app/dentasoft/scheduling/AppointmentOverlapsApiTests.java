@@ -138,15 +138,28 @@ class AppointmentOverlapsApiTests {
     }
 
     @Test
-    void theMarkIsReadWithoutTheNameIfKeycloakFails() {
-        String id = agenda.booked(special(agenda.booking(TEN)));
-        keycloak.failNext("GET", "/users", 503);
+    void theMarkIsReadWithoutTheNameIfKeycloakFails() throws SQLException {
+        UUID marker = keycloak.addUser("recepcion@clinica-a.test", "Recepción", "Pruebas", true, List.of());
+        IdentityTestDatabase.insertUser(marker);
+        try {
+            IdentityTestDatabase.insertMembership(CLINIC_A, marker, ClinicRole.RECEPCION, true);
+            MvcTestResult booked = agenda.send(HttpMethod.POST, "", marker, CLINIC_A, special(agenda.booking(TEN)));
+            assertThat(booked).hasStatus(HttpStatus.CREATED);
+            String path = "/" + read(booked, "$.id") + "/special-case";
+            keycloak.failNext("GET", "/users", 503);
 
-        MvcTestResult mark = agenda.get("/" + id + "/special-case");
+            MvcTestResult mark = agenda.get(path);
 
-        assertThat(mark).hasStatus(HttpStatus.OK);
-        assertThat(AgendaFixture.<String>read(mark, "$.reason")).isEqualTo("Motivo inventado Narval");
-        assertThat(AgendaFixture.<Object>read(mark, "$.markedByName")).isNull();
+            assertThat(mark).hasStatus(HttpStatus.OK);
+            assertThat(AgendaFixture.<String>read(mark, "$.reason")).isEqualTo("Motivo inventado Narval");
+            assertThat(AgendaFixture.<Object>read(mark, "$.markedByName")).isNull();
+            // It was the failure, and not an unknown user: the next reading has the name.
+            assertThat(AgendaFixture.<String>read(agenda.get(path), "$.markedByName"))
+                    .isEqualTo("Recepción Pruebas");
+        } finally {
+            agenda.delete();
+            IdentityTestDatabase.deleteUsers(List.of(marker));
+        }
     }
 
     @Test
