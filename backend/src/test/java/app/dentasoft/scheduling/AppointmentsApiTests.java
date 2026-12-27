@@ -409,7 +409,7 @@ class AppointmentsApiTests {
 
     @Test
     void anotherClinicSeesAndChangesNothing() throws SQLException {
-        String id = agenda.booked(agenda.booking(TEN));
+        String id = agenda.booked(special(agenda.booking(TEN)));
         String stored = TenancyTestDatabase.storedRow("appointment", CLINIC_A, UUID.fromString(id))
                 .orElseThrow();
 

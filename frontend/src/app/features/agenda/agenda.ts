@@ -515,6 +515,8 @@ export class Agenda implements OnInit {
     if (!content || !appointment) {
       return;
     }
+    // Where it really is, not where it is drawn while a move is not saved.
+    const saved = this.appointmentOf(id) ?? appointment;
     const start = new Date(appointment.startsAt ?? '');
     const deactivated = appointment.patient?.deactivated === true;
     const mayOpen = !deactivated || this.clinic.roles().includes('ADMIN_CLINICA');
@@ -533,15 +535,12 @@ export class Agenda implements OnInit {
       movable: isMovable(appointment) && !this.moving(),
       id,
       timeZone: content.timeZone,
-      // Where it really is, not where it is drawn while a move is not saved.
-      next: this.moving()
-        ? []
-        : nextStatuses(this.appointmentOf(id) ?? appointment, Date.now(), content.timeZone),
+      next: this.moving() ? [] : nextStatuses(saved, Date.now(), content.timeZone),
     });
     if (next === 'move') {
       await this.moveWithForm(id);
     } else if (next) {
-      await this.changeStatus(id, next);
+      await this.changeStatus(saved, next);
     }
   }
 
@@ -549,10 +548,13 @@ export class Agenda implements OnInit {
     return this.appointments().find((candidate) => candidate.id === id);
   }
 
-  private async changeStatus(id: string, status: AppointmentStatus): Promise<void> {
+  /** @param appointment as it was when its statuses were offered: if it has changed since, it is refused */
+  private async changeStatus(
+    appointment: AppointmentSummary,
+    status: AppointmentStatus,
+  ): Promise<void> {
     const setup = this.setup();
-    const appointment = this.appointmentOf(id);
-    if (!setup || !appointment || this.moving()) {
+    if (!setup || this.moving()) {
       return;
     }
     const { date, time } = clockTexts(appointment, setup.timeZone);
@@ -576,7 +578,7 @@ export class Agenda implements OnInit {
       const rooms = setup.rooms.filter((room) => room.status === 'ACTIVE');
       const result = await this.statuses.change(appointment, status, rooms, () => !this.destroyed);
       if (!this.destroyed) {
-        this.settleStatus(id, status, patient, result);
+        this.settleStatus(appointment.id ?? '', status, patient, result);
       }
     } finally {
       this.moving.set(false);
@@ -599,23 +601,25 @@ export class Agenda implements OnInit {
       const { day, time } = clockTexts(saved, this.setup()!.timeZone);
       const content = this.content()!;
       this.lastNotice.set(
-        result.kind === 'changed'
-          ? {
-              kind: 'success',
-              key: 'agenda.status.done',
-              params: {
-                patient,
-                time,
-                status: this.transloco.translate(`agenda.statuses.${status}`),
+        result.kind === 'stale'
+          ? null // Nobody knows its status until it is read again.
+          : result.kind === 'changed'
+            ? {
+                kind: 'success',
+                key: 'agenda.status.done',
+                params: {
+                  patient,
+                  time,
+                  status: this.transloco.translate(`agenda.statuses.${status}`),
+                },
+                date: day,
+              }
+            : {
+                kind: 'info',
+                key: 'agenda.status.onlyRoom',
+                params: { room: roomName(content, saved.locationId) },
+                date: day,
               },
-              date: day,
-            }
-          : {
-              kind: 'info',
-              key: 'agenda.status.onlyRoom',
-              params: { room: roomName(content, saved.locationId) },
-              date: day,
-            },
       );
     } else if (result.kind === 'declined') {
       this.lastNotice.set({ kind: 'info', key: 'agenda.status.stays', date: this.date() });

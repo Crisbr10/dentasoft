@@ -267,6 +267,24 @@ describe('Agenda: the status of an appointment', () => {
     expect(alert()).toBe(es.agenda.status.unsure);
   });
 
+  it('changes the appointment as it was when it was opened, not as it is since', async () => {
+    await show(ANA);
+    await open();
+    click(actions.CONFIRMED);
+    (await change()).error(new ProgressEvent('error'));
+    const reread = await request('appointments');
+    await open();
+    reread.flush(paged([{ ...ANA, status: 'ARRIVED', version: 9 }]));
+    await vi.waitFor(() => expect(text(item())).toContain('En sala'));
+
+    click(actions.NO_SHOW);
+    const sent = await change();
+    expect(sent.request.body).toEqual({ status: 'NO_SHOW', version: 3 });
+    sent.flush(...conflict('version-conflict', 'Cambio a la vez'));
+    await list({ ...ANA, status: 'ARRIVED', version: 9 });
+    expect(alert()).toBe(es.agenda.status.changed);
+  });
+
   describe('of a patient who comes after being missed', () => {
     async function arrive(): Promise<void> {
       await show(MISSED);
@@ -380,6 +398,39 @@ describe('Agenda: the status of an appointment', () => {
       );
       expect(text(item())).toContain('No presentada');
       expect(text(item())).toContain('Gabinete 2');
+    });
+
+    it('does not say that it is still missed when nobody knows', async () => {
+      await arrive();
+      (await change()).flush(...ROOM_BUSY);
+      await asked(es.agenda.arrivalRoom.title);
+      await choose('Gabinete 2');
+      click(es.agenda.arrivalRoom.confirm);
+      (await request('appointments/cita-ana/location', 'PUT')).flush({
+        ...MISSED,
+        locationId: 'g2',
+        version: 4,
+      });
+      (await change()).error(new ProgressEvent('error'));
+      await list({ ...ANA, status: 'ARRIVED', locationId: 'g2', version: 5 });
+
+      await vi.waitFor(() => expect(text(item())).toContain('En sala'));
+      expect(alert()).toBe(es.agenda.status.unsure);
+      expect(status()).toBe('');
+    });
+
+    it('says why when the room cannot be given', async () => {
+      await arrive();
+      (await change()).flush(...ROOM_BUSY);
+      await asked(es.agenda.arrivalRoom.title);
+      await choose('Gabinete 2');
+      click(es.agenda.arrivalRoom.confirm);
+      (await request('appointments/cita-ana/location', 'PUT')).flush(
+        ...conflict('location-unavailable', 'Gabinete no disponible'),
+      );
+      await said(alert);
+      expect(alert()).toContain('Gabinete no disponible');
+      expect(text(item())).toContain('Gabinete 1');
     });
 
     it('sends nothing if no room is chosen', async () => {
