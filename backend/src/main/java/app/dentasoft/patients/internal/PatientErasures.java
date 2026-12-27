@@ -145,6 +145,8 @@ public class PatientErasures {
         List<ErasureRecord> blocked = new ArrayList<>();
         // A fixed order, so two confirmations of the same patients lock them alike and never deadlock.
         for (UUID id : patientIds.stream().distinct().sorted().toList()) {
+            // No appointment is given to them meanwhile (ADR 0043).
+            patients.lockToTakeOutOfUse(id);
             Patient patient = patients.findByIdForUpdate(id).orElseThrow(PatientNotFoundException::new);
             PatientRetentionDetails retention = retentions.of(patient);
             if (retention.eligibleFrom().isAfter(today)

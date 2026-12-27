@@ -6,7 +6,7 @@ import java.util.UUID;
  * Something that happened to an appointment, published in the transaction that did it: a listener only receives it if
  * that transaction commits, and the event publication registry keeps it until the listener ends (V029, ADR 0038).
  *
- * <p>Identifiers only, never a time, a status nor any other data of the appointment: the registry stores events as JSON
+ * <p>Identifiers only, and a closed code for where a cancellation came from (ADR 0043), never a time, a status nor any other data of the appointment: the registry stores events as JSON
  * in a table without Row Level Security. A listener reads what it needs in the event's clinic, with {@code
  * ClinicTransactions}. {@code AppointmentEventsTests} checks it.
  */
@@ -25,8 +25,9 @@ public sealed interface AppointmentEvent {
      */
     record AppointmentMoved(UUID clinicId, UUID appointmentId) implements AppointmentEvent {}
 
-    /** It was cancelled (CitaCancelada). */
-    record AppointmentCancelled(UUID clinicId, UUID appointmentId) implements AppointmentEvent {}
+    /** It was cancelled (CitaCancelada). Its patient is only written to if they or the clinic did it in the agenda. */
+    record AppointmentCancelled(UUID clinicId, UUID appointmentId, CancellationOrigin origin)
+            implements AppointmentEvent {}
 
     /** It ended (CitaFinalizada). */
     record AppointmentFulfilled(UUID clinicId, UUID appointmentId) implements AppointmentEvent {}

@@ -3,6 +3,7 @@ package app.dentasoft.patients.web;
 import app.dentasoft.patients.internal.Patients;
 import app.dentasoft.patients.internal.Patients.PatientDetails;
 import app.dentasoft.patients.internal.Patients.PatientDuplicate;
+import app.dentasoft.patients.internal.Patients.PatientPendingAppointments;
 import app.dentasoft.patients.internal.Patients.PatientSummary;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -68,13 +69,23 @@ class PatientsController {
     }
 
     /**
-     * Deactivates the patient, with a reason from a closed list: {@code ADMIN_CLINICA} and {@code RECEPCION}. Nothing
-     * else changes: contacts, clinical data and consents stay as they were. 409 if an administrator deactivates a
-     * deactivated patient; for anyone else that patient is not found.
+     * The appointments that the patient's deactivation cancels, the ones that refuse it and the ones nobody closed:
+     * only when they are. For whoever deactivates: {@code ADMIN_CLINICA} and {@code RECEPCION}.
+     */
+    @GetMapping("/{id}/pending-appointments")
+    PatientPendingAppointments getPatientPendingAppointments(@PathVariable UUID id) {
+        return patients.pendingAppointments(id);
+    }
+
+    /**
+     * Deactivates the patient, with a reason from a closed list, and cancels their appointments to come: {@code
+     * ADMIN_CLINICA} and {@code RECEPCION}. Nothing else changes: contacts, clinical data and consents stay as they
+     * were. 409, changing nothing, if an appointment is under way or the ones to come are not the ones of the request;
+     * and if an administrator deactivates a deactivated patient, who for anyone else is not found.
      */
     @PostMapping("/{id}/deactivation")
     ResponseEntity<Void> deactivatePatient(@PathVariable UUID id, @Valid @RequestBody PatientDeactivationRequest body) {
-        patients.deactivate(id, body.reason());
+        patients.deactivate(id, body.reason(), body.seen());
         // No body: the user who deactivated the patient may no longer be allowed to see them.
         return ResponseEntity.noContent().build();
     }

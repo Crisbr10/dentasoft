@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -116,7 +117,7 @@ class AppointmentEventsTests {
                         new AppointmentMoved(CLINIC_A, UUID.fromString(id)),
                         new AppointmentFulfilled(CLINIC_A, UUID.fromString(id)),
                         new AppointmentCreated(CLINIC_A, UUID.fromString(cancelled)),
-                        new AppointmentCancelled(CLINIC_A, UUID.fromString(cancelled)));
+                        new AppointmentCancelled(CLINIC_A, UUID.fromString(cancelled), CancellationOrigin.AGENDA));
         // Nothing accumulates: the next run of the retries deletes the finished ones.
         await().atMost(TIMEOUT).untilAsserted(() -> assertThat(stored()).isEmpty());
         assertThat(finished()).isPositive();
@@ -232,14 +233,60 @@ class AppointmentEventsTests {
         }
     }
 
-    /** The table has no clinic nor isolation: no appointment event may ever carry anything but identifiers. */
+    /**
+     * The table has no clinic nor isolation: no appointment event may ever carry anything but identifiers, and where a
+     * cancellation came from, a closed code (M04-T10).
+     */
     @Test
     void everyAppointmentEventIsMadeOfIdentifiers() {
-        assertThat(AppointmentEvent.class.getPermittedSubclasses())
-                .hasSize(4)
-                .allSatisfy(event -> assertThat(event.getRecordComponents())
-                        .extracting(RecordComponent::getName, RecordComponent::getType)
-                        .containsExactly(tuple("clinicId", UUID.class), tuple("appointmentId", UUID.class)));
+        assertThat(AppointmentEvent.class.getPermittedSubclasses()).hasSize(4).allSatisfy(event -> {
+            List<Tuple> components =
+                    new ArrayList<>(List.of(tuple("clinicId", UUID.class), tuple("appointmentId", UUID.class)));
+            if (event == AppointmentCancelled.class) {
+                components.add(tuple("origin", CancellationOrigin.class));
+            }
+            assertThat(event.getRecordComponents())
+                    .extracting(RecordComponent::getName, RecordComponent::getType)
+                    .containsExactlyElementsOf(components);
+        });
+        assertThat(CancellationOrigin.values())
+                .containsExactly(CancellationOrigin.AGENDA, CancellationOrigin.PATIENT_DEACTIVATION);
+    }
+
+    /**
+     * The deactivation of a patient says that it was the origin, so that nobody writes to them, and never its reason:
+     * they may have died (M04-T10).
+     */
+    @Test
+    void aCancellationByADeactivationSaysSoWithoutItsReason() throws SQLException {
+        String one = agenda.booked(agenda.booking(TEN));
+        String other = agenda.booked(agenda.booking(TEN.plusSeconds(3600)));
+        await().atMost(TIMEOUT).until(() -> probe.received().size() == 2 && stored().isEmpty());
+        probe.received().clear();
+        probe.failing(true);
+
+        agenda.deactivatePatient(agenda.patient);
+
+        await().atMost(TIMEOUT)
+                .untilAsserted(() ->
+                        assertThat(stored()).extracting(Publication::status).containsExactly("FAILED", "FAILED"));
+        assertThat(stored())
+                .extracting(publication -> json.readValue(publication.event(), Map.class))
+                .containsExactlyInAnyOrder(cancelledByDeactivation(one), cancelledByDeactivation(other));
+
+        probe.failing(false);
+        retries.retry();
+        await().atMost(TIMEOUT)
+                .untilAsserted(() -> assertThat(probe.received())
+                        .containsExactlyInAnyOrder(
+                                new AppointmentCancelled(
+                                        CLINIC_A, UUID.fromString(one), CancellationOrigin.PATIENT_DEACTIVATION),
+                                new AppointmentCancelled(
+                                        CLINIC_A, UUID.fromString(other), CancellationOrigin.PATIENT_DEACTIVATION)));
+    }
+
+    private static Map<String, String> cancelledByDeactivation(String appointment) {
+        return Map.of("clinicId", CLINIC_A.toString(), "appointmentId", appointment, "origin", "PATIENT_DEACTIVATION");
     }
 
     private record Publication(String type, String event, String status, int attempts) {}

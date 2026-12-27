@@ -58,6 +58,8 @@ public final class AgendaFixture {
 
     public static final String PATH = "/api/v1/clinic/appointments";
 
+    private static final String PATIENTS = "/api/v1/clinic/patients/";
+
     public static final UUID CLINIC_A = TestData.CLINIC_A.id();
     public static final UUID CLINIC_B = TestData.CLINIC_B.id();
 
@@ -161,15 +163,57 @@ public final class AgendaFixture {
                         .getId());
     }
 
-    /** Deactivates the patient as a receptionist does, through the API (M04-T05). */
+    /**
+     * Deactivates the patient as a receptionist does, through the API (M04-T05): it warns of their appointments, and
+     * confirming cancels those (M04-T10).
+     */
     public void deactivatePatient(UUID id) {
-        assertThat(sendTo(
-                        HttpMethod.POST,
-                        "/api/v1/clinic/patients/" + id + "/deactivation",
-                        RECEPTIONIST,
-                        CLINIC_A,
-                        Map.of("reason", "TRANSFERRED")))
-                .hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(deactivate(id, upcoming(id))).as("deactivation").hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    /** What the patient's deactivation would find in the agenda. */
+    public MvcTestResult pending(UUID patientId, UUID user, UUID clinic) {
+        return sendTo(HttpMethod.GET, PATIENTS + patientId + "/pending-appointments", user, clinic, null);
+    }
+
+    /** The appointments the patient's deactivation warns that it cancels, as its confirmation sends them. */
+    public List<Map<String, Object>> upcoming(UUID patientId) {
+        MvcTestResult pending = pending(patientId, RECEPTIONIST, CLINIC_A);
+        assertThat(pending).hasStatus(HttpStatus.OK);
+        return AgendaFixture.<List<Map<String, Object>>>read(pending, "$.upcoming").stream()
+                .map(appointment -> Map.of("id", appointment.get("id"), "version", (Object) appointment.get("version")))
+                .toList();
+    }
+
+    /** Asks for the deactivation, having been warned of {@code seen}. */
+    public MvcTestResult deactivate(UUID patientId, List<Map<String, Object>> seen) {
+        return sendTo(
+                HttpMethod.POST,
+                PATIENTS + patientId + "/deactivation",
+                RECEPTIONIST,
+                CLINIC_A,
+                Map.of("reason", "DECEASED", "appointments", seen));
+    }
+
+    /** Gives the appointment a status as the owner, without history: for what the application no longer lets happen. */
+    public static void forceStatus(String appointment, String status) throws SQLException {
+        try (Connection connection = asOwnerInClinicA();
+                PreparedStatement statement =
+                        connection.prepareStatement("UPDATE appointment SET status = ? WHERE id = ?")) {
+            statement.setString(1, status);
+            statement.setObject(2, UUID.fromString(appointment));
+            assertThat(statement.executeUpdate()).isOne();
+        }
+    }
+
+    public static Connection asOwnerInClinicA() throws SQLException {
+        Connection connection = TestPostgresConfiguration.connectAsOwner();
+        try (PreparedStatement statement =
+                connection.prepareStatement("SELECT set_config('app.tenant_id', ?, false)")) {
+            statement.setString(1, CLINIC_A.toString());
+            statement.execute();
+        }
+        return connection;
     }
 
     private UUID newPatient(int recordNumber) {
@@ -225,12 +269,7 @@ public final class AgendaFixture {
 
     /** Moves the appointment in time as the owner: the application's rules depend on the current time. */
     public static void startAt(String appointment, Instant startsAt) throws SQLException {
-        try (Connection connection = TestPostgresConfiguration.connectAsOwner()) {
-            try (PreparedStatement statement =
-                    connection.prepareStatement("SELECT set_config('app.tenant_id', ?, false)")) {
-                statement.setString(1, CLINIC_A.toString());
-                statement.execute();
-            }
+        try (Connection connection = asOwnerInClinicA()) {
             try (PreparedStatement statement =
                     connection.prepareStatement("UPDATE appointment SET starts_at = ?, ends_at = ? WHERE id = ?")) {
                 statement.setTimestamp(1, Timestamp.from(startsAt));
