@@ -426,7 +426,8 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
         // Past the schedule of the morning: it is drawn there, and it asks.
         const question = dentist.getByRole('alertdialog', { name: 'Revisa la hora de la cita' });
         await expect(question).toContainText('La clínica está cerrada a esa hora.');
-        await expect(grid(dentist).locator('[data-item]')).toContainText(target);
+        // By its element: behind a dialog nothing has a role.
+        await expect(dentist.locator('[data-item]')).toContainText(target);
         await question.getByRole('button', { name: 'No moverla' }).click();
         await expect(dentist.getByText('La cita sigue donde estaba.')).toBeVisible();
         await at('11:00');
