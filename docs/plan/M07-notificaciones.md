@@ -25,13 +25,14 @@ Regla: los mensajes llevan los datos justos (fecha y hora de la cita, nombre de 
 - **Depende de**: M04-T04, M06-T02
 - **Descripción**: interfaz `NotificationChannel`, plantillas con i18n, registro de envíos y envío asíncrono desde eventos de Spring Modulith con reintentos; antes de enviar se consulta el consentimiento (M04-T04).
 - **Nota (de M04-T04)**: el consentimiento se consulta con `patients.ContactConsents.check(patientId, purpose, channel)`, después de fijar la clínica. Responde con el motivo (`GRANTED`, `NO_CONSENT`, `REVOKED`, `PATIENT_INACTIVE`, `PATIENT_NOT_FOUND`) y solo `GRANTED` permite enviar. Cada mensaje pertenece a una finalidad de `ContactPurpose` (recordatorios, avisos o publicidad). Ver el [ADR 0028](../adr/0028-consentimientos-de-comunicacion.md).
-- **Nota (de M04-T10)**: una anulación con origen `PATIENT_DEACTIVATION` en `AppointmentCancelled` **no envía ningún aviso al paciente**: el motivo de la baja puede ser `DECEASED`. El evento no lleva ese motivo, y el listener no debe buscarlo para decidir. Ver el [ADR 0043](../adr/0043-baja-de-un-paciente-con-citas.md).
+- **Nota (de M04-T10)**: una anulación con origen `PATIENT_DEACTIVATION` en `AppointmentCancelled` **no envía ningún aviso al paciente**: el motivo de la baja puede ser `DECEASED`. El evento no lleva ese motivo, y el listener no debe buscarlo para decidir. El origen es una segunda barrera: una cita anulada desde la agenda a un paciente de baja lleva `AGENDA`. La que cubre todos los casos es `PATIENT_INACTIVE`, que da `ContactConsents.check` antes de cada envío. Ver el [ADR 0043](../adr/0043-baja-de-un-paciente-con-citas.md).
 - **Nota (de M06-T02)**: será el primer listener de los eventos de citas. Un evento que falla se reintenta cada 5 minutos y se abandona tras 10 reintentos, con su fila guardada, así que una caída del proveedor de unos 50 minutos dejaría avisos sin enviar. Antes de publicarlo hay que decidir una señal para los abandonados y cómo repetirlos, o una espera creciente entre intentos. Ver el [ADR 0038](../adr/0038-casos-especiales-y-eventos-de-citas.md).
 - **Criterios de aceptación**:
   - [ ] Sin consentimiento para el canal, no se envía y queda registrado el motivo
   - [ ] Un fallo del proveedor no bloquea la operación que lo originó
   - [ ] Una cita anulada por la baja del paciente no le envía nada, con su test
   - [ ] Un aviso abandonado tras los reintentos se detecta sin consultar la base de datos a mano y se puede repetir
+  - [ ] Una cita anulada desde la agenda a un paciente de baja no le envía nada, con su test
 
 ### M07-T02 · Canal de email
 

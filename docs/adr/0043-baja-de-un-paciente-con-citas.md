@@ -37,17 +37,29 @@ Dar una cita, moverla y pasarla de `NO_SHOW` a `ARRIVED` bloquean solo a su paci
 
 `AppointmentCancelled` lleva un código cerrado, `CancellationOrigin`: `AGENDA` o `PATIENT_DEACTIVATION`. No lleva el motivo de la baja. **Una anulación con origen `PATIENT_DEACTIVATION` no envía ningún aviso al paciente** (M07): el motivo puede ser `DECEASED`.
 
-El origen no se guarda en `appointment_status_history`, porque exige una migración. En el historial, una anulación por baja se ve igual que otra.
+El origen dice desde dónde se anuló la cita, no cómo está el paciente. Desde la agenda es `AGENDA`, aunque el paciente esté de baja. `PATIENT_DEACTIVATION` es para la baja y para la anulación desde la ficha de un paciente que ya estaba de baja.
+
+Por eso el origen es solo una segunda barrera. La que cubre todos los casos es `PATIENT_INACTIVE`: M07 consulta `ContactConsents.check` antes de cada envío, y un paciente de baja da ese resultado (ADR 0028), se anule la cita desde donde se anule.
+
+El origen se guarda en `appointment_status_history.cancellation_origin` (V034), que sigue siendo de solo inserción. Las anulaciones anteriores a V034 se quedan sin origen: no se inventa. La base de datos lo exige solo en las anulaciones nuevas (`CHECK … NOT VALID`).
 
 ### Dependencias
 
 `patients` declara `PatientAppointments` y `scheduling` la implementa, como `PatientAttendances` (ADR 0038).
 
+### Pacientes que ya estaban de baja
+
+`ADMIN_CLINICA` ve en el listado de pacientes un aviso con cuántos pacientes de baja tienen citas futuras.
+
+- **El aviso pide solo el número**, sin nombres ni identificadores, y no se audita. El listado con nombres es una lectura de datos de pacientes: se audita, va paginado y solo se pide cuando el administrador lo abre.
+- **Se resuelve en cada ficha**: reactivar al paciente, que mantiene esas citas, o anularlas todas. La anulación lleva las citas que el administrador ha visto, y si han cambiado no se anula ninguna, como en la baja.
+- Un paciente bloqueado por supresión no aparece ni cuenta.
+
 ## Consecuencias
 
 - Después de una baja no queda ninguna cita futura activa del paciente, tampoco si alguien le da o le mueve una a la vez.
 - La baja espera a quien esté cambiando la agenda de los mismos profesionales o gabinetes, y ellos a la baja.
-- Los pacientes que ya estaban de baja con citas futuras no cambian: ninguna migración anula nada. Detectarlos y resolverlos es la segunda parte de M04-T10.
+- Los pacientes que ya estaban de baja con citas futuras no cambian solos: ninguna migración anula nada. Se resuelven ficha a ficha (ver «Pacientes que ya estaban de baja»).
 
 ## Alternativas descartadas
 

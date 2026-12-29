@@ -10,7 +10,7 @@
 | Tabla | Campos principales |
 | --- | --- |
 | `appointment` | `tenant_id`, `patient_id`, `practitioner_role_id`, `location_id` (gabinete, opcional), `starts_at`, `ends_at`, `status`, `visit_type`, `reason`, `notes`, `special_case` con su motivo, autor y fecha, `idempotency_key` con la huella de su petición, `plan_item_id` (opcional, con M10) |
-| `appointment_status_history` | `tenant_id`, `appointment_id`, `from_status` (vacío al crear), `to_status`, `created_at`, `created_by` |
+| `appointment_status_history` | `tenant_id`, `appointment_id`, `from_status` (vacío al crear), `to_status`, `cancellation_origin` (solo en las anulaciones; vacío en las anteriores a V034), `created_at`, `created_by` |
 | `availability` | `tenant_id`, `practitioner_role_id`, día de la semana, franjas, vigencia |
 | `schedule_block` | `tenant_id`, `practitioner_role_id` o `location_id`, intervalo, motivo (vacaciones, formación…) |
 
