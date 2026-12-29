@@ -1,5 +1,7 @@
 package app.dentasoft.scheduling;
 
+import static app.dentasoft.scheduling.AgendaFixture.ADMIN;
+import static app.dentasoft.scheduling.AgendaFixture.CLINIC_A;
 import static app.dentasoft.scheduling.AgendaFixture.TEN;
 import static app.dentasoft.scheduling.AgendaFixture.assertConflict;
 import static app.dentasoft.scheduling.AgendaFixture.text;
@@ -212,6 +214,123 @@ class PatientDeactivationConcurrencyTests {
                     .containsExactly(201, 200, 201);
             holder.rollback();
         }
+    }
+
+    // The appointments left to a deactivated patient
+
+    /** The cancellation has the patient: the reactivation waits, and finds the appointment cancelled. */
+    @Test
+    void aReactivationWaitsForTheCancellationOfWhatWasLeft() throws Exception {
+        UUID patient = agenda.addPatient(2);
+        List<Map<String, Object>> seen = leftTo(patient);
+        CompletableFuture<MvcTestResult> cancellation;
+        CompletableFuture<MvcTestResult> reactivation;
+        try (Connection holder = holding("appointment_status_history")) {
+            cancellation = CompletableFuture.supplyAsync(() -> agenda.cancelLeft(patient, ADMIN, CLINIC_A, seen));
+            awaitWaiting(1);
+            reactivation = CompletableFuture.supplyAsync(() -> agenda.reactivate(patient));
+            awaitWaiting(2);
+            holder.rollback();
+        }
+
+        assertThat(status(result(cancellation))).isEqualTo(204);
+        assertThat(status(result(reactivation))).isEqualTo(200);
+        assertThat(activeAppointments()).isZero();
+    }
+
+    /** The other order: the patient is in use again when the cancellation gets them, so it cancels nothing. */
+    @Test
+    void aCancellationDuringAReactivationIsRefused() throws Exception {
+        UUID patient = agenda.addPatient(2);
+        List<Map<String, Object>> seen = leftTo(patient);
+        CompletableFuture<MvcTestResult> reactivation;
+        CompletableFuture<MvcTestResult> cancellation;
+        try (Connection holder = holding("patient_status_change")) {
+            reactivation = CompletableFuture.supplyAsync(() -> agenda.reactivate(patient));
+            awaitWaiting(1);
+            cancellation = CompletableFuture.supplyAsync(() -> agenda.cancelLeft(patient, ADMIN, CLINIC_A, seen));
+            awaitWaiting(2);
+            holder.rollback();
+        }
+
+        assertThat(status(result(reactivation))).isEqualTo(200);
+        assertConflict(result(cancellation), "patient-status-conflict");
+        assertThat(activeAppointments()).isEqualTo(1);
+    }
+
+    /** As in the deactivation: if one of what was left cannot be cancelled, none is. */
+    @Test
+    void whatWasLeftIsCancelledWholeOrNotAtAll() throws Exception {
+        UUID patient = agenda.addPatient(2);
+        String first = agenda.booked(agenda.booking(TEN));
+        String second = agenda.booked(agenda.booking(TEN.plus(Duration.ofDays(1))));
+        agenda.deactivatePatient(patient);
+        AgendaFixture.giveTo(first, patient);
+        AgendaFixture.giveTo(second, patient);
+        List<Map<String, Object>> seen = List.of(Map.of("id", first, "version", 0), Map.of("id", second, "version", 0));
+        CompletableFuture<MvcTestResult> cancellation;
+        try (Connection holder = AgendaFixture.asOwnerInClinicA()) {
+            holder.setAutoCommit(false);
+            try (PreparedStatement arrival = holder.prepareStatement(
+                    "UPDATE appointment SET status = 'ARRIVED', version = version + 1 WHERE id = ?")) {
+                arrival.setObject(1, UUID.fromString(second));
+                arrival.executeUpdate();
+            }
+            cancellation = CompletableFuture.supplyAsync(() -> agenda.cancelLeft(patient, ADMIN, CLINIC_A, seen));
+            awaitWaiting(1);
+            holder.commit();
+        }
+
+        assertConflict(result(cancellation), "patient-appointments-changed");
+        assertThat(activeAppointments()).isEqualTo(2);
+    }
+
+    // The block of a patient whose retention period has expired (M04-T08)
+
+    /** The block has the patient and is about to commit: the appointment waits, and then is refused. */
+    @Test
+    void anAppointmentGivenDuringTheBlockIsRefused() throws Exception {
+        AgendaFixture.admittedLongAgo(agenda.patient);
+        CompletableFuture<MvcTestResult> block;
+        CompletableFuture<MvcTestResult> booking;
+        try (Connection holder = holding("patient_erasure")) {
+            block = CompletableFuture.supplyAsync(() -> agenda.block(agenda.patient));
+            awaitWaiting(1);
+            booking = CompletableFuture.supplyAsync(() -> agenda.book(agenda.booking(TEN)));
+            awaitWaiting(2);
+            holder.rollback();
+        }
+
+        assertThat(status(result(block))).isEqualTo(200);
+        assertThat(status(result(booking))).isEqualTo(404);
+        assertThat(activeAppointments()).isZero();
+    }
+
+    /** The other order: the block waits for the appointment, sees it and is refused. */
+    @Test
+    void aBlockWaitsForTheAppointmentBeingWritten() throws Exception {
+        AgendaFixture.admittedLongAgo(agenda.patient);
+        CompletableFuture<MvcTestResult> booking;
+        CompletableFuture<MvcTestResult> block;
+        try (Connection holder = holding("appointment")) {
+            booking = CompletableFuture.supplyAsync(() -> agenda.book(agenda.booking(TEN)));
+            awaitWaiting(1);
+            block = CompletableFuture.supplyAsync(() -> agenda.block(agenda.patient));
+            awaitWaiting(2);
+            holder.rollback();
+        }
+
+        assertThat(status(result(booking))).isEqualTo(201);
+        assertThat(status(result(block))).isEqualTo(409);
+        assertThat(activeAppointments()).isEqualTo(1);
+    }
+
+    /** Deactivates the patient, leaves them an appointment and says what an administrator is shown of it. */
+    private List<Map<String, Object>> leftTo(UUID patient) throws SQLException {
+        agenda.deactivatePatient(patient);
+        String appointment = agenda.booked(agenda.booking(TEN));
+        AgendaFixture.giveTo(appointment, patient);
+        return List.of(Map.of("id", appointment, "version", 0));
     }
 
     /** What {@code request} answers if it comes when the deactivation has done everything but commit. */

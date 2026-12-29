@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -78,6 +80,17 @@ public interface PatientRepository extends JpaRepository<Patient, UUID>, JpaSpec
      */
     @Query(value = "SELECT * FROM patient WHERE id = :id AND blocked_at IS NOT NULL", nativeQuery = true)
     Optional<Patient> findBlockedById(UUID id);
+
+    /**
+     * Of {@code ids}, one page of the patients who are deactivated. The ids travel as one array, however many they are:
+     * a parameter for each would have a limit. Blocked patients are left out, as everywhere.
+     */
+    @Query("select p from Patient p where p.deletedAt is not null and array_contains(:ids, p.id)")
+    Page<Patient> findDeactivatedAmong(UUID[] ids, Pageable pageable);
+
+    /** How many {@link #findDeactivatedAmong} finds in all its pages, without reading any. */
+    @Query("select count(p) from Patient p where p.deletedAt is not null and array_contains(:ids, p.id)")
+    long countDeactivatedAmong(UUID[] ids);
 
     /** What {@code ids} are called, without reading, nor decrypting, anything else of them. */
     @Query("select new app.dentasoft.patients.persistence.PatientRepository$NameRow("

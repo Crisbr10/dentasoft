@@ -17,6 +17,7 @@ import { PatientSearchState } from './patient-search-state';
 import { PatientsList } from './patients-list';
 
 const API = 'https://api.dentasoft.test';
+const LEFT_COUNT = `${API}/api/v1/clinic/patients/deactivated-with-appointments/count`;
 const SEARCH = `${API}/api/v1/clinic/patients/search`;
 
 // Invented patients: never real data, not even in tests (AGENTS.md).
@@ -65,6 +66,8 @@ describe('PatientsList', () => {
   });
 
   afterEach(() => {
+    // The notice for administrators asks for its number, which is not what these tests are about.
+    http.match(LEFT_COUNT);
     http.verify();
     vi.restoreAllMocks();
   });
@@ -214,6 +217,22 @@ describe('PatientsList', () => {
     expect(request.request.body).toEqual({ name: 'Luis', status: 'DEACTIVATED' });
     request.flush(page([LUIS]));
     await settle();
+  });
+
+  it('tells only an administrator of deactivated patients with appointments (M04-T10)', async () => {
+    roles.set(['ODONTOLOGO', 'RECEPCION']);
+    await show();
+    http.expectNone(LEFT_COUNT);
+    fixture.destroy();
+
+    roles.set(['ADMIN_CLINICA']);
+    await show();
+    http.expectOne(LEFT_COUNT).flush({ total: 2 });
+
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      expect(root().textContent).toContain('Hay 2 pacientes dados de baja');
+    });
   });
 
   it('offers to create a patient only to the roles that may', async () => {

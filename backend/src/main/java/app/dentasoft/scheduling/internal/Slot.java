@@ -22,7 +22,7 @@ public record Slot(
         @Nullable String specialCaseReason) {
 
     /** As the database checks it (V027). */
-    private static final Duration LONGEST = Duration.ofHours(12);
+    static final Duration LONGEST = Duration.ofHours(12);
 
     /** A wrong year, or one the database cannot store, is refused like any other invalid interval. */
     private static final Instant EARLIEST = Instant.parse("2000-01-01T00:00:00Z");

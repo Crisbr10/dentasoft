@@ -1,0 +1,73 @@
+@if (countFailed()) {
+  <div class="left">
+    <app-alert kind="info">{{ 'patients.left.countFailed' | transloco }}</app-alert>
+    <button mat-stroked-button type="button" (click)="count()">
+      {{ 'patients.list.retry' | transloco }}
+    </button>
+  </div>
+}
+@if (shown()) {
+  <section class="left" [attr.aria-label]="'patients.left.label' | transloco">
+    <app-alert kind="warning">
+      @if (total() === 0) {
+        {{ 'patients.left.none' | transloco }}
+      } @else if (total() === 1) {
+        {{ 'patients.left.one' | transloco }}
+      } @else {
+        {{ 'patients.left.many' | transloco: { count: total() } }}
+      }
+    </app-alert>
+    <!-- The label does not change: aria-expanded already says whether the list is open. -->
+    <button
+      mat-stroked-button
+      type="button"
+      class="left__toggle"
+      [attr.aria-expanded]="opened()"
+      [attr.aria-controls]="'left-patients'"
+      (click)="toggle()"
+    >
+      {{ 'patients.left.show' | transloco }}
+    </button>
+    <div id="left-patients" [hidden]="!opened()" [attr.aria-busy]="loading()">
+      @if (listFailed()) {
+        <app-alert kind="error">{{ 'patients.left.listFailed' | transloco }}</app-alert>
+        <button mat-stroked-button type="button" (click)="retry()">
+          {{ 'patients.list.retry' | transloco }}
+        </button>
+      } @else if (page(); as page) {
+        <ul class="left__patients">
+          @for (patient of page.content; track patient.id) {
+            <li>
+              <a [routerLink]="['/pacientes', patient.id]">{{
+                'patients.list.name'
+                  | transloco: { family: patient.familyName, given: patient.givenName }
+              }}</a>
+              <span>{{
+                'patients.record.recordNumber' | transloco: { number: patient.recordNumber }
+              }}</span>
+              <span>{{
+                (patient.upcomingAppointments === 1
+                  ? 'patients.left.appointment'
+                  : 'patients.left.appointments'
+                ) | transloco: { count: patient.upcomingAppointments }
+              }}</span>
+            </li>
+          }
+        </ul>
+        @if (total() > pageSize) {
+          <mat-paginator
+            [attr.aria-label]="'patients.left.paginator' | transloco"
+            [length]="total()"
+            [pageIndex]="page.page?.number ?? 0"
+            [pageSize]="pageSize"
+            [hidePageSize]="true"
+            [disabled]="loading()"
+            (page)="changePage($event)"
+          />
+        }
+      } @else if (loading()) {
+        <p class="left__loading">{{ 'patients.list.loading' | transloco }}</p>
+      }
+    </div>
+  </section>
+}

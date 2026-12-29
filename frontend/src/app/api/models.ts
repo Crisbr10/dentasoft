@@ -18,6 +18,7 @@ export type { AppointmentLocationRequest } from './models/appointment-location-r
 export type { AppointmentMoveRequest } from './models/appointment-move-request';
 export type { AppointmentPatient } from './models/appointment-patient';
 export type { AppointmentRequest } from './models/appointment-request';
+export type { AppointmentsCancellationRequest } from './models/appointments-cancellation-request';
 export type { AppointmentStatusEntry } from './models/appointment-status-entry';
 export type { AppointmentStatusRequest } from './models/appointment-status-request';
 export type { AppointmentSummary } from './models/appointment-summary';
@@ -40,6 +41,8 @@ export type { ConsentTextDetails } from './models/consent-text-details';
 export type { ConsentTextRequest } from './models/consent-text-request';
 export type { CorrectFiscalDataRequest } from './models/correct-fiscal-data-request';
 export type { CreateClinicRequest } from './models/create-clinic-request';
+export type { DeactivatedPatientsCount } from './models/deactivated-patients-count';
+export type { DeactivatedPatientSummary } from './models/deactivated-patient-summary';
 export type { DeactivationRequest } from './models/deactivation-request';
 export type { DocumentDeactivationRequest } from './models/document-deactivation-request';
 export type { DocumentDetails } from './models/document-details';
@@ -69,6 +72,7 @@ export type { PagedModelAppointmentSummary } from './models/paged-model-appointm
 export type { PagedModelAuditLogEntry } from './models/paged-model-audit-log-entry';
 export type { PagedModelAvailableSlot } from './models/paged-model-available-slot';
 export type { PagedModelClinicUserDetails } from './models/paged-model-clinic-user-details';
+export type { PagedModelDeactivatedPatientSummary } from './models/paged-model-deactivated-patient-summary';
 export type { PagedModelLocationDetails } from './models/paged-model-location-details';
 export type { PagedModelPatientSummary } from './models/paged-model-patient-summary';
 export type { PagedModelPlatformClinicDetails } from './models/paged-model-platform-clinic-details';

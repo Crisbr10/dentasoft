@@ -222,8 +222,8 @@ class AppointmentWriter {
     }
 
     /**
-     * Cancels an appointment to come because its patient is being deactivated, in that transaction (ADR 0043). The
-     * caller holds the agenda and the patient, and has checked that it is still to come.
+     * Cancels an appointment to come because its patient is being deactivated, or already is and an administrator
+     * cancels what was left from their record, in the caller's transaction (ADR 0043). The caller holds the agenda and the patient, and has checked that it is still to come.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancelForDeactivation(UUID id, long version) {
@@ -238,7 +238,7 @@ class AppointmentWriter {
         AppointmentStatus from = appointment.getStatus();
         appointment.setStatus(AppointmentStatus.CANCELLED);
         Appointment saved = write(appointment);
-        history.save(new AppointmentStatusChange(saved.getId(), from, AppointmentStatus.CANCELLED));
+        history.save(AppointmentStatusChange.cancellation(saved.getId(), from, origin));
         events.publishEvent(new AppointmentEvent.AppointmentCancelled(TenantContext.current(), saved.getId(), origin));
         return saved;
     }

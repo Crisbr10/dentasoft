@@ -32,7 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
@@ -212,10 +211,7 @@ public class Patients {
         if (!pending.underWay().isEmpty()) {
             throw new PatientAppointmentsException(Problem.UNDER_WAY);
         }
-        Set<SeenAppointment> found = pending.upcoming().stream()
-                .map(appointment -> new SeenAppointment(appointment.id(), appointment.version()))
-                .collect(Collectors.toSet());
-        if (!found.equals(seen) || !appointments.cancel(pending.upcoming())) {
+        if (!SeenAppointment.of(pending.upcoming()).equals(seen) || !appointments.cancel(pending.upcoming())) {
             throw new PatientAppointmentsException(Problem.CHANGED);
         }
         patient.deactivate(Instant.now());

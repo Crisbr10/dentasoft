@@ -136,7 +136,7 @@
 
 ### M04-T10 · Baja de un paciente con citas pendientes
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M04-T05, M06-T02
 - **Descripción**: hoy dar de baja a un paciente (`Patients.deactivate`) no mira sus citas: las futuras siguen activas y ocupando su hueco, y solo `ADMIN_CLINICA` ve de quién son. La baja debe avisar de ellas y resolverlas, para que no queden citas pendientes de pacientes de baja.
 - **Criterios de aceptación**:
@@ -145,8 +145,8 @@
   - [x] Cada cita anulada deja su fila en `appointment_status_history` y publica `AppointmentCancelled`, como cualquier otra
   - [x] Si la baja anula las citas, todo va en la misma transacción: o se hacen las dos cosas o ninguna
   - [x] Dar una cita a la vez que se da de baja al paciente no deja una cita activa, con su test
-  - [ ] Las citas futuras de pacientes que ya estaban de baja se detectan y se decide qué hacer con ellas
+  - [x] Las citas futuras de pacientes que ya estaban de baja se detectan y se decide qué hacer con ellas
   - [x] Reactivar al paciente no recupera las citas anuladas, y la pantalla lo dice antes de confirmar
 - **Decidido (2026-12-27)**: la baja las anula todas al confirmar, y con una cita en `ARRIVED` o `IN_PROGRESS` se rechaza. Ver el [ADR 0043](../adr/0043-baja-de-un-paciente-con-citas.md).
-- **Entrega en 2 PR**: el primero, la baja con su aviso. El segundo, los pacientes que ya estaban de baja con citas futuras: `ADMIN_CLINICA` ve un aviso en el listado de pacientes y resuelve cada ficha (reactivar o anular sus citas). Nada se anula solo ni en una migración.
+- **Entrega en 2 PR**: el primero, la baja con su aviso. El segundo, los pacientes que ya estaban de baja con citas futuras: `ADMIN_CLINICA` ve un aviso en el listado de pacientes y resuelve cada ficha (reactivar o anular sus citas). Nada se anula solo ni en una migración. El segundo guarda también el origen de cada anulación en el historial (V034).
 - **Nota**: `scheduling` ya depende de `patients`, así que `patients` declara la interfaz y `scheduling` la implementa, como `PatientAttendances` (ADR 0038). `PatientAttendances.hasUpcoming` ya dice si hay citas futuras activas; hoy solo lo usa el bloqueo de M04-T08.

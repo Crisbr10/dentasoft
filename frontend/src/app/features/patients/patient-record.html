@@ -66,7 +66,7 @@
         />
       }
       <!-- Always in the DOM, so that screen readers announce each new outcome; empty takes no room. -->
-      <app-alert kind="success" class="record__outcome">
+      <app-alert kind="success" class="record__outcome" tabindex="-1">
         @if (outcome(); as outcome) {
           {{ outcome | transloco }}
         }
@@ -86,6 +86,13 @@
         </app-alert>
       }
       <app-failure-message [failure]="actionFailure()" />
+      @if (canReactivate() && patient.id) {
+        <app-left-appointments
+          [patientId]="patient.id"
+          [(busy)]="busy"
+          (cancelled)="appointmentsCancelled()"
+        />
+      }
     </div>
 
     <mat-tab-group

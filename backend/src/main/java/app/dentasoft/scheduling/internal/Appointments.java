@@ -94,7 +94,11 @@ public class Appointments {
         find(id);
         return history.findAllByAppointmentIdOrderByCreatedAtAscIdAsc(id).stream()
                 .map(change -> new AppointmentStatusEntry(
-                        change.getFromStatus(), change.getToStatus(), change.getCreatedAt(), change.getCreatedBy()))
+                        change.getFromStatus(),
+                        change.getToStatus(),
+                        change.getCreatedAt(),
+                        change.getCreatedBy(),
+                        change.getCancellationOrigin()))
                 .toList();
     }
 

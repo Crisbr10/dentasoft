@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   DestroyRef,
   computed,
   inject,
@@ -41,6 +42,7 @@ import { AllergyList } from './allergy-list';
 import { ClinicalChanges } from './clinical-changes';
 import { DocumentsTab } from '../documents/documents-tab';
 import { ConsentsTab } from './consents-tab';
+import { LeftAppointments } from './left-appointments';
 import { LegalHoldsTab } from './legal-holds-tab';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { MedicalHistoryForm } from './medical-history-form';
@@ -121,6 +123,7 @@ type LazyTab = 'consents' | 'documents' | 'legalHolds';
     DetailGrid,
     DetailItem,
     FailureMessage,
+    LeftAppointments,
     LegalHoldsTab,
     MatButtonModule,
     MatTabsModule,
@@ -140,6 +143,7 @@ type LazyTab = 'consents' | 'documents' | 'legalHolds';
 })
 export class PatientRecord {
   private readonly api = inject(Api);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly clinic = inject(ActiveClinic);
   private readonly dialog = inject(MatDialog);
 
@@ -449,6 +453,13 @@ export class PatientRecord {
     this.patient.set(deactivated);
     this.editing.set(false);
     this.outcome.set('patients.record.deactivated');
+  }
+
+  /** Those the deactivated patient still had. Its button is gone: the focus goes to the outcome. */
+  protected appointmentsCancelled(): void {
+    this.actionFailure.set(null);
+    this.outcome.set('patients.record.appointmentsCancelled');
+    this.host.nativeElement.querySelector<HTMLElement>('.record__outcome')?.focus();
   }
 
   protected async reactivate(): Promise<void> {

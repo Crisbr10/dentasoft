@@ -32,6 +32,7 @@ import { Page } from '../../shared/layout/page';
 import { PageHeader } from '../../shared/layout/page-header';
 import { ListToolbar } from '../../shared/layout/list-toolbar';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
+import { DeactivatedWithAppointments } from './deactivated-with-appointments';
 import {
   PATIENT_QUERY_CRITERIA,
   PATIENT_QUERY_MAX_LENGTH,
@@ -63,6 +64,7 @@ const STATUSES: readonly PatientStatusFilter[] = ['ACTIVE', 'DEACTIVATED', 'ALL'
   imports: [
     ControlError,
     DatePipe,
+    DeactivatedWithAppointments,
     FailureMessage,
     MatButtonModule,
     MatFormFieldModule,
