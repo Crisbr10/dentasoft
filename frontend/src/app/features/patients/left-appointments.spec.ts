@@ -145,9 +145,25 @@ describe('LeftAppointments (M04-T10)', () => {
       { status: 409, statusText: 'Conflict' },
     );
     (await request(PENDING)).flush(pending());
-    await shows(TEXTS.changed);
+    // It may be this screen that cancelled them, in a try whose answer was lost.
+    await shows(TEXTS.noneLeft);
+    expect(root().textContent).not.toContain(TEXTS.changed);
 
     expect(document.activeElement).toBe(root());
+  });
+
+  it('does not say what is left when it could not read it again', async () => {
+    (await request(PENDING)).flush(pending(FIRST));
+    await shows(TEXTS.cancel);
+    await answer('.confirm-dialog__confirm');
+    (await request(CANCELLATION)).flush(
+      { type: 'urn:dentasoft:problem:patient-appointments-changed', status: 409 },
+      { status: 409, statusText: 'Conflict' },
+    );
+    (await request(PENDING)).flush(null, { status: 500, statusText: 'Error' });
+    await shows(TEXTS.unread);
+
+    expect(root().textContent).not.toContain(TEXTS.noneLeft);
   });
 
   it('shows why the server refused it', async () => {

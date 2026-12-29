@@ -37,8 +37,11 @@ import { APPOINTMENTS_CHANGED, momentsOf, warnedOf } from './pending-appointment
   selector: 'app-left-appointments',
   imports: [Alert, FailureMessage, MatButtonModule, RouterLink, TranslocoPipe],
   template: `
-    @if (changed()) {
-      <app-alert kind="info">{{ 'patients.left.record.changed' | transloco }}</app-alert>
+    @if (changed() && pending()) {
+      <app-alert kind="info">{{
+        (moments().length > 0 ? 'patients.left.record.changed' : 'patients.left.record.noneLeft')
+          | transloco
+      }}</app-alert>
     }
     @if (moments().length > 0) {
       <app-alert kind="warning" class="left-appointments">
@@ -102,7 +105,7 @@ export class LeftAppointments implements OnInit {
   /** They are cancelled: the record says so. */
   readonly cancelled = output();
 
-  private readonly pending = signal<PatientPendingAppointments | null>(null);
+  protected readonly pending = signal<PatientPendingAppointments | null>(null);
   protected readonly moments = computed(() =>
     momentsOf(this.pending()?.upcoming, this.pending()?.timeZone),
   );
@@ -167,6 +170,7 @@ export class LeftAppointments implements OnInit {
       }
       if (problemType(error) === APPOINTMENTS_CHANGED) {
         await this.load();
+        // None left may be an earlier try of this same screen, whose answer was lost.
         this.changed.set(true);
         if (this.moments().length === 0 && !this.gone) {
           this.host.nativeElement.focus();

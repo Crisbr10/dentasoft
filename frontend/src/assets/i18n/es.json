@@ -1014,6 +1014,7 @@
       "record": {
         "message": "El paciente está de baja y sigue teniendo citas futuras ({{count}}). Reactívalo para mantenerlas o anúlalas:",
         "changed": "Las citas han cambiado y no se ha anulado ninguna. Revísalas antes de confirmar.",
+        "noneLeft": "Al paciente ya no le quedan citas futuras.",
         "cancel": "Anular citas futuras",
         "title": "¿Anular las citas futuras?",
         "question": "Se anulan todas las citas futuras del paciente ({{count}}) y su hueco queda libre. No se recuperan, aunque se reactive al paciente.",
