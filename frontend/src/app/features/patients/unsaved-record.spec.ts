@@ -528,6 +528,26 @@ describe('Leaving a patient with something unsaved (#296)', () => {
     });
   });
 
+  it('a save that fails after leaving is not asked about on the record of another patient', async () => {
+    await open(ANA);
+    await openTab('clinical');
+    type(HISTORY, 'A medias');
+    await press(es.patients.clinical.history.save);
+    const save = sent('PUT', `/${ANA.id}/medical-history`);
+    await openTab('details');
+    await goToEva();
+    await answer(texts.saving.leave);
+    await serve(EVA);
+    save.flush(null, { status: 500, statusText: 'x' });
+    await tick();
+    expect(TestBed.inject(PageExit).lost()).toHaveLength(1);
+
+    expect(closesQuietly()).toBe(true);
+    await goTo('/agenda');
+    expect(dialogs()).toHaveLength(0);
+    expect(url()).toBe('/agenda');
+  });
+
   describe('a save on its way', () => {
     async function saveHistory(): Promise<TestRequest> {
       await open(ANA);

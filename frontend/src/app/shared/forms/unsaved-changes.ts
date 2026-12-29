@@ -147,7 +147,10 @@ export class UnsavedChanges {
           this.saves.delete(save);
           if (section) {
             section.needsAttention();
-            this.failedAt.add(section);
+            if (!save.left) {
+              // Once left, a notice tells of it: the next page has nothing to do with it.
+              this.failedAt.add(section);
+            }
           }
           if (page) {
             save.report = () => {
