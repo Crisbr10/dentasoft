@@ -41,6 +41,7 @@ import { AllergyList } from './allergy-list';
 import { ClinicalChanges } from './clinical-changes';
 import { DocumentsTab } from '../documents/documents-tab';
 import { ConsentsTab } from './consents-tab';
+import { LeftAppointments } from './left-appointments';
 import { LegalHoldsTab } from './legal-holds-tab';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { MedicalHistoryForm } from './medical-history-form';
@@ -121,6 +122,7 @@ type LazyTab = 'consents' | 'documents' | 'legalHolds';
     DetailGrid,
     DetailItem,
     FailureMessage,
+    LeftAppointments,
     LegalHoldsTab,
     MatButtonModule,
     MatTabsModule,
@@ -449,6 +451,12 @@ export class PatientRecord {
     this.patient.set(deactivated);
     this.editing.set(false);
     this.outcome.set('patients.record.deactivated');
+  }
+
+  /** Those the deactivated patient still had. */
+  protected appointmentsCancelled(): void {
+    this.actionFailure.set(null);
+    this.outcome.set('patients.record.appointmentsCancelled');
   }
 
   protected async reactivate(): Promise<void> {

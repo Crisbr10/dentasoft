@@ -8,6 +8,10 @@
     }
   </app-page-header>
 
+  @if (canFilterStatus()) {
+    <app-deactivated-with-appointments />
+  }
+
   <form class="patients__search" [formGroup]="form" (ngSubmit)="search()">
     <app-list-toolbar [labelKey]="'patients.search.label'">
       <mat-form-field toolbarSearch class="patients__query">

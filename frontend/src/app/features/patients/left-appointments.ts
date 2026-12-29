@@ -1,0 +1,172 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { RouterLink } from '@angular/router';
+import { TranslocoPipe } from '@jsverse/transloco';
+
+import { Api } from '../../api/api';
+import { cancelDeactivatedPatientAppointments } from '../../api/fn/deactivated-patients-controller/cancel-deactivated-patient-appointments';
+import { getPatientPendingAppointments } from '../../api/fn/patients-controller/get-patient-pending-appointments';
+import { PatientPendingAppointments } from '../../api/models/patient-pending-appointments';
+import { confirm } from '../../shared/dialogs/confirm-dialog';
+import { SaveFailure, problemType, toActionFailure } from '../../shared/forms/save-failure';
+import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
+import { FailureMessage } from '../../shared/forms/failure-message';
+import { Alert } from '../../shared/layout/alert';
+import { APPOINTMENTS_CHANGED, momentsOf, warnedOf } from './pending-appointments';
+
+/**
+ * The appointments to come that a deactivated patient still has (M04-T10), in their record and for
+ * an administrator only: when they are, and cancelling them all. The other way out is reactivating
+ * the patient, whose button is in the header. The record draws one for each patient, so nothing of
+ * another one arrives here.
+ */
+@Component({
+  selector: 'app-left-appointments',
+  imports: [Alert, FailureMessage, MatButtonModule, RouterLink, TranslocoPipe],
+  template: `
+    @if (changed()) {
+      <app-alert kind="info">{{ 'patients.left.record.changed' | transloco }}</app-alert>
+    }
+    @if (moments().length > 0) {
+      <app-alert kind="warning" class="left-appointments">
+        {{ 'patients.left.record.message' | transloco: { count: moments().length } }}
+        <ul>
+          @for (appointment of moments(); track $index) {
+            <li>
+              <a routerLink="/agenda" [queryParams]="{ dia: appointment.day }">{{
+                appointment.text
+              }}</a>
+            </li>
+          }
+        </ul>
+      </app-alert>
+      <button
+        mat-stroked-button
+        type="button"
+        class="left-appointments__cancel"
+        [disabled]="busy() || disabled()"
+        (click)="cancel()"
+      >
+        {{ 'patients.left.record.cancel' | transloco }}
+      </button>
+    }
+    @if (unread()) {
+      <app-alert kind="info">{{ 'patients.left.record.unread' | transloco }}</app-alert>
+      <button mat-stroked-button type="button" (click)="load()">
+        {{ 'patients.list.retry' | transloco }}
+      </button>
+    }
+    <app-failure-message [failure]="failure()" />
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+
+    ul {
+      margin: var(--ds-space-1) 0 0;
+      padding-inline-start: var(--ds-space-4);
+    }
+
+    button {
+      margin-block-end: var(--ds-space-4);
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LeftAppointments implements OnInit {
+  private readonly api = inject(Api);
+  private readonly dialog = inject(MatDialog);
+  private readonly unsaved = inject(UnsavedChanges, { optional: true });
+
+  readonly patientId = input.required<string>();
+  /** While the record does something else with the patient. */
+  readonly disabled = input(false);
+  /** They are cancelled: the record says so. */
+  readonly cancelled = output();
+
+  private readonly pending = signal<PatientPendingAppointments | null>(null);
+  protected readonly moments = computed(() =>
+    momentsOf(this.pending()?.upcoming, this.pending()?.timeZone),
+  );
+  protected readonly busy = signal(false);
+  protected readonly changed = signal(false);
+  protected readonly unread = signal(false);
+  protected readonly failure = signal<SaveFailure | null>(null);
+  private gone = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.gone = true));
+  }
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  protected async load(): Promise<void> {
+    this.unread.set(false);
+    try {
+      this.pending.set(
+        await this.api.invoke(getPatientPendingAppointments, { id: this.patientId() }),
+      );
+    } catch {
+      this.pending.set(null);
+      this.unread.set(true);
+    }
+  }
+
+  /** Cancels the ones on screen. If they are no longer those, the server cancels none. */
+  protected async cancel(): Promise<void> {
+    const pending = this.pending();
+    if (!pending) {
+      return;
+    }
+    this.failure.set(null);
+    const confirmed = await confirm(this.dialog, {
+      titleKey: 'patients.left.record.title',
+      messageKey: 'patients.left.record.question',
+      messageParams: { count: this.moments().length },
+      confirmKey: 'patients.left.record.confirm',
+      backKey: 'patients.left.record.back',
+    });
+    if (!confirmed || this.gone) {
+      return;
+    }
+    this.busy.set(true);
+    this.changed.set(false);
+    try {
+      const write = this.api.invoke(cancelDeactivatedPatientAppointments, {
+        id: this.patientId(),
+        body: { appointments: warnedOf(pending) },
+      });
+      await (this.unsaved?.save(write) ?? write);
+      if (!this.gone) {
+        this.pending.set(null);
+        this.cancelled.emit();
+      }
+    } catch (error) {
+      if (this.gone) {
+        return;
+      }
+      if (problemType(error) === APPOINTMENTS_CHANGED) {
+        await this.load();
+        this.changed.set(true);
+      } else {
+        this.failure.set(toActionFailure(error));
+      }
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

@@ -86,6 +86,13 @@
         </app-alert>
       }
       <app-failure-message [failure]="actionFailure()" />
+      @if (canReactivate() && patient.id) {
+        <app-left-appointments
+          [patientId]="patient.id"
+          [disabled]="busy()"
+          (cancelled)="appointmentsCancelled()"
+        />
+      }
     </div>
 
     <mat-tab-group

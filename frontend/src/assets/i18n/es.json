@@ -780,7 +780,8 @@
       "edit": "Editar datos",
       "saved": "Cambios guardados.",
       "deactivated": "El paciente se ha dado de baja.",
-      "reactivated": "El paciente se ha reactivado."
+      "reactivated": "El paciente se ha reactivado.",
+      "appointmentsCancelled": "Se han anulado las citas futuras del paciente."
     },
     "tabs": {
       "details": "Datos",
@@ -866,7 +867,7 @@
     "reactivation": {
       "action": "Reactivar",
       "title": "¿Reactivar al paciente?",
-      "message": "La ficha vuelve a aparecer en las búsquedas de la clínica. Las citas que se anularon al darlo de baja no se recuperan: hay que darlas de nuevo.",
+      "message": "La ficha vuelve a aparecer en las búsquedas de la clínica. Las citas que se anularon al darlo de baja no se recuperan: hay que darlas de nuevo. Las futuras que siguen activas se mantienen.",
       "confirm": "Reactivar",
       "reasons": {
         "DEACTIVATED_IN_ERROR": "Se dio de baja por error",
@@ -997,6 +998,28 @@
           "GRANTED": "Consentimiento",
           "REVOKED": "Revocación"
         }
+      }
+    },
+    "left": {
+      "label": "Pacientes de baja con citas futuras",
+      "one": "Hay 1 paciente dado de baja que sigue teniendo citas futuras. Ábrelo y decide si lo reactivas o anulas sus citas.",
+      "many": "Hay {{count}} pacientes dados de baja que siguen teniendo citas futuras. Abre cada ficha y decide si lo reactivas o anulas sus citas.",
+      "none": "Ya no queda ningún paciente de baja con citas futuras.",
+      "show": "Ver pacientes",
+      "paginator": "Páginas de pacientes de baja con citas futuras",
+      "appointment": "1 cita futura",
+      "appointments": "{{count}} citas futuras",
+      "countFailed": "No se ha podido comprobar si hay pacientes de baja con citas futuras.",
+      "listFailed": "No se ha podido cargar la lista.",
+      "record": {
+        "message": "El paciente está de baja y sigue teniendo citas futuras ({{count}}). Reactívalo para mantenerlas o anúlalas:",
+        "changed": "Las citas han cambiado y no se ha anulado ninguna. Revísalas antes de confirmar.",
+        "cancel": "Anular citas futuras",
+        "title": "¿Anular las citas futuras?",
+        "question": "Se anulan todas las citas futuras del paciente ({{count}}) y su hueco queda libre. No se recuperan, aunque se reactive al paciente.",
+        "confirm": "Anular citas",
+        "back": "Volver",
+        "unread": "No se ha podido comprobar si el paciente tiene citas futuras."
       }
     }
   },
