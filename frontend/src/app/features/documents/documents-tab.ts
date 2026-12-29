@@ -24,10 +24,13 @@ import { listDocuments } from '../../api/fn/patient-documents-controller/list-do
 import { DocumentDetails } from '../../api/models/document-details';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { changesWhile, trackUnsaved } from '../../shared/forms/unsaved-changes';
+import { UnsavedSection } from '../../shared/forms/unsaved-section';
 import { Alert } from '../../shared/layout/alert';
 import { EmptyState } from '../../shared/layout/empty-state';
 import { ListToolbar } from '../../shared/layout/list-toolbar';
 import { LoadState, failedState } from '../../shared/state/load-state';
+import { onReturn } from '../../shared/state/on-return';
 import { TabState } from '../../shared/state/tab-state';
 import {
   ACCEPT_ATTRIBUTE,
@@ -95,6 +98,12 @@ export class DocumentsTab {
   private readonly dialog = inject(MatDialog);
 
   readonly patientId = input.required<string>();
+  /**
+   * Whether its tab is the one on the screen. Hidden, it only finishes the uploads it had: it does
+   * not ask about the antivirus, and coming back reads the list again (#296).
+   */
+  readonly active = input(true);
+  private readonly section = inject(UnsavedSection, { optional: true });
 
   protected readonly accept = ACCEPT_ATTRIBUTE;
   protected readonly maxMegabytes = MAX_UPLOAD_MEGABYTES;
@@ -141,6 +150,18 @@ export class DocumentsTab {
   private generation = 0;
 
   constructor() {
+    // Files waiting for their turn or being sent: leaving cancels them.
+    trackUnsaved(
+      changesWhile(() =>
+        this.items().some((item) => item.refusal === null && item.failure === null),
+      ),
+    );
+    effect(() => {
+      if (!this.active()) {
+        untracked(() => this.stopWatching());
+      }
+    });
+    onReturn(this.active, () => void this.resume());
     effect(() => {
       this.patientId();
       untracked(() => {
@@ -259,6 +280,7 @@ export class DocumentsTab {
         error: (error: unknown) => {
           this.running.delete(subscription);
           this.change(item, { failure: toActionFailure(error) });
+          this.section?.needsAttention();
           resolve();
         },
         complete: () => {
@@ -294,6 +316,23 @@ export class DocumentsTab {
     }
   }
 
+  /** Back in the tab, which kept its uploads: the list is read again, and the wait goes on. */
+  private async resume(): Promise<void> {
+    const generation = this.generation;
+    try {
+      const documents = await this.list();
+      if (!this.destroyed && generation === this.generation) {
+        this.stopWatching();
+        this.show(documents);
+        this.state.set('ready');
+      }
+    } catch (error) {
+      if (generation === this.generation) {
+        this.state.set(failedState(error));
+      }
+    }
+  }
+
   private list(): Promise<DocumentDetails[]> {
     return this.api.invoke(listDocuments, { patientId: this.patientId() });
   }
@@ -321,6 +360,9 @@ export class DocumentsTab {
   }
 
   private schedule(): void {
+    if (!this.active()) {
+      return;
+    }
     const delay = nextScanCheck(this.attempt, this.waited);
     if (delay === null) {
       this.timer = null;

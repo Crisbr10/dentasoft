@@ -90,12 +90,20 @@
 
     <mat-tab-group
       class="record__tabs"
+      [selectedIndex]="tabIndex()"
+      (selectedIndexChange)="openTab($event)"
+      [preserveContent]="true"
       animationDuration="0ms"
       [mat-stretch-tabs]="false"
       [disableRipple]="true"
     >
       <mat-tab [label]="'patients.tabs.details' | transloco">
-        <div class="record__tab">
+        <div
+          class="record__tab"
+          [appUnsavedSection]="'patients.tabs.details'"
+          [sectionActive]="tab() === 'details'"
+          (sectionReveal)="showTab('details')"
+        >
           @if (editing()) {
             <app-patient-form
               [patient]="patient"
@@ -156,7 +164,12 @@
       </mat-tab>
       @if (isClinical()) {
         <mat-tab [label]="'patients.tabs.clinical' | transloco">
-          <div class="record__tab record__clinical">
+          <div
+            class="record__tab record__clinical"
+            [appUnsavedSection]="'patients.tabs.clinical'"
+            [sectionActive]="tab() === 'clinical'"
+            (sectionReveal)="showTab('clinical')"
+          >
             <app-tab-state
               [notFoundKey]="'patients.recordNotFound'"
               [state]="clinicalState()"
@@ -184,18 +197,33 @@
       }
       <mat-tab [label]="'patients.tabs.consents' | transloco">
         <ng-template matTabContent>
-          <div class="record__tab">
-            <app-consents-tab
-              [patientId]="patient.id ?? ''"
-              [language]="patient.preferredLanguage"
-            />
+          <div
+            class="record__tab"
+            [appUnsavedSection]="'patients.tabs.consents'"
+            [sectionActive]="tab() === 'consents'"
+            (sectionReveal)="showTab('consents')"
+          >
+            @for (drawing of drawingOf('consents'); track drawing) {
+              <app-consents-tab
+                [patientId]="patient.id ?? ''"
+                [active]="tab() === 'consents'"
+                [language]="patient.preferredLanguage"
+              />
+            }
           </div>
         </ng-template>
       </mat-tab>
       <mat-tab [label]="'patients.tabs.documents' | transloco">
         <ng-template matTabContent>
-          <div class="record__tab">
-            <app-documents-tab [patientId]="patient.id ?? ''" />
+          <div
+            class="record__tab"
+            [appUnsavedSection]="'patients.tabs.documents'"
+            [sectionActive]="tab() === 'documents'"
+            (sectionReveal)="showTab('documents')"
+          >
+            @for (drawing of drawingOf('documents'); track drawing) {
+              <app-documents-tab [patientId]="patient.id ?? ''" [active]="tab() === 'documents'" />
+            }
           </div>
         </ng-template>
       </mat-tab>
@@ -203,8 +231,18 @@
       @if (isAdmin()) {
         <mat-tab [label]="'patients.tabs.legalHolds' | transloco">
           <ng-template matTabContent>
-            <div class="record__tab">
-              <app-legal-holds-tab [patientId]="patient.id ?? ''" />
+            <div
+              class="record__tab"
+              [appUnsavedSection]="'patients.tabs.legalHolds'"
+              [sectionActive]="tab() === 'legalHolds'"
+              (sectionReveal)="showTab('legalHolds')"
+            >
+              @for (drawing of drawingOf('legalHolds'); track drawing) {
+                <app-legal-holds-tab
+                  [patientId]="patient.id ?? ''"
+                  [active]="tab() === 'legalHolds'"
+                />
+              }
             </div>
           </ng-template>
         </mat-tab>

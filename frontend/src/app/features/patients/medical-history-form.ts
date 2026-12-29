@@ -30,6 +30,7 @@ import {
   problemType,
   toSaveFailure,
 } from '../../shared/forms/save-failure';
+import { trackUnsaved } from '../../shared/forms/unsaved-changes';
 import { ActionBar } from '../../shared/layout/action-bar';
 import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
@@ -165,6 +166,8 @@ export class MedicalHistoryForm {
     notes: new FormControl('', { nonNullable: true, validators: [Validators.maxLength(MAX_TEXT)] }),
   });
 
+  private readonly track = trackUnsaved(this.form);
+
   protected readonly saving = signal(false);
   protected readonly reloading = signal(false);
   protected readonly conflict = signal(false);
@@ -202,15 +205,18 @@ export class MedicalHistoryForm {
     try {
       const value = this.form.getRawValue();
       const text = (typed: string) => typed.trim() || undefined;
-      const saved = await this.api.invoke(saveMedicalHistory, {
-        patientId: this.patientId(),
-        body: {
-          conditions: text(value.conditions),
-          medications: text(value.medications),
-          notes: text(value.notes),
-          version: this.version,
-        },
-      });
+      const saved = await this.track(
+        this.api.invoke(saveMedicalHistory, {
+          patientId: this.patientId(),
+          body: {
+            conditions: text(value.conditions),
+            medications: text(value.medications),
+            notes: text(value.notes),
+            version: this.version,
+          },
+        }),
+        this.form,
+      );
       this.version = saved.version;
       this.form.markAsPristine();
       this.savedNow.set(true);

@@ -1,5 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -21,6 +29,8 @@ import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import { askReason } from '../../shared/dialogs/reason-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, problemType, toActionFailure } from '../../shared/forms/save-failure';
+import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
+import { UnsavedSection } from '../../shared/forms/unsaved-section';
 import { Alert } from '../../shared/layout/alert';
 import { DetailGrid } from '../../shared/layout/detail-grid';
 import { DetailItem } from '../../shared/layout/detail-item';
@@ -68,8 +78,16 @@ const REACTIVATION_REASONS: readonly ReactivationReason[] = [
   'PATIENT_RETURNED',
 ];
 
+function isLazy(tab: TabKey): tab is LazyTab {
+  return tab !== 'details' && tab !== 'clinical';
+}
+
 /** Sections of the record that later tasks fill in; shown disabled so the layout is stable. */
 const UPCOMING_TABS = ['appointments', 'odontogram', 'carePlans'] as const;
+
+type TabKey = 'details' | 'clinical' | LazyTab;
+/** Drawn when the user opens them, each time anew. */
+type LazyTab = 'consents' | 'documents' | 'legalHolds';
 
 /**
  * The patient's record (`/pacientes/:id`), a «ficha» page of DESIGN.md «Maquetación»: the header
@@ -85,6 +103,10 @@ const UPCOMING_TABS = ['appointments', 'odontogram', 'carePlans'] as const;
  * record, closes the dialogs and drops whatever the previous one was waiting for. The tabs need
  * nothing of their own: they are created again for each patient, and what arrives late reaches one
  * that is no longer on the screen.
+ *
+ * Leaving it with unsaved changes asks first (the guard of its route, #296), and only then is it
+ * emptied. Changing tab loses nothing: one with unsaved work, or with a failure not seen yet, is
+ * kept while it is hidden, and any other is drawn anew, so it never shows old data.
  */
 @Component({
   selector: 'app-patient-record',
@@ -109,7 +131,9 @@ const UPCOMING_TABS = ['appointments', 'odontogram', 'carePlans'] as const;
     RouterLink,
     TabState,
     TranslocoPipe,
+    UnsavedSection,
   ],
+  host: { '(window:beforeunload)': 'unsaved?.warnBeforeUnload($event)' },
   templateUrl: './patient-record.html',
   styleUrl: './patient-record.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -118,6 +142,9 @@ export class PatientRecord {
   private readonly api = inject(Api);
   private readonly clinic = inject(ActiveClinic);
   private readonly dialog = inject(MatDialog);
+
+  protected readonly unsaved = inject(UnsavedChanges, { optional: true });
+  private readonly sections = viewChildren(UnsavedSection);
 
   protected readonly upcomingTabs = UPCOMING_TABS;
 
@@ -153,6 +180,20 @@ export class PatientRecord {
   );
   protected readonly canReactivate = computed(() => this.isAdmin() && this.deactivated());
 
+  /** The tabs that can be opened, in their order. */
+  private readonly tabs = computed<readonly TabKey[]>(() => [
+    'details',
+    ...(this.isClinical() ? (['clinical'] as const) : []),
+    'consents',
+    'documents',
+    ...(this.isAdmin() ? (['legalHolds'] as const) : []),
+  ]);
+  protected readonly tab = signal<TabKey>('details');
+  protected readonly tabIndex = computed(() => Math.max(0, this.tabs().indexOf(this.tab())));
+  /** The tabs drawn on opening them, each with a number that changes to draw it anew. */
+  private readonly drawings = signal<Partial<Record<LazyTab, number>>>({});
+  private lastDrawing = 0;
+
   private id = '';
   /**
    * Counts the records opened. Not the id: a patient opened again must not get an answer of the
@@ -170,14 +211,25 @@ export class PatientRecord {
       .subscribe((params) => {
         this.id = params.get('id') ?? '';
         this.forgetPatient();
+        if (this.unsaved) {
+          this.unsaved.page = { subject: 'record', link: `/pacientes/${this.id}` };
+        }
         void this.loadPatient();
         void this.loadClinical();
       });
+    inject(DestroyRef).onDestroy(() => {
+      // What was waiting for an answer must not open a dialog on another screen.
+      this.visit++;
+      this.unsaved?.abandon();
+    });
   }
 
   /** Empties the record: nothing of the previous patient stays, nor may arrive later. */
   private forgetPatient(): void {
     this.visit++;
+    this.unsaved?.abandon();
+    this.tab.set('details');
+    this.drawings.set({});
     this.patient.set(null);
     this.clinical.set(null);
     this.clinicalState.set('loading');
@@ -247,6 +299,47 @@ export class PatientRecord {
         this.clinicalState.set(failedState(error));
       }
     }
+  }
+
+  protected openTab(index: number): void {
+    this.showTab(this.tabs()[index]);
+  }
+
+  /** Leaves the current tab, kept only if it has something to lose, and opens another. */
+  protected showTab(tab: TabKey | undefined): void {
+    const left = this.tab();
+    if (tab === undefined || tab === left) {
+      return;
+    }
+    this.sectionOf(left)?.seen();
+    this.drawings.update((drawings) => {
+      const next = { ...drawings };
+      if (isLazy(left) && !this.isKept(left)) {
+        delete next[left];
+      }
+      if (isLazy(tab) && !(tab in next && this.isKept(tab))) {
+        next[tab] = ++this.lastDrawing;
+      }
+      return next;
+    });
+    this.tab.set(tab);
+  }
+
+  /** The tab as a list of one or none, for the template to draw it anew when its number changes. */
+  protected drawingOf(tab: LazyTab): readonly number[] {
+    const drawing = this.drawings()[tab];
+    return drawing === undefined ? [] : [drawing];
+  }
+
+  private isKept(tab: LazyTab): boolean {
+    const section = this.sectionOf(tab);
+    return !!section && (section.unseenFailure() || !!this.unsaved?.pending(section));
+  }
+
+  private sectionOf(tab: TabKey): UnsavedSection | undefined {
+    return this.sections().find(
+      (section) => section.appUnsavedSection() === `patients.tabs.${tab}`,
+    );
   }
 
   protected edit(): void {
@@ -320,10 +413,12 @@ export class PatientRecord {
       }
       this.busy.set(true);
       try {
-        await this.api.invoke(deactivatePatient, {
-          id,
-          body: { reason, appointments: warnedOf(pending) },
-        });
+        await this.follow(
+          this.api.invoke(deactivatePatient, {
+            id,
+            body: { reason, appointments: warnedOf(pending) },
+          }),
+        );
         break;
       } catch (error) {
         if (visit !== this.visit) {
@@ -366,13 +461,19 @@ export class PatientRecord {
       return;
     }
     await this.act(async () => {
-      const reactivated = await this.api.invoke(reactivatePatient, { id, body: { reason } });
+      const reactivated = await this.follow(
+        this.api.invoke(reactivatePatient, { id, body: { reason } }),
+      );
       if (visit !== this.visit) {
         return;
       }
       this.patient.set(reactivated);
       this.outcome.set('patients.record.reactivated');
     });
+  }
+
+  private follow<T>(write: Promise<T>): Promise<T> {
+    return this.unsaved?.save(write) ?? write;
   }
 
   private async act(action: () => Promise<void>): Promise<void> {

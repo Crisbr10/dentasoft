@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -43,6 +44,7 @@ import {
   problemType,
   toSaveFailure,
 } from '../../shared/forms/save-failure';
+import { UnsavedChanges, trackUnsaved } from '../../shared/forms/unsaved-changes';
 import { ActionBar } from '../../shared/layout/action-bar';
 import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
@@ -102,6 +104,9 @@ export class PatientForm {
   private readonly dialog = inject(MatDialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly unsaved = inject(UnsavedChanges, { optional: true });
+
   /** The patient being edited; null to create one. */
   readonly patient = input<PatientDetails | null>(null);
   /** The patient as the backend returned it: created, saved or reloaded. */
@@ -142,6 +147,8 @@ export class PatientForm {
     preferredLanguage: new FormControl('', { nonNullable: true }),
   });
 
+  private readonly track = trackUnsaved(this.form);
+
   protected readonly saving = signal(false);
   protected readonly reloading = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
@@ -178,14 +185,20 @@ export class PatientForm {
           this.duplicates.set(found);
           return;
         }
+        // Nobody is created once the user has left without saving.
+        if (this.destroyRef.destroyed || (await this.unsaved?.stays()) === false) {
+          return;
+        }
       }
-      const result =
+      const result = await this.track(
         patient === null
-          ? await this.api.invoke(createPatient, { body: this.request() })
-          : await this.api.invoke(updatePatient, {
+          ? this.api.invoke(createPatient, { body: this.request() })
+          : this.api.invoke(updatePatient, {
               id: patient.id ?? '',
               body: { ...this.request(), version: patient.version ?? 0 },
-            });
+            }),
+        this.form,
+      );
       this.form.markAsPristine();
       this.saved.emit(result);
     } catch (error) {

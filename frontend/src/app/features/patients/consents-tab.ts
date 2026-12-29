@@ -28,8 +28,10 @@ import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import { askReason } from '../../shared/dialogs/reason-dialog';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
+import { trackUnsaved } from '../../shared/forms/unsaved-changes';
 import { LoadState, failedState } from '../../shared/state/load-state';
 import { CONSENT_GRANTERS } from './patient-roles';
+import { onReturn } from '../../shared/state/on-return';
 import { TabState } from '../../shared/state/tab-state';
 
 type ObtainedVia = ConsentGrantRequest['obtainedVia'];
@@ -60,6 +62,11 @@ export class ConsentsTab {
   /** The patient's language, to choose the version of the legal text. */
   readonly language = input<string | undefined>(undefined);
 
+  /** Whether its tab is the one on the screen: coming back to it reads the data again (#296). */
+  readonly active = input(true);
+
+  private readonly track = trackUnsaved();
+
   protected readonly canGrant = computed(() => hasAnyRole(this.clinic.roles(), CONSENT_GRANTERS));
 
   protected readonly state = signal<LoadState>('loading');
@@ -77,6 +84,15 @@ export class ConsentsTab {
     effect(() => {
       this.patientId();
       untracked(() => void this.load());
+    });
+    onReturn(this.active, () => {
+      // A change on its way reads the consents again itself.
+      if (!this.busy()) {
+        void this.load();
+        if (this.historyState() !== null) {
+          void this.loadHistory();
+        }
+      }
     });
   }
 
@@ -133,10 +149,12 @@ export class ConsentsTab {
     }
     const { purpose, channel } = consent;
     await this.act('patients.consents.granted', () =>
-      this.api.invoke(grantConsent, {
-        patientId: this.patientId(),
-        body: { purpose, channel, obtainedVia: via, consentTextId: text.id! },
-      }),
+      this.track(
+        this.api.invoke(grantConsent, {
+          patientId: this.patientId(),
+          body: { purpose, channel, obtainedVia: via, consentTextId: text.id! },
+        }),
+      ),
     );
   }
 
@@ -157,10 +175,12 @@ export class ConsentsTab {
     }
     const { purpose, channel } = consent;
     await this.act('patients.consents.revoked', () =>
-      this.api.invoke(revokeConsent, {
-        patientId: this.patientId(),
-        body: { purpose, channel, obtainedVia: via },
-      }),
+      this.track(
+        this.api.invoke(revokeConsent, {
+          patientId: this.patientId(),
+          body: { purpose, channel, obtainedVia: via },
+        }),
+      ),
     );
   }
 
