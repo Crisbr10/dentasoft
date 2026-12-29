@@ -18,6 +18,8 @@ pnpm format                # aplica Prettier (pnpm format:check solo comprueba)
 pnpm api:gen               # regenera src/app/api desde el OpenAPI del backend local
 ```
 
+El build falla si el paquete inicial pasa del límite de `angular.json`, que está a propósito cerca de lo que ocupa hoy. Antes de subirlo, mide qué ha entrado con `pnpm exec ng build --stats-json` y explícalo en el PR ([ADR 0044](../docs/adr/0044-limite-del-paquete-inicial.md)).
+
 ## Cliente de la API
 
 `src/app/api/` es código generado con [ng-openapi-gen](https://github.com/cyclosproject/ng-openapi-gen) a partir del OpenAPI del backend. **Va en el repositorio y no se edita a mano**. ESLint, Prettier y las revisiones de código no lo incluyen.
