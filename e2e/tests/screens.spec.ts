@@ -386,6 +386,65 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
     ],
   };
 
+  // A deactivated patient who still has appointments to come (M04-T10). Deactivating cancels them, so
+  // only data from before that has any: the screens get invented answers, and the backend tests
+  // check the real ones.
+  const patientId = recordPath.replace('/pacientes/', '');
+  const leftPath = '/clinic/patients/deactivated-with-appointments';
+  const leftAnswers: Record<string, object> = {
+    [`${leftPath}/count`]: { total: 1 },
+    [leftPath]: {
+      content: [
+        {
+          id: patientId,
+          recordNumber: 1,
+          givenName: 'Prueba',
+          familyName: 'Con Citas',
+          upcomingAppointments: 1,
+        },
+      ],
+      page: { number: 0, size: 10, totalElements: 1, totalPages: 1 },
+    },
+    [`/clinic/patients/${patientId}/pending-appointments`]: {
+      timeZone: 'Europe/Madrid',
+      upcoming: [
+        {
+          id: '0190a1b2-0000-7000-8000-0000000000a1',
+          version: 0,
+          startsAt: '2035-03-05T09:00:00Z',
+          endsAt: '2035-03-05T09:30:00Z',
+        },
+      ],
+      underWay: [],
+      unclosed: [],
+    },
+  };
+  const leftAnswer = (url: URL) =>
+    Object.entries(leftAnswers).find(([path]) => url.pathname.endsWith(path))?.[1];
+  const isLeftRead = (url: URL) => leftAnswer(url) !== undefined;
+  const leftScreens: Screen[] = [
+    {
+      name: 'pacientes-de-baja-con-citas',
+      open: async (page) => {
+        await page.goto('/pacientes');
+        await page.getByRole('button', { name: 'Ver pacientes', exact: true }).click();
+      },
+      ready: (page) => [
+        page.getByText('Hay 1 paciente dado de baja que sigue teniendo citas futuras.'),
+        page.getByRole('link', { name: 'Con Citas, Prueba' }),
+      ],
+    },
+    {
+      name: 'paciente-de-baja-con-citas-futuras',
+      open: recordPath,
+      ready: (page) => [
+        page.getByRole('link', { name: 'lunes, 5 de marzo de 2035, 10:00' }),
+        page.getByRole('button', { name: 'Anular citas futuras' }),
+        page.getByRole('button', { name: 'Reactivar', exact: true }),
+      ],
+    },
+  ];
+
   // Only the platform administrator sees this section, and the clinics the platform has created.
   const platformScreens: Screen[] = [
     {
@@ -647,6 +706,23 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       await deactivation(dentist).getByRole('button', { name: 'Dar de baja', exact: true }).click();
       await expect(dentist.getByText('El paciente se ha dado de baja.')).toBeVisible();
       await lookNow([reactivation]);
+
+      // Nothing was left behind, so the list of patients says nothing.
+      const counted = dentist.waitForResponse((response) => response.url().endsWith(`${leftPath}/count`));
+      await dentist.goto('/pacientes');
+      expect(await (await counted).json()).toEqual({ total: 0 });
+      await expect(heading(dentist, 'Pacientes', 1)).toBeVisible();
+      await expect(dentist.getByRole('button', { name: 'Ver pacientes', exact: true })).toHaveCount(0);
+      await dentist.route(isLeftRead, (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              json: leftAnswer(new URL(route.request().url())),
+              headers: { 'Access-Control-Allow-Origin': new URL(dentist.url()).origin },
+            })
+          : route.fallback(),
+      );
+      await lookNow(leftScreens);
+      await dentist.unroute(isLeftRead);
 
       // The one nobody closed is still there, and can still be closed.
       await openAgenda(dentist);
