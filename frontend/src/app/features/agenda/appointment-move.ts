@@ -27,7 +27,7 @@ import { AppointmentSummary } from '../../api/models/appointment-summary';
 import { LocationDetails } from '../../api/models/location-details';
 import { PractitionerDetails } from '../../api/models/practitioner-details';
 import { ControlError } from '../../shared/forms/control-error';
-import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
+import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { loadForm } from '../../shared/forms/load-form';
@@ -76,6 +76,7 @@ export interface AppointmentMoveData {
     ReactiveFormsModule,
     TranslocoPipe,
   ],
+  providers: [provideDates()],
   template: `
     <h2 mat-dialog-title>{{ 'agenda.move.title' | transloco: { patient: data.patient } }}</h2>
     <form novalidate [formGroup]="form" (ngSubmit)="submit()">

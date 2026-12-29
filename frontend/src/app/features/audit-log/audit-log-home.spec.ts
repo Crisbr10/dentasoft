@@ -10,7 +10,6 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { AuditLogEntry } from '../../api/models/audit-log-entry';
 import { ClinicUserDetails } from '../../api/models/clinic-user-details';
-import { provideDates } from '../../shared/forms/dates';
 import { AUDIT_LOG_PAGE_SIZE, AuditLogHome, EXPORT_FILE_NAME } from './audit-log-home';
 
 const API = 'https://api.dentasoft.test';
@@ -87,7 +86,6 @@ describe('AuditLogHome', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
-        provideDates(),
       ],
     });
     http = TestBed.inject(HttpTestingController);

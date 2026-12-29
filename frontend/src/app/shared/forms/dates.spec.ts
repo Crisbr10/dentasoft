@@ -1,6 +1,10 @@
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DateAdapter } from '@angular/material/core';
-import { MatDatepickerIntl } from '@angular/material/datepicker';
+import { MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
+import { MatDialog } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { translocoTesting } from '../../../testing/i18n';
 
@@ -34,8 +38,39 @@ function adapter(): DateAdapter<Date> {
   return TestBed.inject(DateAdapter);
 }
 
+/** A screen with a calendar, as the ones in features/: it carries `provideDates()` itself. */
+@Component({
+  selector: 'app-date-page',
+  imports: [MatDatepickerModule],
+  providers: [provideDates()],
+  template: `
+    <input [matDatepicker]="picker" [value]="day" />
+    <mat-datepicker-toggle [for]="picker" />
+    <mat-datepicker #picker />
+  `,
+})
+class DatePage {
+  protected readonly day = new Date(1980, 3, 3);
+}
+
+/** Opens the same screen as a dialog, from a page that knows nothing about dates. */
+@Component({ selector: 'app-dialog-opener', template: '' })
+class DialogOpener {
+  constructor() {
+    inject(MatDialog).open(DatePage);
+  }
+}
+
+function element<T extends Element>(selector: string): T {
+  const found = document.querySelector<T>(selector);
+  if (!found) {
+    throw new Error(`${selector} is not on the page`);
+  }
+  return found;
+}
+
 describe('dates', () => {
-  it('uses the dd/mm/yyyy adapter for the app', () => {
+  it('uses the dd/mm/yyyy adapter', () => {
     expect(adapter()).toBeInstanceOf(DayMonthYearDateAdapter);
   });
 
@@ -124,6 +159,35 @@ describe('dates', () => {
     expect(intl.openCalendarLabel).toBe('Abrir el calendario');
     expect(intl.nextMonthLabel).toBe('Mes siguiente');
     expect(intl.formatYearRangeLabel('2016', '2039')).toBe('De 2016 a 2039');
+  });
+
+  // The app sets nothing about dates. MatDatepickerModule brings its own English texts, which hide
+  // those of the app and of the route, and a dialog does not see the providers of the route (#231).
+  describe.each([
+    { where: 'a page', component: DatePage },
+    { where: 'a dialog', component: DialogOpener },
+  ])('in $where', ({ component }) => {
+    afterEach(() => TestBed.inject(MatDialog).closeAll());
+
+    it('shows dd/mm/yyyy and a screen reader hears the calendar buttons in Spanish', async () => {
+      TestBed.configureTestingModule({
+        imports: [translocoTesting()],
+        providers: [provideRouter([{ path: 'dates', component }])],
+      });
+      const harness = await RouterTestingHarness.create('/dates');
+      await harness.fixture.whenStable();
+
+      expect(element<HTMLInputElement>('input').value).toBe('03/04/1980');
+      const toggle = element<HTMLButtonElement>('mat-datepicker-toggle button');
+      expect(toggle.getAttribute('aria-label')).toBe('Abrir el calendario');
+
+      toggle.click();
+      await harness.fixture.whenStable();
+
+      const label = (selector: string) => element(selector).getAttribute('aria-label');
+      expect(label('.mat-calendar-previous-button')).toBe('Mes anterior');
+      expect(label('.mat-calendar-next-button')).toBe('Mes siguiente');
+    });
   });
 
   describe('fromIsoDate', () => {

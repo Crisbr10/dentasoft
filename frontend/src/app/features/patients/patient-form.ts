@@ -34,7 +34,7 @@ import { ActiveClinic, hasAnyRole } from '../../core/clinic/active-clinic';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
-import { fromIsoDate, toIsoDate, today } from '../../shared/forms/dates';
+import { fromIsoDate, provideDates, today, toIsoDate } from '../../shared/forms/dates';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { loadForm } from '../../shared/forms/load-form';
 import {
@@ -94,6 +94,7 @@ type Blocked = 'versionConflict' | 'deactivatedExists' | null;
     TranslocoPipe,
     VersionConflictNotice,
   ],
+  providers: [provideDates()],
   templateUrl: './patient-form.html',
   styleUrl: './patient-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

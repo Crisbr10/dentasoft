@@ -28,7 +28,7 @@ import { searchAvailableSlots } from '../../api/fn/available-slots-controller/se
 import { AvailableSlot } from '../../api/models/available-slot';
 import { PractitionerDetails } from '../../api/models/practitioner-details';
 import { ControlError } from '../../shared/forms/control-error';
-import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
+import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSpan } from '../../shared/layout/form-span';
@@ -99,6 +99,7 @@ function keyOf(start: number, practitionerRoleId: string | null | undefined): st
     ReactiveFormsModule,
     TranslocoPipe,
   ],
+  providers: [provideDates()],
   template: `
     <div [formGroup]="form">
       <app-form-grid>

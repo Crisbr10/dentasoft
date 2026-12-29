@@ -16,7 +16,6 @@ import { AppointmentSummary } from '../../api/models/appointment-summary';
 import { Effective } from '../../api/models/effective';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
 import { UserPreferences } from '../../core/preferences/user-preferences';
-import { provideDates } from '../../shared/forms/dates';
 import { Agenda } from './agenda';
 import { AgendaState } from './agenda-state';
 
@@ -75,7 +74,6 @@ describe('Agenda', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideDates(),
         { provide: ApiConfiguration, useValue: { rootUrl: 'https://api.dentasoft.test' } },
         { provide: ActiveClinic, useValue: { roles, id: clinicId } },
         {

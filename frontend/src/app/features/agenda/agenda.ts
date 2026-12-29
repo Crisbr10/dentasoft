@@ -38,7 +38,7 @@ import { AGENDA_VIEWS, AgendaView } from '../../core/preferences/agenda-options'
 import { UserPreferences } from '../../core/preferences/user-preferences';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
-import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
+import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { toActionFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
 import { EmptyState } from '../../shared/layout/empty-state';
@@ -162,6 +162,7 @@ type Trouble = { readonly about: 'move' | 'status' } & (
     TimeGrid,
     TranslocoPipe,
   ],
+  providers: [provideDates()],
   templateUrl: './agenda.html',
   styleUrl: './agenda.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

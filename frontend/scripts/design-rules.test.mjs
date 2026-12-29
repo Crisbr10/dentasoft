@@ -29,6 +29,8 @@
 // 03/04/1980 is 4 March in English: date fields use the Material datepicker, which reads
 // dd/mm/yyyy (shared/forms/dates.ts). A day without a time never comes from `toISOString()` cut
 // to its first ten characters, which is the UTC day: `toIsoDate` gives the local one.
+//
+// Calendars (#231) are checked there too: see findCalendarViolations.
 import assert from 'node:assert/strict';
 import {
   existsSync,
@@ -628,6 +630,87 @@ describe('design rules: dates', () => {
           'app/features/patients/b.ts:1: native date field, use the datepicker',
           'app/features/patients/b.ts:2: UTC day from toISOString(), use toIsoDate',
           'app/features/patients/b.ts:3: UTC day from toISOString(), use toIsoDate',
+        ]);
+      },
+    );
+  });
+});
+
+// Calendars (#231). Every component with a calendar carries `provideDates()` in its own
+// `providers`: in the app or the route its texts are in English, and a dialog fails to open.
+const CALENDAR_PART = /\bMat(?:Datepicker(?!Intl\b)|DateRange|StartDate|EndDate|Calendar)\w*/;
+const CALENDAR_IMPORT =
+  /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*['"]@angular\/material\/datepicker['"]/g;
+
+/** The components of src/app/ (tests aside) under `root` with a calendar and no provideDates(). */
+function findCalendarViolations(root) {
+  const findings = [];
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.ts') || entry.name.endsWith('.spec.ts')) continue;
+    const file = join(entry.parentPath, entry.name);
+    const path = relative(root, file).replaceAll('\\', '/');
+    if (!path.startsWith('app/')) continue;
+    const code = readFileSync(file, 'utf8').replace(/^\s*(?:\/\/|\*|\/\*).*$/gm, '');
+    if (![...code.matchAll(CALENDAR_IMPORT)].some(([, names]) => CALENDAR_PART.test(names))) {
+      continue;
+    }
+    const components = code
+      .split(/(?=@Component\()/)
+      .slice(1)
+      .map((text) => ({
+        name: /\bclass\s+(\w+)/.exec(text)?.[1],
+        metadata: text.split(/\bclass\s/)[0],
+      }))
+      .filter(({ metadata }) =>
+        CALENDAR_PART.test(/\n\s*imports:\s*\[([^\]]*)\]/.exec(metadata)?.[1] ?? ''),
+      );
+    if (components.length === 0) {
+      findings.push(`${path}: calendar outside the imports of a component`);
+    }
+    for (const { name, metadata } of components) {
+      if (!/\n\s*providers:\s*\[[^\]]*\bprovideDates\(\)/.test(metadata)) {
+        findings.push(`${path}: ${name} has a calendar without provideDates()`);
+      }
+    }
+  }
+  return findings.sort();
+}
+
+describe('design rules: calendars', () => {
+  it('every component of src/app/ with a calendar carries provideDates()', () => {
+    assert.deepEqual(findCalendarViolations(SRC), []);
+  });
+
+  it('detects a calendar without provideDates(), and accepts the rest', () => {
+    const from = "import { MatDatepickerModule } from '@angular/material/datepicker';\n";
+    const component = (name, ...metadata) =>
+      `@Component({\n${metadata.map((line) => `  ${line},\n`).join('')}})\nexport class ${name} {}\n`;
+    const calendar = 'imports: [MatInputModule, MatDatepickerModule]';
+    withFiles(
+      {
+        'app/features/a/none.ts': from + component('None', calendar),
+        'app/features/a/other.ts': from + component('Other', calendar, 'providers: [AgendaNames]'),
+        'app/features/a/comment.ts':
+          from + component('Comment', calendar, '// providers: [provideDates()]'),
+        'app/features/a/two.ts':
+          from +
+          component('First', calendar, 'providers: [provideDates()]') +
+          component('Second', calendar),
+        'app/features/a/list.ts': `${from}export const FIELDS = [MatDatepickerModule];\n`,
+        'app/features/a/good.ts':
+          from + component('Good', calendar, 'providers: [AgendaNames, provideDates()]'),
+        'app/features/a/plain.ts': component('Plain', 'imports: [MatInputModule]'),
+        'app/features/a/none.spec.ts': from + component('Host', calendar),
+        'app/shared/forms/intl.ts':
+          "import { MatDatepickerIntl } from '@angular/material/datepicker';\n",
+      },
+      (root) => {
+        assert.deepEqual(findCalendarViolations(root), [
+          'app/features/a/comment.ts: Comment has a calendar without provideDates()',
+          'app/features/a/list.ts: calendar outside the imports of a component',
+          'app/features/a/none.ts: None has a calendar without provideDates()',
+          'app/features/a/other.ts: Other has a calendar without provideDates()',
+          'app/features/a/two.ts: Second has a calendar without provideDates()',
         ]);
       },
     );

@@ -54,3 +54,10 @@ La ruta de la página lleva `providers: [UnsavedChanges]` y `canDeactivate: [uns
 ## Formularios (`forms/`)
 
 Un formulario se rellena con lo que manda el servidor con `loadForm(form, valores)`, nunca con `form.reset(valores)`: `scripts/design-rules.test.mjs` falla si una pantalla de `features/` llama a `reset(…)` o `resetForm(…)` con valores. Como `reset`, deja el formulario sin cambios, así que salir no pide confirmación. Además, un campo con valor que ya no es válido muestra su error al momento, sin esperar a que se toque; los campos vacíos, como los de un formulario nuevo, esperan a que se toquen o a Guardar. Si el formulario puede haberse enviado con Intro, se le pasa también su `FormGroupDirective`. `reset()` sin argumentos, que vacía el formulario, sigue permitido.
+
+### Fechas (`forms/dates.ts`)
+
+Todo componente con calendario (`MatDatepickerModule`) lleva `providers: [provideDates()]`: da el formato `dd/mm/aaaa` y los textos en español, también los que oye un lector de pantalla. `scripts/design-rules.test.mjs` falla si falta.
+
+- **No vale ponerlo en `app.config.ts` ni en la ruta** (#231): `MatDatepickerModule` trae sus textos en inglés, que tapan los de la aplicación y los de la ruta, y un diálogo no ve lo que da la ruta y falla al abrirse. Además, en `app.config.ts` mete todo el calendario en el paquete inicial (ADR 0044).
+- Los tests de una pantalla no lo añaden a `TestBed`: así comprueban que lo lleva el componente.

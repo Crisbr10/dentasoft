@@ -36,7 +36,7 @@ import { createAgendaBlock } from '../../api/fn/agenda-blocks-controller/create-
 import { AgendaBlock } from '../../api/models/agenda-block';
 import { AgendaBlockResult } from '../../api/models/agenda-block-result';
 import { ControlError } from '../../shared/forms/control-error';
-import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
+import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { loadForm } from '../../shared/forms/load-form';
@@ -92,6 +92,7 @@ interface BlockValues {
     ReactiveFormsModule,
     TranslocoPipe,
   ],
+  providers: [provideDates()],
   template: `
     @let editing = block();
     @let title =

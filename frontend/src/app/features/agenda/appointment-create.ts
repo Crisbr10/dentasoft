@@ -38,7 +38,7 @@ import { LocationDetails } from '../../api/models/location-details';
 import { PractitionerDetails } from '../../api/models/practitioner-details';
 import { UserPreferences } from '../../core/preferences/user-preferences';
 import { ControlError } from '../../shared/forms/control-error';
-import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
+import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { loadForm } from '../../shared/forms/load-form';
@@ -132,6 +132,7 @@ function wholeMinutes({ value }: AbstractControl<number | null>): ValidationErro
     TabState,
     TranslocoPipe,
   ],
+  providers: [provideDates()],
   templateUrl: './appointment-create.html',
   styles: `
     .appointment-form__error {
