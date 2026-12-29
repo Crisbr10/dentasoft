@@ -27,6 +27,8 @@ interface PendingSave {
   readonly changes: Changeable | null;
   readonly section: UnsavedSection | null;
   left: boolean;
+  /** Notes its failure for the next screens; there once it has failed with the user still here. */
+  report?: () => void;
 }
 
 interface TrackedChanges {
@@ -126,14 +128,19 @@ export class UnsavedChanges {
         (error: unknown) => {
           this.saves.delete(save);
           section?.needsAttention();
-          if (save.left && page) {
-            const otherClinic = clinic !== this.exit.clinic;
-            this.exit.lose({
-              subject: page.subject,
-              outcome: wasRefused(error) ? 'refused' : 'unsure',
-              link: otherClinic ? null : page.link,
-              otherClinic,
-            });
+          if (page) {
+            save.report = () => {
+              const otherClinic = clinic !== this.exit.clinic;
+              this.exit.lose({
+                subject: page.subject,
+                outcome: wasRefused(error) ? 'refused' : 'unsure',
+                link: otherClinic ? null : page.link,
+                otherClinic,
+              });
+            };
+          }
+          if (save.left) {
+            save.report?.();
           }
           return false;
         },
@@ -148,14 +155,19 @@ export class UnsavedChanges {
     if (this.exit.ended || !this.pending()) {
       return true;
     }
-    const asking = this.ask().then((leaves) => {
+    // The saves the questions tell of: one may fail before the last question is answered.
+    const told = new Set<PendingSave>();
+    const asking = this.ask(told).then((leaves) => {
       if (this.asking === asking) {
         this.asking = null;
         this.goodbye = leaves;
       }
       if (leaves) {
         // From here on its failure is not seen here, however long the next page takes to load.
-        this.saves.forEach((save) => (save.left = true));
+        new Set([...told, ...this.saves]).forEach((save) => {
+          save.left = true;
+          save.report?.();
+        });
       }
       return leaves;
     });
@@ -181,12 +193,13 @@ export class UnsavedChanges {
     }
   }
 
-  private async ask(): Promise<boolean> {
+  private async ask(told: Set<PendingSave>): Promise<boolean> {
     const turn = ++this.turn;
     this.question?.close(false);
     let left: readonly PendingSave[] = [];
     while (this.saves.size > left.length) {
       const saves = [...this.saves];
+      saves.forEach((save) => told.add(save));
       const answer = await this.waitFor(saves);
       if (turn !== this.turn) {
         return false;

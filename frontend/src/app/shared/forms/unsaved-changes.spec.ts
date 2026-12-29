@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 
 import { PageExit } from '../../core/leaving/page-exit';
 import { UnsavedChanges, unsavedChangesGuard } from './unsaved-changes';
@@ -13,7 +13,7 @@ describe('UnsavedChanges', () => {
 
   beforeEach(() => {
     answer = undefined;
-    open = vi.fn(() => ({ afterClosed: () => of(answer) }));
+    open = vi.fn(() => ({ afterClosed: () => of(answer), close: vi.fn() }));
     TestBed.configureTestingModule({
       providers: [UnsavedChanges, { provide: MatDialog, useValue: { open } }],
     });
@@ -83,6 +83,71 @@ describe('UnsavedChanges', () => {
     await expect(save).rejects.toThrow();
 
     expect(TestBed.inject(PageExit).lost()).toMatchObject([{ outcome: 'unsure' }]);
+  });
+
+  describe('when a save fails with a question still open', () => {
+    let dialogs: Subject<boolean>[];
+    const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+    beforeEach(() => {
+      dialogs = [];
+      open.mockImplementation(() => {
+        const closed = new Subject<boolean>();
+        dialogs.push(closed);
+        return { afterClosed: () => closed, close: vi.fn() };
+      });
+      TestBed.inject(UnsavedChanges).page = { subject: 'record', link: '/pacientes/p-1' };
+    });
+
+    function save(form: FormControl): (reason: Error) => void {
+      let fail!: (reason: Error) => void;
+      form.markAsDirty();
+      track(form);
+      const write = new Promise<void>((_, reject) => (fail = reject));
+      TestBed.inject(UnsavedChanges)
+        .save(write, form)
+        .catch(() => undefined);
+      return fail;
+    }
+
+    async function reply(dialog: number, leaves: boolean): Promise<void> {
+      dialogs[dialog].next(leaves);
+      dialogs[dialog].complete();
+      await tick();
+    }
+
+    it.each([
+      { leaves: true, notices: 1 },
+      { leaves: false, notices: 0 },
+    ])('notes it only if the user then leaves: $leaves', async ({ leaves, notices }) => {
+      const fail = save(new FormControl('being saved'));
+      const other = new FormControl('half written');
+      other.markAsDirty();
+      track(other);
+
+      const left = leave();
+      await reply(0, true);
+      expect(dialogs).toHaveLength(2);
+      fail(new Error('no answer'));
+      await tick();
+      await reply(1, leaves);
+
+      expect(await left).toBe(leaves);
+      expect(TestBed.inject(PageExit).lost()).toHaveLength(notices);
+    });
+
+    it('notes the one that failed while the dialog waited for another', async () => {
+      const fail = save(new FormControl('first'));
+      save(new FormControl('second'));
+
+      const left = leave();
+      fail(new Error('no answer'));
+      await tick();
+      await reply(0, true);
+
+      expect(await left).toBe(true);
+      expect(TestBed.inject(PageExit).lost()).toHaveLength(1);
+    });
   });
 
   it('keeps the browser from closing the page while there are changes', () => {
