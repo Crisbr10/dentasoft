@@ -31,7 +31,7 @@ flowchart LR
 
 | Módulo | Nombre | Depende de | Estado |
 | --- | --- | --- | --- |
-| [M00](M00-fundamentos.md) | Fundamentos técnicos | — | Hecho |
+| [M00](M00-fundamentos.md) | Fundamentos técnicos (reabierto por la guía de uso, T21–T26) | — | Pendiente |
 | [M01](M01-clinicas-multitenant.md) | Clínicas y multi-tenant | M00 | Hecho |
 | [M02](M02-identidad-roles.md) | Identidad, usuarios y roles | M01 | Hecho |
 | [M03](M03-entorno-pruebas.md) | Entorno de pruebas y despliegue continuo | M02 | Pendiente |
@@ -89,4 +89,4 @@ El script no duplica: si ya existe un issue cuyo título empieza por el ID de la
 
 ## Definición de terminado
 
-Ver [`AGENTS.md`](../../AGENTS.md#definición-de-terminado). En resumen: criterios de aceptación cumplidos, tests y CI en verde, reglas de multi-clínica, seguridad e i18n respetadas, y documentación actualizada.
+Ver [`AGENTS.md`](../../AGENTS.md#definición-de-terminado). En resumen: criterios de aceptación cumplidos, tests y CI en verde, reglas de multi-clínica, seguridad e i18n respetadas, y documentación actualizada, incluida la [guía de uso](../guia/README.md).

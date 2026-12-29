@@ -2,6 +2,7 @@
 
 | Documento | Para qué |
 | --- | --- |
+| [`guia/`](guia/README.md) | Guía de uso para quien trabaja en la clínica: cómo se escribe y qué páginas faltan |
 | [`plan/README.md`](plan/README.md) | Plan del MVP por módulos funcionales, orden de desarrollo y estado |
 | [`plan/`](plan/) | Un fichero por módulo con sus tareas y criterios de aceptación |
 | [`plan/configuracion.md`](plan/configuracion.md) | Apartado de Configuración: secciones y permisos por rol |

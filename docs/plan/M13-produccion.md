@@ -8,6 +8,7 @@
 
 - [#231](https://github.com/Crisbr10/dentasoft/issues/231) · Paquete inicial del frontend por encima del límite de 500 kB (hecho; ver el [ADR 0044](../adr/0044-limite-del-paquete-inicial.md))
 - [#241](https://github.com/Crisbr10/dentasoft/issues/241) · Las horas del horario de apertura usan el formato del navegador (AM/PM en inglés)
+- [#295](https://github.com/Crisbr10/dentasoft/issues/295) · Configuración: guardar un registro puede cerrar o ensuciar la edición de otro
 
 ## Tareas
 
@@ -69,10 +70,11 @@
 ### M13-T07 · Puesta en marcha de la primera clínica
 
 - **Estado**: pendiente
-- **Depende de**: M13-T02, M13-T04, M13-T05, M13-T06, M03-T09, M03-T10, M04-T09
-- **Descripción**: guía de usuario básica, alta de la clínica, configuración (gabinetes, profesionales, catálogo, plantillas), formación y periodo de acompañamiento.
+- **Depende de**: M13-T02, M13-T04, M13-T05, M13-T06, M03-T09, M03-T10, M04-T09, M00-T25, M00-T26
+- **Descripción**: revisión final de la guía de uso (se escribe con cada tarea, `docs/guia/`), alta de la clínica, configuración (gabinetes, profesionales, catálogo, plantillas), formación y periodo de acompañamiento.
 - **Criterios de aceptación**:
   - [ ] La clínica trabaja una semana completa con Dentasoft
   - [ ] Incidencias recogidas como issues en GitHub
-  - [ ] Cerrados los issues #231 y #241
+  - [ ] Cerrados los issues #231, #241 y #295
+  - [ ] La guía no tiene páginas pendientes, y una persona ajena al proyecto da de alta un paciente, le da una cita y la mueve solo con ella
   - [ ] Antes de empezar se ha comprobado si la clínica trabaja con DICOM; si es así, se ha revisado M05-T07 (aplazada)

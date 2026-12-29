@@ -44,7 +44,7 @@ Usa `fix/` o `chore/` en lugar de `feature/` si corresponde.
 
 ## 5. Plan y confirmación
 
-Antes de programar, escribe al usuario un plan de 3 a 6 líneas: qué ficheros vas a crear o cambiar, qué migraciones, qué tests y cómo cubrirás cada criterio de aceptación. **Espera su confirmación** si la tarea toca seguridad, multi-clínica, migraciones o datos de pacientes; en el resto, continúa salvo que el usuario haya pedido revisar siempre.
+Antes de programar, escribe al usuario un plan de 3 a 6 líneas: qué ficheros vas a crear o cambiar, qué migraciones, qué tests, cómo cubrirás cada criterio de aceptación y qué páginas de `docs/guia/` crearás o cambiarás (o por qué la tarea no afecta al usuario). **Espera su confirmación** si la tarea toca seguridad, multi-clínica, migraciones o datos de pacientes; en el resto, continúa salvo que el usuario haya pedido revisar siempre.
 
 ## 6. Desarrollo
 
@@ -52,6 +52,7 @@ Antes de programar, escribe al usuario un plan de 3 a 6 líneas: qué ficheros v
 - Tests junto al código: unitarios, integración con Testcontainers y test de aislamiento entre clínicas si hay datos.
 - Decisiones, bloqueos o cambios de alcance: coméntalos en el issue (`gh issue comment <N> --body "..."`).
 - Trabajo nuevo que no es de esta tarea: crea otro issue con `gh issue create` (etiqueta `modulo:Mxx` y `tipo:tarea` o `tipo:bug`) y no lo mezcles aquí.
+- Guía de uso: si cambia lo que el usuario ve o hace, escribe o actualiza su página de `docs/guia/` en esta rama, con las normas de `docs/guia/README.md`.
 - `git push` de la rama con frecuencia.
 
 ## 7. Verificación

@@ -17,8 +17,9 @@ description: Cierra la tarea de Dentasoft en curso en la rama actual: verifica c
    - Textos de interfaz con Transloco.
    - Migraciones nuevas, ninguna editada.
 5. **Actualizar documentación en la misma rama**:
+   - Guía de uso (`docs/guia/`): recorre el diff y busca pantallas, textos, permisos o pasos que cambien para el usuario. Cada uno está en su página, con los nombres exactos de `es.json` y los roles que comprueba el código, y la página enlazada en el índice. Si nada cambia para el usuario, escríbelo en el PR con el motivo.
    - En `docs/plan/Mxx-*.md`: `**Estado**: hecho` y criterios marcados `[x]`.
-   - Si era la última tarea del módulo: estado del módulo en `docs/plan/README.md`.
+   - Si era la última tarea del módulo: estado del módulo en `docs/plan/README.md`, y sus páginas de la guía seguidas paso a paso en el entorno de pruebas. Si no tienes acceso, da al usuario la lista de páginas que tiene que seguir él.
    - ADR nuevo si se tomó una decisión de arquitectura; `AGENTS.md` si cambian comandos o reglas.
 6. **Commit y push**: `docs(plan): <ID> terminada [<ID>]` y `git push`.
 7. **PR listo para revisión**:
