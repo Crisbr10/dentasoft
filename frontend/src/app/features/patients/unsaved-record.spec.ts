@@ -491,6 +491,43 @@ describe('Leaving a patient with something unsaved (#296)', () => {
     });
   });
 
+  describe('a change that failed in a tab the user had left', () => {
+    async function failHidden(): Promise<void> {
+      await open(ANA);
+      await openTab('consents');
+      await press(es.patients.consents.revoke.action);
+      dialogs().at(-1)!.querySelector<HTMLInputElement>('input[type="radio"]')!.click();
+      await answer(es.patients.consents.revoke.confirm);
+      const change = http.expectOne((each) => each.method === 'POST');
+      await openTab('details');
+      change.flush(null, { status: 500, statusText: 'x' });
+      await tick();
+    }
+
+    it('is told before leaving, and staying shows it', async () => {
+      await failHidden();
+      expect(closesQuietly()).toBe(false);
+
+      await goTo('/agenda');
+      expect(question()).toContain(es.patients.tabs.consents);
+      await answer(es.dialogs.cancel);
+
+      expect(currentTab()).toBe(es.patients.tabs.consents);
+      await serve(ANA);
+      expect(root().querySelector('app-consents-tab')?.textContent).toContain(es.forms.unexpected);
+    });
+
+    it('is not asked about once seen', async () => {
+      await failHidden();
+      await openTab('consents');
+
+      await goTo('/agenda');
+
+      expect(dialogs()).toHaveLength(0);
+      expect(url()).toBe('/agenda');
+    });
+  });
+
   describe('a save on its way', () => {
     async function saveHistory(): Promise<TestRequest> {
       await open(ANA);
@@ -684,6 +721,43 @@ describe('Leaving a patient with something unsaved (#296)', () => {
       await tick();
 
       expect(dialogs()).toHaveLength(0);
+    });
+
+    it('nor over the question, or once the save it waited for ends', async () => {
+      await open(ANA);
+      await openTab('clinical');
+      type(HISTORY, 'A medias');
+      await press(es.patients.clinical.history.save);
+      const save = sent('PUT', `/${ANA.id}/medical-history`);
+      await press(es.patients.deactivation.action);
+      const pending = http.expectOne((each) => each.url.endsWith('/pending-appointments'));
+      await goTo('/agenda');
+      pending.flush({ appointments: [], underWay: [], timeZone: 'Europe/Madrid' });
+      await tick();
+      expect(dialogs()).toHaveLength(1);
+      expect(question()).toContain(texts.saving.title);
+
+      save.flush({ version: 2 });
+      await vi.waitFor(async () => {
+        await tick();
+        expect(url()).toBe('/agenda');
+      });
+      await tick();
+      expect(dialogs()).toHaveLength(0);
+    });
+
+    it('asks to deactivate after all if the user stays', async () => {
+      await open(ANA);
+      await openTab('clinical');
+      type(HISTORY, 'A medias');
+      await press(es.patients.deactivation.action);
+      const pending = http.expectOne((each) => each.url.endsWith('/pending-appointments'));
+      await goTo('/agenda');
+      pending.flush({ appointments: [], underWay: [], timeZone: 'Europe/Madrid' });
+      await answer(es.dialogs.cancel);
+      await tick();
+
+      expect(question()).toContain(es.patients.deactivation.title);
     });
   });
 

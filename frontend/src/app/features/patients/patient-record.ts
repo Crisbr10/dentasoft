@@ -221,6 +221,8 @@ export class PatientRecord {
       // What was waiting for an answer must not open a dialog on another screen.
       this.visit++;
       this.unsaved?.abandon();
+      // Nor may one already open, which names the patient.
+      this.dialog.closeAll();
     });
   }
 
@@ -392,7 +394,8 @@ export class PatientRecord {
     let changed = false;
     for (;;) {
       const pending = await this.api.invoke(getPatientPendingAppointments, { id });
-      if (visit !== this.visit) {
+      // Not over the question of whether to leave, nor if the answer is yes.
+      if ((await this.unsaved?.stays()) === false || visit !== this.visit) {
         return;
       }
       if (pending.underWay?.length) {

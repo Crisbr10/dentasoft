@@ -116,15 +116,18 @@ export class LegalHoldsTab {
 
   private readonly track = trackUnsaved(this.form);
 
+  /** Counts the changes sent: a list read before one of them does not have it. */
+  private writes = 0;
+  /** A list was not read, or not used, because of a change: it is read once that ends. */
+  private outdated = false;
+
   constructor() {
     effect(() => {
       this.patientId();
       untracked(() => void this.load());
     });
     onReturn(this.active, () => {
-      if (!this.busy()) {
-        void this.reread();
-      }
+      void this.reread();
     });
   }
 
@@ -151,7 +154,7 @@ export class LegalHoldsTab {
     if (this.form.invalid || reason === null) {
       return;
     }
-    this.busy.set(true);
+    this.startWrite();
     this.failure.set(null);
     try {
       const placed = await this.track(
@@ -168,7 +171,7 @@ export class LegalHoldsTab {
     } catch (error) {
       this.failure.set(toSaveFailure(this.form, error));
     } finally {
-      this.busy.set(false);
+      this.endWrite();
     }
   }
 
@@ -188,7 +191,7 @@ export class LegalHoldsTab {
     if (!confirmed) {
       return;
     }
-    this.busy.set(true);
+    this.startWrite();
     this.failure.set(null);
     this.outcome.set(null);
     try {
@@ -210,7 +213,7 @@ export class LegalHoldsTab {
         await this.refresh();
       }
     } finally {
-      this.busy.set(false);
+      this.endWrite();
     }
   }
 
@@ -225,13 +228,41 @@ export class LegalHoldsTab {
     return instant ? formatDate(instant, 'dd/MM/yyyy', this.locale) : '';
   }
 
-  /** Back in the tab with a note half written: the list is read again and the note stays. */
+  private startWrite(): void {
+    this.writes++;
+    this.busy.set(true);
+  }
+
+  private endWrite(): void {
+    this.busy.set(false);
+    if (this.outdated && !this.destroyRef.destroyed) {
+      void this.reread();
+    }
+  }
+
+  /**
+   * Back in the tab with a note half written: the list is read again and the note stays. A list
+   * read while a hold is placed or lifted could undo it on the screen, so it waits for that.
+   */
   private async reread(): Promise<void> {
+    this.outdated = this.busy();
+    if (this.outdated) {
+      return;
+    }
+    const { writes } = this;
     try {
       const holds = await this.api.invoke(listLegalHolds, { patientId: this.patientId() });
+      if (writes !== this.writes) {
+        void this.reread();
+        return;
+      }
       this.holds.set(holds);
       this.state.set(holds.length > 0 ? 'ready' : 'empty');
     } catch (error) {
+      if (writes !== this.writes) {
+        void this.reread();
+        return;
+      }
       // Never an old list as if it were current; the note is still there after trying again.
       this.state.set(failedState(error));
     }
