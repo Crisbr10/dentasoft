@@ -194,7 +194,7 @@
             (sectionReveal)="showTab('clinical')"
           >
             @if (deactivated()) {
-              <app-tab-state state="empty" emptyKey="patients.clinicalUnavailable" />
+              <app-tab-state [state]="'empty'" [emptyKey]="'patients.clinicalUnavailable'" />
             } @else {
               <app-tab-state
                 [notFoundKey]="'patients.recordNotFound'"
