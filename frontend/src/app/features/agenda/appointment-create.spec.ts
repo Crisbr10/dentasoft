@@ -16,7 +16,6 @@ import { ApiConfiguration } from '../../api/api-configuration';
 import { AppointmentRequest } from '../../api/models/appointment-request';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { UserPreferences } from '../../core/preferences/user-preferences';
-import { provideDates } from '../../shared/forms/dates';
 import { AgendaState } from './agenda-state';
 import { AppointmentCreate } from './appointment-create';
 
@@ -87,7 +86,6 @@ describe('AppointmentCreate', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideDates(),
         { provide: ApiConfiguration, useValue: { rootUrl: 'https://api.dentasoft.test' } },
         { provide: ActiveClinic, useValue: { id: signal('clinic-1') } },
         {

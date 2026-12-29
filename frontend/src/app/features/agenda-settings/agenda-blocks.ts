@@ -30,7 +30,7 @@ import { AgendaBlock } from '../../api/models/agenda-block';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
-import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
+import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { FailureMessage } from '../../shared/forms/failure-message';
 import {
   SaveFailure,
@@ -89,7 +89,7 @@ type Notice = 'created' | 'createdOutside' | 'updated' | 'removed';
     ReactiveFormsModule,
     TranslocoPipe,
   ],
-  providers: [AgendaNames],
+  providers: [AgendaNames, provideDates()],
   templateUrl: './agenda-blocks.html',
   styleUrl: './agenda-settings.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

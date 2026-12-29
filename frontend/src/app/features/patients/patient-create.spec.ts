@@ -8,7 +8,6 @@ import { Router, provideRouter } from '@angular/router';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
-import { provideDates } from '../../shared/forms/dates';
 import { PatientCreate } from './patient-create';
 import { PatientForm } from './patient-form';
 
@@ -21,7 +20,6 @@ describe('PatientCreate', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: ApiConfiguration, useValue: { rootUrl: 'https://api.dentasoft.test' } },
-        provideDates(),
         { provide: ActiveClinic, useValue: { roles: signal(['RECEPCION']), id: signal('c-1') } },
       ],
     });

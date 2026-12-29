@@ -17,7 +17,6 @@ import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
 import { RuntimeConfigStore } from '../../core/config/runtime-config';
 import { PageExit } from '../../core/leaving/page-exit';
 import { askReason } from '../../shared/dialogs/reason-dialog';
-import { provideDates } from '../../shared/forms/dates';
 import { PATIENTS_ROUTES } from './patients.routes';
 
 const API = 'https://api.dentasoft.test';
@@ -90,7 +89,6 @@ describe('Leaving a patient with something unsaved (#296)', () => {
           provide: RuntimeConfigStore,
           useValue: { config: { storageUrl: 'https://s3.dentasoft.test' } },
         },
-        provideDates(),
         { provide: ActiveClinic, useValue: { roles, id: signal('clinic-1') } },
       ],
     });

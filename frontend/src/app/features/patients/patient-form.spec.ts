@@ -13,7 +13,6 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { PatientDetails } from '../../api/models/patient-details';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
-import { provideDates } from '../../shared/forms/dates';
 import { DEACTIVATED_PATIENT_EXISTS, VERSION_CONFLICT } from '../../shared/forms/save-failure';
 import { PatientForm } from './patient-form';
 
@@ -51,7 +50,6 @@ describe('PatientForm', () => {
         provideRouter([]),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
         { provide: ActiveClinic, useValue: { roles, id: signal('clinic-1') } },
-        provideDates(),
       ],
     });
     http = TestBed.inject(HttpTestingController);

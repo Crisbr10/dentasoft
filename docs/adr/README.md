@@ -47,6 +47,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0041](0041-rejilla-de-agenda-propia.md) | Rejilla de agenda propia con Angular CDK, sin librería de calendario | Aceptada |
 | [0042](0042-repetir-la-peticion-de-una-cita.md) | Repetir la petición de una cita no la duplica (`Idempotency-Key`) | Aceptada |
 | [0043](0043-baja-de-un-paciente-con-citas.md) | La baja de un paciente anula sus citas futuras | Aceptada |
+| [0044](0044-limite-del-paquete-inicial.md) | Límite del paquete inicial del frontend: cerca de lo medido, y solo sube explicando qué ha entrado | Aceptada |
 
 ## Plantilla
 

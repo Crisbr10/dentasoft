@@ -103,7 +103,13 @@ export class DayMonthYearDateAdapter extends NativeDateAdapter {
   }
 }
 
-/** Date fields in Spanish and `dd/mm/yyyy`, with the calendar's texts from Transloco. */
+/**
+ * Date fields in Spanish and `dd/mm/yyyy`, with the calendar's texts from Transloco. Every
+ * component with a calendar has it in its own `providers` (`design-rules.test.mjs` checks it), not
+ * the app or the route (#231): `MatDatepickerModule` brings its own English texts, which hide
+ * theirs, and a dialog does not see the providers of a route. It also keeps the datepicker out of
+ * the initial bundle.
+ */
 export function provideDates(): Provider[] {
   return [
     { provide: MAT_DATE_LOCALE, useValue: 'es-ES' },

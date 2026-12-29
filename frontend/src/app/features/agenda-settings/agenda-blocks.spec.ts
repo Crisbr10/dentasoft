@@ -14,7 +14,6 @@ import { provideRouter } from '@angular/router';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
-import { provideDates } from '../../shared/forms/dates';
 import { AgendaBlocks } from './agenda-blocks';
 
 const API = 'https://api.dentasoft.test/api/v1/clinic';
@@ -90,7 +89,6 @@ describe('AgendaBlocks', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideDates(),
         { provide: ApiConfiguration, useValue: { rootUrl: 'https://api.dentasoft.test' } },
         { provide: ActiveClinic, useValue: { roles, id: clinicId } },
       ],

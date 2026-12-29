@@ -13,7 +13,6 @@ import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
-import { provideDates } from '../../shared/forms/dates';
 import { WeeklySchedule } from './weekly-schedule';
 
 const API = 'https://api.dentasoft.test/api/v1/clinic';
@@ -62,7 +61,6 @@ describe('WeeklySchedule', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideDates(),
         { provide: ApiConfiguration, useValue: { rootUrl: 'https://api.dentasoft.test' } },
         { provide: ActiveClinic, useValue: { roles } },
       ],

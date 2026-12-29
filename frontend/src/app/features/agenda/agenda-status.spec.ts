@@ -15,7 +15,6 @@ import { ApiConfiguration } from '../../api/api-configuration';
 import { AppointmentSummary } from '../../api/models/appointment-summary';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { UserPreferences } from '../../core/preferences/user-preferences';
-import { provideDates } from '../../shared/forms/dates';
 import { Agenda } from './agenda';
 
 const API = 'https://api.dentasoft.test/api/v1/clinic';
@@ -63,7 +62,6 @@ describe('Agenda: the status of an appointment', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        provideDates(),
         { provide: ApiConfiguration, useValue: { rootUrl: 'https://api.dentasoft.test' } },
         { provide: ActiveClinic, useValue: { roles: signal(['RECEPCION']), id: signal('c1') } },
         {

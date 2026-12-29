@@ -28,7 +28,7 @@ import { createPractitionerSchedule } from '../../api/fn/practitioner-schedules-
 import { ScheduleSlot } from '../../api/models/schedule-slot';
 import { Slot } from '../../api/models/slot';
 import { ControlError } from '../../shared/forms/control-error';
-import { fromIsoDate, toIsoDate } from '../../shared/forms/dates';
+import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { loadForm } from '../../shared/forms/load-form';
@@ -76,6 +76,7 @@ interface SlotValues {
     ReactiveFormsModule,
     TranslocoPipe,
   ],
+  providers: [provideDates()],
   template: `
     @let editing = slot();
     @let title =
