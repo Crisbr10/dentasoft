@@ -467,8 +467,13 @@ describe('DocumentsTab', () => {
       await settle();
       expect(rows()).toEqual(['informe-nuevo.pdf', 'panoramica.png']);
       await after(2_000);
-      expect(lists()).toHaveLength(1);
-      fixture.destroy();
+      lists()[0].flush([PENDING]);
+      await settle();
+
+      // Hidden with a check already on its timer: not even that one is sent.
+      fixture.componentRef.setInput('active', false);
+      await after(10 * 60_000);
+      expect(lists()).toHaveLength(0);
     });
 
     it('does not start asking when an upload ends in a hidden tab', async () => {
