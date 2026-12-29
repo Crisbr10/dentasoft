@@ -302,21 +302,36 @@
   - [ ] Los tests se ejecutan en la CI también cuando solo cambia `docs/guia/`
   - [ ] Página «Dar una cita y buscar un hueco» escrita y enlazada en el índice
 
-### M00-T22 · Guía: primeros pasos y configuración
+### M00-T25 · Ayuda dentro de la aplicación
 
 - **Estado**: pendiente
 - **Depende de**: M00-T21
-- **Descripción**: páginas de los apartados «Primeros pasos» y «Configuración» del índice de `docs/guia/README.md`, sobre lo ya desarrollado en M01, M02, M04-T07 y M06-T07. «Poner en marcha la clínica» da el orden completo, desde la invitación hasta poder dar la primera cita.
+- **Descripción**: apartado «Ayuda» que muestra las páginas de `docs/guia/` dentro de Dentasoft, sin escribirlas dos veces, con el diseño aprobado de [`docs/guia/diseno.md`](../guia/diseno.md): portada, página y ayuda al lado de la pantalla. Va antes que las demás guías para que se escriban viéndolas con su aspecto final.
+- **Criterios de aceptación**:
+  - [ ] Portada, página y panel como en `docs/guia/diseno.md`, con los componentes de `shared/layout`. `DESIGN.md` recoge el tipo de página «Ayuda» y su ancho de lectura
+  - [ ] El buscador encuentra por título, texto y palabras de `buscar`, sin tildes ni mayúsculas, y funciona sin enviar al servidor lo que se escribe
+  - [ ] El panel abre la guía de la pantalla actual sin perder lo que se estaba escribiendo
+  - [ ] Se usa entera con el teclado, sin hallazgos de axe, y se lee bien en una tablet
+  - [ ] Se carga aparte: el paquete inicial no pasa de su límite (ADR 0044)
+  - [ ] Los ficheros se convierten al compilar, sin HTML arbitrario y sin relajar la CSP
+  - [ ] Una página se puede imprimir
+  - [ ] Cristhian aprueba la página «Dar una cita y buscar un hueco» ya dentro de la aplicación, antes de escribir las demás
+
+### M00-T22 · Guía: primeros pasos y configuración
+
+- **Estado**: pendiente
+- **Depende de**: M00-T25
+- **Descripción**: páginas de los apartados «Primeros pasos» y «Configuración» del índice de `docs/guia/README.md`, y «Permisos de cada rol» de «Consulta rápida», sobre lo ya desarrollado en M01, M02, M04-T07 y M06-T07. «Poner en marcha la clínica» da el orden completo, desde la invitación hasta poder dar la primera cita.
 - **Criterios de aceptación**:
   - [ ] Escritas y enlazadas todas sus páginas del índice
-  - [ ] «Qué puede hacer cada rol» coincide con lo que comprueba el backend, no solo con lo que muestra el menú
+  - [ ] «Permisos de cada rol» coincide con lo que comprueba el backend, no solo con lo que muestra el menú
   - [ ] Los pasos de «Poner en marcha la clínica» se han seguido con una clínica nueva y vacía
   - [ ] Los fallos que aparezcan al escribirla tienen su issue
 
 ### M00-T23 · Guía: pacientes y documentos
 
 - **Estado**: pendiente
-- **Depende de**: M00-T21
+- **Depende de**: M00-T25
 - **Descripción**: páginas del apartado «Pacientes» del índice, sobre lo ya desarrollado en M04 y M05.
 - **Criterios de aceptación**:
   - [ ] Escritas y enlazadas todas sus páginas del índice
@@ -326,29 +341,17 @@
 ### M00-T24 · Guía: agenda
 
 - **Estado**: pendiente
-- **Depende de**: M00-T21
-- **Descripción**: páginas del apartado «Agenda» del índice que no escribió M00-T21, sobre lo ya desarrollado en M06.
+- **Depende de**: M00-T25
+- **Descripción**: páginas del apartado «Agenda» del índice que no escribió M00-T21, y «Estados de una cita» y «Avisos y qué significan» de «Consulta rápida», sobre lo ya desarrollado en M06.
 - **Criterios de aceptación**:
   - [ ] Escritas y enlazadas todas sus páginas del índice
   - [ ] Explican qué significa cada estado de una cita y a cuáles puede pasar
   - [ ] Los fallos que aparezcan al escribirla tienen su issue
 
-### M00-T25 · Ayuda dentro de la aplicación
-
-- **Estado**: pendiente
-- **Depende de**: M00-T22
-- **Descripción**: apartado «Ayuda» que muestra las páginas de `docs/guia/` dentro de Dentasoft, sin escribirlas dos veces. Un botón de la barra superior abre la página de la pantalla en la que se está.
-- **Criterios de aceptación**:
-  - [ ] Índice, buscador y páginas con sus capturas, con los componentes de `shared/layout` y accesibles
-  - [ ] Desde cada pantalla se abre su página sin perder lo que se estaba escribiendo
-  - [ ] Se carga aparte: el paquete inicial no pasa de su límite (ADR 0044)
-  - [ ] Los ficheros se convierten al compilar, sin HTML arbitrario y sin relajar la CSP
-  - [ ] Una página se puede imprimir
-
 ### M00-T26 · Guía de la plataforma y mapa del sistema
 
 - **Estado**: pendiente
-- **Depende de**: M00-T21
+- **Depende de**: M00-T25
 - **Descripción**: para quien administra Dentasoft. Páginas del apartado «Plataforma» del índice y un documento que explique el sistema completo en una lectura corta: qué piezas hay, qué hace cada módulo, por dónde pasa una petición, dónde están los datos y qué documento leer para cada cosa.
 - **Criterios de aceptación**:
   - [ ] Escritas y enlazadas las páginas de «Plataforma»
