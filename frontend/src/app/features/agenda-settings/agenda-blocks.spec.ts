@@ -168,10 +168,11 @@ describe('AgendaBlocks', () => {
     found[index].click();
   }
 
+  /** Waits for the button, not only for the dialog: it is there before its content. */
   async function confirmWith(label: string): Promise<void> {
     await vi.waitFor(async () => {
       await fixture.whenStable();
-      expect(overlay().querySelector('app-confirm-dialog')).not.toBeNull();
+      expect(text(overlay().querySelector('app-confirm-dialog'))).toContain(label);
     });
     press(label, overlay().querySelector('app-confirm-dialog')!);
     await vi.waitFor(async () => {

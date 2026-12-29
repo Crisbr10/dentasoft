@@ -579,10 +579,11 @@ describe('Agenda', () => {
       });
     }
 
-    async function asked(): Promise<Element> {
+    /** The dialog once it says `expected`: its container is there before its content. */
+    async function asked(expected: string): Promise<Element> {
       await vi.waitFor(async () => {
         await fixture.whenStable();
-        expect(dialog()).not.toBeNull();
+        expect(text(dialog())).toContain(expected);
       });
       return dialog()!;
     }
@@ -643,7 +644,7 @@ describe('Agenda', () => {
       await show();
       await moveBeside();
       await rules();
-      const question = await asked();
+      const question = await asked('No moverla');
       expect(text(question.querySelector('ul'))).toBe(es.agenda.warnings.past);
       expect(text(question)).toContain('¿Quieres mover la cita de todas formas?');
 
@@ -655,7 +656,7 @@ describe('Agenda', () => {
 
       await moveBeside();
       await rules();
-      click('Mover igualmente', await asked());
+      click('Mover igualmente', await asked('Mover igualmente'));
       const move = await sent();
       move.flush(saved(move.request.body as object));
       await done();
@@ -674,8 +675,9 @@ describe('Agenda', () => {
           endsAt: '2027-01-12T23:00:00Z',
         },
       ]);
-      expect((await asked()).querySelectorAll('li')).toHaveLength(2);
-      click('No moverla', dialog()!);
+      const question = await asked('No moverla');
+      expect(question.querySelectorAll('li')).toHaveLength(2);
+      click('No moverla', question);
       await done();
     });
 
@@ -706,7 +708,7 @@ describe('Agenda', () => {
       (await sent()).flush(ROOM_BUSY, conflict);
       await done();
       click(es.agenda.move.another);
-      const form = await asked();
+      const form = await asked('Cancelar');
       expect(form.querySelector<HTMLInputElement>('[formcontrolname=time]')!.value).toBe('09:30');
       expect(text(form.querySelector('[formcontrolname=practitionerRoleId]'))).toBe('Dr. Dos');
       click('Cancelar', form);
@@ -719,7 +721,7 @@ describe('Agenda', () => {
       await moveBeside();
       await rules();
       (await sent()).flush(PRACTITIONER_BUSY, conflict);
-      const question = await asked();
+      const question = await asked('Mover igualmente como caso especial');
       const reason = question.querySelector('textarea')!;
       reason.value = ' Urgencia ';
       reason.dispatchEvent(new Event('input', { bubbles: true }));
@@ -737,7 +739,7 @@ describe('Agenda', () => {
       await moveBeside();
       await rules();
       (await sent()).flush(PRACTITIONER_BUSY, conflict);
-      click('Elegir otra hora', await asked());
+      click('Elegir otra hora', await asked('Elegir otra hora'));
       await done();
       expect(alert()).toContain('Franja ocupada');
       expect(column()).toBe('Dr. Dos');
@@ -790,7 +792,7 @@ describe('Agenda', () => {
       expect(text(item())).not.toContain('Sin guardar');
 
       item().click();
-      expect(text(await asked())).not.toContain(es.agenda.move.action);
+      expect(text(await asked('Prueba, Ana'))).not.toContain(es.agenda.move.action);
     });
 
     it('gives it no room when it is left in «Sin gabinete»', async () => {
@@ -818,7 +820,7 @@ describe('Agenda', () => {
       (await request('agenda-blocks')).flush([]);
       (await request('hours-of-operation')).flush([]);
       (await request('practitioner-schedules')).flush([]);
-      click('Mover igualmente', await asked());
+      click('Mover igualmente', await asked('Mover igualmente'));
       const move = await sent();
       expect(move.request.body).toMatchObject({
         startsAt: '2027-03-28T08:00:00.000Z',
@@ -835,7 +837,7 @@ describe('Agenda', () => {
 
       async function openForm(): Promise<void> {
         item().click();
-        click(es.agenda.move.action, await asked());
+        click(es.agenda.move.action, await asked(es.agenda.move.action));
         await vi.waitFor(async () => {
           await fixture.whenStable();
           expect(dialog()?.querySelector('form')).toBeTruthy();
