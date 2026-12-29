@@ -59,11 +59,15 @@
 
     <div class="record__alerts">
       @if (isClinical()) {
-        <app-allergy-alert
-          [clinical]="clinical()"
-          [state]="clinicalState()"
-          (retry)="loadClinical()"
-        />
+        @if (deactivated()) {
+          <app-alert kind="info">{{ 'patients.clinicalUnavailable' | transloco }}</app-alert>
+        } @else {
+          <app-allergy-alert
+            [clinical]="clinical()"
+            [state]="clinicalState()"
+            (retry)="loadClinical()"
+          />
+        }
       }
       <!-- Always in the DOM, so that screen readers announce each new outcome; empty takes no room. -->
       <app-alert kind="success" class="record__outcome" tabindex="-1">
@@ -85,6 +89,16 @@
           </ul>
         </app-alert>
       }
+      @if (unsavedIn(); as sections) {
+        <app-alert kind="error" class="record__unsaved">
+          {{ 'patients.deactivation.unsaved' | transloco }}
+          <ul>
+            @for (section of sections; track section) {
+              <li>{{ section | transloco }}</li>
+            }
+          </ul>
+        </app-alert>
+      }
       <app-failure-message [failure]="actionFailure()" />
       @if (canReactivate() && patient.id) {
         <app-left-appointments
@@ -95,8 +109,10 @@
       }
     </div>
 
+    <!-- Inert while the deactivation is sent: anything written meanwhile would be lost. -->
     <mat-tab-group
       class="record__tabs"
+      [attr.inert]="busy() ? '' : null"
       [selectedIndex]="tabIndex()"
       (selectedIndexChange)="openTab($event)"
       [preserveContent]="true"
@@ -177,28 +193,32 @@
             [sectionActive]="tab() === 'clinical'"
             (sectionReveal)="showTab('clinical')"
           >
-            <app-tab-state
-              [notFoundKey]="'patients.recordNotFound'"
-              [state]="clinicalState()"
-              (retry)="loadClinical()"
-            >
-              @if (clinical(); as clinical) {
-                <app-allergy-list
-                  [patientId]="patient.id ?? ''"
-                  [clinical]="clinical"
-                  (changed)="refreshClinical()"
-                />
-                <app-medical-history-form
-                  [patientId]="patient.id ?? ''"
-                  [history]="clinical.medicalHistory"
-                  (changed)="refreshClinical()"
-                />
-                <app-clinical-changes
-                  [patientId]="patient.id ?? ''"
-                  [revision]="clinicalRevision()"
-                />
-              }
-            </app-tab-state>
+            @if (deactivated()) {
+              <app-tab-state [state]="'empty'" [emptyKey]="'patients.clinicalUnavailable'" />
+            } @else {
+              <app-tab-state
+                [notFoundKey]="'patients.recordNotFound'"
+                [state]="clinicalState()"
+                (retry)="loadClinical()"
+              >
+                @if (clinical(); as clinical) {
+                  <app-allergy-list
+                    [patientId]="patient.id ?? ''"
+                    [clinical]="clinical"
+                    (changed)="refreshClinical()"
+                  />
+                  <app-medical-history-form
+                    [patientId]="patient.id ?? ''"
+                    [history]="clinical.medicalHistory"
+                    (changed)="refreshClinical()"
+                  />
+                  <app-clinical-changes
+                    [patientId]="patient.id ?? ''"
+                    [revision]="clinicalRevision()"
+                  />
+                }
+              </app-tab-state>
+            }
           </div>
         </mat-tab>
       }

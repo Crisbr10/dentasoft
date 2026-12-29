@@ -100,6 +100,10 @@ type LazyTab = 'consents' | 'documents' | 'legalHolds';
  * history and the allergies, and the alert, only for the clinical roles, and the legal holds only
  * for ADMIN_CLINICA; the backend refuses the rest anyway.
  *
+ * The backend gives nobody the clinical data of a deactivated patient (#302). That is a rule, not a
+ * failure, so they are only asked for once the patient is known to be active. Otherwise the strip
+ * and the tab say that they are unavailable, never anything that reads as «no allergies».
+ *
  * The router reuses this screen when only the patient of the address changes. Nothing of one
  * patient may show on the record of another (#293), so each change is a new visit: it empties the
  * record, closes the dialogs and drops whatever the previous one was waiting for. The tabs need
@@ -108,7 +112,9 @@ type LazyTab = 'consents' | 'documents' | 'legalHolds';
  *
  * Leaving it with unsaved changes asks first (the guard of its route, #296), and only then is it
  * emptied. Changing tab loses nothing: one with unsaved work, or with a failure not seen yet, is
- * kept while it is hidden, and any other is drawn anew, so it never shows old data.
+ * kept while it is hidden, and any other is drawn anew, so it never shows old data. Deactivating
+ * does not leave the page but takes the clinical data off it, so it is refused, saying where, while
+ * anything is unsaved.
  */
 @Component({
   selector: 'app-patient-record',
@@ -171,6 +177,8 @@ export class PatientRecord {
   protected readonly actionFailure = signal<SaveFailure | null>(null);
   /** When the appointments that refuse the deactivation are. */
   protected readonly underWay = signal<readonly AppointmentMoment[]>([]);
+  /** The sections (translation keys) whose unsaved work refused the deactivation, if it did. */
+  protected readonly unsavedIn = signal<readonly string[] | null>(null);
 
   private readonly roles = this.clinic.roles;
   protected readonly isClinical = computed(() => hasAnyRole(this.roles(), CLINICAL_ROLES));
@@ -219,7 +227,6 @@ export class PatientRecord {
           this.unsaved.page = { subject: 'record', link: `/pacientes/${this.id}` };
         }
         void this.loadPatient();
-        void this.loadClinical();
       });
     inject(DestroyRef).onDestroy(() => {
       // What was waiting for an answer must not open a dialog on another screen.
@@ -237,18 +244,26 @@ export class PatientRecord {
     this.tab.set('details');
     this.drawings.set({});
     this.patient.set(null);
-    this.clinical.set(null);
-    this.clinicalState.set('loading');
+    this.forgetClinical();
     this.editing.set(false);
     this.busy.set(false);
     this.deactivating = false;
     this.outcome.set(null);
     this.actionFailure.set(null);
     this.underWay.set([]);
+    this.unsavedIn.set(null);
     // They name the patient, and confirming one would act on a record no longer on the screen.
     this.dialog.closeAll();
   }
 
+  /** Takes the clinical data off the screen, and drops what is still to arrive. */
+  private forgetClinical(): void {
+    this.clinicalReads++;
+    this.clinical.set(null);
+    this.clinicalState.set('loading');
+  }
+
+  /** The patient, and then the clinical data if they are active. */
   protected async loadPatient(): Promise<void> {
     const read = ++this.patientReads;
     this.patientState.set('loading');
@@ -257,6 +272,7 @@ export class PatientRecord {
       if (read === this.patientReads) {
         this.patient.set(patient);
         this.patientState.set('ready');
+        void this.loadClinical();
       }
     } catch (error) {
       if (read === this.patientReads) {
@@ -266,10 +282,10 @@ export class PatientRecord {
     }
   }
 
-  /** The medical history and the allergies: only the clinical roles ask for them. */
+  /** The medical history and the allergies: only for the clinical roles, and of an active patient. */
   protected async loadClinical(): Promise<void> {
     const read = ++this.clinicalReads;
-    if (!this.isClinical()) {
+    if (!this.isClinical() || this.deactivated()) {
       return;
     }
     this.clinicalState.set('loading');
@@ -366,7 +382,8 @@ export class PatientRecord {
   /**
    * Warns of the patient's appointments and deactivates them, which cancels the ones to come. If
    * they changed since the warning, the server cancels nothing and this warns again. One under way
-   * refuses it: the strip of alerts says when it is.
+   * refuses it: the strip of alerts says when it is. So does anything unsaved, before asking and
+   * again before sending it.
    */
   protected async deactivate(): Promise<void> {
     // The button stays enabled while this asks: a disabled one would lose the focus that the
@@ -378,6 +395,10 @@ export class PatientRecord {
     this.outcome.set(null);
     this.actionFailure.set(null);
     this.underWay.set([]);
+    if (this.refusedByUnsaved()) {
+      this.deactivating = false;
+      return;
+    }
     const visit = this.visit;
     try {
       await this.confirmDeactivation(this.id, visit);
@@ -393,6 +414,24 @@ export class PatientRecord {
     }
   }
 
+  /**
+   * Whether something is unsaved or being saved, and says where. Not `mayLeave()`: nobody is
+   * leaving, and it would take the user for gone.
+   */
+  private refusedByUnsaved(): boolean {
+    const { unsaved } = this;
+    if (!unsaved?.pending()) {
+      this.unsavedIn.set(null);
+      return false;
+    }
+    this.unsavedIn.set(
+      this.sections()
+        .filter((section) => unsaved.pending(section))
+        .map((section) => section.appUnsavedSection()),
+    );
+    return true;
+  }
+
   private async confirmDeactivation(id: string, visit: number): Promise<void> {
     let reason: DeactivationReason | null = null;
     let changed = false;
@@ -406,6 +445,9 @@ export class PatientRecord {
         this.underWay.set(momentsOf(pending.underWay, pending.timeZone));
         return;
       }
+      if (this.refusedByUnsaved()) {
+        return;
+      }
       reason = await askReason<DeactivationReason>(this.dialog, {
         titleKey: 'patients.deactivation.title',
         messageKey: 'patients.deactivation.message',
@@ -415,7 +457,7 @@ export class PatientRecord {
         reasonKeyPrefix: 'patients.deactivation.reasons.',
         confirmKey: 'patients.deactivation.confirm',
       });
-      if (reason === null || visit !== this.visit) {
+      if (reason === null || visit !== this.visit || this.refusedByUnsaved()) {
         return;
       }
       this.busy.set(true);
@@ -442,17 +484,19 @@ export class PatientRecord {
     if (visit !== this.visit) {
       return;
     }
-    // Only an administrator still sees a deactivated patient (with the reason); for anyone else
-    // the record stays on screen, marked as deactivated.
-    const deactivated = this.isAdmin()
-      ? await this.api.invoke(getPatient, { id })
-      : { ...this.patient(), deactivatedAt: new Date().toISOString() };
-    if (visit !== this.visit) {
-      return;
-    }
-    this.patient.set(deactivated);
+    // At once, without waiting for another answer: the clinical data are no longer available.
+    this.patient.update((patient) => ({ ...patient, deactivatedAt: new Date().toISOString() }));
+    this.forgetClinical();
     this.editing.set(false);
     this.outcome.set('patients.record.deactivated');
+    // Only an administrator still sees a deactivated patient (with the reason); for anyone else
+    // the record stays on screen, marked as deactivated.
+    if (this.isAdmin()) {
+      const deactivated = await this.api.invoke(getPatient, { id });
+      if (visit === this.visit) {
+        this.patient.set(deactivated);
+      }
+    }
   }
 
   /** Those the deactivated patient still had. Its button is gone: the focus goes to the outcome. */
@@ -483,6 +527,7 @@ export class PatientRecord {
       }
       this.patient.set(reactivated);
       this.outcome.set('patients.record.reactivated');
+      void this.loadClinical();
     });
   }
 

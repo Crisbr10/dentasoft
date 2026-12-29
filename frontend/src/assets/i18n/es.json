@@ -832,6 +832,7 @@
       }
     },
     "recordNotFound": "No se ha encontrado el paciente. Puede que se haya dado de baja.",
+    "clinicalUnavailable": "Los datos clínicos, incluidas las alergias, no están disponibles mientras el paciente siga de baja.",
     "alert": {
       "label": "Aviso de alergias",
       "loading": "Comprobando alergias…",
@@ -849,6 +850,7 @@
       "title": "¿Dar de baja al paciente?",
       "message": "La ficha deja de aparecer en las búsquedas y solo un administrador de la clínica puede reactivarla. Sus datos se conservan.",
       "confirm": "Dar de baja",
+      "unsaved": "No se ha dado de baja al paciente porque había cambios sin guardar o guardándose. Antes hay que guardarlos o descartarlos en:",
       "appointments": {
         "changed": "Las citas del paciente han cambiado y no se ha anulado ninguna. Revísalas antes de confirmar.",
         "upcoming": "Al confirmar se anulan todas sus citas futuras ({{count}}) y no se recuperan aunque se reactive al paciente:",
