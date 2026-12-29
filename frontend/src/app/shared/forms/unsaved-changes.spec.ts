@@ -1,7 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
-import { MatDialog } from '@angular/material/dialog';
-import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { MatDialog, MatDialogState } from '@angular/material/dialog';
+import {
+  ActivatedRouteSnapshot,
+  Event as RouterEvent,
+  NavigationError,
+  Router,
+  RouterStateSnapshot,
+} from '@angular/router';
 import { Subject, of } from 'rxjs';
 
 import { PageExit } from '../../core/leaving/page-exit';
@@ -13,7 +19,7 @@ describe('UnsavedChanges', () => {
 
   beforeEach(() => {
     answer = undefined;
-    open = vi.fn(() => ({ afterClosed: () => of(answer), close: vi.fn() }));
+    open = vi.fn(() => ({ afterClosed: () => of(answer), close: vi.fn(), getState: () => 0 }));
     TestBed.configureTestingModule({
       providers: [UnsavedChanges, { provide: MatDialog, useValue: { open } }],
     });
@@ -87,14 +93,16 @@ describe('UnsavedChanges', () => {
 
   describe('when a save fails with a question still open', () => {
     let dialogs: Subject<boolean>[];
+    let state: MatDialogState;
     const tick = () => new Promise((resolve) => setTimeout(resolve));
 
     beforeEach(() => {
       dialogs = [];
+      state = MatDialogState.OPEN;
       open.mockImplementation(() => {
         const closed = new Subject<boolean>();
         dialogs.push(closed);
-        return { afterClosed: () => closed, close: vi.fn() };
+        return { afterClosed: () => closed, close: vi.fn(), getState: () => state };
       });
       TestBed.inject(UnsavedChanges).page = { subject: 'record', link: '/pacientes/p-1' };
     });
@@ -147,6 +155,50 @@ describe('UnsavedChanges', () => {
 
       expect(await left).toBe(true);
       expect(TestBed.inject(PageExit).lost()).toHaveLength(1);
+    });
+  });
+
+  it('keeps whoever chose to stay, though the save ends while the dialog closes', async () => {
+    const closed = new Subject<boolean>();
+    const close = vi.fn();
+    let state = MatDialogState.OPEN;
+    open.mockReturnValue({ afterClosed: () => closed, close, getState: () => state });
+    let end!: () => void;
+    void TestBed.inject(UnsavedChanges).save(new Promise<void>((resolve) => (end = resolve)));
+
+    const left = leave();
+    state = MatDialogState.CLOSING;
+    end();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    closed.next(false);
+    closed.complete();
+
+    expect(await left).toBe(false);
+  });
+
+  it('knows the user is still here when the page they were going to did not load', async () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    const changed = new FormControl('Lucía');
+    track(changed);
+    changed.markAsDirty();
+    answer = true;
+    expect(await leave()).toBe(true);
+    expect(await changes.stays()).toBe(false);
+    expect(await changes.stays()).toBe(false);
+
+    const events = TestBed.inject(Router).events as Subject<RouterEvent>;
+    events.next(new NavigationError(1, '/agenda', new Error('not loaded')));
+
+    expect(await changes.stays()).toBe(true);
+  });
+
+  it('promises no later notice to whoever is logging out', async () => {
+    void TestBed.inject(UnsavedChanges).save(new Promise<void>(() => undefined));
+
+    await TestBed.inject(PageExit).mayLeave({ loggingOut: true });
+
+    expect(open.mock.calls[0][1]).toMatchObject({
+      data: { messageKey: 'forms.unsaved.saving.messageLogout' },
     });
   });
 

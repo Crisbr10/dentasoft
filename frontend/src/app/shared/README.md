@@ -23,7 +23,8 @@ Los componentes con los que se monta toda pantalla. Las reglas están en la secc
 
 La ruta de la página lleva `providers: [UnsavedChanges]` y `canDeactivate: [unsavedChangesGuard]`, y su componente, `'(window:beforeunload)'` con `warnBeforeUnload`. Lo demás se registra solo:
 
-- `app-form-actions` cuenta su formulario. Los que no lo usan llaman a `trackUnsaved(form)` al crearse, y pasan cada guardado por la función que devuelve: así salir espera a su respuesta.
+- `app-form-actions` cuenta los cambios de su formulario, y nada más. Los que no lo usan llaman a `trackUnsaved(form)` al crearse.
+- Para que salir espere a la respuesta de un guardado, y avise si falla después, el guardado pasa por la función que devuelve `trackUnsaved()`, también en los formularios con `app-form-actions`. Hoy lo hacen el alta y la ficha de paciente; las páginas de ajustes, no.
 - `[appUnsavedSection]` da nombre a un apartado (una pestaña) para la pregunta, y `(sectionReveal)` lo muestra si el usuario se queda.
 - Lo que sale de la página sin pasar por el router (cambiar de clínica, cerrar sesión) pregunta con `PageExit.mayLeave()` (`core/leaving`). `PageExit` también guarda, solo en memoria, los guardados que fallaron después de salir.
 

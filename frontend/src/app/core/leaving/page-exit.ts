@@ -15,10 +15,16 @@ export interface LostSave {
   readonly otherClinic: boolean;
 }
 
+/** How the user is leaving, when it changes what they can be told. */
+export interface Leaving {
+  /** Nothing can be told later: the session, and its notices, end with the click. */
+  readonly loggingOut: boolean;
+}
+
 /** A page, or an area, that may have work not saved yet (`UnsavedChanges`). */
 export interface LeavablePage {
   /** Whether the user may leave: at once if nothing is pending, else once they have answered. */
-  mayLeave(): boolean | Promise<boolean>;
+  mayLeave(leaving?: Leaving): boolean | Promise<boolean>;
   /** The page is gone: what it had pending no longer keeps anyone from leaving. */
   abandon(): void;
 }
@@ -56,9 +62,9 @@ export class PageExit {
     return this.clinicTurn;
   }
 
-  async mayLeave(): Promise<boolean> {
+  async mayLeave(leaving?: Leaving): Promise<boolean> {
     for (const page of this.pages) {
-      if (!(await page.mayLeave())) {
+      if (!(await page.mayLeave(leaving))) {
         return false;
       }
     }

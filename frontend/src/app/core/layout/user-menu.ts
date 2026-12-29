@@ -70,7 +70,7 @@ export class UserMenu {
   );
 
   protected async logout(): Promise<void> {
-    if (await this.exit.mayLeave()) {
+    if (await this.exit.mayLeave({ loggingOut: true })) {
       this.session.logout();
     }
   }

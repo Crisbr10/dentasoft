@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatDialog, MatDialogRef, MatDialogState } from '@angular/material/dialog';
+import { NavigationCancel, NavigationEnd, NavigationError, Router } from '@angular/router';
 import { CanDeactivateFn } from '@angular/router';
 
-import { PageExit, SaveSubject } from '../../core/leaving/page-exit';
+import { Leaving, PageExit, SaveSubject } from '../../core/leaving/page-exit';
 import { ConfirmDialog, Confirmation, openConfirmation } from '../dialogs/confirm-dialog';
 import { UnsavedSection } from './unsaved-section';
 
@@ -57,6 +59,8 @@ export class UnsavedChanges {
   /** One entry per call to `track`: a form may be tracked by its section and by its buttons. */
   private readonly tracked = new Set<TrackedChanges>();
   private readonly saves = new Set<PendingSave>();
+  /** Where a save failed while the user was in another section. */
+  private readonly failedAt = new Set<UnsavedSection>();
   private question: MatDialogRef<ConfirmDialog, boolean> | null = null;
   /** Counts the questions: only the latest one may let the user leave. */
   private turn = 0;
@@ -71,6 +75,18 @@ export class UnsavedChanges {
 
   constructor() {
     this.exit.register(this);
+    inject(Router)
+      .events.pipe(takeUntilDestroyed())
+      .subscribe((event) => {
+        // The page they were going to is there, or never will be: this one may still be in use.
+        if (
+          event instanceof NavigationEnd ||
+          event instanceof NavigationCancel ||
+          event instanceof NavigationError
+        ) {
+          this.goodbye = false;
+        }
+      });
   }
 
   /** Tracks a form until the returned function is called. */
@@ -80,12 +96,16 @@ export class UnsavedChanges {
     return () => this.tracked.delete(entry);
   }
 
-  /** Whether any block has changes that are neither saved nor discarded, or is being saved. */
+  /**
+   * Whether any block has changes that are neither saved nor discarded, is being saved, or has a
+   * failure the user has not seen.
+   */
   pending(section?: UnsavedSection): boolean {
     const here = (each: UnsavedSection | null) => section === undefined || each === section;
     return (
       [...this.saves].some((save) => here(save.section)) ||
-      [...this.tracked].some(({ changes, section: each }) => changes.dirty && here(each))
+      [...this.tracked].some(({ changes, section: each }) => changes.dirty && here(each)) ||
+      this.unseenFailures().some(here)
     );
   }
 
@@ -103,9 +123,7 @@ export class UnsavedChanges {
     while (this.asking) {
       await this.asking;
     }
-    const stays = !this.goodbye && departures === this.departures;
-    this.goodbye = false;
-    return stays;
+    return !this.goodbye && departures === this.departures;
   }
 
   /** Follows a save until its answer; `changes` are the ones it saves, which need no question. */
@@ -127,7 +145,10 @@ export class UnsavedChanges {
         },
         (error: unknown) => {
           this.saves.delete(save);
-          section?.needsAttention();
+          if (section) {
+            section.needsAttention();
+            this.failedAt.add(section);
+          }
           if (page) {
             save.report = () => {
               const otherClinic = clinic !== this.exit.clinic;
@@ -151,13 +172,13 @@ export class UnsavedChanges {
   }
 
   /** Asks if there is anything to lose; only a yes to the latest question lets the user leave. */
-  mayLeave(): boolean | Promise<boolean> {
+  mayLeave(leaving?: Leaving): boolean | Promise<boolean> {
     if (this.exit.ended || !this.pending()) {
       return true;
     }
     // The saves the questions tell of: one may fail before the last question is answered.
     const told = new Set<PendingSave>();
-    const asking = this.ask(told).then((leaves) => {
+    const asking = this.ask(told, leaving).then((leaves) => {
       if (this.asking === asking) {
         this.asking = null;
         this.goodbye = leaves;
@@ -182,6 +203,7 @@ export class UnsavedChanges {
     this.goodbye = false;
     this.question?.close(false);
     this.tracked.clear();
+    this.failedAt.clear();
     this.saves.forEach((save) => (save.left = true));
     this.saves.clear();
   }
@@ -193,14 +215,21 @@ export class UnsavedChanges {
     }
   }
 
-  private async ask(told: Set<PendingSave>): Promise<boolean> {
+  /** The sections with a failure that is not on the screen, nor has been. */
+  private unseenFailures(): UnsavedSection[] {
+    return [...this.failedAt].filter(
+      (section) => section.unseenFailure() && !section.sectionActive(),
+    );
+  }
+
+  private async ask(told: Set<PendingSave>, leaving?: Leaving): Promise<boolean> {
     const turn = ++this.turn;
     this.question?.close(false);
     let left: readonly PendingSave[] = [];
     while (this.saves.size > left.length) {
       const saves = [...this.saves];
       saves.forEach((save) => told.add(save));
-      const answer = await this.waitFor(saves);
+      const answer = await this.waitFor(saves, leaving);
       if (turn !== this.turn) {
         return false;
       }
@@ -214,10 +243,11 @@ export class UnsavedChanges {
     const dirty = [...this.tracked].filter(
       ({ changes }) => changes.dirty && !beingSaved.has(changes),
     );
-    if (dirty.length === 0) {
+    const unseen = this.unseenFailures();
+    if (dirty.length === 0 && unseen.length === 0) {
       return true;
     }
-    const sections = [...new Set(dirty.map(({ section }) => section))];
+    const sections = [...new Set([...dirty.map(({ section }) => section), ...unseen])];
     const itemKeys = sections.flatMap((section) => section?.appUnsavedSection() ?? []);
     const leave = await this.open({
       titleKey: 'forms.unsaved.title',
@@ -235,11 +265,16 @@ export class UnsavedChanges {
   }
 
   /** Waits for the saves, unless the user decides first. A failed one keeps them on the page. */
-  private async waitFor(saves: readonly PendingSave[]): Promise<'saved' | 'leave' | 'stay'> {
+  private async waitFor(
+    saves: readonly PendingSave[],
+    leaving?: Leaving,
+  ): Promise<'saved' | 'leave' | 'stay'> {
     let result: 'saved' | 'stay' | null = null;
     const answered = this.open({
       titleKey: 'forms.unsaved.saving.title',
-      messageKey: 'forms.unsaved.saving.message',
+      messageKey: leaving?.loggingOut
+        ? 'forms.unsaved.saving.messageLogout'
+        : 'forms.unsaved.saving.message',
       backKey: 'forms.unsaved.saving.stay',
       confirmKey: 'forms.unsaved.saving.leave',
     });
@@ -247,8 +282,11 @@ export class UnsavedChanges {
     void Promise.all(saves.map((save) => save.settled)).then((outcomes) => {
       // After whoever sent them has dealt with the answer: a saved form is no longer changed.
       setTimeout(() => {
-        result = outcomes.every(Boolean) ? 'saved' : 'stay';
-        question?.close(false);
+        // Not once the user has answered: whoever chose to stay stays.
+        if (question?.getState() === MatDialogState.OPEN) {
+          result = outcomes.every(Boolean) ? 'saved' : 'stay';
+          question.close(false);
+        }
       });
     });
     const leave = await answered;
@@ -274,7 +312,10 @@ function reveal(sections: readonly (UnsavedSection | null)[]): void {
   }
 }
 
-/** Whether the backend answered that it did not save; without its answer nobody knows. */
+/**
+ * Whether the backend answered that it did not save; without its answer nobody knows. A 500 is its
+ * own, after undoing the change; from 502 on, it may be the proxy that lost the answer.
+ */
 function wasRefused(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status >= 400 && error.status <= 500;
 }

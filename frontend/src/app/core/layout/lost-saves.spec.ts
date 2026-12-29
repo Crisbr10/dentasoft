@@ -11,11 +11,13 @@ const texts = es.layout.lostSaves;
 describe('LostSaves', () => {
   let fixture: ComponentFixture<LostSaves>;
   let exit: PageExit;
+  let mayOpen: boolean;
 
   beforeEach(async () => {
+    mayOpen = true;
     TestBed.configureTestingModule({
       imports: [LostSaves, translocoTesting(), MatIconTestingModule],
-      providers: [provideRouter([{ path: '**', children: [] }])],
+      providers: [provideRouter([{ path: '**', canActivate: [() => mayOpen], children: [] }])],
     });
     exit = TestBed.inject(PageExit);
     fixture = TestBed.createComponent(LostSaves);
@@ -56,6 +58,28 @@ describe('LostSaves', () => {
     await fixture.whenStable();
 
     expect(exit.lost()).toEqual([]);
+  });
+
+  it('stays if that record is not opened after all', async () => {
+    mayOpen = false;
+    exit.lose({ subject: 'record', outcome: 'unsure', link: '/pacientes/p-1', otherClinic: false });
+    await fixture.whenStable();
+
+    root().querySelector('a')!.click();
+    await fixture.whenStable();
+    expect(exit.lost()).toHaveLength(1);
+
+    mayOpen = true;
+    root().querySelector('a')!.click();
+    await fixture.whenStable();
+    expect(exit.lost()).toHaveLength(0);
+
+    // Already on that record: opening it again is not a navigation, but it is the answer.
+    exit.lose({ subject: 'record', outcome: 'unsure', link: '/pacientes/p-1', otherClinic: false });
+    await fixture.whenStable();
+    root().querySelector('a')!.click();
+    await fixture.whenStable();
+    expect(exit.lost()).toHaveLength(0);
   });
 
   it('gives no link to a record of the previous clinic', async () => {

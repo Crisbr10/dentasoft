@@ -1112,6 +1112,7 @@
       "saving": {
         "title": "Guardando los cambios",
         "message": "Todavía no se ha confirmado que los cambios estén guardados. Al terminar, saldrás de la página. Si no se guardan, te quedarás en ella. Si sales sin esperar y no se guardan, te avisaremos.",
+        "messageLogout": "Todavía no se ha confirmado que los cambios estén guardados. Al terminar, se cerrará la sesión. Si no se guardan, te quedarás en esta página. Si sales sin esperar, no podremos avisarte de si se han guardado.",
         "stay": "Quedarme aquí",
         "leave": "Salir sin esperar"
       }

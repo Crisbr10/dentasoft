@@ -90,7 +90,7 @@ describe('UserMenu', () => {
     items[1].click();
     await fixture.whenStable();
 
-    expect(mayLeave).toHaveBeenCalledTimes(1);
+    expect(mayLeave).toHaveBeenCalledExactlyOnceWith({ loggingOut: true });
     expect(logout).not.toHaveBeenCalled();
   });
 
