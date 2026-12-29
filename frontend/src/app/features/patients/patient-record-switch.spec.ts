@@ -436,9 +436,11 @@ describe('PatientRecord when the patient of the address changes (#293)', () => {
   });
 
   describe('a dialog left open', () => {
-    const DIALOGS: [string, () => Promise<void>][] = [
+    /** What opens each one, and what it says: its container is there before its content. */
+    const DIALOGS: [string, string, () => Promise<void>][] = [
       [
         'to withdraw an allergy',
+        es.patients.clinical.allergies.withdrawal.title,
         async () => {
           await openTab('clinical');
           await serve(ANA);
@@ -447,6 +449,7 @@ describe('PatientRecord when the patient of the address changes (#293)', () => {
       ],
       [
         'to record a consent',
+        es.patients.consents.grant.title,
         async () => {
           await openTab('consents');
           await serve(ANA);
@@ -455,6 +458,7 @@ describe('PatientRecord when the patient of the address changes (#293)', () => {
       ],
       [
         'to deactivate the patient',
+        es.patients.deactivation.title,
         async () => {
           await press(es.patients.deactivation.action);
           (await request('GET', ANA, '/pending-appointments')).flush({ timeZone: 'Europe/Madrid' });
@@ -462,6 +466,7 @@ describe('PatientRecord when the patient of the address changes (#293)', () => {
       ],
       [
         'with a document',
+        'Documento de Ana.pdf',
         async () => {
           await openTab('documents');
           await serve(ANA);
@@ -474,11 +479,11 @@ describe('PatientRecord when the patient of the address changes (#293)', () => {
       ],
     ];
 
-    it.each(DIALOGS)('%s closes, and sends nothing', async (_, open) => {
+    it.each(DIALOGS)('%s closes, and sends nothing', async (_, title, open) => {
       await go(ANA);
       await serve(ANA);
       await open();
-      await vi.waitFor(() => expect(topDialog()).toBeDefined());
+      await vi.waitFor(() => expect(topDialog()?.textContent).toContain(title));
 
       await go(EVA);
       await serve(EVA);

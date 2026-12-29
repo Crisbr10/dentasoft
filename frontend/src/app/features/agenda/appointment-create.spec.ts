@@ -205,6 +205,16 @@ describe('AppointmentCreate', () => {
     };
   }
 
+  /** The dialog once it says `expected`: its container is there before its content. */
+  async function asked(...expected: string[]): Promise<Element> {
+    await vi.waitFor(() => {
+      for (const each of expected) {
+        expect(text(dialog())).toContain(each);
+      }
+    });
+    return dialog()!;
+  }
+
   async function settled(): Promise<void> {
     await vi.waitFor(async () => {
       await fixture.whenStable();
@@ -292,19 +302,20 @@ describe('AppointmentCreate', () => {
     await fill('15:00');
     press('Dar cita');
     await rules([HOLIDAY]);
-    await vi.waitFor(() => expect(dialog()).not.toBeNull());
-    expect(text(dialog())).toContain('El profesional no trabaja a esa hora');
-    expect(text(dialog())).toContain('La clínica tiene un bloqueo a esa hora (Festivo).');
-    expect(text(dialog())).not.toContain('La clínica está cerrada');
+    const question = await asked(
+      'El profesional no trabaja a esa hora',
+      'La clínica tiene un bloqueo a esa hora (Festivo).',
+      'Volver a la cita',
+    );
+    expect(text(question)).not.toContain('La clínica está cerrada');
 
-    press('Volver a la cita', dialog()!);
+    press('Volver a la cita', question);
     await settled();
     expect(navigate).not.toHaveBeenCalled();
 
     press('Dar cita');
     await rules([HOLIDAY]);
-    await vi.waitFor(() => expect(dialog()).not.toBeNull());
-    press('Dar cita igualmente', dialog()!);
+    press('Dar cita igualmente', await asked('Dar cita igualmente'));
     (await sent()).req.error(new ProgressEvent('error'));
     await settled();
 
@@ -320,12 +331,11 @@ describe('AppointmentCreate', () => {
     await fill('09:30');
     press('Dar cita');
     await rules();
-    await vi.waitFor(() => expect(dialog()).not.toBeNull());
-    expect(text(dialog()!.querySelector('ul'))).toBe(
-      'La cita queda en el pasado: esa hora ya ha pasado.',
-    );
+    const past = 'La cita queda en el pasado: esa hora ya ha pasado.';
+    const question = await asked(past, 'Dar cita igualmente');
+    expect(text(question.querySelector('ul'))).toBe(past);
 
-    press('Dar cita igualmente', dialog()!);
+    press('Dar cita igualmente', question);
     (await sent()).req.flush(GIVEN, { status: 201, statusText: 'Created' });
     await settled();
     expect(navigate).toHaveBeenCalledExactlyOnceWith(['/agenda']);
@@ -387,7 +397,7 @@ describe('AppointmentCreate', () => {
     await rules();
     const first = await sent();
     first.req.flush(BUSY, { status: 409, statusText: 'Conflict' });
-    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    await asked('Dar igualmente como caso especial');
 
     press('Dar igualmente como caso especial', dialog()!);
     await fixture.whenStable();
@@ -418,8 +428,7 @@ describe('AppointmentCreate', () => {
     press('Dar cita');
     await rules();
     (await sent()).req.flush(BUSY, { status: 409, statusText: 'Conflict' });
-    await vi.waitFor(() => expect(dialog()).not.toBeNull());
-    press('Volver a la cita', dialog()!);
+    press('Volver a la cita', await asked('Volver a la cita'));
     await settled();
     expect(text(root())).toContain('Franja ocupada');
   });
@@ -550,8 +559,7 @@ describe('AppointmentCreate', () => {
       ]);
       press('Dar cita');
       await rules([], []);
-      await vi.waitFor(() => expect(dialog()).not.toBeNull());
-      press('Dar cita igualmente', dialog()!);
+      press('Dar cita igualmente', await asked('Dar cita igualmente'));
       const { req, body } = await sent();
       expect(body.startsAt).toBe('2027-10-31T01:30:00.000Z');
       req.flush(GIVEN, { status: 201, statusText: 'Created' });
