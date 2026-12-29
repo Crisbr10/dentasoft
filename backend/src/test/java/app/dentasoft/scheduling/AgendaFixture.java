@@ -69,8 +69,10 @@ public final class AgendaFixture {
     public static final UUID HYGIENIST = user(4);
     public static final UUID BILLING = user(5);
     public static final UUID RECEPTIONIST_B = user(6);
+    public static final UUID ADMIN_B = user(7);
 
-    private static final List<UUID> USERS = List.of(ADMIN, RECEPTIONIST, DENTIST, HYGIENIST, BILLING, RECEPTIONIST_B);
+    private static final List<UUID> USERS =
+            List.of(ADMIN, RECEPTIONIST, DENTIST, HYGIENIST, BILLING, RECEPTIONIST_B, ADMIN_B);
 
     /** 10:00 on an invented day, in UTC. */
     public static final Instant TEN = Instant.parse("2030-03-04T10:00:00Z");
@@ -120,6 +122,7 @@ public final class AgendaFixture {
         IdentityTestDatabase.insertMembership(CLINIC_A, HYGIENIST, ClinicRole.HIGIENISTA, true);
         IdentityTestDatabase.insertMembership(CLINIC_A, BILLING, ClinicRole.FACTURACION, true);
         IdentityTestDatabase.insertMembership(CLINIC_B, RECEPTIONIST_B, ClinicRole.RECEPCION, true);
+        IdentityTestDatabase.insertMembership(CLINIC_B, ADMIN_B, ClinicRole.ADMIN_CLINICA, true);
         transactions.run(CLINIC_A, () -> {
             // As the platform creates each clinic.
             settings.save(new ClinicSettings(ClinicSettings.DEFAULT_APPOINTMENT_MINUTES));
@@ -143,6 +146,7 @@ public final class AgendaFixture {
                 "appointment_status_history",
                 "appointment",
                 "patient_status_change",
+                "patient_erasure",
                 "patient",
                 "practitioner_role",
                 "location",
@@ -193,6 +197,46 @@ public final class AgendaFixture {
                 RECEPTIONIST,
                 CLINIC_A,
                 Map.of("reason", "DECEASED", "appointments", seen));
+    }
+
+    /** Puts the patient back in use, as an administrator does. */
+    public MvcTestResult reactivate(UUID patientId) {
+        return sendTo(
+                HttpMethod.POST,
+                PATIENTS + patientId + "/reactivation",
+                ADMIN,
+                CLINIC_A,
+                Map.of("reason", "PATIENT_RETURNED"));
+    }
+
+    /** Asks to cancel what a deactivated patient still has to come, having been shown {@code seen}. */
+    public MvcTestResult cancelLeft(UUID patientId, UUID user, UUID clinic, List<Map<String, Object>> seen) {
+        return sendTo(
+                HttpMethod.POST,
+                PATIENTS + patientId + "/pending-appointments/cancellation",
+                user,
+                clinic,
+                Map.of("appointments", seen));
+    }
+
+    /** Blocks the patient, whose retention period has to have expired: {@link #admittedLongAgo}. */
+    public MvcTestResult block(UUID patientId) {
+        return sendTo(
+                HttpMethod.POST,
+                "/api/v1/clinic/patient-erasures/blocks",
+                ADMIN,
+                CLINIC_A,
+                Map.of("patientIds", List.of(patientId)));
+    }
+
+    /** As if the patient had been admitted more than 15 years ago and not attended since, as the owner. */
+    public static void admittedLongAgo(UUID patientId) throws SQLException {
+        try (Connection connection = asOwnerInClinicA();
+                PreparedStatement statement =
+                        connection.prepareStatement("UPDATE patient SET created_at = '2005-01-15' WHERE id = ?")) {
+            statement.setObject(1, patientId);
+            assertThat(statement.executeUpdate()).isOne();
+        }
     }
 
     /** Gives the appointment a status as the owner, without history: for what the application no longer lets happen. */
