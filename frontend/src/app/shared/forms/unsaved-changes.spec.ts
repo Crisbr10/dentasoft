@@ -4,6 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { of } from 'rxjs';
 
+import { PageExit } from '../../core/leaving/page-exit';
 import { UnsavedChanges, unsavedChangesGuard } from './unsaved-changes';
 
 describe('UnsavedChanges', () => {
@@ -68,6 +69,20 @@ describe('UnsavedChanges', () => {
 
     expect(TestBed.inject(UnsavedChanges).pending()).toBe(false);
     expect(await leave()).toBe(true);
+  });
+
+  it('notes a save that fails between the yes and the next page, which may take long to load', async () => {
+    const changes = TestBed.inject(UnsavedChanges);
+    changes.page = { subject: 'record', link: '/pacientes/p-1' };
+    let fail!: (reason: Error) => void;
+    const save = changes.save(new Promise<void>((_, reject) => (fail = reject)));
+
+    answer = true;
+    expect(await leave()).toBe(true);
+    fail(new Error('no answer'));
+    await expect(save).rejects.toThrow();
+
+    expect(TestBed.inject(PageExit).lost()).toMatchObject([{ outcome: 'unsure' }]);
   });
 
   it('keeps the browser from closing the page while there are changes', () => {

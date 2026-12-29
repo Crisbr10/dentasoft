@@ -153,6 +153,10 @@ export class UnsavedChanges {
         this.asking = null;
         this.goodbye = leaves;
       }
+      if (leaves) {
+        // From here on its failure is not seen here, however long the next page takes to load.
+        this.saves.forEach((save) => (save.left = true));
+      }
       return leaves;
     });
     this.asking = asking;
