@@ -258,6 +258,33 @@ class PatientDeactivationConcurrencyTests {
         assertThat(activeAppointments()).isEqualTo(1);
     }
 
+    /** As in the deactivation: if one of what was left cannot be cancelled, none is. */
+    @Test
+    void whatWasLeftIsCancelledWholeOrNotAtAll() throws Exception {
+        UUID patient = agenda.addPatient(2);
+        String first = agenda.booked(agenda.booking(TEN));
+        String second = agenda.booked(agenda.booking(TEN.plus(Duration.ofDays(1))));
+        agenda.deactivatePatient(patient);
+        AgendaFixture.giveTo(first, patient);
+        AgendaFixture.giveTo(second, patient);
+        List<Map<String, Object>> seen = List.of(Map.of("id", first, "version", 0), Map.of("id", second, "version", 0));
+        CompletableFuture<MvcTestResult> cancellation;
+        try (Connection holder = AgendaFixture.asOwnerInClinicA()) {
+            holder.setAutoCommit(false);
+            try (PreparedStatement arrival = holder.prepareStatement(
+                    "UPDATE appointment SET status = 'ARRIVED', version = version + 1 WHERE id = ?")) {
+                arrival.setObject(1, UUID.fromString(second));
+                arrival.executeUpdate();
+            }
+            cancellation = CompletableFuture.supplyAsync(() -> agenda.cancelLeft(patient, ADMIN, CLINIC_A, seen));
+            awaitWaiting(1);
+            holder.commit();
+        }
+
+        assertConflict(result(cancellation), "patient-appointments-changed");
+        assertThat(activeAppointments()).isEqualTo(2);
+    }
+
     // The block of a patient whose retention period has expired (M04-T08)
 
     /** The block has the patient and is about to commit: the appointment waits, and then is refused. */
