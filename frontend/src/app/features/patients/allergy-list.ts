@@ -38,6 +38,7 @@ import {
   toActionFailure,
   toSaveFailure,
 } from '../../shared/forms/save-failure';
+import { changesWhile, trackUnsaved } from '../../shared/forms/unsaved-changes';
 import { VersionConflictNotice } from './version-conflict-notice';
 
 type Severity = NonNullable<AllergyDetails['severity']>;
@@ -116,6 +117,10 @@ export class AllergyList {
     }),
   });
 
+  /** Closing the form of an allergy discards what it had. */
+  private readonly edition = changesWhile(() => this.editing() !== null && this.editForm.dirty);
+  private readonly track = trackUnsaved(this.addForm, this.edition);
+
   protected readonly busy = signal(false);
   protected readonly conflict = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
@@ -135,14 +140,17 @@ export class AllergyList {
     }
     const value = this.addForm.getRawValue();
     await this.run(this.addForm, async () => {
-      await this.api.invoke(addAllergy, {
-        patientId: this.patientId(),
-        body: {
-          substance: value.substance.trim(),
-          severity: value.severity,
-          notes: value.notes.trim() || undefined,
-        },
-      });
+      await this.track(
+        this.api.invoke(addAllergy, {
+          patientId: this.patientId(),
+          body: {
+            substance: value.substance.trim(),
+            severity: value.severity,
+            notes: value.notes.trim() || undefined,
+          },
+        }),
+        this.addForm,
+      );
       this.addForm.reset();
       this.outcome.set({ key: 'patients.clinical.allergies.added' });
     });
@@ -170,15 +178,18 @@ export class AllergyList {
     }
     const value = this.editForm.getRawValue();
     await this.run(this.editForm, async () => {
-      await this.api.invoke(updateAllergy, {
-        patientId: this.patientId(),
-        allergyId: allergy.id ?? '',
-        body: {
-          severity: value.severity,
-          notes: value.notes.trim() || undefined,
-          version: allergy.version ?? 0,
-        },
-      });
+      await this.track(
+        this.api.invoke(updateAllergy, {
+          patientId: this.patientId(),
+          allergyId: allergy.id ?? '',
+          body: {
+            severity: value.severity,
+            notes: value.notes.trim() || undefined,
+            version: allergy.version ?? 0,
+          },
+        }),
+        this.edition,
+      );
       this.editing.set(null);
       this.outcome.set({ key: 'patients.clinical.allergies.updated' });
     });
@@ -197,11 +208,13 @@ export class AllergyList {
       return;
     }
     await this.run(null, async () => {
-      await this.api.invoke(withdrawAllergy, {
-        patientId: this.patientId(),
-        allergyId: allergy.id ?? '',
-        body: { reason, version: allergy.version ?? 0 },
-      });
+      await this.track(
+        this.api.invoke(withdrawAllergy, {
+          patientId: this.patientId(),
+          allergyId: allergy.id ?? '',
+          body: { reason, version: allergy.version ?? 0 },
+        }),
+      );
       if (this.editing()?.id === allergy.id) {
         this.editing.set(null);
       }
@@ -219,7 +232,7 @@ export class AllergyList {
       return;
     }
     await this.run(null, async () => {
-      await this.api.invoke(confirmNoKnownAllergies, { patientId: this.patientId() });
+      await this.track(this.api.invoke(confirmNoKnownAllergies, { patientId: this.patientId() }));
       this.outcome.set({ key: 'patients.clinical.allergies.none.done' });
     });
   }

@@ -6,6 +6,7 @@ import { ApiConfiguration } from '../../api/api-configuration';
 import { MeResponse } from '../../api/models/me-response';
 import { MyClinic } from '../../api/models/my-clinic';
 import { MyInvitation } from '../../api/models/my-invitation';
+import { PageExit } from '../leaving/page-exit';
 import { ACTIVE_CLINIC_KEY, ActiveClinic } from './active-clinic';
 
 const API = 'https://api.dentasoft.test';
@@ -82,6 +83,23 @@ describe('ActiveClinic', () => {
     expect(clinic.id()).toBe('b');
     expect(clinic.roles()).toEqual(['RECEPCION']);
     expect(sessionStorage.getItem(ACTIVE_CLINIC_KEY)).toBe('b');
+  });
+
+  it('drops what was unsaved or failed in the previous clinic when it changes, and only then', async () => {
+    const clinic = create();
+    await load(clinic, { clinics: [CLINIC_A, CLINIC_B] });
+    clinic.select('a');
+    const changed = vi.spyOn(TestBed.inject(PageExit), 'clinicChanged');
+
+    clinic.select('a');
+    await load(clinic, { clinics: [CLINIC_A, CLINIC_B] });
+    expect(changed).not.toHaveBeenCalled();
+
+    clinic.select('b');
+    expect(changed).toHaveBeenCalledTimes(1);
+    // The clinic is suspended, or the membership ends.
+    await load(clinic, { clinics: [CLINIC_A, { ...CLINIC_B, suspended: true }] });
+    expect(changed).toHaveBeenCalledTimes(2);
   });
 
   it('shows the new name of a renamed clinic without reading /me again', async () => {

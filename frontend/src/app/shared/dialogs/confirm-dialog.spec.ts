@@ -37,6 +37,17 @@ describe('confirm', () => {
     await expect(answer).resolves.toBe(true);
   });
 
+  it('lists what the message is about, if anything', async () => {
+    void confirm(dialog, { ...CONFIRMATION, itemKeys: ['forms.save', 'forms.discard'] });
+    await vi.waitFor(() =>
+      expect(
+        [...document.querySelectorAll('mat-dialog-content li')].map((item) =>
+          item.textContent?.trim(),
+        ),
+      ).toEqual([es.forms.save, es.forms.discard]),
+    );
+  });
+
   it('resolves to false when the user cancels', async () => {
     const answer = confirm(dialog, CONFIRMATION);
     await vi.waitFor(() =>

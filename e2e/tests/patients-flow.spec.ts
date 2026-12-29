@@ -92,10 +92,16 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
     await expect(alert).toContainText('Alergias graves: Penicilina');
   });
 
+  // The search of the top bar goes from one record to another without leaving the screen.
+  const jumpTo = async (family: string, name: string) => {
+    await dentist.getByRole('combobox', { name: 'Buscar paciente por nombre' }).fill(family);
+    await dentist.getByRole('option', { name }).click();
+  };
+  const other = { given: 'Marta', family: `Distinta ${attempt}` };
+  const otherName = `${other.family}, ${other.given}`;
+
   await test.step('a late answer of one patient never lands on the record of another (#293)', async () => {
     const patientId = new URL(dentist.url()).pathname.split('/').at(-1)!;
-    const other = { given: 'Marta', family: `Distinta ${attempt}` };
-    const otherName = `${other.family}, ${other.given}`;
     await dentist.goto('/pacientes/nuevo');
     const form = dentist.getByRole('form', { name: 'Datos del nuevo paciente' });
     await form.locator('[formcontrolname=givenName]').fill(other.given);
@@ -120,11 +126,6 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
       ),
     );
 
-    // The search of the top bar goes from one record to another without leaving the screen.
-    const jumpTo = async (family: string, name: string) => {
-      await dentist.getByRole('combobox', { name: 'Buscar paciente por nombre' }).fill(family);
-      await dentist.getByRole('option', { name }).click();
-    };
     await jumpTo(patient.family, fullName);
     await expect(dentist).toHaveURL(new RegExp(`/pacientes/${patientId}$`));
     // Nothing of the previous patient stays while the next one loads.
@@ -149,6 +150,63 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
     await expect(dentist.getByRole('heading', { name: fullName })).toHaveCount(0);
     await expect(alert).toContainText('Alergias: no consta.');
     await expect(alert).not.toContainText('Penicilina');
+  });
+
+  await test.step('going to another record asks before losing what is half written (#296)', async () => {
+    const clinicalTab = dentist.getByRole('tab', { name: 'Antecedentes y alergias' });
+    const history = dentist.getByRole('form', { name: 'Antecedentes', exact: true });
+    const conditions = history.locator('[formcontrolname=conditions]');
+    const question = dentist.getByRole('alertdialog', { name: 'Cambios sin guardar' });
+    await clinicalTab.click();
+    await conditions.fill('Texto inventado a medias');
+
+    await jumpTo(patient.family, fullName);
+    await expect(question).toContainText('Antecedentes y alergias');
+    await expect(question).not.toContainText('Texto inventado');
+    // Behind the question the record is still the same one.
+    await expect(dentist.getByRole('heading', { name: otherName, includeHidden: true })).toBeVisible();
+    await question.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(dentist.getByRole('heading', { name: otherName })).toBeVisible();
+    await expect(conditions).toHaveValue('Texto inventado a medias');
+
+    await jumpTo(patient.family, fullName);
+    await question.getByRole('button', { name: 'Salir sin guardar' }).click();
+    await expect(dentist.getByRole('heading', { name: fullName })).toBeVisible();
+    await expect(alert).toContainText('Alergias graves: Penicilina');
+
+    // Nothing was saved, and the form of the next record holds nothing of it.
+    await clinicalTab.click();
+    await expect(conditions).toHaveValue('');
+  });
+
+  await test.step('a save that fails after leaving is told on the next screen (#296)', async () => {
+    let fail = (): void => undefined;
+    const failed = new Promise<void>((resolve) => (fail = resolve));
+    await dentist.route(
+      (url) => url.pathname.endsWith('/medical-history'),
+      async (route) => {
+        await failed;
+        await route.abort();
+      },
+    );
+    const history = dentist.getByRole('form', { name: 'Antecedentes', exact: true });
+    await history.locator('[formcontrolname=conditions]').fill('Texto inventado');
+    await history.getByRole('button', { name: 'Guardar antecedentes' }).click();
+    await jumpTo(other.family, otherName);
+    await dentist
+      .getByRole('alertdialog', { name: 'Guardando los cambios' })
+      .getByRole('button', { name: 'Salir sin esperar' })
+      .click();
+    await expect(dentist.getByRole('heading', { name: otherName })).toBeVisible();
+
+    fail();
+    const notice = dentist.getByRole('alert').filter({ hasText: 'puede haberse guardado o no' });
+    await expect(notice).toBeVisible();
+    await expect(notice).not.toContainText(patient.family);
+    await notice.getByRole('link', { name: 'Abrir esa ficha' }).click();
+    await expect(dentist.getByRole('heading', { name: fullName })).toBeVisible();
+    await expect(notice).toHaveCount(0);
   });
 
   await context.close();

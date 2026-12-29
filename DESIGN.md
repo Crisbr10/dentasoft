@@ -297,6 +297,13 @@ Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no
   - El Guardar de un bloque está desactivado mientras el bloque no tiene cambios o no es válido.
   - Si algún bloque tiene cambios sin guardar, salir de la página o cambiar de sección pide confirmación.
 
+**Salir con algo sin guardar** (alta y ficha de paciente; en ajustes, solo la pregunta por los cambios sin guardar):
+
+- La pregunta nombra los apartados con cambios, nunca lo escrito. Quien se queda vuelve al apartado con cambios. También nombra el apartado donde un guardado falló sin que el usuario lo viera.
+- Si hay un guardado en curso, se espera a su resultado. Se puede salir sin esperar: si luego falla, un aviso en el marco lo dice en cualquier pantalla, sin nombres ni datos clínicos, hasta que se cierra o se abre esa ficha desde él. Al cerrar sesión ese aviso no puede llegar, y el diálogo lo dice.
+- Cambiar de clínica y cerrar sesión también preguntan. Una sesión que caduca no pregunta ni espera.
+- Cambiar de pestaña no pregunta, porque no descarta nada.
+
 ### Componentes
 
 | Componente | Uso |

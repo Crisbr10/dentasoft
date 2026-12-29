@@ -8,6 +8,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { CONFIGURATION_ROUTE } from '../auth/routes';
 import { Session } from '../auth/session';
 import { CLINIC_ROLES, ActiveClinic, hasAnyRole } from '../clinic/active-clinic';
+import { PageExit } from '../leaving/page-exit';
 
 /** The user's own preferences, a section of the configuration area (M02-T10). */
 export const PREFERENCES_ROUTE = `${CONFIGURATION_ROUTE}/preferencias`;
@@ -61,13 +62,16 @@ export const PREFERENCES_ROUTE = `${CONFIGURATION_ROUTE}/preferencias`;
 export class UserMenu {
   protected readonly session = inject(Session);
   private readonly clinic = inject(ActiveClinic);
+  private readonly exit = inject(PageExit);
   protected readonly preferencesRoute = PREFERENCES_ROUTE;
 
   protected readonly canSeePreferences = computed(() =>
     hasAnyRole(this.clinic.roles(), CLINIC_ROLES),
   );
 
-  protected logout(): void {
-    this.session.logout();
+  protected async logout(): Promise<void> {
+    if (await this.exit.mayLeave({ loggingOut: true })) {
+      this.session.logout();
+    }
   }
 }

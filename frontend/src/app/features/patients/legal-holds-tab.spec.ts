@@ -264,6 +264,35 @@ describe('LegalHoldsTab', () => {
     expect(note().value).toBe('Una nota');
   });
 
+  it('keeps a hold just placed when a list read before it arrives later', async () => {
+    const tick = () => new Promise((resolve) => setTimeout(resolve));
+    const lists = () => http.match((req) => req.method === 'GET' && req.url === HOLDS);
+    await render([ACTIVE]);
+    await choose(0);
+    await write('Reclamación nueva.');
+    fixture.componentRef.setInput('active', false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('active', true);
+    fixture.detectChanges();
+    const [early] = lists();
+
+    saveButton().click();
+    await tick();
+    const placed = { ...ACTIVE, id: 'hold-3', note: 'Reclamación nueva.' };
+    http.expectOne((req) => req.method === 'POST' && req.url === HOLDS).flush(placed);
+    await tick();
+    early.flush([ACTIVE]);
+    await tick();
+    fixture.detectChanges();
+    expect(root().querySelector('[data-hold="hold-3"]')).not.toBeNull();
+
+    // That list was not used: the holds are read once more, for what others may have changed.
+    const again = lists();
+    expect(again).toHaveLength(1);
+    again[0].flush([ACTIVE, placed]);
+    await settle();
+  });
+
   it('discards what was typed', async () => {
     await render([]);
 

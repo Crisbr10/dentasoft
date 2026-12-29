@@ -448,6 +448,53 @@ describe('DocumentsTab', () => {
       expect(lists()).toHaveLength(0);
     });
 
+    it('does not ask while its tab is hidden, and reads the list again on coming back', async () => {
+      await render(['ODONTOLOGO'], [PENDING]);
+      await after(2_000);
+      const asked = lists();
+      expect(asked).toHaveLength(1);
+
+      fixture.componentRef.setInput('active', false);
+      await settle();
+      asked[0].flush([PENDING]);
+      await after(10 * 60_000);
+      expect(lists()).toHaveLength(0);
+
+      fixture.componentRef.setInput('active', true);
+      await settle();
+      const [again] = lists();
+      again.flush([PENDING, RADIOGRAPH]);
+      await settle();
+      expect(rows()).toEqual(['informe-nuevo.pdf', 'panoramica.png']);
+      await after(2_000);
+      lists()[0].flush([PENDING]);
+      await settle();
+
+      // Hidden with a check already on its timer: not even that one is sent.
+      fixture.componentRef.setInput('active', false);
+      await after(10 * 60_000);
+      expect(lists()).toHaveLength(0);
+    });
+
+    it('does not start asking when an upload ends in a hidden tab', async () => {
+      await render(['ODONTOLOGO'], []);
+      await openSelect('[data-upload-category]');
+      await pick(es.documents.categories.REPORT);
+      drop(pdf('otro.pdf'));
+      await settle();
+      fixture.componentRef.setInput('active', false);
+      await settle();
+
+      http
+        .expectOne((req) => req.method === 'POST')
+        .flush({ ...PENDING, id: 'd-4' }, { status: 201, statusText: 'Created' });
+      await settle();
+      lists().forEach((request) => request.flush([PENDING]));
+      await after(10 * 60_000);
+
+      expect(lists()).toHaveLength(0);
+    });
+
     it('gives up after a few minutes and says the document is still being checked', async () => {
       await render(['ODONTOLOGO'], [PENDING]);
 

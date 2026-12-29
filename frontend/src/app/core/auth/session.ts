@@ -16,6 +16,7 @@ import {
 } from 'rxjs';
 
 import { ActiveClinic } from '../clinic/active-clinic';
+import { PageExit } from '../leaving/page-exit';
 import { BROWSER_LOCATION } from './oidc-config';
 import { CLINIC_SELECTOR_ROUTE } from './routes';
 
@@ -54,6 +55,7 @@ export class Session {
   private readonly oidc = inject(OidcSecurityService);
   private readonly clinic = inject(ActiveClinic);
   private readonly router = inject(Router);
+  private readonly exit = inject(PageExit);
   private readonly location = inject(BROWSER_LOCATION);
   private renewing: Observable<string | null> | null = null;
   private checkingClinic: Promise<void> | null = null;
@@ -105,7 +107,8 @@ export class Session {
 
   /**
    * Ends the Keycloak session too (end_session_endpoint). Before leaving, it forgets
-   * everything of the app: sessionStorage and the state in memory (active clinic, /me).
+   * everything of the app: sessionStorage and the state in memory (active clinic, /me). Whoever
+   * offers it asks first about unsaved changes (`PageExit.mayLeave`).
    */
   logout(): void {
     let redirected = false;
@@ -130,7 +133,8 @@ export class Session {
 
   /**
    * The session has ended (the refresh token was refused): back to the login, where the user
-   * left, instead of a page whose requests all fail. Only once, however many requests fail.
+   * left, instead of a page whose requests all fail. Only once, however many requests fail. It
+   * never asks about unsaved changes nor waits for a save: they could not be saved any more.
    */
   expired(): void {
     if (this.leaving) {
@@ -205,6 +209,8 @@ export class Session {
   }
 
   private forget(): void {
+    // First: from here on no page may ask nor wait, however the session ended.
+    this.exit.end();
     this.clinic.clear();
     sessionStorage.clear();
   }

@@ -35,9 +35,11 @@ import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { SaveFailure, toActionFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { trackUnsaved } from '../../shared/forms/unsaved-changes';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSpan } from '../../shared/layout/form-span';
 import { LoadState, failedState } from '../../shared/state/load-state';
+import { onReturn } from '../../shared/state/on-return';
 import { TabState } from '../../shared/state/tab-state';
 import {
   LEGAL_HOLD_NOTE_MAX,
@@ -90,6 +92,9 @@ export class LegalHoldsTab {
   /** The record's tab shows the title; the dialog of a blocked patient has its own. */
   readonly showTitle = input(true);
 
+  /** Whether its tab is the one on the screen: coming back to it reads the data again (#296). */
+  readonly active = input(true);
+
   protected readonly reasons = LEGAL_HOLD_REASONS;
   protected readonly reasonKey = LEGAL_HOLD_REASON_KEY;
   protected readonly noteMax = LEGAL_HOLD_NOTE_MAX;
@@ -109,10 +114,20 @@ export class LegalHoldsTab {
     }),
   });
 
+  private readonly track = trackUnsaved(this.form);
+
+  /** Counts the changes sent: a list read before one of them does not have it. */
+  private writes = 0;
+  /** A list was not read, or not used, because of a change: it is read once that ends. */
+  private outdated = false;
+
   constructor() {
     effect(() => {
       this.patientId();
       untracked(() => void this.load());
+    });
+    onReturn(this.active, () => {
+      void this.reread();
     });
   }
 
@@ -139,13 +154,16 @@ export class LegalHoldsTab {
     if (this.form.invalid || reason === null) {
       return;
     }
-    this.busy.set(true);
+    this.startWrite();
     this.failure.set(null);
     try {
-      const placed = await this.api.invoke(placeLegalHold, {
-        patientId: this.patientId(),
-        body: { reason, note: note.trim() },
-      });
+      const placed = await this.track(
+        this.api.invoke(placeLegalHold, {
+          patientId: this.patientId(),
+          body: { reason, note: note.trim() },
+        }),
+        this.form,
+      );
       this.holds.update((holds) => [...holds, placed]);
       this.state.set('ready');
       this.form.reset();
@@ -153,7 +171,7 @@ export class LegalHoldsTab {
     } catch (error) {
       this.failure.set(toSaveFailure(this.form, error));
     } finally {
-      this.busy.set(false);
+      this.endWrite();
     }
   }
 
@@ -173,14 +191,16 @@ export class LegalHoldsTab {
     if (!confirmed) {
       return;
     }
-    this.busy.set(true);
+    this.startWrite();
     this.failure.set(null);
     this.outcome.set(null);
     try {
-      const released = await this.api.invoke(releaseLegalHold, {
-        patientId: this.patientId(),
-        holdId: hold.id,
-      });
+      const released = await this.track(
+        this.api.invoke(releaseLegalHold, {
+          patientId: this.patientId(),
+          holdId: hold.id,
+        }),
+      );
       this.holds.update((holds) => holds.map((held) => (held.id === hold.id ? released : held)));
       this.outcome.set('patients.legalHolds.released');
     } catch (error) {
@@ -193,7 +213,7 @@ export class LegalHoldsTab {
         await this.refresh();
       }
     } finally {
-      this.busy.set(false);
+      this.endWrite();
     }
   }
 
@@ -206,6 +226,46 @@ export class LegalHoldsTab {
   /** The day as the screen writes it, for a message that names the hold. */
   private day(instant: string | undefined): string {
     return instant ? formatDate(instant, 'dd/MM/yyyy', this.locale) : '';
+  }
+
+  private startWrite(): void {
+    this.writes++;
+    this.busy.set(true);
+  }
+
+  private endWrite(): void {
+    this.busy.set(false);
+    if (this.outdated && !this.destroyRef.destroyed) {
+      void this.reread();
+    }
+  }
+
+  /**
+   * Back in the tab with a note half written: the list is read again and the note stays. A list
+   * read while a hold is placed or lifted could undo it on the screen, so it waits for that.
+   */
+  private async reread(): Promise<void> {
+    this.outdated = this.busy();
+    if (this.outdated) {
+      return;
+    }
+    const { writes } = this;
+    try {
+      const holds = await this.api.invoke(listLegalHolds, { patientId: this.patientId() });
+      if (writes !== this.writes) {
+        void this.reread();
+        return;
+      }
+      this.holds.set(holds);
+      this.state.set(holds.length > 0 ? 'ready' : 'empty');
+    } catch (error) {
+      if (writes !== this.writes) {
+        void this.reread();
+        return;
+      }
+      // Never an old list as if it were current; the note is still there after trying again.
+      this.state.set(failedState(error));
+    }
   }
 
   private async refresh(): Promise<void> {

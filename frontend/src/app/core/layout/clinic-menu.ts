@@ -8,6 +8,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 
 import { CLINIC_SELECTOR_ROUTE } from '../auth/routes';
 import { ActiveClinic } from '../clinic/active-clinic';
+import { PageExit } from '../leaving/page-exit';
 
 /**
  * The clinic selector of the top bar (DESIGN.md «Maquetación», «Marco»): a button with the name of
@@ -97,6 +98,7 @@ import { ActiveClinic } from '../clinic/active-clinic';
 export class ClinicMenu {
   protected readonly clinic = inject(ActiveClinic);
   private readonly router = inject(Router);
+  private readonly exit = inject(PageExit);
   protected readonly selectorRoute = CLINIC_SELECTOR_ROUTE;
 
   protected readonly visible = computed(
@@ -106,9 +108,15 @@ export class ClinicMenu {
   protected readonly several = computed(() => this.clinic.selectable().length > 1);
   protected readonly name = computed(() => this.clinic.current()?.name ?? null);
 
-  /** Works in another clinic, starting again from the home page so no page keeps the old data. */
+  /**
+   * Works in another clinic, starting again from the home page so no page keeps the old data. The
+   * page is drawn again before the router can ask about unsaved changes, so this asks first.
+   */
   protected async choose(clinicId: string | undefined): Promise<void> {
-    if (clinicId && clinicId !== this.clinic.id() && this.clinic.select(clinicId)) {
+    if (!clinicId || clinicId === this.clinic.id() || !(await this.exit.mayLeave())) {
+      return;
+    }
+    if (this.clinic.select(clinicId)) {
       await this.router.navigateByUrl('/');
     }
   }

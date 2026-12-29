@@ -5,6 +5,7 @@ import { LogoutAuthOptions, OidcSecurityService } from 'angular-auth-oidc-client
 import { BehaviorSubject, Subject, firstValueFrom, of, throwError } from 'rxjs';
 
 import { ActiveClinic } from '../clinic/active-clinic';
+import { PageExit } from '../leaving/page-exit';
 import { BROWSER_LOCATION } from './oidc-config';
 import {
   RETURN_URL_KEY,
@@ -108,6 +109,25 @@ describe('Session', () => {
       expect(oidc.authorize).not.toHaveBeenCalled();
     });
 
+    it('clears the notices of failed saves', () => {
+      const exit = TestBed.inject(PageExit);
+      exit.lose({
+        subject: 'record',
+        outcome: 'refused',
+        link: '/pacientes/42',
+        otherClinic: false,
+      });
+      oidc.logoff.mockImplementation((_config: unknown, options: LogoutAuthOptions) => {
+        options.urlHandler?.(END_SESSION);
+        return of(null);
+      });
+
+      session.logout();
+
+      expect(exit.lost()).toEqual([]);
+      expect(exit.ended).toBe(true);
+    });
+
     it('logs out locally and shows the login when Keycloak cannot be reached', () => {
       sessionStorage.setItem('dentasoft.activeClinicId', 'clinic-a');
       oidc.logoff.mockReturnValue(throwError(() => new Error('well-known unavailable')));
@@ -145,6 +165,27 @@ describe('Session', () => {
       expect(sessionStorage.getItem('dentasoft.activeClinicId')).toBeNull();
       expect(sessionStorage.getItem(RETURN_URL_KEY)).toBe('/pacientes/42');
       expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+
+    it('neither asks about unsaved changes nor waits, and clears the notices of failed saves', () => {
+      const exit = TestBed.inject(PageExit);
+      const page = { mayLeave: vi.fn(() => false), abandon: vi.fn() };
+      exit.register(page);
+      exit.lose({
+        subject: 'record',
+        outcome: 'refused',
+        link: '/pacientes/42',
+        otherClinic: false,
+      });
+      // By the time the browser leaves, no page may stop it.
+      oidc.authorize.mockImplementation(() => expect(exit.ended).toBe(true));
+
+      session.expired();
+
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+      expect(page.mayLeave).not.toHaveBeenCalled();
+      expect(page.abandon).toHaveBeenCalled();
+      expect(exit.lost()).toEqual([]);
     });
 
     it('goes to the login only once when many requests fail together', () => {
