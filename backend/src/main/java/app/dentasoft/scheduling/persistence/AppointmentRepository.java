@@ -106,6 +106,27 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>,
             + " ORDER BY a.startsAt, a.id")
     List<OpenAppointment> findOpenOfPatient(UUID patientId);
 
+    /**
+     * How many scheduled or confirmed appointments that have not ended at {@code now} each patient has; patients
+     * without any are left out.
+     *
+     * @param startedAfter no appointment that started before it can go on at {@code now}: it lets the query use the
+     *     index by start
+     */
+    @Query("SELECT a.patientId AS patientId, count(a) AS total FROM Appointment a"
+            + " WHERE a.startsAt >= :startedAfter AND a.endsAt > :now"
+            + " AND a.status IN (app.dentasoft.scheduling.AppointmentStatus.SCHEDULED,"
+            + " app.dentasoft.scheduling.AppointmentStatus.CONFIRMED) GROUP BY a.patientId")
+    List<PatientCount> countUpcomingByPatient(Instant startedAfter, Instant now);
+
+    /** One row of {@link #countUpcomingByPatient}. */
+    interface PatientCount {
+
+        UUID getPatientId();
+
+        long getTotal();
+    }
+
     /** A row of {@link #findOpenOfPatient}. */
     record OpenAppointment(
             UUID id,

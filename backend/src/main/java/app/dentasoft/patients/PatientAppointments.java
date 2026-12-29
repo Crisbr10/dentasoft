@@ -3,6 +3,7 @@ package app.dentasoft.patients;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -14,6 +15,12 @@ public interface PatientAppointments {
 
     /** The appointments of the patient in the active clinic that ask for something, each list by start. */
     PendingAppointments pendingOf(UUID patientId);
+
+    /**
+     * The patients of the active clinic with appointments to come, the same ones as {@link
+     * PendingAppointments#upcoming}, and how many each has. In use or deactivated: the caller knows which.
+     */
+    Map<UUID, Long> upcomingByPatient();
 
     /**
      * Locks the agenda of every practitioner and room of the patient's appointments to come, all in one call. In the

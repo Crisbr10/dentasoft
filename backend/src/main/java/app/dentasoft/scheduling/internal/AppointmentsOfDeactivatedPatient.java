@@ -4,13 +4,16 @@ import app.dentasoft.patients.PatientAppointments;
 import app.dentasoft.scheduling.AppointmentStatus;
 import app.dentasoft.scheduling.persistence.AppointmentRepository;
 import app.dentasoft.scheduling.persistence.AppointmentRepository.OpenAppointment;
+import app.dentasoft.scheduling.persistence.AppointmentRepository.PatientCount;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +48,14 @@ class AppointmentsOfDeactivatedPatient implements PatientAppointments {
             kind.add(new PendingAppointment(open.id(), open.version(), open.startsAt(), open.endsAt()));
         }
         return new PendingAppointments(upcoming, underWay, unclosed);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Long> upcomingByPatient() {
+        Instant now = Instant.now();
+        return appointments.countUpcomingByPatient(now.minus(Slot.LONGEST), now).stream()
+                .collect(Collectors.toMap(PatientCount::getPatientId, PatientCount::getTotal));
     }
 
     @Override

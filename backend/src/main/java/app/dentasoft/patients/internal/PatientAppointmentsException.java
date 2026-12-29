@@ -3,7 +3,7 @@ package app.dentasoft.patients.internal;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.ErrorResponseException;
 
-/** The patient's appointments refuse their deactivation (M04-T10, ADR 0043): 409, saying nothing about any of them. */
+/** The patient's appointments refuse their deactivation or their cancellation (M04-T10, ADR 0043): 409, saying nothing about any of them. */
 public class PatientAppointmentsException extends ErrorResponseException {
 
     /** The codes are part of the API: they name the messages and the stable type of the conflict. */

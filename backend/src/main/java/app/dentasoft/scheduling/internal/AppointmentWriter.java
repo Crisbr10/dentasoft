@@ -222,8 +222,8 @@ class AppointmentWriter {
     }
 
     /**
-     * Cancels an appointment to come because its patient is being deactivated, in that transaction (ADR 0043). The
-     * caller holds the agenda and the patient, and has checked that it is still to come.
+     * Cancels an appointment to come because its patient is being deactivated, or already is and an administrator
+     * cancels what was left from their record, in the caller's transaction (ADR 0043). The caller holds the agenda and the patient, and has checked that it is still to come.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancelForDeactivation(UUID id, long version) {
