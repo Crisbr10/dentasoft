@@ -16,4 +16,5 @@ Closes #<!-- número del issue --> · Tarea `Mxx-Tyy`
 - [ ] Textos de interfaz con Transloco
 - [ ] Migraciones nuevas (ninguna editada)
 - [ ] Dependencias nuevas justificadas (o ninguna)
+- [ ] Guía de uso (`docs/guia/`) actualizada, o «No afecta a la guía» con el motivo
 - [ ] Estado de la tarea actualizado en `docs/plan/` y ADR si hubo decisión de arquitectura

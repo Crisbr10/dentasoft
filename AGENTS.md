@@ -37,6 +37,7 @@ e2e/        Tests de extremo a extremo con Playwright (ver e2e/README.md)
 infra/      Docker Compose, Keycloak, PostgreSQL
 docs/adr/   Decisiones de arquitectura
 docs/plan/  Plan por módulos y tareas
+docs/guia/  Guía de uso para las clínicas (ver docs/guia/README.md)
 scripts/    Utilidades (sincronizar tareas con GitHub Issues…)
 ```
 
@@ -143,6 +144,14 @@ bash infra/e2e/stack.sh up; bash infra/e2e/stack.sh test; bash infra/e2e/stack.s
 - Cada tarea entrega sus tests. Unitarios para la lógica, integración con Testcontainers para repositorios, seguridad y RLS.
 - Un bug corregido lleva un test que lo reproduce.
 
+### Guía de uso
+
+- **Obligatorio**: una tarea que cambia lo que el usuario ve o hace crea o actualiza su página de `docs/guia/` en el mismo PR, con las normas de [`docs/guia/README.md`](docs/guia/README.md). Vale también para los bugs que cambian un paso, un texto o un permiso.
+- Si la página está pendiente en el índice de la guía, la tarea escribe al menos la parte que toca. No deja el resto como hecho.
+- Si la tarea no afecta al usuario (backend sin pantalla, infraestructura, tests), el PR dice «No afecta a la guía» y por qué.
+- Los textos, botones y permisos de la página se comprueban contra `es.json` y el código, nunca de memoria.
+- Al terminar un módulo, sus páginas se siguen paso a paso en el entorno de pruebas y se corrige lo que no coincida.
+
 ## Flujo de trabajo con GitHub Issues
 
 Cada tarea del plan tiene un issue en GitHub (título `Mxx-Tyy · …`, etiqueta `modulo:Mxx`, milestone del módulo) y aparece en el Project **Dentasoft MVP**. **Obligatorio**: todo trabajo parte de un issue y termina cerrándolo con un pull request. Se usa GitHub CLI (`gh`). En Claude Code, este flujo está automatizado con las skills `/tarea` y `/terminar-tarea` (`.claude/skills/`).
@@ -178,3 +187,4 @@ Una tarea está terminada cuando:
 - Respeta las reglas obligatorias de este fichero (multi-clínica, seguridad, i18n).
 - La migración, si la hay, es nueva y reversible a mano o documentada.
 - La documentación afectada (plan, ADR, README) está actualizada.
+- La guía de uso (`docs/guia/`) explica lo que cambia para el usuario, o el PR dice por qué no le afecta.
