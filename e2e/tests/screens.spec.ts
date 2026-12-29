@@ -383,6 +383,10 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
       page
         .getByRole('alertdialog', { name: '¿Reactivar al paciente?' })
         .getByText('Las citas que se anularon al darlo de baja no se recuperan'),
+      // Behind the dialog, and not as an error: nobody is given their clinical data (#302).
+      page
+        .locator('.record__alerts')
+        .getByText('Los datos clínicos, incluidas las alergias, no están disponibles'),
     ],
   };
 

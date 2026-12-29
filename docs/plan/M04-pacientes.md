@@ -85,6 +85,7 @@
 - **Nota (de M04-T03)**: la pestaña de alergias muestra el estado (`UNKNOWN` se ve como aviso «no consta», distinto de «sin alergias conocidas»), la acción de confirmar «sin alergias conocidas», la retirada con su motivo (corregir una sustancia es retirarla como registrada por error y crear otra) y el historial de cambios. Las alergias graves y las de gravedad desconocida se destacan.
 - **Nota (de M04-T05)**: la ficha ofrece «Dar de baja» con un motivo de la lista cerrada (`ADMIN_CLINICA` y `RECEPCION`). El listado del administrador tiene el filtro de estado (activos, de baja, todos), y desde la ficha de un paciente de baja puede reactivarlo con su motivo. Un alta con el documento de un paciente de baja responde 409: el aviso pide al administrador que lo reactive.
 - **Nota (#296)**: salir del alta o de la ficha con cambios sin guardar pregunta antes, también al pasar a otra ficha con el buscador. Con un guardado en curso se espera a su resultado; si se sale sin esperar y falla, un aviso lo dice en cualquier pantalla. Ver «Salir con algo sin guardar» en `DESIGN.md`.
+- **Nota (#302)**: con el paciente de baja, la ficha no pide sus datos clínicos y dice que no están disponibles; al reactivarlo se cargan solos. La baja no empieza, ni se envía, mientras haya cambios sin guardar o guardándose en la ficha: un aviso dice en qué apartados.
 - **Criterios de aceptación**:
   - [x] Alerta visible de alergias graves en la cabecera de la ficha
   - [x] Formularios accesibles (teclado, etiquetas) y textos con Transloco

@@ -494,6 +494,149 @@ describe('PatientRecord', () => {
     expect(button(es.patients.left.record.cancel)).toBeUndefined();
   });
 
+  describe('the clinical data of a deactivated patient (#302)', () => {
+    const CLINICIAN_ADMIN: ClinicRole[] = ['ADMIN_CLINICA', 'ODONTOLOGO'];
+    const DEACTIVATED = {
+      ...ANA,
+      deactivatedAt: '2026-11-01T10:00:00Z',
+      deactivationReason: 'DUPLICATE',
+    };
+    const PENICILLIN = {
+      allergyStatus: 'ALLERGIES',
+      allergies: [{ id: 'a1', substance: 'Penicilina', severity: 'SEVERE', version: 1 }],
+    };
+
+    const strip = (): HTMLElement => root().querySelector<HTMLElement>('.record__alerts')!;
+    const clinicalReads = (): TestRequest[] => http.match((req) => req.url === CLINICAL_OF_ANA);
+
+    async function openDeactivated(): Promise<void> {
+      await open(CLINICIAN_ADMIN);
+      (await expectRequest('GET', URL_OF_ANA)).flush(DEACTIVATED);
+      await shows(es.patients.deactivation.reasons.DUPLICATE);
+      (await expectRequest('GET', PENDING_OF_ANA)).flush(NOTHING_PENDING);
+      await settle();
+    }
+
+    async function confirmReason(reason: string): Promise<void> {
+      await dialogButton('.reason-dialog__confirm');
+      choose(reason);
+      (await dialogButton('.reason-dialog__confirm')).click();
+    }
+
+    function expectUnavailable(): void {
+      expect(strip().textContent).toContain(es.patients.clinicalUnavailable);
+      expect(strip().querySelector('[role="alert"], .alert--error')).toBeNull();
+      expect(root().querySelector('app-allergy-alert')).toBeNull();
+      const { failed, none, unknown, loading } = es.patients.alert;
+      for (const text of [failed, none, unknown, loading, 'Penicilina']) {
+        expect(root().textContent).not.toContain(text);
+      }
+    }
+
+    it('are not asked for, and the record says they are unavailable instead of an error', async () => {
+      await openDeactivated();
+
+      expect(clinicalReads()).toEqual([]);
+      expectUnavailable();
+
+      [...root().querySelectorAll<HTMLElement>('[role="tab"]')]
+        .find((tab) => tab.textContent?.includes(es.patients.tabs.clinical))!
+        .click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(root().querySelector('.record__clinical')?.textContent).toContain(
+          es.patients.clinicalUnavailable,
+        );
+      });
+      expect(root().querySelector('app-allergy-list, app-medical-history-form')).toBeNull();
+      expect(clinicalReads()).toEqual([]);
+    });
+
+    it('load on reactivating, and until they arrive the strip says it is checking', async () => {
+      await openDeactivated();
+
+      button(es.patients.reactivation.action)!.click();
+      await confirmReason('PATIENT_RETURNED');
+      (await expectRequest('POST', `${URL_OF_ANA}/reactivation`)).flush({ ...ANA, version: 5 });
+
+      const clinical = await expectRequest('GET', CLINICAL_OF_ANA);
+      await settle();
+      expect(strip().textContent).toContain(es.patients.alert.loading);
+      expect(strip().textContent).not.toContain(es.patients.clinicalUnavailable);
+      clinical.flush(PENICILLIN);
+      await shows('Penicilina');
+      expect(strip().querySelector('.alert--error')?.textContent).toContain('Penicilina');
+    });
+
+    it('go away as soon as the patient is deactivated, and a late answer does not bring them back', async () => {
+      await open(CLINICIAN_ADMIN);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      (await expectRequest('GET', CLINICAL_OF_ANA)).flush(null, {
+        status: 500,
+        statusText: 'Error',
+      });
+      await shows(es.patients.alert.failed);
+      strip().querySelector<HTMLButtonElement>('app-allergy-alert button')!.click();
+      const late = await expectRequest('GET', CLINICAL_OF_ANA);
+
+      button(es.patients.deactivation.action)!.click();
+      (await expectRequest('GET', PENDING_OF_ANA)).flush(NOTHING_PENDING);
+      await confirmReason('DUPLICATE');
+      (await expectRequest('POST', `${URL_OF_ANA}/deactivation`)).flush(null, {
+        status: 204,
+        statusText: 'No Content',
+      });
+
+      // Before the record is read again, which only brings the reason.
+      const again = await expectRequest('GET', URL_OF_ANA);
+      await settle();
+      expectUnavailable();
+
+      late.flush(PENICILLIN);
+      again.flush(DEACTIVATED);
+      await shows(es.patients.deactivation.reasons.DUPLICATE);
+      (await expectRequest('GET', PENDING_OF_ANA)).flush(NOTHING_PENDING);
+      await settle();
+      expectUnavailable();
+      expect(clinicalReads()).toEqual([]);
+    });
+
+    it('that were on the screen are gone after deactivating', async () => {
+      await open(['ODONTOLOGO', 'RECEPCION']);
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      (await expectRequest('GET', CLINICAL_OF_ANA)).flush(PENICILLIN);
+      await shows('Penicilina');
+
+      button(es.patients.deactivation.action)!.click();
+      (await expectRequest('GET', PENDING_OF_ANA)).flush(NOTHING_PENDING);
+      await confirmReason('DUPLICATE');
+      (await expectRequest('POST', `${URL_OF_ANA}/deactivation`)).flush(null, {
+        status: 204,
+        statusText: 'No Content',
+      });
+      await shows(es.patients.record.deactivated);
+
+      expectUnavailable();
+    });
+
+    it('are not asked for until the patient is known, nor if the patient cannot be read', async () => {
+      await open(['ODONTOLOGO']);
+      const patient = await expectRequest('GET', URL_OF_ANA);
+      expect(clinicalReads()).toEqual([]);
+      patient.flush(null, { status: 500, statusText: 'Error' });
+      await shows(es.states.failed);
+      expect(clinicalReads()).toEqual([]);
+
+      button(es.states.retry)!.click();
+      (await expectRequest('GET', URL_OF_ANA)).flush(ANA);
+      const clinical = await expectRequest('GET', CLINICAL_OF_ANA);
+      await settle();
+      expect(strip().textContent).toContain(es.patients.alert.loading);
+      clinical.flush(PENICILLIN);
+      await shows('Penicilina');
+    });
+  });
+
   it('edits the details in place and shows the saved values', async () => {
     await open(['RECEPCION']);
     (await expectRequest('GET', URL_OF_ANA)).flush(ANA);

@@ -362,6 +362,10 @@ describe('PatientRecord when the patient of the address changes (#293)', () => {
       ['failure', 500],
     ])('its late %s never lands on the other record', async (_kind, status) => {
       await go(ANA);
+      if (path !== '') {
+        // Asked for once the patient is known to be active.
+        (await request('GET', ANA, '')).flush(answerOf(ANA, ''));
+      }
       const late = await request('GET', ANA, path);
       await serve(ANA);
 

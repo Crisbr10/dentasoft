@@ -744,11 +744,11 @@ describe('Leaving a patient with something unsaved (#296)', () => {
     it('nor over the question, or once the save it waited for ends', async () => {
       await open(ANA);
       await openTab('clinical');
+      await press(es.patients.deactivation.action);
+      const pending = http.expectOne((each) => each.url.endsWith('/pending-appointments'));
       type(HISTORY, 'A medias');
       await press(es.patients.clinical.history.save);
       const save = sent('PUT', `/${ANA.id}/medical-history`);
-      await press(es.patients.deactivation.action);
-      const pending = http.expectOne((each) => each.url.endsWith('/pending-appointments'));
       await goTo('/agenda');
       pending.flush({ appointments: [], underWay: [], timeZone: 'Europe/Madrid' });
       await tick();
@@ -764,18 +764,127 @@ describe('Leaving a patient with something unsaved (#296)', () => {
       expect(dialogs()).toHaveLength(0);
     });
 
-    it('asks to deactivate after all if the user stays', async () => {
+    it('nor if the user stays with it unsaved: the record says why', async () => {
       await open(ANA);
       await openTab('clinical');
-      type(HISTORY, 'A medias');
       await press(es.patients.deactivation.action);
       const pending = http.expectOne((each) => each.url.endsWith('/pending-appointments'));
+      type(HISTORY, 'A medias');
       await goTo('/agenda');
       pending.flush({ appointments: [], underWay: [], timeZone: 'Europe/Madrid' });
       await answer(es.dialogs.cancel);
       await tick();
 
+      expect(dialogs()).toHaveLength(0);
+      expect(root().querySelector('.record__unsaved')?.textContent).toContain(
+        es.patients.tabs.clinical,
+      );
+    });
+  });
+
+  describe('deactivating with something unsaved (#302)', () => {
+    const notice = (): string => root().querySelector('.record__unsaved')?.textContent ?? '';
+    const pendingReads = (): TestRequest[] =>
+      http.match((each) => each.url.endsWith('/pending-appointments'));
+    const deactivations = (): TestRequest[] =>
+      http.match((each) => each.method === 'POST' && each.url.endsWith('/deactivation'));
+
+    async function askToDeactivate(): Promise<void> {
+      await press(es.patients.deactivation.action);
+      http
+        .expectOne((each) => each.url.endsWith('/pending-appointments'))
+        .flush({ upcoming: [], underWay: [], unclosed: [], timeZone: 'Europe/Madrid' });
+      await tick();
       expect(question()).toContain(es.patients.deactivation.title);
+    }
+
+    async function confirmDeactivation(): Promise<void> {
+      dialogs().at(-1)!.querySelector<HTMLInputElement>('input[value="DUPLICATE"]')!.click();
+      await answer(es.patients.deactivation.confirm);
+    }
+
+    function expectRefused(section: keyof typeof es.patients.tabs): void {
+      expect(dialogs()).toHaveLength(0);
+      expect(notice()).toContain(es.patients.deactivation.unsaved);
+      expect(notice()).toContain(es.patients.tabs[section]);
+      expect(notice()).not.toContain('A medias');
+      expect(deactivations()).toEqual([]);
+    }
+
+    it('does not start with the medical history half written, and does once it is saved', async () => {
+      await open(ANA);
+      await openTab('clinical');
+      type(HISTORY, 'A medias');
+      // From another tab, which is where the draft would go unnoticed.
+      await openTab('details');
+      await press(es.patients.deactivation.action);
+
+      expect(pendingReads()).toEqual([]);
+      expectRefused('clinical');
+      expect(fieldValue(HISTORY)).toBe('A medias');
+
+      await openTab('clinical');
+      await press(es.patients.clinical.history.save);
+      sent('PUT', `/${ANA.id}/medical-history`).flush({ conditions: 'A medias', version: 2 });
+      await serve(ANA);
+      await askToDeactivate();
+      expect(notice()).toBe('');
+    });
+
+    it('does not start while something is being saved', async () => {
+      await open(ANA);
+      await openTab('clinical');
+      type(HISTORY, 'A medias');
+      await press(es.patients.clinical.history.save);
+      const save = sent('PUT', `/${ANA.id}/medical-history`);
+      await press(es.patients.deactivation.action);
+
+      expect(pendingReads()).toEqual([]);
+      expectRefused('clinical');
+
+      save.flush({ conditions: 'A medias', version: 2 });
+      await serve(ANA);
+      await askToDeactivate();
+    });
+
+    it('checks again before opening the dialog', async () => {
+      await open(ANA);
+      await openTab('clinical');
+      await press(es.patients.deactivation.action);
+      const [pending] = pendingReads();
+      type(HISTORY, 'A medias');
+      pending.flush({ upcoming: [], underWay: [], unclosed: [], timeZone: 'Europe/Madrid' });
+      await tick();
+
+      expectRefused('clinical');
+    });
+
+    it('checks again before sending it', async () => {
+      await open(ANA);
+      await openTab('clinical');
+      await askToDeactivate();
+      type(HISTORY, 'A medias');
+      await confirmDeactivation();
+
+      expectRefused('clinical');
+      expect(fieldValue(HISTORY)).toBe('A medias');
+    });
+
+    it('goes ahead with nothing unsaved, and nothing can be written while it is sent', async () => {
+      await open(ANA);
+      await openTab('clinical');
+      await askToDeactivate();
+      await confirmDeactivation();
+      const [request] = deactivations();
+      const tabs = root().querySelector('.record__tabs')!;
+      expect(tabs.hasAttribute('inert')).toBe(true);
+
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await serve(ANA);
+
+      expect(notice()).toBe('');
+      expect(root().textContent).toContain(es.patients.record.deactivated);
+      expect(tabs.hasAttribute('inert')).toBe(false);
     });
   });
 
