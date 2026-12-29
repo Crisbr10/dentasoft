@@ -296,6 +296,34 @@ class PatientDeactivationApiTests {
         assertThat(patientInUse()).isTrue();
     }
 
+    // Where a cancellation came from (V034)
+
+    /** From where it was cancelled, whoever the patient is: the agenda is the agenda also once they are deactivated. */
+    @Test
+    void theHistorySaysWhereEachCancellationCameFrom() throws SQLException {
+        String inTheAgenda = booked(1);
+        agenda.through(inTheAgenda, "CANCELLED");
+        String byTheDeactivation = booked(2);
+        agenda.deactivatePatient(agenda.patient);
+        String afterwards = agenda.booked(with(agenda.booking(day(3)), "patientId", agenda.addPatient(2)));
+        AgendaFixture.giveTo(afterwards, agenda.patient);
+        assertThat(agenda.changeStatus(afterwards, 0, "CANCELLED")).hasStatusOk();
+
+        assertThat(origins(inTheAgenda)).containsExactly(null, "AGENDA");
+        assertThat(origins(byTheDeactivation)).containsExactly(null, "PATIENT_DEACTIVATION");
+        assertThat(origins(afterwards)).containsExactly(null, "AGENDA");
+    }
+
+    @Test
+    void anOldCancellationWithoutOriginIsStillRead() throws SQLException {
+        String old = booked(1);
+        OldCancellations.insert(CLINIC_A, UUID.fromString(old));
+
+        assertThat(AgendaFixture.<List<String>>read(agenda.get("/" + old + "/status-history"), "$[*].toStatus"))
+                .containsExactly("SCHEDULED", "CANCELLED");
+        assertThat(origins(old)).containsExactly(null, null);
+    }
+
     // Afterwards
 
     @Test
@@ -370,6 +398,10 @@ class PatientDeactivationApiTests {
 
     private String status(String appointment) {
         return read(agenda.get("/" + appointment), "$.status");
+    }
+
+    private List<String> origins(String appointment) {
+        return read(agenda.get("/" + appointment + "/status-history"), "$[*].cancellationOrigin");
     }
 
     private static List<Tuple> history(String appointment) throws SQLException {

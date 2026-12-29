@@ -206,6 +206,20 @@ public final class AgendaFixture {
         }
     }
 
+    /**
+     * Makes the appointment another patient's, as the owner: how a patient deactivated before M04-T10 has appointments
+     * to come, which the application no longer lets happen.
+     */
+    public static void giveTo(String appointment, UUID patientId) throws SQLException {
+        try (Connection connection = asOwnerInClinicA();
+                PreparedStatement statement =
+                        connection.prepareStatement("UPDATE appointment SET patient_id = ? WHERE id = ?")) {
+            statement.setObject(1, patientId);
+            statement.setObject(2, UUID.fromString(appointment));
+            assertThat(statement.executeUpdate()).isOne();
+        }
+    }
+
     public static Connection asOwnerInClinicA() throws SQLException {
         Connection connection = TestPostgresConfiguration.connectAsOwner();
         try (PreparedStatement statement =

@@ -19,6 +19,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -92,6 +93,24 @@ class AppointmentsOfPatientTests {
         assertThat(exported.toString()).doesNotContain("Motivo", "Nota");
     }
 
+    /** Where each cancellation came from; the ones stored before V034 say nothing, and are exported all the same. */
+    @Test
+    void theExportSaysWhereACancellationCameFrom() throws SQLException {
+        String cancelled = agenda.booked(agenda.booking(TEN));
+        agenda.through(cancelled, "CANCELLED");
+        String old = agenda.booked(agenda.booking(TEN.plus(Duration.ofDays(1))));
+        OldCancellations.insert(CLINIC_A, UUID.fromString(old));
+
+        String document = json.writeValueAsString(exported(agenda));
+
+        assertThat(JsonPath.<List<String>>read(document, "$[0].statusHistory[*].cancellationOrigin"))
+                .containsExactly(null, "AGENDA");
+        assertThat(JsonPath.<List<String>>read(document, "$[1].statusHistory[*].toStatus"))
+                .containsExactly("SCHEDULED", "CANCELLED");
+        assertThat(JsonPath.<List<String>>read(document, "$[1].statusHistory[*].cancellationOrigin"))
+                .containsExactly(null, null);
+    }
+
     @Test
     void theExportHasTheseFields() {
         agenda.booked(special(agenda.booking(TEN)));
@@ -116,7 +135,7 @@ class AppointmentsOfPatientTests {
         assertThat(appointment.get("specialCase").propertyNames())
                 .containsExactlyInAnyOrder("reason", "markedBy", "markedAt");
         assertThat(appointment.get("statusHistory").get(0).propertyNames())
-                .containsExactlyInAnyOrder("fromStatus", "toStatus", "changedAt", "changedBy");
+                .containsExactlyInAnyOrder("fromStatus", "toStatus", "changedAt", "changedBy", "cancellationOrigin");
         assertThat(transactions.call(CLINIC_B, () -> (List<?>) section().content(agenda.patient)))
                 .isEmpty();
     }

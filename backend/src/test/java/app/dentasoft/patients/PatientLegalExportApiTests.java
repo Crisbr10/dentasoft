@@ -16,6 +16,7 @@ import app.dentasoft.identity.ClinicRole;
 import app.dentasoft.identity.IdentityTestDatabase;
 import app.dentasoft.patients.persistence.PatientContact;
 import app.dentasoft.patients.persistence.PatientContactRepository;
+import app.dentasoft.scheduling.OldCancellations;
 import app.dentasoft.shared.ApiSecurity;
 import app.dentasoft.tenancy.ClinicTransactions;
 import app.dentasoft.tenancy.TenancyTestDatabase;
@@ -255,6 +256,27 @@ class PatientLegalExportApiTests {
                 .containsExactly("FULFILLED");
     }
 
+    /** A cancellation stored before V034, without origin: in the legal export, and destroyed with the patient. */
+    @Test
+    void anOldCancellationWithoutOriginIsExportedAndDestroyedWithThePatient() throws SQLException {
+        String patient = fullPatient();
+        String appointment = owner(CLINIC_A, "SELECT id::text FROM appointment WHERE patient_id = ?", id(patient))
+                .getFirst();
+        OldCancellations.insert(CLINIC_A, id(appointment));
+        assertThat(block(ADMIN, patient)).hasStatusOk();
+
+        String legal = body(legalExport(ADMIN, CLINIC_A, patient, REASON));
+
+        String cancellation = "$.appointments[0].statusHistory[?(@.toStatus == 'CANCELLED')]";
+        assertThat(JsonPath.<List<Map<String, Object>>>read(legal, cancellation))
+                .singleElement()
+                .satisfies(entry -> assertThat(entry).containsEntry("cancellationOrigin", null));
+
+        destroy(patient);
+        assertThat(owner(CLINIC_A, "SELECT count(*)::text FROM appointment_status_history"))
+                .containsExactly("0");
+    }
+
     @Test
     void theLegalExportShowsTheBlockedPatientAndTheirBlock() throws SQLException {
         String patient = fullPatient();
@@ -418,17 +440,7 @@ class PatientLegalExportApiTests {
         String patient = oldPatient();
         assertThat(block(ADMIN, patient)).hasStatusOk();
         assertThat(legalExport(ADMIN, CLINIC_A, patient, REASON)).hasStatusOk();
-        owner(CLINIC_A, "UPDATE clinic_settings SET erasure_blocking_months = 1");
-        owner(
-                CLINIC_A,
-                "UPDATE patient_erasure SET blocked_at = now() - make_interval(months => 2) WHERE patient_id = ?",
-                id(patient));
-        assertThat(send(
-                        mvc.post().uri(ERASURES + "/destructions"),
-                        ADMIN,
-                        CLINIC_A,
-                        "{\"patientIds\":[\"" + patient + "\"]}"))
-                .hasStatusOk();
+        destroy(patient);
 
         MvcTestResult result = legalExport(ADMIN, CLINIC_A, patient, REASON);
 
@@ -486,6 +498,21 @@ class PatientLegalExportApiTests {
     }
 
     // Data
+
+    /** Destroys a blocked patient, once their blocking period has ended. */
+    private void destroy(String patient) throws SQLException {
+        owner(CLINIC_A, "UPDATE clinic_settings SET erasure_blocking_months = 1");
+        owner(
+                CLINIC_A,
+                "UPDATE patient_erasure SET blocked_at = now() - make_interval(months => 2) WHERE patient_id = ?",
+                id(patient));
+        assertThat(send(
+                        mvc.post().uri(ERASURES + "/destructions"),
+                        ADMIN,
+                        CLINIC_A,
+                        "{\"patientIds\":[\"" + patient + "\"]}"))
+                .hasStatusOk();
+    }
 
     private PatientDataExportSection section(String name) {
         return sections.stream()
