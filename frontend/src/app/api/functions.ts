@@ -179,6 +179,12 @@ export type { GetPatientConsents$Params as GetPatientConsents$Params } from './f
 export { getPatientConsents as getPatientConsents } from './fn/patient-consents-controller/get-patient-consents';
 export type { GetPatientConsentHistory$Params as GetPatientConsentHistory$Params } from './fn/patient-consents-controller/get-patient-consent-history';
 export { getPatientConsentHistory as getPatientConsentHistory } from './fn/patient-consents-controller/get-patient-consent-history';
+export type { CancelDeactivatedPatientAppointments$Params as CancelDeactivatedPatientAppointments$Params } from './fn/deactivated-patients-controller/cancel-deactivated-patient-appointments';
+export { cancelDeactivatedPatientAppointments as cancelDeactivatedPatientAppointments } from './fn/deactivated-patients-controller/cancel-deactivated-patient-appointments';
+export type { ListDeactivatedPatientsWithAppointments$Params as ListDeactivatedPatientsWithAppointments$Params } from './fn/deactivated-patients-controller/list-deactivated-patients-with-appointments';
+export { listDeactivatedPatientsWithAppointments as listDeactivatedPatientsWithAppointments } from './fn/deactivated-patients-controller/list-deactivated-patients-with-appointments';
+export type { CountDeactivatedPatientsWithAppointments$Params as CountDeactivatedPatientsWithAppointments$Params } from './fn/deactivated-patients-controller/count-deactivated-patients-with-appointments';
+export { countDeactivatedPatientsWithAppointments as countDeactivatedPatientsWithAppointments } from './fn/deactivated-patients-controller/count-deactivated-patients-with-appointments';
 export type { ExportBlockedPatient$Params as ExportBlockedPatient$Params } from './fn/patient-erasures-controller/export-blocked-patient';
 export { exportBlockedPatient as exportBlockedPatient } from './fn/patient-erasures-controller/export-blocked-patient';
 export type { DestroyPatients$Params as DestroyPatients$Params } from './fn/patient-erasures-controller/destroy-patients';
