@@ -41,8 +41,10 @@ export class DeactivatedWithAppointments implements OnInit {
   protected readonly loading = signal(false);
   protected readonly listFailed = signal(false);
   protected readonly page = signal<PagedModelDeactivatedPatientSummary | null>(null);
-  /** The notice stays while its list is open, even if nobody is left in it. */
-  protected readonly shown = computed(() => this.total() > 0 || this.opened());
+  /** Whether the list was ever opened. */
+  private readonly used = signal(false);
+  /** Once used, the notice stays even if nobody is left: its button may have the focus. */
+  protected readonly shown = computed(() => this.total() > 0 || this.used());
 
   /** The page asked for last, so a retry asks for the same one. */
   private pageIndex = 0;
@@ -66,6 +68,7 @@ export class DeactivatedWithAppointments implements OnInit {
   protected toggle(): void {
     this.opened.update((opened) => !opened);
     if (this.opened()) {
+      this.used.set(true);
       void this.load(0);
     } else {
       // Closed is closed: an answer still on its way is not kept.

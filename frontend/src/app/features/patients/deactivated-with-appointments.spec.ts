@@ -119,6 +119,19 @@ describe('DeactivatedWithAppointments (M04-T10)', () => {
     expect(button(TEXTS.show).getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('keeps its button, which has the focus, when nobody is left', async () => {
+    await counted(1);
+    button(TEXTS.show).focus();
+    button(TEXTS.show).click();
+    (await request(LIST)).flush(page([]));
+    await shows(TEXTS.none);
+
+    button(TEXTS.show).click();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(button(TEXTS.show));
+  });
+
   it('goes to the last page when the one asked for no longer exists', async () => {
     await counted(11);
     button(TEXTS.show).click();

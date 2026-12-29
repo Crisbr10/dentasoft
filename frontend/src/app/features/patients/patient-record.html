@@ -66,7 +66,7 @@
         />
       }
       <!-- Always in the DOM, so that screen readers announce each new outcome; empty takes no room. -->
-      <app-alert kind="success" class="record__outcome">
+      <app-alert kind="success" class="record__outcome" tabindex="-1">
         @if (outcome(); as outcome) {
           {{ outcome | transloco }}
         }
@@ -89,7 +89,7 @@
       @if (canReactivate() && patient.id) {
         <app-left-appointments
           [patientId]="patient.id"
-          [disabled]="busy()"
+          [(busy)]="busy"
           (cancelled)="appointmentsCancelled()"
         />
       }

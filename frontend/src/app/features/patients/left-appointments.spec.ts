@@ -136,6 +136,20 @@ describe('LeftAppointments (M04-T10)', () => {
     await vi.waitFor(() => expect(cancelled).toBe(1));
   });
 
+  it('keeps the focus when the ones that changed are none now', async () => {
+    (await request(PENDING)).flush(pending(FIRST));
+    await shows(TEXTS.cancel);
+    await answer('.confirm-dialog__confirm');
+    (await request(CANCELLATION)).flush(
+      { type: 'urn:dentasoft:problem:patient-appointments-changed', status: 409 },
+      { status: 409, statusText: 'Conflict' },
+    );
+    (await request(PENDING)).flush(pending());
+    await shows(TEXTS.changed);
+
+    expect(document.activeElement).toBe(root());
+  });
+
   it('shows why the server refused it', async () => {
     (await request(PENDING)).flush(pending(FIRST));
     await shows(TEXTS.cancel);

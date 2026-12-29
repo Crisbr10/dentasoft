@@ -485,9 +485,14 @@ describe('PatientRecord', () => {
     (await dialogButton('.confirm-dialog__confirm')).click();
     const request = await expectRequest('POST', `${PENDING_OF_ANA}/cancellation`);
     expect(request.request.body).toEqual({ appointments: [appointment] });
+    // Nobody reactivates them meanwhile.
+    await settle();
+    expect(button(es.patients.reactivation.action)!.disabled).toBe(true);
     request.flush(null, { status: 204, statusText: 'No Content' });
 
     await shows(es.patients.record.appointmentsCancelled);
+    expect(button(es.patients.reactivation.action)!.disabled).toBe(false);
+    expect(document.activeElement).toBe(root().querySelector('.record__outcome'));
     expect(button(es.patients.left.record.cancel)).toBeUndefined();
   });
 

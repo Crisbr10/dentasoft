@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   OnInit,
   computed,
   inject,
   input,
+  model,
   output,
   signal,
 } from '@angular/core';
@@ -55,7 +57,8 @@ import { APPOINTMENTS_CHANGED, momentsOf, warnedOf } from './pending-appointment
         mat-stroked-button
         type="button"
         class="left-appointments__cancel"
-        [disabled]="busy() || disabled()"
+        [disabled]="busy()"
+        disabledInteractive
         (click)="cancel()"
       >
         {{ 'patients.left.record.cancel' | transloco }}
@@ -83,16 +86,19 @@ import { APPOINTMENTS_CHANGED, momentsOf, warnedOf } from './pending-appointment
       margin-block-end: var(--ds-space-4);
     }
   `,
+  // Takes the focus when the button that had it goes away.
+  host: { tabindex: '-1' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LeftAppointments implements OnInit {
   private readonly api = inject(Api);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = inject(MatDialog);
   private readonly unsaved = inject(UnsavedChanges, { optional: true });
 
   readonly patientId = input.required<string>();
-  /** While the record does something else with the patient. */
-  readonly disabled = input(false);
+  /** Shared with the record: neither changes the patient while the other is doing it. */
+  readonly busy = model(false);
   /** They are cancelled: the record says so. */
   readonly cancelled = output();
 
@@ -100,7 +106,6 @@ export class LeftAppointments implements OnInit {
   protected readonly moments = computed(() =>
     momentsOf(this.pending()?.upcoming, this.pending()?.timeZone),
   );
-  protected readonly busy = signal(false);
   protected readonly changed = signal(false);
   protected readonly unread = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
@@ -129,7 +134,8 @@ export class LeftAppointments implements OnInit {
   /** Cancels the ones on screen. If they are no longer those, the server cancels none. */
   protected async cancel(): Promise<void> {
     const pending = this.pending();
-    if (!pending) {
+    // While busy the button keeps the focus, so it can still be pressed.
+    if (!pending || this.busy()) {
       return;
     }
     this.failure.set(null);
@@ -140,7 +146,7 @@ export class LeftAppointments implements OnInit {
       confirmKey: 'patients.left.record.confirm',
       backKey: 'patients.left.record.back',
     });
-    if (!confirmed || this.gone) {
+    if (!confirmed || this.gone || this.busy()) {
       return;
     }
     this.busy.set(true);
@@ -162,11 +168,16 @@ export class LeftAppointments implements OnInit {
       if (problemType(error) === APPOINTMENTS_CHANGED) {
         await this.load();
         this.changed.set(true);
+        if (this.moments().length === 0 && !this.gone) {
+          this.host.nativeElement.focus();
+        }
       } else {
         this.failure.set(toActionFailure(error));
       }
     } finally {
-      this.busy.set(false);
+      if (!this.gone) {
+        this.busy.set(false);
+      }
     }
   }
 }

@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   DestroyRef,
   computed,
   inject,
@@ -142,6 +143,7 @@ type LazyTab = 'consents' | 'documents' | 'legalHolds';
 })
 export class PatientRecord {
   private readonly api = inject(Api);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly clinic = inject(ActiveClinic);
   private readonly dialog = inject(MatDialog);
 
@@ -453,10 +455,11 @@ export class PatientRecord {
     this.outcome.set('patients.record.deactivated');
   }
 
-  /** Those the deactivated patient still had. */
+  /** Those the deactivated patient still had. Its button is gone: the focus goes to the outcome. */
   protected appointmentsCancelled(): void {
     this.actionFailure.set(null);
     this.outcome.set('patients.record.appointmentsCancelled');
+    this.host.nativeElement.querySelector<HTMLElement>('.record__outcome')?.focus();
   }
 
   protected async reactivate(): Promise<void> {
