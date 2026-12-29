@@ -9,6 +9,7 @@ import { ActionBar } from '../layout/action-bar';
 import { FailureMessage } from './failure-message';
 import { SaveFailure } from './save-failure';
 import { UnsavedChanges } from './unsaved-changes';
+import { UnsavedSection } from './unsaved-section';
 
 /**
  * The common end of a block of a settings page (M02-T09): why the last save failed, and the buttons
@@ -72,8 +73,9 @@ export class FormActions {
 
   constructor() {
     const changes = inject(UnsavedChanges, { optional: true });
+    const section = inject(UnsavedSection, { optional: true });
     if (changes) {
-      effect((onCleanup) => onCleanup(changes.track(this.form())));
+      effect((onCleanup) => onCleanup(changes.track(this.form(), section)));
     }
   }
 }

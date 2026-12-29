@@ -3,6 +3,19 @@
     "name": "Dentasoft"
   },
   "layout": {
+    "lostSaves": {
+      "record": {
+        "refused": "Un cambio que estabas guardando en la ficha de un paciente no se ha guardado.",
+        "unsure": "No ha llegado la respuesta a un cambio que estabas guardando en la ficha de un paciente: puede haberse guardado o no."
+      },
+      "create": {
+        "refused": "El alta de un paciente que estabas guardando no se ha guardado.",
+        "unsure": "No ha llegado la respuesta al alta de un paciente: puede haberse guardado o no. Búscalo antes de repetirla."
+      },
+      "otherClinic": "Era en la clínica en la que trabajabas antes.",
+      "open": "Abrir esa ficha",
+      "dismiss": "Cerrar aviso"
+    },
     "toggleMenu": "Mostrar u ocultar el menú",
     "mainNavigation": "Navegación principal",
     "nav": {
@@ -1094,7 +1107,14 @@
     "unsaved": {
       "title": "Cambios sin guardar",
       "message": "Hay cambios sin guardar en esta página. Si sales, se perderán.",
-      "leave": "Salir sin guardar"
+      "messageIn": "Hay cambios sin guardar en estos apartados. Si sales, se perderán:",
+      "leave": "Salir sin guardar",
+      "saving": {
+        "title": "Guardando los cambios",
+        "message": "Todavía no se ha confirmado que los cambios estén guardados. Al terminar, saldrás de la página. Si no se guardan, te quedarás en ella. Si sales sin esperar y no se guardan, te avisaremos.",
+        "stay": "Quedarme aquí",
+        "leave": "Salir sin esperar"
+      }
     }
   },
   "dialogs": {

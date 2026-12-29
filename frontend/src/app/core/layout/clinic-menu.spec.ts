@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ActiveClinic } from '../clinic/active-clinic';
+import { PageExit } from '../leaving/page-exit';
 import { ClinicMenu } from './clinic-menu';
 
 interface TestClinic {
@@ -106,6 +107,17 @@ describe('ClinicMenu', () => {
 
       expect(select).toHaveBeenCalledWith('b');
       expect(navigateByUrl).toHaveBeenCalledWith('/');
+    });
+
+    it('stays in the clinic if the user prefers not to lose what is unsaved', async () => {
+      vi.spyOn(TestBed.inject(PageExit), 'mayLeave').mockResolvedValue(false);
+      const items = await open(await render());
+
+      items[1].click();
+      await fixture.whenStable();
+
+      expect(select).not.toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
     it('does nothing when the active clinic is chosen again', async () => {

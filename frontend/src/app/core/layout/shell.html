@@ -47,6 +47,7 @@
 
     <mat-sidenav-content class="shell__main">
       <main class="shell__content">
+        <app-lost-saves />
         @for (key of contentKey(); track key) {
           <router-outlet />
         }

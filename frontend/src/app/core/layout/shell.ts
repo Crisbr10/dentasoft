@@ -19,6 +19,7 @@ import { map } from 'rxjs';
 
 import { Session } from '../auth/session';
 import { ActiveClinic } from '../clinic/active-clinic';
+import { LostSaves } from './lost-saves';
 import { NAVIGATION, visibleNavigationGroups } from './navigation';
 import { SidebarState } from './sidebar-state';
 import { SIDENAV_ID, Topbar } from './topbar';
@@ -32,6 +33,7 @@ import { SIDENAV_ID, Topbar } from './topbar';
 @Component({
   selector: 'app-shell',
   imports: [
+    LostSaves,
     MatIconModule,
     MatSidenavModule,
     MatTooltipModule,

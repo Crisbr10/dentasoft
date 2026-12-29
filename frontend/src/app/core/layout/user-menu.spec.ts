@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { Session } from '../auth/session';
 import { ActiveClinic, ClinicRole } from '../clinic/active-clinic';
+import { PageExit } from '../leaving/page-exit';
 import { PREFERENCES_ROUTE, UserMenu } from './user-menu';
 
 describe('UserMenu', () => {
@@ -77,8 +78,20 @@ describe('UserMenu', () => {
     const items = await open(await render());
 
     items[1].click();
+    await fixture.whenStable();
 
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs out only if the user agrees to lose what is unsaved', async () => {
+    const mayLeave = vi.spyOn(TestBed.inject(PageExit), 'mayLeave').mockResolvedValue(false);
+    const items = await open(await render());
+
+    items[1].click();
+    await fixture.whenStable();
+
+    expect(mayLeave).toHaveBeenCalledTimes(1);
+    expect(logout).not.toHaveBeenCalled();
   });
 
   it('hides the preferences from a user without a clinic, such as a platform administrator', async () => {

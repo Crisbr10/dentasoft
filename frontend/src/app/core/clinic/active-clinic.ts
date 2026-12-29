@@ -6,6 +6,7 @@ import { me } from '../../api/fn/me-controller/me';
 import { MeResponse } from '../../api/models/me-response';
 import { MyClinic } from '../../api/models/my-clinic';
 import { MyInvitation } from '../../api/models/my-invitation';
+import { PageExit } from '../leaving/page-exit';
 
 /**
  * A role inside a clinic. A member has one or more in each clinic (M02-T13). PLATFORM_ADMIN is
@@ -37,6 +38,7 @@ export const ACTIVE_CLINIC_KEY = 'dentasoft.activeClinicId';
 @Injectable({ providedIn: 'root' })
 export class ActiveClinic {
   private readonly api = inject(Api);
+  private readonly exit = inject(PageExit);
   private readonly me = signal<MeResponse | null>(null);
   private readonly selectedId = signal<string | null>(sessionStorage.getItem(ACTIVE_CLINIC_KEY));
   private loading: Promise<void> | null = null;
@@ -122,6 +124,9 @@ export class ActiveClinic {
   }
 
   private store(clinicId: string | null): void {
+    if (clinicId !== this.selectedId()) {
+      this.exit.clinicChanged();
+    }
     this.selectedId.set(clinicId);
     if (clinicId) {
       sessionStorage.setItem(ACTIVE_CLINIC_KEY, clinicId);

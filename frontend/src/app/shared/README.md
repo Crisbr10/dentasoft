@@ -19,6 +19,14 @@ Los componentes con los que se monta toda pantalla. Las reglas están en la secc
 | `app-empty-state`  | `messageKey` (obligatorio)                                                        | La acción opcional («Añadir paciente»)                                                                                                                                                                      |
 | `app-alert`        | `kind`: `'info'` (por defecto), `'success'`, `'warning'` o `'error'`; `title`     | El texto. `role="status"` salvo en `'error'`, que es `role="alert"`; sin texto no deja caja                                                                                                                 |
 
+## Cambios sin guardar (`forms/unsaved-changes.ts`)
+
+La ruta de la página lleva `providers: [UnsavedChanges]` y `canDeactivate: [unsavedChangesGuard]`, y su componente, `'(window:beforeunload)'` con `warnBeforeUnload`. Lo demás se registra solo:
+
+- `app-form-actions` cuenta su formulario. Los que no lo usan llaman a `trackUnsaved(form)` al crearse, y pasan cada guardado por la función que devuelve: así salir espera a su respuesta.
+- `[appUnsavedSection]` da nombre a un apartado (una pestaña) para la pregunta, y `(sectionReveal)` lo muestra si el usuario se queda.
+- Lo que sale de la página sin pasar por el router (cambiar de clínica, cerrar sesión) pregunta con `PageExit.mayLeave()` (`core/leaving`). `PageExit` también guarda, solo en memoria, los guardados que fallaron después de salir.
+
 ## Rejilla de día o semana (`time-grid/`)
 
 `app-time-grid` muestra elementos con hora de inicio y de fin en columnas, una por día, persona o gabinete, y deja moverlos (ADR 0041). No sabe qué son los elementos ni llama a la API: emite `moved` con el destino y **siempre dibuja los `items` que recibe**. La pantalla decide si los cambia al momento, y explica los errores.
