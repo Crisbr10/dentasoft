@@ -1,3 +1,10 @@
+---
+apartado: Agenda
+tipo: guia # recorrido, guia o consulta
+pantallas: [/agenda] # desde dónde la abre el botón de ayuda
+buscar: [otras, palabras, que, escribiría, el, usuario]
+---
+
 # Nombre de la tarea, con un verbo
 
 Una o dos frases: para qué sirve y cuándo se usa.

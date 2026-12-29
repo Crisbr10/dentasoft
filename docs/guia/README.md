@@ -2,7 +2,7 @@
 
 Explica **cómo se usa** Dentasoft a quien trabaja con él: recepción, odontólogos, higienistas, facturación y administración de la clínica. No explica cómo está construido: eso está en los [ADR](../adr/README.md), en el [plan](../plan/README.md) y en [`operaciones/`](../operaciones/).
 
-Estos ficheros son la única fuente: la Ayuda de la aplicación (M00-T25) los muestra tal cual.
+Estos ficheros son la única fuente: la Ayuda de la aplicación (M00-T25) los muestra tal cual. Su diseño está aprobado: ver [`diseno.md`](diseno.md).
 
 ## Cuándo se escribe
 
@@ -14,6 +14,8 @@ Estos ficheros son la única fuente: la Ayuda de la aplicación (M00-T25) los mu
 
 - Una página por tarea del usuario («Dar una cita»), no por pantalla ni por tarea del plan. Se parte de [`_plantilla.md`](_plantilla.md).
 - Para alguien que sabe de su trabajo, no de informática. Frases cortas, de tú como en la aplicación, con los nombres **exactos** que se ven en pantalla entre comillas («Dar cita»).
+- Cada página es de un solo tipo ([Diátaxis](https://diataxis.fr/)) y no los mezcla: el **recorrido** enseña desde cero («Poner en marcha la clínica»), la **guía** da los pasos para hacer algo y la **consulta rápida** da un dato sin explicarlo. El porqué va en un párrafo corto dentro de la guía.
+- Cada página lleva en la cabecera las palabras con las que la buscaría quien no conoce su nombre: «vacaciones» en los bloqueos, «anular» en cancelar una cita.
 - Los pasos van numerados, con una acción en cada uno, y dicen qué se ve al terminar.
 - Cada página dice **quién puede hacerlo**, con el nombre del rol que muestra la aplicación, nunca su código.
 - Explica también lo que sorprende: qué no se puede deshacer, qué se avisa y a quién, y qué significa cada mensaje de error habitual.
@@ -31,7 +33,6 @@ Una página sin enlace está pendiente, y la tarea que la escribe está al lado.
 | Primeros pasos | Aceptar la invitación y entrar | M00-T22 |
 | Primeros pasos | Moverse por Dentasoft: menú, buscador y cambio de clínica | M00-T22 |
 | Primeros pasos | Poner en marcha la clínica: por dónde empezar | M00-T22 |
-| Primeros pasos | Qué puede hacer cada rol | M00-T22 |
 | Configuración | Datos, logo, horario y gabinetes de la clínica | M00-T22 |
 | Configuración | Usuarios y roles | M00-T22 |
 | Configuración | Profesionales | M00-T22 |
@@ -50,5 +51,8 @@ Una página sin enlace está pendiente, y la tarea que la escribe está al lado.
 | Agenda | Dar una cita y buscar un hueco | M00-T21 |
 | Agenda | Mover, cancelar y cambiar el estado de una cita | M00-T24 |
 | Agenda | Casos especiales: dos citas a la misma hora | M00-T24 |
+| Consulta rápida | Permisos de cada rol | M00-T22 |
+| Consulta rápida | Estados de una cita | M00-T24 |
+| Consulta rápida | Avisos y qué significan | M00-T24 |
 | Plataforma | Dar de alta una clínica e invitar a su administrador | M00-T26 |
 | Plataforma | Corregir los datos fiscales y suspender una clínica | M00-T26 |
