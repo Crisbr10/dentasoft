@@ -444,6 +444,7 @@ describe('PatientRecord', () => {
       deactivationReason: 'DUPLICATE',
     });
     await shows(es.patients.deactivation.reasons.DUPLICATE);
+    (await expectRequest('GET', PENDING_OF_ANA)).flush(NOTHING_PENDING);
 
     button(es.patients.reactivation.action)!.click();
     await dialogButton('.reason-dialog__confirm');
@@ -460,6 +461,34 @@ describe('PatientRecord', () => {
     request.flush({ ...ANA, version: 5 });
     await shows(es.patients.record.reactivated);
     expect(root().querySelector('.record__status')).toBeNull();
+  });
+
+  it('lets an administrator cancel what a deactivated patient still has to come (M04-T10)', async () => {
+    await open(['ADMIN_CLINICA']);
+    (await expectRequest('GET', URL_OF_ANA)).flush({
+      ...ANA,
+      deactivatedAt: '2026-11-01T10:00:00Z',
+      deactivationReason: 'DECEASED',
+    });
+    const appointment = { id: '0190a1b2-0000-7000-8000-0000000000a1', version: 1 };
+    (await expectRequest('GET', PENDING_OF_ANA)).flush({
+      ...NOTHING_PENDING,
+      upcoming: [
+        { ...appointment, startsAt: '2030-03-04T10:00:00Z', endsAt: '2030-03-04T10:30:00Z' },
+      ],
+    });
+    await shows('lunes, 4 de marzo de 2030, 11:00');
+    // The other way out stays in the header.
+    expect(button(es.patients.reactivation.action)).toBeDefined();
+
+    button(es.patients.left.record.cancel)!.click();
+    (await dialogButton('.confirm-dialog__confirm')).click();
+    const request = await expectRequest('POST', `${PENDING_OF_ANA}/cancellation`);
+    expect(request.request.body).toEqual({ appointments: [appointment] });
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    await shows(es.patients.record.appointmentsCancelled);
+    expect(button(es.patients.left.record.cancel)).toBeUndefined();
   });
 
   it('edits the details in place and shows the saved values', async () => {
@@ -635,6 +664,7 @@ describe('PatientRecord', () => {
         deactivationReason: 'DUPLICATE',
       });
       await shows(es.patients.deactivation.reasons.DUPLICATE);
+      (await expectRequest('GET', PENDING_OF_ANA)).flush(NOTHING_PENDING);
 
       expect(root().querySelector('app-page-header .page-header__tags')?.textContent?.trim()).toBe(
         es.patients.status.DEACTIVATED,
