@@ -25,7 +25,10 @@ public sealed interface AppointmentEvent {
      */
     record AppointmentMoved(UUID clinicId, UUID appointmentId) implements AppointmentEvent {}
 
-    /** It was cancelled (CitaCancelada). Its patient is only written to if they or the clinic did it in the agenda. */
+    /**
+     * It was cancelled (CitaCancelada), from where {@code origin} says. That is not enough to write to its patient: a
+     * deactivated one may have had it cancelled in the agenda, and only {@code ContactConsents.check} tells (ADR 0043).
+     */
     record AppointmentCancelled(UUID clinicId, UUID appointmentId, CancellationOrigin origin)
             implements AppointmentEvent {}
 

@@ -3,6 +3,7 @@ package app.dentasoft.scheduling.internal;
 import app.dentasoft.patients.PatientDataExportSection;
 import app.dentasoft.scheduling.AppointmentDetails.SpecialCase;
 import app.dentasoft.scheduling.AppointmentStatus;
+import app.dentasoft.scheduling.CancellationOrigin;
 import app.dentasoft.scheduling.VisitType;
 import app.dentasoft.scheduling.persistence.Appointment;
 import app.dentasoft.scheduling.persistence.AppointmentRepository;
@@ -111,16 +112,24 @@ class AppointmentsExportSection implements PatientDataExportSection {
         }
     }
 
-    /** A status the appointment was given; {@code fromStatus} is {@code null} when it was created. */
+    /**
+     * A status the appointment was given; {@code fromStatus} is {@code null} when it was created, and {@code
+     * cancellationOrigin} unless it is a cancellation whose origin was stored (V034).
+     */
     record ExportedStatus(
             @Nullable AppointmentStatus fromStatus,
             AppointmentStatus toStatus,
             Instant changedAt,
-            @Nullable UUID changedBy) {
+            @Nullable UUID changedBy,
+            @Nullable CancellationOrigin cancellationOrigin) {
 
         static ExportedStatus of(AppointmentStatusChange change) {
             return new ExportedStatus(
-                    change.getFromStatus(), change.getToStatus(), change.getCreatedAt(), change.getCreatedBy());
+                    change.getFromStatus(),
+                    change.getToStatus(),
+                    change.getCreatedAt(),
+                    change.getCreatedBy(),
+                    change.getCancellationOrigin());
         }
     }
 }

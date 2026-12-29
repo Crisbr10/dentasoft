@@ -1,6 +1,7 @@
 package app.dentasoft.scheduling.persistence;
 
 import app.dentasoft.scheduling.AppointmentStatus;
+import app.dentasoft.scheduling.CancellationOrigin;
 import app.dentasoft.tenancy.TenantScopedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -31,14 +32,42 @@ public class AppointmentStatusChange extends TenantScopedEntity {
     @Column(name = "to_status", nullable = false, updatable = false, length = 20)
     private AppointmentStatus toStatus;
 
+    /** Only of a cancellation, and of none written before V034. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancellation_origin", updatable = false, length = 30)
+    private @Nullable CancellationOrigin cancellationOrigin;
+
     protected AppointmentStatusChange() {}
 
-    /** @param fromStatus the status it had, or {@code null} if it has just been given */
+    /**
+     * Any change but a cancellation, which is {@link #cancellation}.
+     *
+     * @param fromStatus the status it had, or {@code null} if it has just been given
+     */
     public AppointmentStatusChange(
             UUID appointmentId, @Nullable AppointmentStatus fromStatus, AppointmentStatus toStatus) {
+        this(appointmentId, fromStatus, toStatus, null);
+        if (toStatus == AppointmentStatus.CANCELLED) {
+            throw new IllegalArgumentException("A cancellation says where it came from");
+        }
+    }
+
+    private AppointmentStatusChange(
+            UUID appointmentId,
+            @Nullable AppointmentStatus fromStatus,
+            AppointmentStatus toStatus,
+            @Nullable CancellationOrigin cancellationOrigin) {
         this.appointmentId = Objects.requireNonNull(appointmentId, "appointmentId");
         this.fromStatus = fromStatus;
         this.toStatus = Objects.requireNonNull(toStatus, "toStatus");
+        this.cancellationOrigin = cancellationOrigin;
+    }
+
+    /** The cancellation of an appointment that had {@code fromStatus}. */
+    public static AppointmentStatusChange cancellation(
+            UUID appointmentId, AppointmentStatus fromStatus, CancellationOrigin origin) {
+        return new AppointmentStatusChange(
+                appointmentId, fromStatus, AppointmentStatus.CANCELLED, Objects.requireNonNull(origin, "origin"));
     }
 
     public UUID getAppointmentId() {
@@ -51,5 +80,9 @@ public class AppointmentStatusChange extends TenantScopedEntity {
 
     public AppointmentStatus getToStatus() {
         return toStatus;
+    }
+
+    public @Nullable CancellationOrigin getCancellationOrigin() {
+        return cancellationOrigin;
     }
 }

@@ -238,7 +238,7 @@ class AppointmentWriter {
         AppointmentStatus from = appointment.getStatus();
         appointment.setStatus(AppointmentStatus.CANCELLED);
         Appointment saved = write(appointment);
-        history.save(new AppointmentStatusChange(saved.getId(), from, AppointmentStatus.CANCELLED));
+        history.save(AppointmentStatusChange.cancellation(saved.getId(), from, origin));
         events.publishEvent(new AppointmentEvent.AppointmentCancelled(TenantContext.current(), saved.getId(), origin));
         return saved;
     }
