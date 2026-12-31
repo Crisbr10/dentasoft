@@ -304,7 +304,7 @@
 
 ### M00-T25 · Ayuda dentro de la aplicación
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M00-T21
 - **Descripción**: apartado «Ayuda» que muestra las páginas de `docs/guia/` dentro de Dentasoft, sin escribirlas dos veces, con el diseño aprobado de [`docs/guia/diseno.md`](../guia/diseno.md): portada, página y ayuda al lado de la pantalla. Va antes que las demás guías para que se escriban viéndolas con su aspecto final.
 - **Criterios de aceptación**:
@@ -315,7 +315,7 @@
   - [x] Se carga aparte: el paquete inicial no pasa de su límite (ADR 0044)
   - [x] Los ficheros se convierten al compilar, sin HTML arbitrario y sin relajar la CSP
   - [x] Una página se puede imprimir
-  - [ ] Cristhian aprueba la página «Dar una cita y buscar un hueco» ya dentro de la aplicación, antes de escribir las demás
+  - [x] Cristhian aprueba la página «Dar una cita y buscar un hueco» ya dentro de la aplicación, antes de escribir las demás
 
 ### M00-T22 · Guía: primeros pasos y configuración
 
