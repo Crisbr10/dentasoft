@@ -14,6 +14,7 @@ function page(
     title,
     section,
     kind: 'guia',
+    screens: [],
     updated: '2026-12-31',
     intro: text(`Para ${title.toLowerCase()}.`),
     who: text('Recepción.'),

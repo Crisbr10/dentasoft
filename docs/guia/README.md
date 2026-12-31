@@ -46,7 +46,8 @@ Al compilar el frontend, `node scripts/guide/build.mjs` convierte las páginas e
 
 - **Lo que admite una página**: títulos `##` y `###`, párrafos, listas, listas numeradas desde el 1, tablas, capturas solas en su párrafo, enlaces, **negrita**, *cursiva* y `código`. Cualquier otra cosa (HTML, citas, casillas, líneas horizontales…) hace fallar la conversión, con el fichero y la línea.
 - **Los enlaces** solo van a otra página ya escrita, a un apartado o a una dirección `https://`.
-- **«Conviene saber»** se ve como un aviso, y cada fila de **«Si algo no sale»**, como una pregunta que se despliega. Por eso esos títulos se escriben siempre igual.
+- **`principal`**, opcional en la cabecera, dice en qué pantallas abre esta página el botón «Ayuda». Cada una tiene que estar en sus «Pantallas» del índice, y solo una página puede ser la principal de una pantalla. El panel enseña su apartado «Pasos», así que tiene que haberlo, con una lista numerada.
+- **«Conviene saber»** se ve como información destacada, con el fondo y el icono azules: el naranja es para lo que puede causar un problema. Y cada fila de **«Si algo no sale»**, como una pregunta que se despliega. Por eso esos títulos se escriben siempre igual.
 - **`actualizada`**, en la cabecera, es el día en que alguien comprobó la página en la aplicación. Se cambia al repasarla, no al corregir una falta.
 - **Lo que se destaca en la portada** (`USUAL_GUIDES`, en `help-home.ts`) se amplía al escribir cada guía habitual.
 

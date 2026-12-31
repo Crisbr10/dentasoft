@@ -1,7 +1,12 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, InjectionToken, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GuideInline } from './guide-model';
+
+/** Where a link to another guide opens: in its place, except in the panel beside a screen. */
+export const GUIDE_LINKS_TARGET = new InjectionToken<'_self' | '_blank'>('GUIDE_LINKS_TARGET', {
+  factory: () => '_self',
+});
 
 /**
  * The text of a guide with its marks and links. The text goes in `textContent` and not between the
@@ -26,7 +31,7 @@ import { GuideInline } from './guide-model';
           <em><app-guide-text [content]="node.content" /></em>
         }
         @case ('page') {
-          <a [routerLink]="['/ayuda', node.page]" [fragment]="node.anchor"
+          <a [routerLink]="['/ayuda', node.page]" [fragment]="node.anchor" [target]="target"
             ><app-guide-text [content]="node.content"
           /></a>
         }
@@ -41,5 +46,6 @@ import { GuideInline } from './guide-model';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GuideText {
+  protected readonly target = inject(GUIDE_LINKS_TARGET);
   readonly content = input.required<readonly GuideInline[]>();
 }

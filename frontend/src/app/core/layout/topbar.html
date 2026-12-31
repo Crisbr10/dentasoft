@@ -23,6 +23,20 @@
   </div>
 
   <div class="topbar__end">
+    <button
+      #help
+      mat-stroked-button
+      type="button"
+      class="topbar__help"
+      [class.topbar__help--open]="helpOpen()"
+      [attr.aria-controls]="helpPanelId"
+      [attr.aria-expanded]="helpOpen()"
+      [attr.aria-label]="'help.title' | transloco"
+      (click)="helpToggle.emit()"
+    >
+      <mat-icon svgIcon="help" />
+      <span class="topbar__help-text">{{ 'help.title' | transloco }}</span>
+    </button>
     <app-user-menu />
   </div>
 </header>

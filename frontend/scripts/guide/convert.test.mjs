@@ -92,6 +92,56 @@ function problems(body, options) {
   return [];
 }
 
+/** Two pages of the same screen: the first one says what it is the main guide of. */
+const MAIN = HEADER.replace('buscar:', 'principal: [/agenda]\nbuscar:');
+const STEPS = '## Pasos\n\n1. Pulsa.\n';
+
+describe('the main guide of a screen', () => {
+  const main = (body, header, files) => convertGuide(write(body, { header, files })).main;
+
+  it('is the page that says so, and a screen without one is left out', () => {
+    assert.deepEqual(main(STEPS, MAIN), { '/agenda': 'dar-una-cita' });
+    assert.deepEqual(main(STEPS), {});
+  });
+
+  it('is only one', () => {
+    const files = {
+      'README.md': INDEX.replace('`/pacientes`', '`/pacientes`, `/agenda`'),
+      'buscar.md': page(STEPS, MAIN).replace('# Dar una cita', '# Buscar'),
+    };
+    assert.deepEqual(problems(STEPS, { header: MAIN, files }), [
+      'buscar.md:1: es la guía principal de /agenda, y ya lo es dar-una-cita.md',
+    ]);
+  });
+
+  it('is of a screen of its page', () => {
+    assert.deepEqual(problems(STEPS, { header: MAIN.replace('[/agenda]\nb', '[/otra]\nb') }), [
+      '1: es la guía principal de /otra, que no está en sus pantallas del índice',
+    ]);
+  });
+
+  it('is written as a list', () => {
+    assert.deepEqual(problems(STEPS, { header: MAIN.replace('[/agenda]\nb', '/agenda\nb') }), [
+      '1: «principal» no es una lista de pantallas: [/una, /otra]',
+    ]);
+  });
+
+  it('has the steps the panel shows', () => {
+    for (const body of ['## Otro\n\n1. Pulsa.\n', '## Pasos\n\nPulsa.\n\n## Otro\n\n1. Pulsa.\n']) {
+      assert.deepEqual(problems(body, { header: MAIN }), [
+        '1: es la guía principal de una pantalla y no tiene una lista numerada en «Pasos»',
+      ]);
+    }
+  });
+
+  it('has its steps under a title of its own, as the panel looks for them', () => {
+    assert.throws(
+      () => main('## Otro\n\nTexto.\n\n### Pasos\n\n1. Pulsa.\n', MAIN),
+      /no tiene una lista numerada/,
+    );
+  });
+});
+
 describe('the conversion of a page', () => {
   it('reads its start: what it is for, who can do it and when it was checked', () => {
     const { blocks: none, ...start } = convert('');
@@ -101,6 +151,7 @@ describe('the conversion of a page', () => {
       title: 'Dar una cita',
       section: 'Agenda',
       kind: 'guia',
+      screens: ['/agenda'],
       updated: '2026-12-31',
       intro: [text('Para reservar una '), { kind: 'strong', content: [text('hora')] }, text('.')],
       who: [text('Recepción. Los demás no la ven.')],

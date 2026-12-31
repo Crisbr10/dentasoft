@@ -140,6 +140,17 @@ test('is read whole on a desktop, a tablet and a phone', { tag: '@screens' }, as
   expect(failures).toEqual([]);
 });
 
+test('«Conviene saber» reads as the rest of the text, with only its icon and background in blue', async ({ page }) => {
+  await page.goto(GUIDE);
+  await expect(steps(page).first()).toBeVisible();
+  const colour = (selector: string, property: 'color' | 'backgroundColor') =>
+    page.locator(selector).first().evaluate((element, name) => getComputedStyle(element)[name], property);
+  const text = await colour('.blocks__steps .blocks__text', 'color');
+  expect(await colour('.alert--info li .blocks__text', 'color')).toBe(text);
+  expect(await colour('.alert__icon--info', 'color')).not.toBe(text);
+  expect(await colour('.alert--info', 'backgroundColor')).not.toBe(await colour('body', 'backgroundColor'));
+});
+
 test('says what was not downloaded, and brings it back on trying again', async ({ page, context }) => {
   await page.goto('/ayuda');
   await expect(heading(page, '¿Qué quieres hacer?', 1)).toBeVisible();

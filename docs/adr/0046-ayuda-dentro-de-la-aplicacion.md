@@ -20,10 +20,16 @@ La guía de uso está en `docs/guia/`, en Markdown. Quien trabaja en una clínic
 
 **6. La imagen recibe la guía como otro contexto de build** (`--build-context guia=docs/guia`), para que el contexto principal siga siendo solo `frontend/`. Sin él, la imagen no se construye.
 
+**7. La ayuda al lado de la pantalla es un solo `<dialog>`**, en el marco de la aplicación. Con sitio se abre con `show()`, como una columna más; sin él, con `showModal()`, y es el navegador quien retiene el foco y deja el fondo fuera del alcance del teclado y del lector de pantalla. Al cambiar de ancho pasa de una forma a la otra sin tocar la pantalla: no se vuelve a crear nada de lo que hay debajo.
+
+- Cada página dice en su cabecera de qué pantallas es la guía principal (`principal`). La lista va en la primera descarga y el contenido no: si este falta, el panel aún sabe a qué guía enlazar.
+- A diferencia de `/ayuda`, el panel nunca recarga la página, porque puede haber algo sin guardar. Si reintentar no sirve y el servidor responde, explica que hay una versión nueva, pide guardar antes de recargar y ofrece la guía en otra pestaña.
+
 ## Consecuencias
 
 - Una página nueva aparece en la Ayuda al fusionarla y desplegar, sin tocar código. Una pendiente no se ve.
 - El paquete inicial crece 0,45 kB (901,63 kB en total, con el límite de aviso en 920 kB): la Ayuda, cada guía y el índice se cargan aparte.
+- El panel y su botón añaden unos 13 kB más: 914,29 kB en total.
 - La guía es pública para quien llegue a la aplicación. Por eso no puede contener nada interno.
 - Una pestaña nueva no tiene la sesión de la otra, que vive en `sessionStorage`: la Ayuda abierta así enseña la portada general.
 - El índice crece con la guía. Con unas 30 páginas sigue siendo una descarga pequeña; si dejara de serlo, habría que partirlo.
@@ -34,4 +40,5 @@ La guía de uso está en `docs/guia/`, en Markdown. Quien trabaja en una clínic
 - **Leer el Markdown en el navegador**: añade el analizador a la descarga y deja los errores para el usuario.
 - **Un analizador propio**: menos dependencias, pero más errores en un formato con muchos casos.
 - **Un sitio de documentación aparte**: otro despliegue y otro dominio, y sin ayuda al lado de la pantalla.
+- **`mat-sidenav` para el panel**: necesita otro contenedor alrededor de la pantalla, y pasar de «al lado» a «encima» depende de cómo gestiona el foco esa versión. `<dialog>` lo hace el navegador.
 - **Copiar la guía dentro de `frontend/`**: dos copias que se separarían.

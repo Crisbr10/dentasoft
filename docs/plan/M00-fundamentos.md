@@ -304,18 +304,18 @@
 
 ### M00-T25 · Ayuda dentro de la aplicación
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M00-T21
 - **Descripción**: apartado «Ayuda» que muestra las páginas de `docs/guia/` dentro de Dentasoft, sin escribirlas dos veces, con el diseño aprobado de [`docs/guia/diseno.md`](../guia/diseno.md): portada, página y ayuda al lado de la pantalla. Va antes que las demás guías para que se escriban viéndolas con su aspecto final.
 - **Criterios de aceptación**:
-  - [ ] Portada, página y panel como en `docs/guia/diseno.md`, con los componentes de `shared/layout`. `DESIGN.md` recoge el tipo de página «Ayuda» y su ancho de lectura
-  - [ ] El buscador encuentra por título, texto y palabras de `buscar`, sin tildes ni mayúsculas, y funciona sin enviar al servidor lo que se escribe
-  - [ ] El panel abre la guía de la pantalla actual sin perder lo que se estaba escribiendo
-  - [ ] Se usa entera con el teclado, sin hallazgos de axe, y se lee bien en una tablet
-  - [ ] Se carga aparte: el paquete inicial no pasa de su límite (ADR 0044)
-  - [ ] Los ficheros se convierten al compilar, sin HTML arbitrario y sin relajar la CSP
-  - [ ] Una página se puede imprimir
-  - [ ] Cristhian aprueba la página «Dar una cita y buscar un hueco» ya dentro de la aplicación, antes de escribir las demás
+  - [x] Portada, página y panel como en `docs/guia/diseno.md`, con los componentes de `shared/layout`. `DESIGN.md` recoge el tipo de página «Ayuda» y su ancho de lectura
+  - [x] El buscador encuentra por título, texto y palabras de `buscar`, sin tildes ni mayúsculas, y funciona sin enviar al servidor lo que se escribe
+  - [x] El panel abre la guía de la pantalla actual sin perder lo que se estaba escribiendo
+  - [x] Se usa entera con el teclado, sin hallazgos de axe, y se lee bien en una tablet
+  - [x] Se carga aparte: el paquete inicial no pasa de su límite (ADR 0044)
+  - [x] Los ficheros se convierten al compilar, sin HTML arbitrario y sin relajar la CSP
+  - [x] Una página se puede imprimir
+  - [x] Cristhian aprueba la página «Dar una cita y buscar un hueco» ya dentro de la aplicación, antes de escribir las demás
 
 ### M00-T22 · Guía: primeros pasos y configuración
 

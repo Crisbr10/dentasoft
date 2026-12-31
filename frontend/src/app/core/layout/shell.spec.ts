@@ -1,18 +1,20 @@
-import { BreakpointObserver } from '@angular/cdk/layout';
+import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { MatTooltip } from '@angular/material/tooltip';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { BehaviorSubject, map } from 'rxjs';
 
+import { stubDialog } from '../../../testing/dialog';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { Session } from '../auth/session';
 import { ActiveClinic, ClinicRole } from '../clinic/active-clinic';
+import { HELP_PANEL_CONTENT } from './help-panel';
 import { Shell } from './shell';
 import { SIDEBAR_COLLAPSED_KEY } from './sidebar-state';
 
@@ -21,13 +23,23 @@ let created = 0;
 /** A page that counts how many times it is created. */
 @Component({
   selector: 'app-counting-page',
-  template: '',
+  template: '<input />',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class CountingPage {
   constructor() {
     created++;
   }
+}
+
+@Component({
+  selector: 'app-panel-content',
+  template: '{{ screen() }}',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class PanelContent {
+  readonly slug = input.required<string | null>();
+  readonly screen = input.required<string>();
 }
 
 describe('Shell', () => {
@@ -46,19 +58,36 @@ describe('Shell', () => {
     logout: ReturnType<typeof vi.fn>;
   };
 
-  function configure(handset = false): void {
+  /** The width of the window, which a test may change with the shell on the screen. */
+  let width: BehaviorSubject<number>;
+
+  function matches(query: string | string[], pixels: number): boolean {
+    return query === Breakpoints.Handset
+      ? pixels < 600
+      : pixels >= Number(/^\(min-width: (\d+)px\)$/.exec(String(query))?.[1]);
+  }
+
+  function configure(pixels = 1440): void {
+    width = new BehaviorSubject(pixels);
     TestBed.configureTestingModule({
       imports: [Shell, translocoTesting(), MatIconTestingModule],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([{ path: '', component: CountingPage }]),
+        provideRouter([
+          { path: '', component: CountingPage },
+          { path: 'pacientes', children: [{ path: ':id', component: CountingPage }] },
+        ]),
+        { provide: HELP_PANEL_CONTENT, useValue: () => Promise.resolve(PanelContent) },
         { provide: ApiConfiguration, useValue: { rootUrl: 'https://api.dentasoft.test' } },
         { provide: ActiveClinic, useValue: clinic },
         { provide: Session, useValue: session },
         {
           provide: BreakpointObserver,
-          useValue: { observe: () => of({ matches: handset, breakpoints: {} }) },
+          useValue: {
+            observe: (query: string | string[]) =>
+              width.pipe(map((pixels) => ({ matches: matches(query, pixels), breakpoints: {} }))),
+          },
         },
       ],
     });
@@ -269,7 +298,7 @@ describe('Shell', () => {
   });
 
   describe('on a narrow screen', () => {
-    beforeEach(() => configure(true));
+    beforeEach(() => configure(390));
 
     it('hides the side menu over the content until the menu button opens it', async () => {
       const fixture = await render();
@@ -297,6 +326,104 @@ describe('Shell', () => {
       await fixture.whenStable();
 
       expect(toggle(root).getAttribute('aria-expanded')).toBe('false');
+    });
+  });
+
+  describe('the Help', () => {
+    beforeEach(stubDialog);
+
+    const help = (root: HTMLElement) =>
+      root.querySelector<HTMLButtonElement>(`header [aria-label="${es.help.title}"]`)!;
+    const panel = (root: HTMLElement) => root.querySelector('dialog')!;
+    const folded = (root: HTMLElement) =>
+      sidenav(root).classList.contains('shell__sidenav--collapsed');
+
+    async function press(fixture: ComponentFixture<Shell>, button: HTMLElement): Promise<void> {
+      button.click();
+      await fixture.whenStable();
+    }
+
+    it('opens and closes with its button, which gets the focus back', async () => {
+      configure();
+      const fixture = await render();
+      const root = el(fixture);
+      document.body.append(root);
+
+      expect(help(root).getAttribute('aria-expanded')).toBe('false');
+      await press(fixture, help(root));
+      expect(help(root).getAttribute('aria-expanded')).toBe('true');
+      expect(help(root).getAttribute('aria-controls')).toBe(panel(root).id);
+      expect(panel(root).dataset['way']).toBe('beside');
+      expect(panel(root).contains(document.activeElement)).toBe(true);
+
+      await press(fixture, help(root));
+      expect(panel(root).open).toBe(false);
+      expect(document.activeElement).toBe(help(root));
+      root.remove();
+    });
+
+    it('knows the screen by its route, never by what is in the address', async () => {
+      configure();
+      const fixture = await render();
+      const root = el(fixture);
+      await press(fixture, help(root));
+      expect(root.querySelector('app-panel-content')?.textContent).toBe('/');
+
+      await TestBed.inject(Router).navigateByUrl('/pacientes/123?x=1');
+      await fixture.whenStable();
+      expect(root.querySelector('app-panel-content')?.textContent).toBe('/pacientes/:id');
+    });
+
+    it('keeps the same screen, with what is written, on opening, turning the tablet and closing', async () => {
+      configure(1024);
+      const fixture = await render();
+      const root = el(fixture);
+      const field = root.querySelector<HTMLInputElement>('main input')!;
+      field.value = 'a medias';
+
+      await press(fixture, help(root));
+      for (const [pixels, way] of [
+        [768, 'over'],
+        [1024, 'beside'],
+        [390, 'over'],
+        [1440, 'beside'],
+      ] as const) {
+        width.next(pixels);
+        await fixture.whenStable();
+        expect(panel(root).dataset['way']).toBe(way);
+      }
+      await press(fixture, help(root));
+
+      expect(created).toBe(1);
+      expect(root.querySelector('main input')).toBe(field);
+      expect(field.value).toBe('a medias');
+    });
+
+    it('folds the menu while they do not both fit, without changing what the user chose', async () => {
+      configure(1024);
+      const fixture = await render();
+      const root = el(fixture);
+      expect(folded(root)).toBe(false);
+
+      await press(fixture, help(root));
+      expect(folded(root)).toBe(true);
+      // They may still unfold it.
+      await press(fixture, toggle(root));
+      expect(folded(root)).toBe(false);
+      await press(fixture, toggle(root));
+      expect(folded(root)).toBe(true);
+      expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBeNull();
+
+      await press(fixture, help(root));
+      expect(folded(root)).toBe(false);
+    });
+
+    it('leaves the menu as it is when both fit', async () => {
+      configure(1280);
+      const fixture = await render();
+      const root = el(fixture);
+      await press(fixture, help(root));
+      expect(folded(root)).toBe(false);
     });
   });
 });

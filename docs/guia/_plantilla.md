@@ -1,7 +1,8 @@
 ---
 apartado: Agenda
 tipo: guia # recorrido, guia o consulta
-pantallas: [/agenda] # desde dónde la abre el botón de ayuda
+pantallas: [/agenda] # las del índice
+principal: [/agenda] # opcional: en cuáles la abre el botón «Ayuda». Una por pantalla
 buscar: [otras, palabras, que, escribiría, el, usuario]
 actualizada: 2026-12-31 # el día en que se comprobó por última vez en la aplicación
 ---

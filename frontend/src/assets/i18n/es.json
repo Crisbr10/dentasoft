@@ -1766,6 +1766,17 @@
       "notFound": "No encontramos esa guía. Búscala por lo que quieres hacer.",
       "captureFailed": "No se ha podido descargar esta captura:"
     },
+    "panel": {
+      "close": "Cerrar la Ayuda",
+      "intro": "La guía de esta pantalla. Lo que has escrito sigue aquí.",
+      "none": "No hay una guía de esta pantalla. Busca lo que quieres hacer en toda la Ayuda.",
+      "full": "Abrir la guía completa",
+      "more": "También te puede servir",
+      "all": "Buscar en toda la Ayuda",
+      "newTab": "(se abre en otra pestaña)",
+      "failed": "No se ha podido descargar la Ayuda. Comprueba la conexión y vuelve a intentarlo.",
+      "outdated": "No se puede descargar la Ayuda en esta pestaña: seguramente hay una versión nueva de Dentasoft. Guarda lo que estés haciendo y recarga la página. Si la necesitas antes, ábrela en otra pestaña."
+    },
     "sections": {
       "primeros-pasos": "Entrar, moverse por la aplicación y saber por dónde empezar.",
       "configuracion": "Los datos de la clínica, el equipo, los horarios y la privacidad.",

@@ -12,6 +12,8 @@ import { anchorOf, readIndex, readPage } from './pages.mjs';
 export const TROUBLE = 'Si algo no sale';
 const NOTICE = 'Conviene saber';
 const WHO = 'Quién puede hacerlo';
+/** The heading of the steps, which the panel beside the screen shows. */
+const STEPS = 'pasos';
 const KINDS = ['recorrido', 'guia', 'consulta'];
 /** Where the captures are served. Everything under /media/ is cached for good: hence the hash. */
 const MEDIA = 'media/guia';
@@ -41,7 +43,8 @@ export class GuideError extends Error {
 
 /**
  * The whole guide: its sections with the written pages in the order of the index, the pages, the
- * search index and the captures to copy. A pending page is nowhere in it.
+ * search index, the main guide of each screen and the captures to copy. A pending page is nowhere
+ * in it.
  */
 export function convertGuide(guide) {
   const written = readIndex(readFileSync(join(guide, 'README.md'), 'utf8')).filter(
@@ -65,16 +68,56 @@ export function convertGuide(guide) {
     const page = new PageConverter(source, row, { guide, sources, captures, problems });
     pages.push(page.convert());
   }
+  const main = mainGuides(written, sources, pages, problems);
   if (problems.length > 0) throw new GuideError(problems);
 
   const sections = [];
-  for (const { slug, title, section, kind } of pages) {
+  for (const { slug, title, section, kind, screens } of pages) {
     let last = sections.find((candidate) => candidate.title === section);
     if (!last) sections.push((last = { title: section, id: sectionId(section), pages: [] }));
-    last.pages.push({ slug, title, section, kind });
+    last.pages.push({ slug, title, section, kind, screens });
   }
   const search = pages.map((page) => searchEntry(page, sources.get(`${page.slug}.md`).header));
-  return { sections, pages, search, captures: [...captures.values()] };
+  return { sections, pages, search, main, captures: [...captures.values()] };
+}
+
+/** The guide the «Ayuda» button opens on each screen: the one whose header says so (`principal`). */
+function mainGuides(written, sources, pages, problems) {
+  const main = {};
+  for (const { file, screens } of written) {
+    const source = sources.get(file);
+    const listed = source?.header.principal;
+    if (listed === undefined) continue;
+    const say = (what) => problems.push(`${file}:1: ${what}`);
+    if (!Array.isArray(listed)) {
+      say('«principal» no es una lista de pantallas: [/una, /otra]');
+      continue;
+    }
+    for (const screen of listed) {
+      if (!screens.includes(screen)) {
+        say(`es la guía principal de ${screen}, que no está en sus pantallas del índice`);
+      } else if (main[screen]) {
+        say(`es la guía principal de ${screen}, y ya lo es ${main[screen]}.md`);
+      } else {
+        main[screen] = source.slug;
+      }
+    }
+    if (!hasSteps(pages.find(({ slug }) => slug === source.slug).blocks)) {
+      say('es la guía principal de una pantalla y no tiene una lista numerada en «Pasos»');
+    }
+  }
+  return main;
+}
+
+function hasSteps(blocks) {
+  const isTitle = ({ kind, level }) => kind === 'heading' && level === 2;
+  const start = blocks.findIndex((block) => isTitle(block) && block.id === STEPS);
+  if (start === -1) return false;
+  const rest = blocks.slice(start + 1);
+  const end = rest.findIndex(isTitle);
+  return rest
+    .slice(0, end === -1 ? undefined : end)
+    .some(({ kind, ordered }) => kind === 'list' && ordered);
 }
 
 /** «Configuración» is `configuracion`: its place in the home, and its key in es.json. */
@@ -128,6 +171,7 @@ class PageConverter {
       title: this.row.title,
       section: this.row.section,
       kind: header.tipo,
+      screens: this.row.screens,
       updated: header.actualizada,
       intro: intro?.token.type === 'paragraph' ? this.inline(intro.token.tokens, intro.line) : [],
       who: whoContent,

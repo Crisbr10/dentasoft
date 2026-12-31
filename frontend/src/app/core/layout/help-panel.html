@@ -1,0 +1,31 @@
+<dialog
+  #dialog
+  class="help-panel"
+  aria-labelledby="shell-help-title"
+  [id]="id"
+  (cancel)="cancel($event)"
+>
+  @if (open()) {
+    <div class="help-panel__head">
+      <h2 #title class="help-panel__title" id="shell-help-title" tabindex="-1">
+        {{ 'help.title' | transloco }}
+      </h2>
+      <button
+        mat-icon-button
+        type="button"
+        [attr.aria-label]="'help.panel.close' | transloco"
+        [matTooltip]="'help.panel.close' | transloco"
+        (click)="closing.emit()"
+      >
+        <mat-icon svgIcon="close" />
+      </button>
+    </div>
+    <div #body class="help-panel__body">
+      @if (content(); as component) {
+        <ng-container *ngComponentOutlet="component; inputs: inputs()" />
+      } @else {
+        <app-help-panel-notice [state]="state()" [slug]="slug()" (retry)="load(true)" />
+      }
+    </div>
+  }
+</dialog>

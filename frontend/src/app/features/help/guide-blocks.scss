@@ -7,13 +7,13 @@
   margin: var(--ds-space-8) 0 var(--ds-space-3);
   // The top bar stays over the page: a title someone jumps to goes below it.
   scroll-margin-block-start: calc(var(--ds-topbar-height) + var(--ds-space-4));
-  font: var(--ds-font-section-title);
+  font: var(--guide-section-font, var(--ds-font-section-title));
   break-after: avoid;
 }
 
 .blocks__subtitle {
   margin-block-start: var(--ds-space-6);
-  font: var(--ds-font-subsection-title);
+  font: var(--guide-subsection-font, var(--ds-font-subsection-title));
 }
 
 .blocks__title:focus,
@@ -99,6 +99,11 @@
   .blocks__text {
     padding-block-end: var(--ds-space-2);
   }
+}
+
+// It is text to read like the rest: only the icon and the background say that it stands out.
+.blocks__notice {
+  color: var(--ds-color-text);
 }
 
 @media print {

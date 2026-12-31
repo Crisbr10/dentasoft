@@ -90,7 +90,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     .page-header__title {
       margin: 0;
       color: var(--ds-color-text);
-      font: var(--ds-font-page-title);
+      font: var(--page-header-title-font, var(--ds-font-page-title));
       overflow-wrap: anywhere;
     }
 
@@ -108,7 +108,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
     .page-header__meta {
       margin-block-start: var(--ds-space-1);
       color: var(--ds-color-text-secondary);
-      font: var(--ds-font-body);
+      font: var(--page-header-meta-font, var(--ds-font-body));
     }
 
     .page-header__actions {

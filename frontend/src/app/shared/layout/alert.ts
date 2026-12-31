@@ -58,7 +58,7 @@ const ICON_OF: Record<AlertKind, string> = {
       padding: var(--ds-space-3) var(--ds-space-4);
       padding-inline-start: calc(var(--ds-space-4) + var(--ds-space-6) + var(--ds-space-2));
       border-radius: var(--ds-radius-sm);
-      font: var(--ds-font-body);
+      font: var(--alert-font, var(--ds-font-body));
     }
 
     :host(:last-child) .alert {

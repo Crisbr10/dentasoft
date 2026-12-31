@@ -9,6 +9,8 @@ import { DomSanitizer } from '@angular/platform-browser';
 export const ICONS = [
   'menu',
   'home',
+  'help',
+  'close',
   'check-circle',
   'error',
   'refresh',

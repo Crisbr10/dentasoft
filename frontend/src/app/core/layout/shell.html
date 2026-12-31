@@ -1,57 +1,74 @@
 <div class="shell">
   <app-topbar
+    #topbar
     [menuExpanded]="isHandset() ? sidenav.opened : !rail()"
     (menuToggle)="toggleMenu(sidenav)"
+    [helpOpen]="helpOpen()"
+    (helpToggle)="helpOpen.set(!helpOpen())"
   />
 
-  <mat-sidenav-container class="shell__body">
-    <mat-sidenav
-      #sidenav
-      [id]="sidenavId"
-      class="shell__sidenav"
-      [class.shell__sidenav--collapsed]="rail()"
-      [mode]="isHandset() ? 'over' : 'side'"
-      [opened]="!isHandset()"
-    >
-      <nav class="shell__nav" [attr.aria-label]="'layout.mainNavigation' | transloco">
-        @for (group of groups(); track group.id) {
-          <div class="shell__group" role="group" [attr.aria-labelledby]="'shell-group-' + group.id">
-            <p class="shell__group-title" [id]="'shell-group-' + group.id">
-              {{ group.labelKey | transloco }}
-            </p>
-            <ul class="shell__list" role="list">
-              @for (item of group.items; track item.path) {
-                <li>
-                  <a
-                    class="shell__link"
-                    [routerLink]="item.path"
-                    routerLinkActive="shell__link--active"
-                    ariaCurrentWhenActive="page"
-                    [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-                    [attr.aria-label]="rail() ? (item.labelKey | transloco) : null"
-                    [matTooltip]="item.labelKey | transloco"
-                    [matTooltipDisabled]="!rail()"
-                    [matTooltipPosition]="'right'"
-                    (click)="closeOnHandset(sidenav)"
-                  >
-                    <mat-icon [svgIcon]="item.icon" />
-                    <span class="shell__link-text">{{ item.labelKey | transloco }}</span>
-                  </a>
-                </li>
-              }
-            </ul>
-          </div>
-        }
-      </nav>
-    </mat-sidenav>
+  <div class="shell__row">
+    <mat-sidenav-container class="shell__body">
+      <mat-sidenav
+        #sidenav
+        [id]="sidenavId"
+        class="shell__sidenav"
+        [class.shell__sidenav--collapsed]="rail()"
+        [mode]="isHandset() ? 'over' : 'side'"
+        [opened]="!isHandset()"
+      >
+        <nav class="shell__nav" [attr.aria-label]="'layout.mainNavigation' | transloco">
+          @for (group of groups(); track group.id) {
+            <div
+              class="shell__group"
+              role="group"
+              [attr.aria-labelledby]="'shell-group-' + group.id"
+            >
+              <p class="shell__group-title" [id]="'shell-group-' + group.id">
+                {{ group.labelKey | transloco }}
+              </p>
+              <ul class="shell__list" role="list">
+                @for (item of group.items; track item.path) {
+                  <li>
+                    <a
+                      class="shell__link"
+                      [routerLink]="item.path"
+                      routerLinkActive="shell__link--active"
+                      ariaCurrentWhenActive="page"
+                      [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                      [attr.aria-label]="rail() ? (item.labelKey | transloco) : null"
+                      [matTooltip]="item.labelKey | transloco"
+                      [matTooltipDisabled]="!rail()"
+                      [matTooltipPosition]="'right'"
+                      (click)="closeOnHandset(sidenav)"
+                    >
+                      <mat-icon [svgIcon]="item.icon" />
+                      <span class="shell__link-text">{{ item.labelKey | transloco }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </nav>
+      </mat-sidenav>
 
-    <mat-sidenav-content class="shell__main">
-      <main class="shell__content">
-        <app-lost-saves />
-        @for (key of contentKey(); track key) {
-          <router-outlet />
-        }
-      </main>
-    </mat-sidenav-content>
-  </mat-sidenav-container>
+      <mat-sidenav-content class="shell__main">
+        <main class="shell__content">
+          <app-lost-saves />
+          @for (key of contentKey(); track key) {
+            <router-outlet />
+          }
+        </main>
+      </mat-sidenav-content>
+    </mat-sidenav-container>
+
+    <app-help-panel
+      [open]="helpOpen()"
+      [modal]="!helpFits()"
+      [screen]="screen()"
+      (closing)="helpOpen.set(false)"
+      (closed)="topbar.focusHelp()"
+    />
+  </div>
 </div>
