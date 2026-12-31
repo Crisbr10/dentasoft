@@ -716,3 +716,43 @@ describe('design rules: calendars', () => {
     );
   });
 });
+
+/** The contrast between two #rrggbb colours, as WCAG 2 measures it. */
+function contrast(one, other) {
+  const luminance = (hex) => {
+    const [red, green, blue] = hex
+      .match(/[0-9a-f]{2}/gi)
+      .map((channel) => parseInt(channel, 16) / 255)
+      .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const [dark, light] = [luminance(one), luminance(other)].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+describe('design rules: text links', () => {
+  it('measures the contrast of WCAG', () => {
+    assert.equal(contrast('#000000', '#ffffff'), 21);
+    assert.equal(contrast('#777777', '#ffffff').toFixed(2), '4.48');
+  });
+
+  it('are read on every background of the app: 4.5:1 or more', () => {
+    const tokens = readFileSync(join(SRC, 'styles', '_tokens.scss'), 'utf8');
+    const colors = new Map(
+      [...tokens.matchAll(/--ds-color-([a-z-]+):\s*(#[0-9a-f]{6});/gi)].map(([, name, hex]) => [
+        name,
+        hex,
+      ]),
+    );
+    const backgrounds = [...colors.keys()].filter((name) =>
+      /^(background|surface(-muted)?|(?!border).*-subtle)$/.test(name),
+    );
+    assert.equal(backgrounds.length, 8, backgrounds.join(', '));
+    const unreadable = ['primary', 'primary-hover'].flatMap((link) =>
+      backgrounds
+        .filter((background) => contrast(colors.get(link), colors.get(background)) < 4.5)
+        .map((background) => `${link} on ${background}`),
+    );
+    assert.deepEqual(unreadable, []);
+  });
+});
