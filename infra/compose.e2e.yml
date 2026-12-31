@@ -85,6 +85,9 @@ services:
       - ./e2e/.stack/caddy-root.crt:/run/e2e/caddy-root.crt:ro
       # What a later run against this same stack needs (e2e/support/state.ts). `down` removes it.
       - tests-state:/var/lib/e2e
+      # The captures of the user guide, to compare with. The entrypoint copies them, because the
+      # tests may write there and this is the working tree.
+      - ../docs/guia/capturas:/run/e2e/guide-captures:ro
     networks: [edge]
     # Chromium keeps its shared memory in /dev/shm, and Docker's default 64 MB makes it crash.
     shm_size: 1gb

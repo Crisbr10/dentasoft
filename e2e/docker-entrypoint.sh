@@ -22,4 +22,8 @@ certutil -d "$DATABASE" -A -t "C,," -n dentasoft-e2e-proxy -i "$ROOT_CERTIFICATE
 # Node, for the requests a test sends to the API itself (page.request), trusts the same authority.
 export NODE_EXTRA_CA_CERTS="$ROOT_CERTIFICATE"
 
+# The captures of the user guide (support/guide.ts). The new ones are copied out by stack.sh.
+mkdir -p guide-captures
+cp -R /run/e2e/guide-captures/. guide-captures/
+
 exec node_modules/.bin/playwright test "$@"
