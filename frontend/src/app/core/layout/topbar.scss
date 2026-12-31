@@ -34,10 +34,28 @@
   font: var(--ds-font-section-title);
 }
 
+.topbar__help {
+  flex: none;
+}
+
+.topbar__help--open {
+  background: var(--ds-color-primary-subtle);
+}
+
 // On a narrow screen the brand gives way to the search. The name of the user is not hidden: the
 // user menu shortens it instead.
 @container (inline-size < 48rem) {
-  .topbar__brand {
+  .topbar__brand,
+  .topbar__help-text {
     display: none;
+  }
+
+  .topbar__help {
+    min-inline-size: 0;
+    padding-inline: var(--ds-space-2);
+  }
+
+  .topbar__help .mat-icon {
+    margin: 0;
   }
 }

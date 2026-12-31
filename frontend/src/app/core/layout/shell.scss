@@ -4,9 +4,15 @@
   block-size: 100dvh;
 }
 
-.shell__body {
+.shell__row {
+  display: flex;
   flex: 1 1 0;
   min-block-size: 0;
+}
+
+.shell__body {
+  flex: 1 1 0;
+  min-inline-size: 0;
 }
 
 .shell__sidenav {

@@ -1,0 +1,72 @@
+// `contents`: the dialog itself is the column of the frame, and takes no room while it is closed.
+:host {
+  display: contents;
+}
+
+.help-panel[open] {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  inline-size: var(--ds-help-panel-width);
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text);
+  font: var(--ds-font-body);
+}
+
+.help-panel:not(:modal) {
+  position: static;
+  block-size: auto;
+}
+
+.help-panel:modal {
+  position: fixed;
+  inset: 0 0 0 auto;
+  block-size: 100dvh;
+  max-block-size: none;
+}
+
+// The variables may not reach the backdrop in an older browser.
+.help-panel::backdrop {
+  background: color-mix(in srgb, var(--ds-color-text, black) 40%, transparent);
+}
+
+.help-panel__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--ds-space-1);
+  padding-inline: var(--ds-space-4) var(--ds-space-2);
+  border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+}
+
+.help-panel__title {
+  margin: 0;
+  font: var(--ds-font-subsection-title);
+}
+
+// It gets the focus so that what is read starts here: it is not something to press.
+.help-panel__title:focus {
+  outline: none;
+}
+
+.help-panel__body {
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--ds-space-4);
+}
+
+@media (width < 37.5rem) {
+  .help-panel:modal {
+    inline-size: 100%;
+    border-inline-start: 0;
+  }
+}
