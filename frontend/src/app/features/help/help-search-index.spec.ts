@@ -6,6 +6,7 @@ const summary = (slug: string, title: string): GuideSummary => ({
   title,
   section: 'Agenda',
   kind: 'guia',
+  screens: [],
 });
 const LONG =
   'La clínica abre de lunes a viernes, y el buscador solo ofrece las horas en las que el profesional trabaja. Con una urgencia puedes dar la cita igualmente, escribiendo el motivo, y las dos se ven a la vez.';

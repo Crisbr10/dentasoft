@@ -65,6 +65,8 @@ export interface GuideSummary {
   readonly title: string;
   readonly section: string;
   readonly kind: GuideKind;
+  /** The screens it explains, such as `/pacientes/:id`. */
+  readonly screens: readonly string[];
 }
 
 export interface GuidePage extends GuideSummary {
