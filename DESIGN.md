@@ -197,6 +197,8 @@ components:
     width: 1280px
   page-form:
     width: 960px
+  page-reading:
+    width: 720px
   nav-item-active:
     backgroundColor: "{colors.primary-subtle}"
     textColor: "{colors.primary}"
@@ -253,7 +255,7 @@ Principios:
 
 ## Maquetación
 
-**Obligatoria.** Toda pantalla se monta con los componentes de `frontend/src/app/shared/layout` y es de uno de los cuatro tipos de página de abajo. Una pantalla no define anchos, cabeceras, barras de acciones ni avisos propios. Esta sección solo fija la distribución y la estructura: colores, tipografía y formas siguen siendo los del resto de este fichero.
+**Obligatoria.** Toda pantalla se monta con los componentes de `frontend/src/app/shared/layout` y es de uno de los cinco tipos de página de abajo. Una pantalla no define anchos, cabeceras, barras de acciones ni avisos propios. Esta sección solo fija la distribución y la estructura: colores, tipografía y formas siguen siendo los del resto de este fichero.
 
 ### Marco
 
@@ -265,15 +267,16 @@ Principios:
 
 ### Anchos de contenido
 
-Solo hay tres, siempre centrados. Ninguno más:
+Solo hay cuatro, siempre centrados. Ninguno más:
 
 | Ancho | Valor | Para |
 | --- | --- | --- |
 | Completo | todo el ancho disponible | listados y agenda |
 | Amplio | 1280 px (`page-wide`) | fichas |
-| Formulario | 960 px (`page-form`) | formularios |
+| Formulario | 960 px (`page-form`) | formularios y portada de la Ayuda |
+| Lectura | 720 px (`page-reading`) | una guía de la Ayuda, para que las líneas no sean demasiado largas |
 
-Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no escriben `max-width`, `max-inline-size` (salvo `100%`) ni anchos fijos: `frontend/scripts/design-rules.test.mjs` lo comprueba.
+Se eligen con la variante de ancho de `app-page`; el de lectura lo pone `app-help-layout`. Los ficheros de `features/` no escriben `max-width`, `max-inline-size` (salvo `100%`) ni anchos fijos: `frontend/scripts/design-rules.test.mjs` lo comprueba.
 
 ### Tipos de página
 
@@ -300,6 +303,11 @@ Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no
   - Cada sección tiene varios bloques independientes, cada uno con su Guardar: la barra de acciones de cada bloque no es fija (`app-form-actions`, con `app-action-bar [sticky]="false"`).
   - El Guardar de un bloque está desactivado mientras el bloque no tiene cambios o no es válido.
   - Si algún bloque tiene cambios sin guardar, salir de la página o cambiar de sección pide confirmación.
+- **Ayuda** (`/ayuda`, [diseño aprobado](docs/guia/diseno.md)):
+  - Marco propio (`app-help-frame`), porque se abre sin sesión: la marca y «Ayuda», el buscador de guías en el centro y «Volver a Dentasoft». Ctrl+K va a ese buscador, y el primer Tab ofrece «Saltar al contenido».
+  - Portada: el buscador grande sobre fondo blanco, y debajo los apartados en una rejilla de tarjetas.
+  - Página (`app-help-layout`): el menú de guías, la guía y «En esta página». Con menos de 1200 px se quita la tercera columna; con menos de 960 px, el menú pasa a un botón que abre un diálogo.
+  - Se desplaza la página entera, no una caja, para que se imprima completa. En papel solo queda la guía.
 
 **Salir con algo sin guardar** (alta y ficha de paciente; en ajustes, solo la pregunta por los cambios sin guardar):
 
@@ -321,8 +329,10 @@ Se eligen con la variante de ancho de `app-page`. Los ficheros de `features/` no
 | `app-detail-grid` | Los datos de lectura de una ficha, en 2 o 3 columnas |
 | `app-settings-layout` | Las dos columnas de una página de ajustes: el menú de secciones y la sección abierta |
 | `app-split-layout` | Las dos columnas de una ficha (2/3 y 1/3, desde 1280 px) |
+| `app-help-frame` | El marco de la Ayuda, en lugar del de la aplicación |
+| `app-help-layout` | Las tres columnas de una página de la Ayuda |
 | `app-empty-state` | Una lista o sección sin datos |
-| `app-alert` | Avisos y errores: `role="status"` para los avisos y `role="alert"` para los errores, con el fondo `-subtle` de su estado y su icono decorativo (`info`, `warning`, `error` y `check-circle` para el éxito), fuera de la región que se anuncia |
+| `app-alert` | Avisos y errores: `role="status"` para los avisos y `role="alert"` para los errores, con el fondo `-subtle` de su estado y su icono decorativo (`info`, `warning`, `error` y `check-circle` para el éxito), fuera de la región que se anuncia. Con `[live]="false"`, un aviso que es parte del texto y no se anuncia |
 
 ### Espaciado y pantallas estrechas
 

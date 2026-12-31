@@ -31,7 +31,7 @@ const ICON_OF: Record<AlertKind, string> = {
     <div
       class="alert"
       [class]="'alert--' + kind()"
-      [attr.role]="kind() === 'error' ? 'alert' : 'status'"
+      [attr.role]="live() ? (kind() === 'error' ? 'alert' : 'status') : null"
     >
       @if (title(); as heading) {
         <p class="alert__title">{{ heading }}</p>
@@ -131,6 +131,12 @@ export class Alert {
   readonly kind = input<AlertKind>('info');
   /** An optional title, already translated, above the text. */
   readonly title = input<string | undefined>(undefined);
+
+  /**
+   * Whether it is announced when it appears. `false` for a notice that is part of the text of the
+   * page, such as «Conviene saber» in the Help.
+   */
+  readonly live = input(true);
 
   protected readonly icon = computed(() => ICON_OF[this.kind()]);
 }
