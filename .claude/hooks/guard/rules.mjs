@@ -55,13 +55,15 @@ const WRAPPER_VALUES = {
   exec: ['-a'],
   time: ['-f', '--format', '-o', '--output'],
 };
+// The same, after other letters in the same group: `-iu NAME`.
+const GROUPED_VALUES = { env: /^-[i0v]+[uC]$/, sudo: /^-[AbEHiknPSs]+[ugChDprtTU]$/ };
 const CHANGES_FOLDER = {
-  env: /^(?:-C|--chdir(?:=|$))(.*)$/s,
-  sudo: /^(?:-D|--chdir(?:=|$))(.*)$/s,
+  env: /^(?:-[i0v]*C|--chdir(?:=|$))(.*)$/s,
+  sudo: /^(?:-[AbEHiknPSs]*D|--chdir(?:=|$))(.*)$/s,
 };
 // The parameters of Copy-Item that take a value, without the ones that name a place.
 const COPY_VALUES =
-  /^-(?:fil|inc|exc|cred|erroraction|ea$|warninga|wa$|errorv|ev$|outv|ov$|fromse|tose)/i;
+  /^-(?:fil|inc|exc|cred|erroraction|ea$|warninga|wa$|informationa|infa$|progressa|proga$|errorv|ev$|warningv|wv$|informationv|iv$|outv|ov$|outb|ob$|pipelinev|pv$|fromse|tose)/i;
 const RESERVED = set('if then elif else fi do done while until { } ! esac coproc');
 const PS_RESERVED = set('else do try finally return throw begin process end exit');
 const PS_BLOCKS = set(
@@ -80,6 +82,14 @@ function namesSecret(word) {
   return texts.some((text) => isSecret(text, { wildcards }));
 }
 
+/** What `xargs` runs, after its own options. */
+function xargsProgram(args) {
+  const withValue = ['-n', '-P', '-I', '-L', '-d', '-s', '-a', '-E'];
+  let index = 0;
+  while (args[index]?.text.startsWith('-')) index += withValue.includes(args[index].text) ? 2 : 1;
+  return args.slice(index);
+}
+
 /** Where a copy writes, and what it copies. */
 function copyPlaces(name, args, dialect) {
   const values = [];
@@ -90,7 +100,7 @@ function copyPlaces(name, args, dialect) {
     if (dialect === 'powershell' && /^-[a-z]/i.test(text)) {
       const [, option, value] = /^(-\w+):?(.*)$/s.exec(text);
       const word = value ? makeWord(value) : next;
-      const place = /^-d/i.test(option);
+      const place = /^-d(?:es\w*)?$/i.test(option);
       const source = /^-(?:p|l|psp)/i.test(option) && !/^-passt/i.test(option);
       if (place && word) target = word;
       if (source && word) values.push(word);
@@ -129,6 +139,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
       branches: new Map(),
       unsure: null,
       and: false,
+      group: false,
       listed: null,
       block: null,
       wsl: false,
@@ -359,10 +370,10 @@ export class Guard extends GitRules(DockerRules(Object)) {
 
     // `ls .env` is fine, but not to hand the name to another program.
     const names = LISTERS.has(tool) || PRINTERS.has(tool) || tool === 'find' || tool === 'git';
-    if (names) this.state.listed = this.listing(context);
-    else if (!command.piped) this.state.listed = null;
+    if (names) this.state.listed = this.alsoListed(this.listing(context));
+    else if (!command.piped && !this.state.group) this.state.listed = null;
     const reads = tool === 'xargs' || (dialect === 'powershell' && PIPED_READERS.has(tool));
-    const deletes = tool === 'xargs' && args.some((word) => DELETERS.has(word.text));
+    const deletes = tool === 'xargs' && DELETERS.has(xargsProgram(args)[0]?.text);
     if (reads && !deletes && command.piped && this.state.listed?.secret()) {
       block('Ese fichero puede tener claves', 'secret');
     }
@@ -435,6 +446,17 @@ export class Guard extends GitRules(DockerRules(Object)) {
     return { folders, recursive, secret };
   }
 
+  /** Inside a group, what the commands before this one listed goes on too. */
+  alsoListed(next) {
+    const { listed, group } = this.state;
+    if (!group || !listed) return next;
+    return {
+      folders: listed.folders && next.folders && [...listed.folders, ...next.folders],
+      recursive: listed.recursive || next.recursive,
+      secret: () => listed.secret() || next.secret(),
+    };
+  }
+
   /** Files deleted by the names that another command sends. */
   deleteListed(dialect, { listed } = this.state) {
     if (!listed?.folders) block('No se puede saber qué borra', 'delete');
@@ -451,14 +473,23 @@ export class Guard extends GitRules(DockerRules(Object)) {
       (name === 'env' && /^\w+=/.test(args[index]?.text ?? ''))
     ) {
       const { text } = args[index];
-      const line = name === 'env' && /^(?:-[a-z0]*S|--split-string(?:=|$))(.*)$/s.exec(text);
+      const line = name === 'env' && /^(?:-[i0v]*S|--split-string(?:=|$))(.*)$/s.exec(text);
       if (line) {
-        const words = args.slice(index + 1).map((word) => word.text);
-        return this.text('bash', [makeWord([line[1], ...words].join(' '))]);
+        // Its words take the place of the option, and may be more options.
+        const next = line[1] ? 1 : 2;
+        const inside = line[1] || (args[index + 1]?.text ?? '');
+        if (/['"\\$\0]/.test(inside)) block('No se puede saber qué ejecuta env -S', 'literal');
+        const words = inside
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((part) => makeWord(part));
+        args = [...words, ...args.slice(index + next)];
+        index = 0;
+        continue;
       }
       const moves = CHANGES_FOLDER[name]?.exec(text);
       if (moves) folder = moves[1] ? makeWord(moves[1]) : args[index + 1];
-      index += withValue.includes(text) ? 2 : 1;
+      index += withValue.includes(text) || GROUPED_VALUES[name]?.test(text) ? 2 : 1;
     }
     if (name === 'timeout') index += 1;
     const { cwd, previous } = this.state;
@@ -609,7 +640,9 @@ export class Guard extends GitRules(DockerRules(Object)) {
   }
 
   protection({ name, args, dialect, command }) {
-    const writes = args.some(({ text }) => /^(?:-o|--output|--write$|-w$|--fix)/.test(text));
+    const writes =
+      args.some(({ text }) => /^(?:-\w*o|--o|--write$|-w$|--fix)/.test(text)) ||
+      (/^(?:uniq|xxd)$/.test(name) && args.filter(({ text }) => !text.startsWith('-')).length > 1);
     const reads =
       LISTERS.has(name) ||
       SEARCHERS.has(name) ||
@@ -806,12 +839,10 @@ export class Guard extends GitRules(DockerRules(Object)) {
   }
 
   xargs({ args, command }) {
-    const withValue = ['-n', '-P', '-I', '-L', '-d', '-s', '-a', '-E'];
-    let index = 0;
-    while (args[index]?.text.startsWith('-')) index += withValue.includes(args[index].text) ? 2 : 1;
-    if (args.length === index) return;
+    const words = xargsProgram(args);
+    if (words.length === 0) return;
     const { piped } = command;
-    this.rest(null, [...args.slice(index), makeWord(UNKNOWN)], { piped });
+    this.rest(null, [...words, makeWord(UNKNOWN)], { piped });
   }
 
   find({ args, dialect }) {

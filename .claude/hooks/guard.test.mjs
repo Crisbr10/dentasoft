@@ -576,6 +576,8 @@ describe('lists, pipes and wrappers', () => {
     'Get-Content list.txt | Remove-Item',
     "$d = 'frontend/dist/a','docs'; Remove-Item $d -Recurse",
     'Get-ChildItem docs -Depth 3 | Remove-Item',
+    '(Get-ChildItem docs -Recurse) | Remove-Item',
+    '(Get-ChildItem infra) | Get-Content',
     'Get-ChildItem docs -s | Remove-Item',
     'Get-ChildItem docs -Recurse -File | % { Remove-Item $_.FullName }',
     'Get-ChildItem docs -Recurse | ForEach-Object { $_ | Remove-Item }',
@@ -593,11 +595,22 @@ describe('lists, pipes and wrappers', () => {
     'find infra -type f | xargs grep KEY',
     'find docs -type f | xargs rm -f',
     'cat list.txt | xargs rm -f',
+    '(find infra -type f) | xargs cat',
+    '(find infra -type f; find docs -type f) | xargs cat',
+    'find frontend/dist -type f; (find docs -type f) | xargs rm -f',
+    'find infra -type f | xargs cat rm',
     'find docs -maxdepth 5 -type f | xargs rm -f',
     "find infra -name '*env*' | xargs cat",
     "find infra ! -name '*.yml' | xargs cat",
     "find infra -name '*.yml' -o -type f | xargs cat",
     'sort x -o .claude/settings.json',
+    'sort -uo .claude/settings.json x',
+    'uniq x .claude/settings.json',
+    'env -S"-C .claude/hooks rm guard.mjs"',
+    'env -S "A=1 rm" -rf docs',
+    'env -iC .claude/hooks rm guard.mjs',
+    'env -iu X rm -rf docs',
+    'env -C .claude/hooks -S "rm guard.mjs"',
     'pnpm exec prettier --write .claude/settings.json',
     'function clean { rm -rf docs; }; clean',
   ]);
@@ -607,6 +620,9 @@ describe('lists, pipes and wrappers', () => {
     "find docs -name '*.md' | xargs wc -l",
     'bash -c "cd frontend && ls"; rm -rf frontend/dist',
     'function hi { echo hi; }; hi',
+    '(find frontend/dist -type f) | xargs rm -f',
+    'env -S "ls docs"',
+    'uniq docs/a.txt',
     'pnpm exec prettier --check .claude/settings.json',
   ]);
 
@@ -670,6 +686,8 @@ describe('ways around that are easy to take without noticing', () => {
     "[IO.File]::Delete('.claude/hooks/guard.mjs')",
     'Copy-Item -Destination .claude/hooks x.mjs',
     'Copy-Item x.mjs -DESTINATION:.claude/hooks',
+    'Copy-Item -Debug x.mjs .claude/hooks',
+    'Copy-Item x.mjs .claude/hooks -OutBuffer 5',
     'Copy-Item x.mjs -Des .claude/hooks -ErrorAction Stop',
     'Copy-Item x.mjs .claude/hooks -ErrorAction Stop',
     'cmd /c "copy x.mjs .claude\\hooks /y"',
@@ -694,6 +712,11 @@ describe('ways around that are easy to take without noticing', () => {
     'Copy-Item .claude/hooks/guard.mjs {t}/claude -ErrorAction Stop',
     'Get-ChildItem docs | Select-String x',
   ]);
+
+  it('does not guess when an arithmetic expression could hide a comment', () => {
+    const command = "echo $((1 + '2' #))\nrm -rf docs\n))";
+    assert.match(decide('Bash', { command }), /No se entiende|Borra solo/);
+  });
 
   it('a failed switch leaves the push on the branch it was', () => {
     const cwd = join(outside, 'on-main');

@@ -105,10 +105,16 @@ class Parser {
     // What is inside starts joined to the command before it, just as its own command is.
     const { cwd, listed, block, and } = this.state;
     const seen = [];
+    // `(a; b) | c` sends to `c` what both list.
+    const group = options?.group ?? false;
+    const outer = this.state.group;
+    this.state.group = group;
+    if (group) this.state.listed = null;
     // Inside `… | % { }`, `$_` is each name that was listed.
     if (options?.piped) this.state.block = { listed };
     const end = this.parse(index, close, { ...options, seen });
-    Object.assign(this.state, { cwd, listed, block, and });
+    const sent = group ? this.state.listed : listed;
+    Object.assign(this.state, { cwd, listed: sent, block, and, group: outer });
     return { end, seen };
   }
 }
@@ -268,7 +274,7 @@ class Bash extends Parser {
           index = source.indexOf(')', index) + 1;
         } else {
           endCommand();
-          index = this.nested(index + 1, ')', { list }).end;
+          index = this.nested(index + 1, ')', { list, group: !list }).end;
           this.state.and = false;
         }
       } else if (char === ')') {
@@ -334,7 +340,11 @@ class Bash extends Parser {
         if (depth === 0) {
           const inner = source.slice(index + 3, end - 1);
           // A quote may hide a parenthesis: it is read as commands, which is the strict way.
-          if (/['"\\;\n]/.test(inner)) break;
+          if (/['"\\;\n]/.test(inner)) {
+            // Unless commands would hide the rest, with a comment or a heredoc.
+            if (/#|<</.test(inner)) this.fail('an arithmetic expression');
+            break;
+          }
           this.scan(inner);
           return { end: end + 1, values: [UNKNOWN] };
         }
@@ -557,7 +567,7 @@ class PowerShell extends Parser {
         const { end, seen: calls } = this.nested(
           index + (char === '@' ? 2 : 1),
           open === '(' ? ')' : '}',
-          { piped: piped && open === '{' },
+          { piped: piped && open === '{', group: open === '(' && !attached && char !== '@' },
         );
         word ??= newWord();
         const value =
