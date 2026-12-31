@@ -173,7 +173,7 @@ up() {
     fi
     if [[ -z "$FRONTEND_IMAGE" ]]; then
         FRONTEND_IMAGE=dentasoft-frontend:e2e
-        docker build --tag "$FRONTEND_IMAGE" ../frontend
+        docker build --tag "$FRONTEND_IMAGE" --build-context guia=../docs/guia ../frontend
     fi
     write_env
     # Keycloak builds its optimised server on the first start: allow for a slow machine.

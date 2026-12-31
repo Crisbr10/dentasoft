@@ -8,6 +8,7 @@
 !tsconfig.app.json
 !public/
 !src/
+!scripts/guide/
 !docker/Caddyfile
 !docker/docker-entrypoint.sh
 # Written by scripts/runtime-config.mjs for a local or Vercel build: the image takes its URLs
