@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Injectable, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -18,7 +19,7 @@ import {
 import { ActiveClinic } from '../clinic/active-clinic';
 import { PageExit } from '../leaving/page-exit';
 import { BROWSER_LOCATION } from './oidc-config';
-import { CLINIC_SELECTOR_ROUTE } from './routes';
+import { CLINIC_SELECTOR_ROUTE, isHelp } from './routes';
 
 /** The realm role of the platform administration (ADR 0011); clinic roles come from /me. */
 export const PLATFORM_ADMIN = 'PLATFORM_ADMIN';
@@ -57,6 +58,8 @@ export class Session {
   private readonly router = inject(Router);
   private readonly exit = inject(PageExit);
   private readonly location = inject(BROWSER_LOCATION);
+  /** The address in the browser, also before the first navigation has ended. */
+  private readonly address = inject(Location);
   private renewing: Observable<string | null> | null = null;
   private checkingClinic: Promise<void> | null = null;
   private leaving = false;
@@ -135,9 +138,17 @@ export class Session {
    * The session has ended (the refresh token was refused): back to the login, where the user
    * left, instead of a page whose requests all fail. Only once, however many requests fail. It
    * never asks about unsaved changes nor waits for a save: they could not be saved any more.
+   *
+   * The Help needs no session: whoever is reading it stays there, signed out.
    */
   expired(): void {
     if (this.leaving) {
+      return;
+    }
+    if (isHelp(this.address.path())) {
+      this.oidc.logoffLocal();
+      this.clinic.clear();
+      sessionStorage.clear();
       return;
     }
     this.leaving = true;
@@ -186,7 +197,7 @@ export class Session {
       .revalidate()
       .then(
         async (usable) => {
-          if (!usable) {
+          if (!usable && !isHelp(this.address.path())) {
             await this.router.navigateByUrl(CLINIC_SELECTOR_ROUTE);
           }
         },

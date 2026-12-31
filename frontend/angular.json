@@ -33,6 +33,11 @@
                 "glob": "**/*",
                 "input": "src/assets",
                 "output": "assets"
+              },
+              {
+                "glob": "*.png",
+                "input": "generated/guide/media",
+                "output": "media/guia"
               }
             ],
             "styles": ["src/styles.scss"]

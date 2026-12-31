@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -7,6 +8,7 @@ import { BehaviorSubject, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { ActiveClinic } from '../clinic/active-clinic';
 import { PageExit } from '../leaving/page-exit';
 import { BROWSER_LOCATION } from './oidc-config';
+import { isHelp } from './routes';
 import {
   RETURN_URL_KEY,
   Session,
@@ -195,6 +197,47 @@ describe('Session', () => {
 
       expect(oidc.authorize).toHaveBeenCalledTimes(1);
     });
+  });
+
+  describe('in the Help, which needs no session', () => {
+    beforeEach(() => TestBed.inject(Location).go('/ayuda/dar-una-cita#pasos'));
+
+    it('forgets an ended session and stays, without going to the login', () => {
+      sessionStorage.setItem('dentasoft.activeClinicId', 'clinic-a');
+
+      session.expired();
+      session.renewalFailed();
+
+      expect(oidc.logoffLocal).toHaveBeenCalled();
+      expect(clinic.clear).toHaveBeenCalled();
+      expect(sessionStorage.length).toBe(0);
+      expect(oidc.authorize).not.toHaveBeenCalled();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('goes to the login again as soon as another page finds the session ended', () => {
+      session.expired();
+      TestBed.inject(Location).go('/agenda');
+
+      session.expired();
+
+      expect(oidc.authorize).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays when the clinic can no longer be used', async () => {
+      clinic.revalidate.mockResolvedValue(false);
+
+      await session.clinicRefused();
+
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  it('takes only the addresses of the Help as such', () => {
+    expect(['/ayuda', '/ayuda/', '/ayuda/x', '/ayuda#agenda', '/ayuda?a=1'].every(isHelp)).toBe(
+      true,
+    );
+    expect(['', '/', '/ayudas', '/agenda', '/agenda?a=/ayuda'].some(isHelp)).toBe(false);
   });
 
   describe('login', () => {

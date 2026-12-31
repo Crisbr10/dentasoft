@@ -3,6 +3,7 @@ apartado: Agenda
 tipo: guia
 pantallas: [/agenda, /agenda/nueva]
 buscar: [reservar, turno, hora, visita, programar, hueco libre, cita nueva, urgencia]
+actualizada: 2026-12-31
 ---
 
 # Dar una cita y buscar un hueco

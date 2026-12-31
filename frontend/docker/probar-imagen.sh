@@ -133,7 +133,8 @@ command -v curl >/dev/null || fail "curl is required"
 if [[ -z "$IMAGE" ]]; then
     IMAGE=dentasoft-frontend:prueba
     step "Build $IMAGE"
-    docker build --quiet --tag "$IMAGE" "$HERE/.." >/dev/null
+    # Relative paths, which Git Bash passes to Docker as they are.
+    (cd "$HERE/../.." && docker build --quiet --tag "$IMAGE" --build-context guia=docs/guia frontend) >/dev/null
     pass "image built"
 fi
 
@@ -186,6 +187,17 @@ get /configuracion/usuarios
 expect_status 200 "an app route answers 200"
 [[ "$BODY" == *"<app-root>"* ]] || fail "an app route is not index.html"
 pass "an app route answers index.html"
+get /ayuda/dar-una-cita
+[[ "$BODY" == *"<app-root>"* ]] || fail "a guide of the Help is not index.html"
+pass "a guide of the Help answers index.html"
+# Not `| head -n 1`: it closes the pipe early, and with pipefail that sometimes ends this script.
+CAPTURES=$(docker exec "$RUN_ID-app" find /srv/media/guia -name '*.png')
+CAPTURE=${CAPTURES%%$'\n'*}
+[[ -n "$CAPTURE" ]] || fail "the image has no captures of the user guide"
+get "/media/guia/$(basename "$CAPTURE")"
+expect_status 200 "a capture of the user guide is served"
+expect_header content-type image/png "a capture is an image"
+expect_header cache-control "public, max-age=31536000, immutable" "captures are cached for good"
 get /no-existe.js
 expect_status 404 "a missing script answers 404, not index.html"
 get /assets/i18n/no-existe.json

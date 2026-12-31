@@ -239,6 +239,9 @@ importers:
       jsdom:
         specifier: ^31.0.0
         version: 31.0.1
+      marked:
+        specifier: 18.4.5
+        version: 18.4.5
       ng-openapi-gen:
         specifier: 1.1.0
         version: 1.1.0(@angular/core@22.3.0(@angular/compiler@22.3.0)(rxjs@7.8.2))(@types/json-schema@7.0.15)(rxjs@7.8.2)
@@ -2424,6 +2427,11 @@ packages:
 
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
+
+  marked@18.4.5:
+    resolution: {integrity: sha512-iabnNqolmUQPpe52I8bWvcPRrqf7Ytl5pxF1Yq3X0A1/+qiCQG0Oj4Pj63WwLuryY0E/Uc6hr852m0VfmKfjlA==}
+    engines: {node: '>= 20'}
+    hasBin: true
 
   mimic-function@5.0.1:
     resolution: {integrity: sha512-VP79XUPxV2CigYP3jWwAUFSku2aKqBH7uTAapFWCBqutsbmDo96KY5o8uh6U+/YSIn5OxJnXp73beVkpqMIGhA==}
@@ -5013,6 +5021,8 @@ snapshots:
   magic-string@1.4.5:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  marked@18.4.5: {}
 
   mimic-function@5.0.1: {}
 

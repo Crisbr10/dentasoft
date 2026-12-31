@@ -51,7 +51,10 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
  * initializers start in, config.json included.
  */
 class LateAnswers implements HttpBackend {
+  static asked: string[] = [];
+
   handle(request: HttpRequest<unknown>): Observable<HttpEvent<unknown>> {
+    LateAnswers.asked.push(request.url);
     return timer(0).pipe(
       map(() => {
         const body = request.url.startsWith('assets/icons/')
@@ -69,6 +72,7 @@ class LateAnswers implements HttpBackend {
 // A smoke test of the whole app (#171): the configuration main.ts starts it with, not a selection
 // of its providers, so an initializer that breaks the start fails here and not only in a browser.
 describe('App', () => {
+  beforeEach(() => (LateAnswers.asked = []));
   afterEach(() => sessionStorage.removeItem(ACTIVE_CLINIC_KEY));
 
   it('starts with the configuration of main.ts and renders the home page', async () => {
@@ -102,4 +106,43 @@ describe('App', () => {
     expect(page.querySelector('app-clinic-menu button')?.textContent).toContain(CLINIC_NAME);
     expect(page.querySelector('app-home h1')?.textContent).toContain(translations.home.title);
   });
+
+  // Whoever has not accepted their invitation yet reads «Aceptar la invitación y entrar» there.
+  it.each(['/ayuda', '/ayuda/dar-una-cita', '/ayuda/no-existe'])(
+    'opens %s without a session, asking neither the API nor Keycloak',
+    async (address) => {
+      const authorize = vi.fn();
+      const assign = vi.fn();
+      TestBed.configureTestingModule({
+        providers: [
+          appConfig.providers,
+          { provide: HttpBackend, useClass: LateAnswers },
+          { provide: BROWSER_LOCATION, useValue: { origin: APP, assign } },
+          {
+            provide: OidcSecurityService,
+            useValue: {
+              checkAuth: () => of({ isAuthenticated: false }),
+              isAuthenticated$: of({ isAuthenticated: false }),
+              userData: () => ({ userData: null, allUserData: [] }),
+              getAccessToken: () => of(''),
+              authorize,
+            },
+          },
+        ],
+      });
+
+      await TestBed.inject(ApplicationInitStatus).donePromise;
+      const fixture = TestBed.createComponent(App);
+      await TestBed.inject(Router).navigateByUrl(address);
+      await fixture.whenStable();
+
+      expect(TestBed.inject(Router).url).toBe(address);
+      expect((fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent).toBeTruthy();
+      expect(authorize).not.toHaveBeenCalled();
+      expect(assign).not.toHaveBeenCalled();
+      // Only the files of the app itself: its configuration, its texts and its icons.
+      expect(LateAnswers.asked).not.toHaveLength(0);
+      expect(LateAnswers.asked.filter((url) => /^https?:/.test(url))).toEqual([]);
+    },
+  );
 });

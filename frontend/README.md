@@ -102,15 +102,20 @@ El sistema de diseño está en [`DESIGN.md`](../DESIGN.md), en la raíz del repo
 - **`Cross-Origin-Opener-Policy: same-origin`** funciona porque el login con Keycloak es **por redirección** (M02-T07). Un login en ventana emergente rompería con esta cabecera: no lo cambies a popup sin revisar la COOP.
 - **Caché**: `config.json` va con `Cache-Control: no-cache`, para que un cambio de variables y un redespliegue se vean al momento. Los ficheros con hash (`main-*`, `chunk-*`, `polyfills-*`, `styles-*` y `media/`) van con caché larga e inmutable.
 
+## Ayuda y guía de uso
+
+`/ayuda` muestra las páginas de [`docs/guia/`](../docs/guia/README.md). `start`, `watch`, `build` y `test` ejecutan antes `scripts/guide/build.mjs` (también `pnpm guide:build`), que las convierte y deja el resultado en `generated/guide/`, fuera de Git. Si se llama a `ng` directamente, hay que ejecutarlo antes.
+
 ## Imagen de contenedor
 
 El entorno de pruebas del servidor de casa (M03-T02) sirve el frontend desde una imagen propia, `ghcr.io/<propietario>/dentasoft-frontend:<sha-del-commit>`, que la CI publica al fusionar en `main` un cambio del frontend. El [`Dockerfile`](Dockerfile) compila con `ng build` y deja los ficheros en una imagen de [Caddy](https://caddyserver.com/) que escucha en el puerto 8080, sin TLS: el TLS y `Strict-Transport-Security` son del proxy que tiene delante.
 
 ```powershell
-docker build -t dentasoft-frontend:local frontend     # desde la raíz del repositorio
+docker build -t dentasoft-frontend:local --build-context guia=docs/guia frontend   # desde la raíz del repositorio
 bash frontend/docker/probar-imagen.sh                 # construye la imagen y la prueba
 ```
 
+- **La guía de uso está fuera de `frontend/`** ([ADR 0046](../docs/adr/0046-ayuda-dentro-de-la-aplicacion.md)): entra como el contexto de build `guia`. Sin él, la imagen no se construye.
 - **Las URL se leen al arrancar, no al compilar** ([ADR 0006](../docs/adr/0006-dominio-intercambiable.md)). La imagen no lleva ningún dominio: el contenedor recibe `DENTASOFT_URLS_API`, `DENTASOFT_URLS_AUTH` y `DENTASOFT_S3_PUBLIC_ENDPOINT`, y Caddy responde con ellas `/config.json` y la cabecera `Content-Security-Policy`. La misma imagen vale para cualquier entorno.
 - **Qué URL acepta**: `https`, con un nombre de host en minúsculas (letras, dígitos, puntos y guiones), sin credenciales, consulta ni fragmento; la misma regla que `scripts/runtime-config.mjs`. Esos valores acaban dentro de un JSON y de una cabecera, así que con cualquier otra cosa el contenedor no arranca. El mensaje nombra la variable y no repite su valor ([`docker/docker-entrypoint.sh`](docker/docker-entrypoint.sh)).
 - **Mismas cabeceras y mismas rutas que en Vercel** ([`docker/Caddyfile`](docker/Caddyfile)): la CSP, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, COOP y CORP, la caché y la vuelta a `index.html`. Aquí la CSP va en una sola capa, en la cabecera, con `connect-src` limitado a los dos orígenes, e `img-src` y `frame-src` al de las descargas. No se envía la cabecera `Server`. `scripts/container-headers.test.mjs` (dentro de `pnpm test`) falla si `vercel.json` y el `Caddyfile` dejan de coincidir.

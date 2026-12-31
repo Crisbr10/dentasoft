@@ -1,0 +1,78 @@
+:host {
+  display: block;
+  min-inline-size: 0;
+}
+
+.help-search {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  block-size: var(--ds-space-8);
+  padding-inline: var(--ds-space-3);
+  border: var(--ds-border-width) solid var(--ds-color-border);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface);
+  color: var(--ds-color-text-secondary);
+}
+
+.help-search--large {
+  block-size: var(--ds-topbar-height);
+  border-color: var(--ds-color-text-secondary);
+}
+
+.help-search:focus-within {
+  border-color: var(--ds-color-focus);
+  outline: var(--ds-focus-ring-width) solid var(--ds-color-focus);
+  outline-offset: var(--ds-focus-ring-offset);
+}
+
+.help-search__icon {
+  flex: none;
+}
+
+.help-search__input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ds-color-text);
+  font: var(--ds-font-body);
+}
+
+.help-search__input::placeholder {
+  color: var(--ds-color-text-secondary);
+}
+
+.help-search__shortcut {
+  flex: none;
+  padding: 0 var(--ds-space-1);
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-surface-muted);
+  font: var(--ds-font-caption);
+}
+
+// The hint is for a keyboard, which a phone does not have.
+@media (width < 48rem) {
+  .help-search__shortcut {
+    display: none;
+  }
+}
+
+.help-search__title {
+  font: var(--ds-font-body);
+}
+
+.help-search__section {
+  margin-inline-start: var(--ds-space-2);
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-caption);
+}
+
+.help-search__excerpt {
+  display: block;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}

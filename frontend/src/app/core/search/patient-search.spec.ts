@@ -18,7 +18,8 @@ import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { PatientSummary } from '../../api/models/patient-summary';
 import { ActiveClinic } from '../clinic/active-clinic';
-import { isApplePlatform, PatientSearch } from './patient-search';
+import { PatientSearch } from './patient-search';
+import { isApplePlatform } from './search-shortcut';
 
 const API = 'https://api.dentasoft.test';
 const SEARCH = `${API}/api/v1/clinic/patients/search`;

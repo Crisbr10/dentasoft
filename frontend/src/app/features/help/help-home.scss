@@ -1,0 +1,93 @@
+.help-home {
+  scroll-margin-block-start: var(--ds-topbar-height);
+}
+
+.help-home:focus {
+  outline: none;
+}
+
+.help-home__start {
+  padding: var(--ds-space-8) var(--ds-space-4) var(--ds-space-6);
+  border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  background: var(--ds-color-surface);
+}
+
+.help-home__usual {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1) var(--ds-space-4);
+  margin: var(--ds-space-4) 0 0;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+.help-home__guides {
+  padding: var(--ds-space-6) var(--ds-space-4) var(--ds-space-8);
+}
+
+.help-home__tour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  margin-block-end: var(--ds-space-8);
+  padding: var(--ds-space-4);
+  border: var(--ds-border-width) solid var(--ds-color-primary);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-primary-subtle);
+}
+
+.help-home__tour-title {
+  margin: 0;
+  font: var(--ds-font-section-title);
+}
+
+.help-home__title {
+  margin: 0 0 var(--ds-space-4);
+  font: var(--ds-font-section-title);
+}
+
+.help-home__sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--ds-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-home__section {
+  padding: var(--ds-space-4);
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface);
+  scroll-margin-block-start: calc(var(--ds-topbar-height) + var(--ds-space-4));
+}
+
+.help-home__section-title {
+  margin: 0 0 var(--ds-space-1);
+  font: var(--ds-font-subsection-title);
+}
+
+.help-home__about {
+  margin: 0 0 var(--ds-space-3);
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+.help-home__pages {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// The search is as wide as a tidy line, not as the page.
+@media (width >= 48rem) {
+  .help-home__search {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+  }
+}

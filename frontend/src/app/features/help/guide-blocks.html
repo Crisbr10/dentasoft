@@ -1,0 +1,72 @@
+@for (block of blocks(); track $index) {
+  @switch (block.kind) {
+    @case ('heading') {
+      @if (block.level === 2) {
+        <h2 class="blocks__title" tabindex="-1" [id]="block.id">
+          <app-guide-text [content]="block.content" />
+        </h2>
+      } @else {
+        <h3 class="blocks__subtitle" tabindex="-1" [id]="block.id">
+          <app-guide-text [content]="block.content" />
+        </h3>
+      }
+    }
+    @case ('paragraph') {
+      <p class="blocks__text"><app-guide-text [content]="block.content" /></p>
+    }
+    @case ('list') {
+      @if (block.ordered) {
+        <!-- The role keeps it a list in Safari, which drops it when the marker is not its own. -->
+        <ol class="blocks__steps" role="list">
+          @for (item of block.items; track $index) {
+            <li class="blocks__step"><app-guide-blocks [blocks]="item" /></li>
+          }
+        </ol>
+      } @else {
+        <ul class="blocks__list">
+          @for (item of block.items; track $index) {
+            <li><app-guide-blocks [blocks]="item" /></li>
+          }
+        </ul>
+      }
+    }
+    @case ('image') {
+      <app-guide-capture [image]="block" />
+    }
+    @case ('table') {
+      <div class="blocks__table-frame">
+        <table class="blocks__table">
+          <thead>
+            <tr>
+              @for (cell of block.head; track $index) {
+                <th scope="col"><app-guide-text [content]="cell" /></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of block.rows; track $index) {
+              <tr>
+                @for (cell of row; track $index) {
+                  <td><app-guide-text [content]="cell" /></td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @case ('trouble') {
+      @for (item of block.items; track $index) {
+        <details class="blocks__trouble" [open]="$first">
+          <summary><app-guide-text [content]="item.seen" /></summary>
+          <p class="blocks__text"><app-guide-text [content]="item.answer" /></p>
+        </details>
+      }
+    }
+    @case ('notice') {
+      <app-alert kind="warning" [live]="false"
+        ><app-guide-blocks [blocks]="block.blocks"
+      /></app-alert>
+    }
+  }
+}

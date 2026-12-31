@@ -28,7 +28,22 @@ class Host {
   readonly text = signal('Cambios guardados');
 }
 
+@Component({
+  imports: [Alert],
+  template: `<app-alert kind="warning" [live]="false"><span class="bare"></span></app-alert>`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class PartOfTheText {}
+
 describe('Alert', () => {
+  it('is not announced when it is part of the text of the page', () => {
+    const text = TestBed.createComponent(PartOfTheText);
+    text.detectChanges();
+    const notice = (text.nativeElement as HTMLElement).querySelector('.alert');
+    expect(notice?.querySelector('.bare')).not.toBeNull();
+    expect(notice?.hasAttribute('role')).toBe(false);
+  });
+
   let fixture: ComponentFixture<Host>;
 
   beforeEach(async () => {

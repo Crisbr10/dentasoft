@@ -21,15 +21,10 @@ import { map } from 'rxjs';
 
 import { PatientSummary } from '../../api/models/patient-summary';
 import { ActiveClinic } from '../clinic/active-clinic';
+import { SEARCH_SHORTCUT_KEYS, isApplePlatform, isSearchShortcut } from './search-shortcut';
 import { IDLE, LookupState, MAX_LENGTH, MIN_SEARCH_CHARS, PatientLookup } from './patient-lookup';
 
 let nextId = 0;
-
-/** Whether the keyboard of this device has ⌘ rather than Ctrl (a Mac, an iPad). */
-export function isApplePlatform(): boolean {
-  const browser = navigator as Navigator & { userAgentData?: { platform?: string } };
-  return /mac|iphone|ipad|ipod/i.test(browser.userAgentData?.platform ?? browser.platform ?? '');
-}
 
 /**
  * The patient search of the top bar (DESIGN.md «Maquetación», «Marco»): a field that finds a
@@ -61,7 +56,7 @@ export class PatientSearch {
   protected readonly shortcutKey = isApplePlatform()
     ? 'layout.search.shortcutMeta'
     : 'layout.search.shortcutCtrl';
-  protected readonly shortcutKeys = 'Control+K Meta+K';
+  protected readonly shortcutKeys = SEARCH_SHORTCUT_KEYS;
 
   constructor() {
     this.lookup
@@ -94,12 +89,7 @@ export class PatientSearch {
   }
 
   protected onShortcut(event: KeyboardEvent): void {
-    if (
-      (event.ctrlKey || event.metaKey) &&
-      !event.altKey &&
-      !event.shiftKey &&
-      event.key.toLowerCase() === 'k'
-    ) {
+    if (isSearchShortcut(event)) {
       // Browsers use Ctrl+K for their own search bar.
       event.preventDefault();
       const input = this.field().nativeElement;

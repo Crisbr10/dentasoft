@@ -1,5 +1,6 @@
 # Frontend image: Angular build, then Caddy serving the static files.
-#   docker build -t dentasoft-frontend:local frontend
+#   docker build -t dentasoft-frontend:local --build-context guia=docs/guia frontend
+# The user guide is outside this folder: it comes in the build context `guia` (ADR 0046).
 # Base images are pinned by tag and digest. Dependabot updates the digests:
 # never replace them by hand with a floating tag such as `latest`.
 #
@@ -7,6 +8,10 @@
 # starts, from DENTASOFT_URLS_API and DENTASOFT_URLS_AUTH: docker/docker-entrypoint.sh checks
 # them and Caddy answers /config.json and the Content-Security-Policy header with them. One
 # image therefore serves any environment, unlike the Vercel build, which fixes them at build time.
+
+# Replaced by --build-context guia=docs/guia. Without it there is no guide and the build fails, instead
+# of looking for an image with this name in a registry.
+FROM scratch AS guia
 
 FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
 WORKDIR /build
@@ -19,10 +24,13 @@ RUN npm install --global --no-audit --no-fund "$(node -p "require('./package.jso
 COPY angular.json tsconfig.json tsconfig.app.json ./
 COPY public/ public/
 COPY src/ src/
+COPY scripts/guide/ scripts/guide/
+# Where scripts/guide/build.mjs looks for it: next to the folder of the frontend.
+COPY --from=guia . /docs/guia/
 # `ng build`, not `pnpm build`: that one also writes config.json and the CSP <meta> from the
 # variables of the build. Here both come from the variables of the container.
 # Tests are not run here: `pnpm test` runs them before any image is built (locally and in CI).
-RUN --network=none pnpm exec ng build \
+RUN --network=none node scripts/guide/build.mjs && pnpm exec ng build \
     && test ! -e dist/dentasoft/browser/config.json
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0

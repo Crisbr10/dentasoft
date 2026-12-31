@@ -1,3 +1,4 @@
 # Generated code and lockfile: formatted by their tools, not by hand.
 pnpm-lock.yaml
 src/app/api/
+generated/

@@ -1,0 +1,55 @@
+<app-help-frame>
+  <main class="help-home" tabindex="-1">
+    <div class="help-home__start">
+      <app-page width="form">
+        <app-page-header [title]="'help.home.title' | transloco" />
+        <div class="help-home__search"><app-help-search [large]="true" /></div>
+        @if (usual.length > 0) {
+          <p class="help-home__usual">
+            <span>{{ 'help.home.usual' | transloco }}</span>
+            @for (page of usual; track page.slug) {
+              <a [routerLink]="['/ayuda', page.slug]">{{ page.title }}</a>
+            }
+          </p>
+        }
+      </app-page>
+    </div>
+
+    <div class="help-home__guides">
+      <app-page width="form">
+        @if (tour; as page) {
+          <div class="help-home__tour">
+            <p class="help-home__tour-title">{{ page.title }}</p>
+            <a mat-flat-button [routerLink]="['/ayuda', page.slug]">
+              {{ 'help.home.start' | transloco }}
+            </a>
+          </div>
+        }
+        <h2 class="help-home__title">{{ 'help.home.all' | transloco }}</h2>
+        <ul class="help-home__sections" role="list">
+          @for (section of sections(); track section.id) {
+            <li class="help-home__section" [id]="section.id">
+              <h3 class="help-home__section-title">{{ section.title }}</h3>
+              <p class="help-home__about">{{ 'help.sections.' + section.id | transloco }}</p>
+              <ul class="help-home__pages" role="list">
+                @for (page of shown(section); track page.slug) {
+                  <li>
+                    <a [routerLink]="['/ayuda', page.slug]">{{ page.title }}</a>
+                  </li>
+                }
+              </ul>
+              @if (!isWhole(section)) {
+                <button mat-button type="button" (click)="showAll(section)">
+                  {{
+                    'help.home.showAll'
+                      | transloco: { count: section.pages.length, section: section.title }
+                  }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      </app-page>
+    </div>
+  </main>
+</app-help-frame>

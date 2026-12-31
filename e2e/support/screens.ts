@@ -8,13 +8,17 @@ import { expect, Locator, Page, TestInfo } from '@playwright/test';
 // screen to be ready, the screenshot and the accessibility check with axe. Only invented data goes
 // through here: the stack holds nothing else.
 
+export interface Viewport {
+  readonly name: string;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** The two resolutions of the captures (M00-T16, S8). */
-export const VIEWPORTS = [
+export const VIEWPORTS: readonly Viewport[] = [
   { name: '1440x900', width: 1440, height: 900 },
   { name: '1366x768', width: 1366, height: 768 },
-] as const;
-
-export type Viewport = (typeof VIEWPORTS)[number];
+];
 
 /** Inside `outputDir`, which stack.sh copies out of the tests container with the rest of it. */
 const SCREENS_FOLDER = 'screens';
