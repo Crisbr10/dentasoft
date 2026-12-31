@@ -8,7 +8,6 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
@@ -29,14 +28,12 @@ export async function failedDownload(retry: boolean): Promise<PanelDownloadState
 /** What the panel says while something is downloaded, and when it could not be. */
 @Component({
   selector: 'app-help-panel-notice',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, RouterLink, TranslocoPipe],
+  imports: [MatButtonModule, MatIconModule, RouterLink, TranslocoPipe],
   template: `
     @switch (state()) {
       @case ('loading') {
-        <div class="notice notice--loading" role="status">
-          <mat-spinner diameter="24" aria-hidden="true" />
-          <span>{{ 'states.loading' | transloco }}</span>
-        </div>
+        <!-- Without a spinner, which would be the only one in the first download. -->
+        <p class="loading" role="status">{{ 'states.loading' | transloco }}</p>
       }
       @case ('failed') {
         <div class="notice" role="alert">
@@ -70,9 +67,8 @@ export async function failedDownload(retry: boolean): Promise<PanelDownloadState
       }
     }
 
-    .notice--loading {
-      flex-direction: row;
-      align-items: center;
+    .loading {
+      margin: 0;
       color: var(--ds-color-text-secondary);
     }
   `,
