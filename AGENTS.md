@@ -181,6 +181,38 @@ Cada tarea del plan tiene un issue en GitHub (título `Mxx-Tyy · …`, etiqueta
 
 Las revisiones de código excluyen los ficheros generados (pnpm-lock.yaml, código en src/app/api/); los lockfiles se verifican con --frozen-lockfile, audit y revisión de licencias.
 
+## Protección del equipo
+
+Los agentes trabajan aquí sin pedir permisos, en el equipo de una persona. Un error suyo no puede romperlo ni saltarse una revisión.
+
+- **Obligatorio**: los contenedores usan su propio `node_modules`. Nunca se instala desde un contenedor ni desde WSL sobre el de Windows, ni se monta el repositorio con escritura: solo lectura (`:ro`), `docker build` o `bash infra/e2e/stack.sh`.
+- **Obligatorio**: si algo daña el equipo (una instalación rota, ficheros borrados, una configuración cambiada), **para y avisa antes de intentar arreglarlo**. Di qué has ejecutado y qué ha cambiado.
+- **Obligatorio**: si un comando se bloquea, haz lo que dice el mensaje. No busques otra forma de ejecutarlo, aunque Cristhian lo autorice en el chat: lo ejecuta él en su terminal.
+
+En Claude Code lo aplican un hook (`.claude/hooks/guard.mjs`) y las reglas de `.claude/settings.json`, también con `bypassPermissions`, en Bash y en PowerShell:
+
+| Bloqueado | En su lugar |
+| --- | --- |
+| Montar el repositorio con escritura en un contenedor | `:ro`, `docker build` o `stack.sh` |
+| Instalar paquetes desde WSL, o copiar el `node_modules` de un contenedor | `pnpm install` en Windows |
+| Borrar volúmenes de Docker y `prune`, salvo los de `dentasoft-e2e`; `docker compose config` sin `--quiet` | `bash infra/e2e/stack.sh down` |
+| `git reset --hard`, `git clean`, push forzado, push a `main` | `git stash`, commits nuevos, un pull request |
+| Fusionar un pull request, cerrar un issue | `gh pr ready` y `Closes #N` |
+| Borrar en recursivo, salvo carpetas generadas (nunca `node_modules`) y dentro de `%TEMP%\claude` | `mktemp -d -p "$TEMP/claude"` para lo temporal |
+| Leer `.ssh` o los `.env` | `infra/.env.example` |
+| Ejecutar un script que no está en Git y hace algo de lo anterior | Revisarlo y añadirlo a Git |
+
+- El hook y `.claude/settings.json` no se cambian de paso en otra tarea: van en un pull request dedicado. Edit y Write piden confirmación a Cristhian, y desde la terminal están bloqueados.
+- Cada bloqueo tiene su test, y también los comandos normales que deben seguir funcionando: `node --test ".claude/hooks/*.test.mjs"`.
+- **Límite**: evita errores, no es un aislamiento. Lee el comando, no lo que hace por dentro un programa. Lo que no entiende, lo bloquea. Un script añadido a Git cuenta como revisado: quien lo añade lo lee antes, y Cristhian lo ve en el pull request.
+
+**Si el hook se rompe**, bloquea todas las herramientas que vigila. Cristhian lo desactiva en su terminal, en la carpeta del repositorio, y lo activa otra vez cuando está arreglado:
+
+```powershell
+Remove-Item .claude\settings.json          # desactiva el hook y las reglas
+git restore .claude/settings.json          # los vuelve a activar
+```
+
 ## Definición de terminado
 
 Una tarea está terminada cuando:

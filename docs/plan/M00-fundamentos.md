@@ -357,3 +357,17 @@
   - [ ] Escritas y enlazadas las páginas de «Plataforma»
   - [ ] `docs/sistema.md` con un diagrama, el estado real de cada módulo y enlaces a los ADR y a `operaciones/`, sin repetirlos
   - [ ] `docs/README.md` y el `README.md` de la raíz enlazan a los dos y están al día
+
+### M00-T27 · Protección del equipo de desarrollo
+
+- **Estado**: hecho
+- **Depende de**: —
+- **Descripción**: el equipo de desarrollo, a salvo de un error de un agente que trabaja sin pedir permisos. Va antes del segundo PR de M00-T25. Dos partes: que `pnpm install` funcione en Windows (error 448, por la protección RedirectionGuard heredada por la terminal) y bloqueos que se ejecutan de verdad en Claude Code (hook `PreToolUse` y reglas `deny`), también con `bypassPermissions`.
+- **Criterios de aceptación**:
+  - [x] `pnpm install`, `pnpm build` y `pnpm test` funcionan en Windows. `frontend/README.md` dice cómo reconocer el error 448, la comprobación con un junction y la solución, y separa lo demostrado de lo probable
+  - [x] Bloqueado en Bash y PowerShell: montar el repositorio con escritura en un contenedor (salvo `infra/e2e/stack.sh`), instalar paquetes desde un contenedor o WSL sobre el `node_modules` de Windows, borrar volúmenes de Docker (salvo `dentasoft-e2e`), `git reset --hard`, `git clean -fd`, push a `main`, push forzado, fusionar un PR, cerrar un issue, y leer `.ssh` o los `.env`
+  - [x] Borrado recursivo: solo carpetas generadas (nunca `node_modules`) y dentro de `%TEMP%\claude`, comprobando la ruta real
+  - [x] Un texto que menciona un comando no se bloquea, y los comandos normales siguen funcionando. Cada caso tiene su test, en la CI
+  - [x] El hook se protege a sí mismo. Si falla, bloquea y dice el comando exacto para desactivarlo, que también está en `AGENTS.md`
+  - [x] Probado con `bypassPermissions` en un clon desechable, con comandos inofensivos. Medido lo que tarda en cada comando
+  - [x] `AGENTS.md`: los contenedores usan su propio `node_modules`, y si algo daña el equipo, se para y se avisa antes de intentar arreglarlo
