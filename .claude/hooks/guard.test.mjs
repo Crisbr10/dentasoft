@@ -761,6 +761,35 @@ describe('what a shell reads in another way', () => {
   ]);
 });
 
+describe('settings.json', () => {
+  const settings = JSON.parse(readFileSync(join(REPOSITORY, '.claude', 'settings.json'), 'utf8'));
+  const [{ matcher, hooks }] = settings.hooks.PreToolUse;
+
+  it('runs the hook for every tool with a rule, and blocks when it cannot run', () => {
+    const tools = ['Bash', 'PowerShell', 'Monitor', 'Read', 'Grep', 'Glob', 'Edit', 'Write'];
+    for (const tool of tools) assert.match(tool, new RegExp(`^(?:${matcher})$`));
+    assert.equal(hooks[0].onFailure, 'block');
+    assert.equal(hooks[0].args[0], '${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs');
+    // Without guard.mjs, this argument is the only text that says how to go on.
+    assert.match(hooks[0].args[1], /Remove-Item \.claude\/settings\.json/);
+  });
+
+  it('asks before the file tools change the protection', () => {
+    for (const path of ['hooks/**', 'settings.json', 'settings.local.json']) {
+      assert.ok(settings.permissions.ask.includes(`Edit(/.claude/${path})`), path);
+    }
+  });
+
+  it('has the same rules for Bash and for PowerShell', () => {
+    const of = (tool) =>
+      settings.permissions.deny
+        .filter((rule) => rule.startsWith(tool))
+        .map((rule) => rule.slice(tool.length));
+    assert.ok(of('Bash').length > 0);
+    assert.deepEqual(of('Bash'), of('PowerShell'));
+  });
+});
+
 describe('scripts', () => {
   const root = { root: REPOSITORY, cwd: REPOSITORY };
   both(
