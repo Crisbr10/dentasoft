@@ -133,6 +133,13 @@ describe('the main guide of a screen', () => {
       ]);
     }
   });
+
+  it('has its steps under a title of its own, as the panel looks for them', () => {
+    assert.throws(
+      () => main('## Otro\n\nTexto.\n\n### Pasos\n\n1. Pulsa.\n', MAIN),
+      /no tiene una lista numerada/,
+    );
+  });
 });
 
 describe('the conversion of a page', () => {

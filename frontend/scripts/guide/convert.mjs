@@ -110,8 +110,11 @@ function mainGuides(written, sources, pages, problems) {
 }
 
 function hasSteps(blocks) {
-  const rest = blocks.slice(blocks.findIndex(({ id }) => id === STEPS) + 1 || blocks.length);
-  const end = rest.findIndex(({ kind, level }) => kind === 'heading' && level === 2);
+  const isTitle = ({ kind, level }) => kind === 'heading' && level === 2;
+  const start = blocks.findIndex((block) => isTitle(block) && block.id === STEPS);
+  if (start === -1) return false;
+  const rest = blocks.slice(start + 1);
+  const end = rest.findIndex(isTitle);
   return rest
     .slice(0, end === -1 ? undefined : end)
     .some(({ kind, ordered }) => kind === 'list' && ordered);

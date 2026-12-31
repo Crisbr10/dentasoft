@@ -138,6 +138,25 @@ describe('HelpPanel', () => {
     expect(host().closed).toBe(0);
   });
 
+  it('gives it back also after a tap on the text of the panel, and only once', async () => {
+    await show();
+    field().focus();
+    host().modal.set(true);
+    await fixture.whenStable();
+    title()?.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    host().modal.set(false);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(field());
+
+    // Later it closes as usual, and does not go back to that field.
+    title()?.focus();
+    host().open.set(false);
+    await fixture.whenStable();
+    expect(host().closed).toBe(1);
+  });
+
   it('keeps the focus where it is inside when it changes place', async () => {
     await show();
     const link = root.querySelector<HTMLElement>('app-content a')!;

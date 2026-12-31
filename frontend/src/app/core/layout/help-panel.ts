@@ -149,10 +149,12 @@ export class HelpPanel {
     if (body) {
       body.scrollTop = scrolled;
     }
+    // With room again, they get back to what they were doing, wherever the focus is by now.
+    if (before === 'over' && this.resume()) {
+      return;
+    }
     if (before !== null && inside) {
-      if (mode === 'over' || !this.resume()) {
-        active?.focus();
-      }
+      active?.focus();
       return;
     }
     if (before !== null && mode === 'over' && active !== this.document.body) {
