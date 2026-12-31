@@ -190,7 +190,9 @@ pass "an app route answers index.html"
 get /ayuda/dar-una-cita
 [[ "$BODY" == *"<app-root>"* ]] || fail "a guide of the Help is not index.html"
 pass "a guide of the Help answers index.html"
-CAPTURE=$(docker exec "$RUN_ID-app" find /srv/media/guia -name '*.png' | head -n 1)
+# Not `| head -n 1`: it closes the pipe early, and with pipefail that sometimes ends this script.
+CAPTURES=$(docker exec "$RUN_ID-app" find /srv/media/guia -name '*.png')
+CAPTURE=${CAPTURES%%$'\n'*}
 [[ -n "$CAPTURE" ]] || fail "the image has no captures of the user guide"
 get "/media/guia/$(basename "$CAPTURE")"
 expect_status 200 "a capture of the user guide is served"
