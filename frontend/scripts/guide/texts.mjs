@@ -20,11 +20,21 @@ export function allTexts(translations) {
   );
 }
 
+/**
+ * The messages of the errors the backend answers with, which the screens show as they come: the
+ * `problemDetail.*` of messages.properties. Their variables are `{0}`, written here as in es.json.
+ */
+export function errorMessages(properties) {
+  return [...properties.matchAll(/^problemDetail\.[^=\s]+\s*=\s*(.+?)\s*$/gm)].map(([, message]) =>
+    message.replace(/\{(\d+)\}/g, '{{$1}}').replaceAll("''", "'"),
+  );
+}
+
 /** Tells whether a quote is a text of the screen, and which one is the most alike if it is not. */
-export function screenTexts(translations) {
+export function screenTexts(translations, errors = []) {
   const exact = new Set();
   const patterns = [];
-  for (const text of allTexts(translations).map(normalize)) {
+  for (const text of [...allTexts(translations), ...errors].map(normalize)) {
     const parts = text.split(/\{\{.*?\}\}/);
     if (parts.length === 1) {
       exact.add(text);

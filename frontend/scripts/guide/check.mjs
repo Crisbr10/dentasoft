@@ -4,10 +4,11 @@ import { join } from 'node:path';
 
 import { anchorOf, captureFiles, cells, pageFiles, readIndex, readPage } from './pages.mjs';
 import { readScreens } from './screens.mjs';
-import { quotesOf, screenTexts } from './texts.mjs';
+import { errorMessages, quotesOf, screenTexts } from './texts.mjs';
 
 export const MAX_CAPTURE_KB = 100;
 
+const MESSAGES = ['backend', 'src', 'main', 'resources', 'messages.properties'];
 const TYPES = ['recorrido', 'guia', 'consulta'];
 const WHO = /^\*\*Quién puede hacerlo\*\*: ([^.]+)\./m;
 const EVERYONE = 'todos los roles';
@@ -39,7 +40,7 @@ export function checkGuide(root) {
     guide,
     index,
     pages,
-    texts: screenTexts(translations),
+    texts: screenTexts(translations, errorMessages(readFileSync(join(root, ...MESSAGES), 'utf8'))),
     roles: Object.values(translations.roles),
   };
   for (const page of pages.values()) {

@@ -68,6 +68,8 @@ const FILES = {
       hours: '{{start}}–{{end}}',
     },
   }),
+  'backend/src/main/resources/messages.properties':
+    'mail.subject=Asunto\nproblemDetail.busy.title=Gabinete ocupado\nproblemDetail.max=Como mucho {0} años.\n',
   'frontend/src/app/app.routes.ts': `
     export const routes: Routes = [
       {
@@ -268,6 +270,12 @@ describe('the texts of the screen', () => {
     for (const text of ['La clínica', 'dar cita', 'Mostrar canceladas']) {
       assert.ok(!texts.has(text), text);
     }
+  });
+
+  it('are also the errors of the backend, and nothing else of its messages', () => {
+    assert.deepEqual(problems(inPage('*cursiva*', '«Gabinete ocupado» y «Como mucho 5 años»')), []);
+    rmSync(root, { recursive: true });
+    onlyProblem(problems(inPage('*cursiva*', '«Asunto»')), '«Asunto»');
   });
 
   it('that are nearly all variables match nothing', () => {
