@@ -49,6 +49,7 @@ Cada decisión importante se documenta en un fichero numerado. Un ADR aceptado n
 | [0043](0043-baja-de-un-paciente-con-citas.md) | La baja de un paciente anula sus citas futuras | Aceptada |
 | [0044](0044-limite-del-paquete-inicial.md) | Límite del paquete inicial del frontend: cerca de lo medido, y solo sube explicando qué ha entrado | Aceptada |
 | [0045](0045-capturas-y-comprobaciones-de-la-guia.md) | Capturas de la guía desde los tests e2e y comprobaciones contra el código | Aceptada |
+| [0046](0046-ayuda-dentro-de-la-aplicacion.md) | Ayuda dentro de la aplicación: la guía se convierte en datos al compilar y se abre sin sesión | Aceptada |
 
 ## Plantilla
 

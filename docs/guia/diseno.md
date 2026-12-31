@@ -8,7 +8,7 @@ Aprobado por Cristhian el 2026-12-29. Lo construye M00-T25. Las imágenes mandan
 
 - El buscador es lo principal: responde mientras se escribe, sin tildes ni mayúsculas, y encuentra también las palabras de `buscar`. Ctrl+K lo abre desde cualquier página de la Ayuda.
 - Debajo, lo más buscado, el recorrido «Pon en marcha tu clínica» y los apartados con sus guías principales.
-- Lo que se propone primero depende del rol: a recepción, citas y pacientes; a la administración, la configuración. «Plataforma» solo lo ve `PLATFORM_ADMIN`. Nada se oculta al buscar: la guía no tiene datos de la clínica.
+- Lo que se propone primero depende del rol: a recepción, citas y pacientes; a la administración, la configuración. Sin sesión se ve la portada general. «Plataforma» solo se destaca en la portada a `PLATFORM_ADMIN`, pero no es secreta: sale en el menú y en el buscador de todos, porque la guía no tiene datos de la clínica.
 
 ## Página
 
