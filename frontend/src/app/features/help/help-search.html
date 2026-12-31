@@ -1,0 +1,61 @@
+@let shortcut = shortcutKey | transloco;
+<search
+  class="help-search"
+  [class.help-search--large]="large()"
+  [attr.aria-label]="'help.search.region' | transloco"
+>
+  <mat-icon class="help-search__icon" svgIcon="search" />
+  <input
+    #field
+    class="help-search__input"
+    type="search"
+    autocomplete="off"
+    autocorrect="off"
+    spellcheck="false"
+    maxlength="100"
+    [formControl]="control"
+    [matAutocomplete]="results"
+    [attr.aria-label]="'help.search.label' | transloco"
+    [attr.aria-describedby]="hintId"
+    [attr.aria-keyshortcuts]="shortcutKeys"
+    [placeholder]="
+      (large() ? 'help.search.placeholder' : 'help.search.placeholderShort') | transloco
+    "
+    (focus)="prepare()"
+    (input)="onInput()"
+  />
+  <kbd class="help-search__shortcut" aria-hidden="true">{{ shortcut }}</kbd>
+  <span class="cdk-visually-hidden" [id]="hintId">
+    {{ 'help.search.hint' | transloco: { shortcut } }}
+  </span>
+  <mat-autocomplete
+    #results="matAutocomplete"
+    autoActiveFirstOption
+    [aria-label]="'help.search.label' | transloco"
+    [displayWith]="display"
+    (optionSelected)="choose($event)"
+  >
+    @if (typed()) {
+      @switch (state()) {
+        @case ('ready') {
+          @for (match of matches(); track match.page.slug) {
+            <mat-option [value]="match.page.slug">
+              <span class="help-search__title">{{ match.page.title }}</span>&ngsp;
+              <span class="help-search__section">{{ match.page.section }}</span>&ngsp;
+              <span class="help-search__excerpt">{{ match.excerpt }}</span>
+            </mat-option>
+          } @empty {
+            <mat-option disabled>{{ 'help.search.empty' | transloco }}</mat-option>
+          }
+        }
+        @case ('failed') {
+          <mat-option disabled>{{ 'help.search.failed' | transloco }}</mat-option>
+          <mat-option [value]="retryOption">{{ 'states.retry' | transloco }}</mat-option>
+        }
+        @default {
+          <mat-option disabled>{{ 'help.search.loading' | transloco }}</mat-option>
+        }
+      }
+    }
+  </mat-autocomplete>
+</search>
