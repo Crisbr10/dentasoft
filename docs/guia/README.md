@@ -28,31 +28,31 @@ Estos ficheros son la única fuente: la Ayuda de la aplicación (M00-T25) los mu
 
 Una página sin enlace está pendiente, y la tarea que la escribe está al lado. Una pantalla nueva añade aquí su página.
 
-| Apartado | Página | Tarea |
-| --- | --- | --- |
-| Primeros pasos | Aceptar la invitación y entrar | M00-T22 |
-| Primeros pasos | Moverse por Dentasoft: menú, buscador y cambio de clínica | M00-T22 |
-| Primeros pasos | Poner en marcha la clínica: por dónde empezar | M00-T22 |
-| Configuración | Datos, logo, horario y gabinetes de la clínica | M00-T22 |
-| Configuración | Usuarios y roles | M00-T22 |
-| Configuración | Profesionales | M00-T22 |
-| Configuración | Horarios semanales, festivos y bloqueos | M00-T22 |
-| Configuración | Privacidad y RGPD | M00-T22 |
-| Configuración | Registro de auditoría | M00-T22 |
-| Configuración | Preferencias personales | M00-T22 |
-| Pacientes | Buscar un paciente | M00-T23 |
-| Pacientes | Dar de alta y corregir los datos de un paciente | M00-T23 |
-| Pacientes | Antecedentes y alergias | M00-T23 |
-| Pacientes | Consentimientos de comunicación | M00-T23 |
-| Pacientes | Documentos y radiografías | M00-T23 |
-| Pacientes | Dar de baja y reactivar, también con citas pendientes | M00-T23 |
-| Pacientes | Conservación, retención legal, exportación y supresión de los datos | M00-T23 |
-| Agenda | Ver la agenda: día, semana y gabinetes | M00-T24 |
-| Agenda | Dar una cita y buscar un hueco | M00-T21 |
-| Agenda | Mover, cancelar y cambiar el estado de una cita | M00-T24 |
-| Agenda | Casos especiales: dos citas a la misma hora | M00-T24 |
-| Consulta rápida | Permisos de cada rol | M00-T22 |
-| Consulta rápida | Estados de una cita | M00-T24 |
-| Consulta rápida | Avisos y qué significan | M00-T24 |
-| Plataforma | Dar de alta una clínica e invitar a su administrador | M00-T26 |
-| Plataforma | Corregir los datos fiscales y suspender una clínica | M00-T26 |
+| Apartado | Página | Pantallas | Tarea |
+| --- | --- | --- | --- |
+| Primeros pasos | Aceptar la invitación y entrar | `/clinica` | M00-T22 |
+| Primeros pasos | Moverse por Dentasoft: menú, buscador y cambio de clínica | `/`, `/clinica`, `/configuracion` | M00-T22 |
+| Primeros pasos | Poner en marcha la clínica: por dónde empezar | — | M00-T22 |
+| Configuración | Datos, logo, horario y gabinetes de la clínica | `/configuracion/clinica` | M00-T22 |
+| Configuración | Usuarios y roles | `/configuracion/usuarios` | M00-T22 |
+| Configuración | Profesionales | `/configuracion/profesionales` | M00-T22 |
+| Configuración | Horarios semanales, festivos y bloqueos | `/configuracion/agenda` | M00-T22 |
+| Configuración | Privacidad y RGPD | `/configuracion/privacidad` | M00-T22 |
+| Configuración | Registro de auditoría | `/configuracion/seguridad` | M00-T22 |
+| Configuración | Preferencias personales | `/configuracion/preferencias` | M00-T22 |
+| Pacientes | Buscar un paciente | `/pacientes` | M00-T23 |
+| Pacientes | Dar de alta y corregir los datos de un paciente | `/pacientes/nuevo`, `/pacientes/:id` | M00-T23 |
+| Pacientes | Antecedentes y alergias | `/pacientes/:id` | M00-T23 |
+| Pacientes | Consentimientos de comunicación | `/pacientes/:id` | M00-T23 |
+| Pacientes | Documentos y radiografías | `/pacientes/:id` | M00-T23 |
+| Pacientes | Dar de baja y reactivar, también con citas pendientes | `/pacientes/:id` | M00-T23 |
+| Pacientes | Conservación, retención legal, exportación y supresión de los datos | `/pacientes/:id` | M00-T23 |
+| Agenda | Ver la agenda: día, semana y gabinetes | `/agenda` | M00-T24 |
+| Agenda | Dar una cita y buscar un hueco | `/agenda`, `/agenda/nueva` | M00-T21 |
+| Agenda | Mover, cancelar y cambiar el estado de una cita | `/agenda` | M00-T24 |
+| Agenda | Casos especiales: dos citas a la misma hora | `/agenda`, `/agenda/nueva` | M00-T24 |
+| Consulta rápida | Permisos de cada rol | `/configuracion/sin-acceso` | M00-T22 |
+| Consulta rápida | Estados de una cita | `/agenda` | M00-T24 |
+| Consulta rápida | Avisos y qué significan | — | M00-T24 |
+| Plataforma | Dar de alta una clínica e invitar a su administrador | `/configuracion/plataforma` | M00-T26 |
+| Plataforma | Corregir los datos fiscales y suspender una clínica | `/configuracion/plataforma` | M00-T26 |
