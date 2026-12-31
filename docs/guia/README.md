@@ -48,7 +48,7 @@ Una página sin enlace está pendiente, y la tarea que la escribe está al lado.
 | Pacientes | Dar de baja y reactivar, también con citas pendientes | `/pacientes/:id` | M00-T23 |
 | Pacientes | Conservación, retención legal, exportación y supresión de los datos | `/pacientes/:id` | M00-T23 |
 | Agenda | Ver la agenda: día, semana y gabinetes | `/agenda` | M00-T24 |
-| Agenda | Dar una cita y buscar un hueco | `/agenda`, `/agenda/nueva` | M00-T21 |
+| Agenda | [Dar una cita y buscar un hueco](dar-una-cita.md) | `/agenda`, `/agenda/nueva` | M00-T21 |
 | Agenda | Mover, cancelar y cambiar el estado de una cita | `/agenda` | M00-T24 |
 | Agenda | Casos especiales: dos citas a la misma hora | `/agenda`, `/agenda/nueva` | M00-T24 |
 | Consulta rápida | Permisos de cada rol | `/configuracion/sin-acceso` | M00-T22 |
