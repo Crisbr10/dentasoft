@@ -1,0 +1,109 @@
+:host {
+  display: block;
+}
+
+.blocks__title,
+.blocks__subtitle {
+  margin: var(--ds-space-8) 0 var(--ds-space-3);
+  // The top bar stays over the page: a title someone jumps to goes below it.
+  scroll-margin-block-start: calc(var(--ds-topbar-height) + var(--ds-space-4));
+  font: var(--ds-font-section-title);
+  break-after: avoid;
+}
+
+.blocks__subtitle {
+  margin-block-start: var(--ds-space-6);
+  font: var(--ds-font-subsection-title);
+}
+
+.blocks__title:focus,
+.blocks__subtitle:focus {
+  outline: none;
+}
+
+.blocks__text {
+  margin: 0 0 var(--ds-space-2);
+}
+
+.blocks__steps {
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+
+.blocks__step {
+  display: grid;
+  grid-template-columns: var(--ds-space-6) minmax(0, 1fr);
+  gap: var(--ds-space-3);
+  margin-block-end: var(--ds-space-4);
+  counter-increment: step;
+}
+
+.blocks__step::before {
+  content: counter(step);
+  box-sizing: border-box;
+  block-size: var(--ds-space-6);
+  border: var(--ds-border-width) solid var(--ds-color-primary);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-color-primary-subtle);
+  color: var(--ds-color-primary);
+  font: var(--ds-font-label);
+  line-height: calc(var(--ds-space-6) - 2 * var(--ds-border-width));
+  text-align: center;
+}
+
+.blocks__list {
+  margin: 0 0 var(--ds-space-3);
+  padding-inline-start: var(--ds-space-6);
+}
+
+.blocks__table-frame {
+  margin-block-end: var(--ds-space-4);
+  overflow-x: auto;
+}
+
+.blocks__table {
+  inline-size: 100%;
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th {
+    background: var(--ds-color-surface-muted);
+    font: var(--ds-font-label);
+  }
+}
+
+.blocks__trouble {
+  border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+
+  summary {
+    padding-block: var(--ds-space-3);
+    font-weight: var(--ds-font-weight-semibold);
+    cursor: pointer;
+  }
+
+  summary:focus-visible {
+    outline: var(--ds-focus-ring-width) solid var(--ds-color-focus);
+    outline-offset: var(--ds-focus-ring-offset);
+  }
+
+  .blocks__text {
+    padding-block-end: var(--ds-space-2);
+  }
+}
+
+@media print {
+  .blocks__step,
+  .blocks__trouble {
+    break-inside: avoid;
+  }
+}
