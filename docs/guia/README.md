@@ -13,7 +13,7 @@ Estos ficheros son la única fuente: la Ayuda de la aplicación (M00-T25) los mu
 ## Cómo se escribe
 
 - Una página por tarea del usuario («Dar una cita»), no por pantalla ni por tarea del plan. Se parte de [`_plantilla.md`](_plantilla.md).
-- Para alguien que sabe de su trabajo, no de informática. Frases cortas, de tú como en la aplicación, con los nombres **exactos** que se ven en pantalla entre comillas («Dar cita»).
+- Para alguien que sabe de su trabajo, no de informática. Frases cortas, de tú como en la aplicación, con los nombres **exactos** que se ven en pantalla entre comillas («Dar cita»). Las comillas « » son solo para eso: un ejemplo o una palabra que se quiere destacar va en *cursiva*.
 - Cada página es de un solo tipo ([Diátaxis](https://diataxis.fr/)) y no los mezcla: el **recorrido** enseña desde cero («Poner en marcha la clínica»), la **guía** da los pasos para hacer algo y la **consulta rápida** da un dato sin explicarlo. El porqué va en un párrafo corto dentro de la guía.
 - Cada página lleva en la cabecera las palabras con las que la buscaría quien no conoce su nombre: «vacaciones» en los bloqueos, «anular» en cancelar una cita.
 - Los pasos van numerados, con una acción en cada uno, y dicen qué se ve al terminar.
@@ -21,12 +21,42 @@ Estos ficheros son la única fuente: la Ayuda de la aplicación (M00-T25) los mu
 - Explica también lo que sorprende: qué no se puede deshacer, qué se avisa y a quién, y qué significa cada mensaje de error habitual.
 - Solo lo que ya existe. Nada de «próximamente».
 - Nunca se nombran clases, endpoints, tablas, tareas ni issues.
-- Las capturas salen de los tests e2e, con datos inventados. Nunca se hacen a mano ni con datos reales.
+- Las capturas salen de los tests e2e, con datos inventados. Nunca se hacen a mano ni con datos reales. Ver [Capturas](#capturas).
+- Los pasos se escriben siguiéndolos en la aplicación, no leyendo el código.
 - La guía no es asesoramiento legal ni clínico: explica qué hace la aplicación, no qué debe decidir la clínica.
+
+## Capturas
+
+Están en `capturas/<página>/<paso>.png`. Solo las escribe este comando, que sigue los pasos de las páginas en la aplicación ([`guide.spec.ts`](../../e2e/tests/guide.spec.ts)):
+
+```bash
+bash infra/e2e/stack.sh up      # si la pila no está levantada, o si ha cambiado la aplicación (antes, down)
+bash infra/e2e/stack.sh guia    # escribe las capturas nuevas y las que se ven distintas
+```
+
+- Enseñan la zona del paso con algo alrededor, para reconocer la pantalla, y **marcan lo que hay que pulsar**. El texto del paso también lo dice.
+- **Texto alternativo**: dice qué se ve y qué está marcado. «Marcado» o «marcada» tiene que aparecer.
+- **Cuándo se rehacen**: en el mismo PR que cambia la pantalla, y todas las del módulo al cerrarlo. Si una se queda vieja, la CI avisa en su resumen con la página, el paso y la imagen nueva, sin bloquear el PR.
+
+Por qué es así: [ADR 0045](../adr/0045-capturas-y-comprobaciones-de-la-guia.md).
+
+## Qué se comprueba
+
+`frontend/scripts/guide` compara la guía con el código, con `pnpm test` y en la CI. Falla si:
+
+- una pantalla (una ruta o una sección de Configuración) no está en la columna «Pantallas» del índice;
+- una página sigue pendiente y su tarea ya está hecha;
+- la cabecera, el título o las pantallas de una página no son los del índice;
+- una página no empieza «**Quién puede hacerlo**» con la lista de roles y un punto, o nombra un rol que no existe. Lo que haya que matizar va después de ese punto. Vale «Todos los roles»;
+- un enlace no lleva a otra página de la guía, o a uno de sus apartados;
+- una captura no existe, no se usa, pesa más de 100 kB o no tiene su texto alternativo;
+- algo entre comillas, o en la primera columna de «Si algo no sale», no es un texto completo de la pantalla. El punto final no cuenta, y donde la aplicación pone un dato vale cualquiera: «Mostrar canceladas (3)».
+
+**Lo que no ve**: un botón que desaparece de una pantalla pero cuyo texto sigue en otra, como «Guardar». Solo lo detecta `guide.spec.ts`, y solo en los pasos que recorre. Al cambiar una pantalla, hay que releer su página.
 
 ## Índice
 
-Una página sin enlace está pendiente, y la tarea que la escribe está al lado. Una pantalla nueva añade aquí su página.
+Una página sin enlace está pendiente, y la tarea que la escribe está al lado. Una pantalla nueva se añade a la fila de la página que la explica, o con una fila nueva. Las redirecciones no son pantallas.
 
 | Apartado | Página | Pantallas | Tarea |
 | --- | --- | --- | --- |

@@ -9,7 +9,7 @@ buscar: [otras, palabras, que, escribiría, el, usuario]
 
 Una o dos frases: para qué sirve y cuándo se usa.
 
-**Quién puede hacerlo**: roles, con el nombre que muestra la aplicación.
+**Quién puede hacerlo**: Un rol, Otro rol y Otro más. Con el nombre que muestra la aplicación; lo que haya que matizar, después del punto.
 
 ## Antes de empezar
 
@@ -18,6 +18,9 @@ Lo que tiene que estar hecho antes, con enlace a su página. Se quita si no hace
 ## Pasos
 
 1. Una acción por paso, con el nombre exacto del botón o del campo.
+
+   ![Qué se ve en la captura, con lo que hay que pulsar marcado](capturas/nombre-de-la-pagina/paso.png)
+
 2. …
 
 Qué se ve cuando ha salido bien.
