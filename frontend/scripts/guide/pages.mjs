@@ -105,7 +105,7 @@ export function readPage(guide, file) {
     level: match[1].length,
     text: match[2],
   }));
-  return { file, slug: basename(file, '.md'), header, text, images, links, unread, headings };
+  return { file, slug: basename(file, '.md'), header, body, text, images, links, unread, headings };
 }
 
 /** The anchor GitHub gives a heading, which is also the one the Help has to give it. */

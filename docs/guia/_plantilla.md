@@ -3,6 +3,7 @@ apartado: Agenda
 tipo: guia # recorrido, guia o consulta
 pantallas: [/agenda] # desde dónde la abre el botón de ayuda
 buscar: [otras, palabras, que, escribiría, el, usuario]
+actualizada: 2026-12-31 # el día en que se comprobó por última vez en la aplicación
 ---
 
 # Nombre de la tarea, con un verbo
