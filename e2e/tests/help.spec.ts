@@ -152,7 +152,10 @@ test('says what was not downloaded, and brings it back on trying again', async (
   const notice = page.getByRole('alert');
   await expect(heading(page, TITLE, 1)).toBeVisible();
   const retry = notice.getByRole('button', { name: 'Reintentar' });
+  // Its last step is to ask the server for anything: until that fails, this try has not ended.
+  const ended = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/config.json'));
   await retry.click();
+  await ended;
   // Still offline: the notice stays, not the error page of the browser.
   await expect(retry).toBeVisible();
 
