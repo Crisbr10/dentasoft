@@ -109,9 +109,9 @@ class Parser {
     const group = options?.group ?? false;
     const outer = this.state.group;
     this.state.group = group;
-    if (group) this.state.listed = null;
+    if (group && !options.piped) this.state.listed = null;
     // Inside `… | % { }`, `$_` is each name that was listed.
-    if (options?.piped) this.state.block = { listed };
+    if (options?.block) this.state.block = { listed };
     const end = this.parse(index, close, { ...options, seen });
     const sent = group ? this.state.listed : listed;
     Object.assign(this.state, { cwd, listed: sent, block, and, group: outer });
@@ -126,13 +126,12 @@ class Bash extends Parser {
     return name;
   }
 
-  parse(index, close = null, { seen = null, list = null } = {}) {
+  parse(index, close = null, { seen = null, list = null, piped = false } = {}) {
     const { source } = this;
     let words = [];
     let redirects = [];
     let word = null;
     let redirect = null;
-    let piped = false;
     let cases = 0;
 
     const endWord = () => {
@@ -274,7 +273,7 @@ class Bash extends Parser {
           index = source.indexOf(')', index) + 1;
         } else {
           endCommand();
-          index = this.nested(index + 1, ')', { list, group: !list }).end;
+          index = this.nested(index + 1, ')', { list, group: !list, piped }).end;
           this.state.and = false;
         }
       } else if (char === ')') {
@@ -567,7 +566,12 @@ class PowerShell extends Parser {
         const { end, seen: calls } = this.nested(
           index + (char === '@' ? 2 : 1),
           open === '(' ? ')' : '}',
-          { piped: piped && open === '{', group: open === '(' && !attached && char !== '@' },
+          {
+            block: piped && open === '{',
+            // As an argument, it is not a stage of the pipeline.
+            group: open === '(' && !attached && char !== '@' && words.length === 0,
+            piped: piped && open === '(' && words.length === 0,
+          },
         );
         word ??= newWord();
         const value =

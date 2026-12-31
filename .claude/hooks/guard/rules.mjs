@@ -25,6 +25,8 @@ const SCRIPTED = set('sed awk gawk jq');
 const READERS = set(
   'cat head tail less more wc diff cmp file sort uniq cut nl tac od xxd sha256sum md5sum get-content gc type get-filehash node cd set-location sl pushd push-location code prettier eslint shellcheck',
 );
+// The short options with which a reader writes a file.
+const WRITE_OPTIONS = { sort: /^-[a-zA-Z]*o/, eslint: /^-o/, prettier: /^-w$/ };
 const DELETERS = set('rm rmdir rd ri del erase remove-item rimraf del-cli');
 const INTERPRETERS = set('node nodejs python python3 py perl ruby deno bun tsx');
 const SHELLS = set('bash sh zsh dash ksh');
@@ -641,7 +643,9 @@ export class Guard extends GitRules(DockerRules(Object)) {
 
   protection({ name, args, dialect, command }) {
     const writes =
-      args.some(({ text }) => /^(?:-\w*o|--o|--write$|-w$|--fix)/.test(text)) ||
+      args.some(
+        ({ text }) => /^--(?:o|write$|fix)/.test(text) || WRITE_OPTIONS[name]?.test(text),
+      ) ||
       (/^(?:uniq|xxd)$/.test(name) && args.filter(({ text }) => !text.startsWith('-')).length > 1);
     const reads =
       LISTERS.has(name) ||
