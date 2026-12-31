@@ -698,17 +698,29 @@ describe('ways around that are easy to take without noticing', () => {
   it('a failed switch leaves the push on the branch it was', () => {
     const cwd = join(outside, 'on-main');
     file(join(cwd, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+    file(join(cwd, 'sub', 'x'), '');
     for (const command of [
       'git switch x; git push',
       'git switch -c x; git push',
       'git switch -c x || true; git push',
+      'git switch -c x && ls; git push',
+      'git switch -c x; (git push)',
       'git -C {x} switch -c y && git push',
     ]) {
       const text = command.replace('{x}', outside.replaceAll('\\', '/'));
       assert.match(decide('Bash', { command: text }, { cwd }), /push a main/, command);
     }
-    const created = 'git switch -c feature/2 && git push -u origin HEAD';
-    assert.equal(decide('Bash', { command: created }, { cwd }), 'pass');
+    for (const command of [
+      'git switch -c feature/2 && git push -u origin HEAD',
+      'git switch -c feature/2 && cd sub && git push -u origin HEAD',
+      'git switch -c feature/2 && git commit -m "$(cat x)" && git push -u origin HEAD',
+      'git switch -c feature/2 && git commit -m "`cat x`" && git push -u origin HEAD',
+    ]) {
+      assert.equal(decide('Bash', { command }, { cwd }), 'pass', command);
+    }
+    file(join(cwd, '.git', 'HEAD'), 'ref: refs/heads/feature/1\n');
+    const moved = 'git switch main && cd sub && git push';
+    assert.match(decide('Bash', { command: moved }, { cwd }), /push a main/);
   });
 
   it('a script in Git with changes that are not added is read again', () => {

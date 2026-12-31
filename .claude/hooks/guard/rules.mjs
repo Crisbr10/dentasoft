@@ -128,6 +128,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
       depth: 0,
       branches: new Map(),
       unsure: null,
+      and: false,
       listed: null,
       block: null,
       wsl: false,
@@ -157,6 +158,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
     if (typeof text !== 'string') throw new TypeError('the command is not a text');
     if (this.state.depth >= MAX_DEPTH)
       block('Hay demasiados comandos unos dentro de otros', 'literal');
+    const { and } = this.state;
     this.state.depth += 1;
     try {
       parseShell(dialect, text, this.state, (command) => this.command(command));
@@ -165,6 +167,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
       block(`No se entiende el comando (${error.message})`, 'literal');
     } finally {
       this.state.depth -= 1;
+      this.state.and = and;
     }
   }
 

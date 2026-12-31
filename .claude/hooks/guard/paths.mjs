@@ -216,15 +216,20 @@ export class Paths {
 
   /** The branch checked out in `folder`, read from .git without starting git. */
   branch(folder) {
-    for (let current = folder; ; current = dirname(current)) {
-      const git = join(current, '.git');
-      if (existsSync(git)) {
-        const directory = statSync(git).isFile()
-          ? resolve(current, /^gitdir: (.+)$/m.exec(readFileSync(git, 'utf8'))[1].trim())
-          : git;
-        const head = readFileSync(join(directory, 'HEAD'), 'utf8').trim();
-        return /^ref: refs\/heads\/(.+)$/.exec(head)?.[1] ?? null;
-      }
+    const checkout = this.checkout(folder);
+    if (!checkout) return null;
+    const git = join(checkout, '.git');
+    const directory = statSync(git).isFile()
+      ? resolve(checkout, /^gitdir: (.+)$/m.exec(readFileSync(git, 'utf8'))[1].trim())
+      : git;
+    const head = readFileSync(join(directory, 'HEAD'), 'utf8').trim();
+    return /^ref: refs\/heads\/(.+)$/.exec(head)?.[1] ?? null;
+  }
+
+  /** The folder with the .git of the repository that `folder` is in, or null. */
+  checkout(folder) {
+    for (let current = real(folder); ; current = dirname(current)) {
+      if (existsSync(join(current, '.git'))) return current;
       if (dirname(current) === current) return null;
     }
   }
