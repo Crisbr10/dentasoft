@@ -87,13 +87,14 @@ export class Paths {
   }
 
   isProject(path) {
-    return isInside(path, this.root) || isInside(path, real(this.worktrees));
+    const target = real(path);
+    return isInside(target, this.root) || isInside(target, real(this.worktrees));
   }
 
   /** Whether mounting this folder gives access to the project. */
   exposesProject(path) {
     const target = real(path);
-    return this.isProject(target) || isInside(this.root, target);
+    return this.isProject(path) || isInside(this.root, target);
   }
 
   /** The files that turn the protection on. */

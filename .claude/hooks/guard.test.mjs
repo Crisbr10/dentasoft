@@ -616,6 +616,10 @@ describe('ways around that are easy to take without noticing', () => {
     assert.match(run(), /no está en Git/);
     git('add', 'x.sh');
     assert.equal(run(), 'pass');
+    // The same folder by another name, as with the short names of Windows (RUNNER~1).
+    const alias = join(base, 'alias');
+    symlinkSync(root, alias, WINDOWS ? 'junction' : 'dir');
+    assert.equal(decide('Bash', { command: 'bash x.sh a' }, { cwd: alias, root }), 'pass');
     file(join(root, 'x.sh'), 'rm -rf "$1" docs\n');
     assert.match(run(), /cambios sin añadir/);
   });
