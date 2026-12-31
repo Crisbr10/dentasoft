@@ -1724,5 +1724,55 @@
       "color": "Color de tu ficha",
       "saved": "Color guardado."
     }
+  },
+  "help": {
+    "title": "Ayuda",
+    "skip": "Saltar al contenido",
+    "back": "Volver a Dentasoft",
+    "breadcrumb": "Ayuda",
+    "tab": "{{ title }} · Ayuda · Dentasoft",
+    "tabHome": "Ayuda · Dentasoft",
+    "home": {
+      "title": "¿Qué quieres hacer?",
+      "usual": "Lo más habitual:",
+      "start": "Empezar el recorrido",
+      "all": "Todas las guías",
+      "showAll": "Ver las {{ count }} guías de {{ section }}"
+    },
+    "search": {
+      "region": "Búsqueda en la Ayuda",
+      "label": "Buscar en la Ayuda",
+      "placeholder": "Mover una cita, vacaciones, alergias…",
+      "placeholderShort": "Buscar en la Ayuda…",
+      "hint": "Escribe qué quieres hacer. Atajo: {{ shortcut }}.",
+      "loading": "Preparando el buscador…",
+      "failed": "No se ha podido descargar el buscador.",
+      "empty": "Ninguna guía tiene esas palabras. Prueba con otras."
+    },
+    "menu": {
+      "label": "Guías de la Ayuda",
+      "open": "Todas las guías",
+      "close": "Cerrar"
+    },
+    "page": {
+      "about": "Sobre esta guía",
+      "who": "Quién puede hacerlo:",
+      "contents": "En esta página",
+      "updated": "Actualizada el {{ day }}",
+      "print": "Imprimir esta guía",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "around": "Otras guías",
+      "notFound": "No encontramos esa guía. Búscala por lo que quieres hacer.",
+      "captureFailed": "No se ha podido descargar esta captura:"
+    },
+    "sections": {
+      "primeros-pasos": "Entrar, moverse por la aplicación y saber por dónde empezar.",
+      "configuracion": "Los datos de la clínica, el equipo, los horarios y la privacidad.",
+      "pacientes": "La ficha, las alergias, los documentos y la protección de sus datos.",
+      "agenda": "Dar citas, moverlas y seguir al paciente desde que llega.",
+      "consulta-rapida": "Para mirar un dato y seguir trabajando.",
+      "plataforma": "Dar de alta clínicas y mantener sus datos."
+    }
   }
 }
