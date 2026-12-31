@@ -56,10 +56,6 @@ import { AgendaNames } from './agenda-names';
     .affected {
       margin-block: 0 var(--ds-space-4);
     }
-
-    a {
-      color: var(--mat-sys-primary);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

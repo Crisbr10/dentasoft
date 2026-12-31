@@ -112,6 +112,10 @@ components:
     rounded: "{rounded.sm}"
     height: 36px
     padding: 0 16px
+  link:
+    textColor: "{colors.primary}"
+  link-hover:
+    textColor: "{colors.primary-hover}"
   input:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -371,6 +375,7 @@ Todos los componentes son de Angular Material y CDK, ajustados con estos tokens.
   - `button-secondary` = `mat-stroked-button` para las acciones secundarias; `mat-button` (texto) para acciones terciarias o en tablas.
   - `button-danger` para acciones destructivas, normalmente dentro de un diálogo de confirmación.
   - Altura 36 px, esquinas de 4 px, texto en tipo frase. Botones de icono solo con un `aria-label` traducido y un tooltip.
+- **Enlaces de texto (`link`):** en `primary` y siempre subrayados, para que no dependan solo del color. Uno visitado se ve igual. Al pasar por encima, `primary-hover`; con el foco, el anillo de 2 px. Los dos colores tienen al menos 4,5:1 sobre todos los fondos de la aplicación, también los de los avisos. Los pone una regla global de `styles.scss`: una pantalla no da color a sus enlaces. La página actual de las migas de pan no parece un enlace: en `text`, semibold y sin subrayar.
 - **Campos (`input`):** `mat-form-field` con `appearance="outline"`, 40 px de alto y esquinas de 4 px. Etiqueta siempre visible, ayuda debajo con `mat-hint` y error debajo con `mat-error`. Los campos obligatorios se marcan.
 - **Selección:** `mat-select` para listas cortas (hasta unas 10 opciones), autocompletado para listas largas, botones de opción para 2–4 opciones excluyentes. Un cambio en una selección no envía el formulario solo.
 - **Tablas:** `mat-table` con `table-header` en `surface-muted` y filas (`table-row`) de 40 px separadas por `border-subtle`; sin filas alternas de color. Paginación con `mat-paginator`, ordenación en las cabeceras y la acción de la fila a la derecha.

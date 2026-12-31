@@ -161,6 +161,23 @@ body {
   background: var(--mat-sys-background);
 }
 
+// Text links (DESIGN.md «Components», «Enlaces de texto»), visited or not. :where() weighs nothing,
+// so whatever a class says about its own links wins: the buttons and menu entries of Material that
+// are links, the entries of the sidebar…
+:where(a[href]) {
+  color: var(--ds-color-primary);
+  text-decoration: underline;
+}
+
+:where(a[href]:hover) {
+  color: var(--ds-color-primary-hover);
+}
+
+:where(a[href]:focus-visible) {
+  outline: var(--ds-focus-ring-width) solid var(--ds-color-focus);
+  outline-offset: var(--ds-focus-ring-offset);
+}
+
 // The breadcrumbs of a page (DESIGN.md «Maquetación»): an <ol class="page-breadcrumbs"
 // pageBreadcrumbs> projected into app-page-header, which names its navigation «Migas de pan». The
 // last link is the page itself, with aria-current="page". Global, so every screen draws them alike.
@@ -181,13 +198,13 @@ body {
     margin-inline-end: var(--ds-space-2);
   }
 
-  a {
-    text-decoration: underline;
-  }
-
+  // Still a link, for whoever goes through the trail with a screen reader, but it leads nowhere
+  // else, so it does not look like one.
   a[aria-current='page'] {
     color: var(--ds-color-text);
     font-weight: var(--ds-font-weight-semibold);
+    text-decoration: none;
+    cursor: default;
   }
 }
 
