@@ -4,6 +4,7 @@
 #
 #   bash infra/e2e/stack.sh up        builds the images if none is given and starts the stack
 #   bash infra/e2e/stack.sh test      runs Playwright in its container; extra arguments go to it
+#   bash infra/e2e/stack.sh guia      takes the captures of the user guide again (docs/guia/capturas)
 #   bash infra/e2e/stack.sh logs      prints the logs of every service
 #   bash infra/e2e/stack.sh down      removes the containers, the volumes and the generated secrets
 #
@@ -29,6 +30,7 @@ readonly CA_IN_PROXY=/data/caddy/pki/authorities/local/root.crt
 readonly TESTS_CONTAINER=dentasoft-e2e-tests-run
 readonly RESULTS=../e2e/test-results
 readonly REPORT=../e2e/playwright-report
+readonly CAPTURES=../docs/guia/capturas
 # Reserved hostnames (RFC 6761) that only exist inside the stack's network. 8443 is the port the
 # proxy listens on inside its container: nothing publishes it.
 readonly HOST_APP=app.dentasoft.test
@@ -39,12 +41,14 @@ readonly PORT=8443
 
 BACKEND_IMAGE=""
 FRONTEND_IMAGE=""
+WRITE_CAPTURES=false
 
 usage() {
     cat <<'EOF'
 Usage:
   bash infra/e2e/stack.sh up [--backend <image>] [--frontend <image>]
   bash infra/e2e/stack.sh test [arguments for `playwright test`]
+  bash infra/e2e/stack.sh guia
   bash infra/e2e/stack.sh logs
   bash infra/e2e/stack.sh down
 
@@ -53,6 +57,8 @@ test   builds the image of the tests unless E2E_TESTS_IMAGE names one, and leave
        e2e/playwright-report and the traces of the failed tests in e2e/test-results. The
        screenshots of tests/screens.spec.ts (`test --grep @screens` runs only that one) and their
        axe findings are in e2e/test-results/screens, which is copied out like the rest of it.
+guia   follows the pages of the user guide and writes in docs/guia/capturas the captures that are
+       new or look different. The other commands never write there.
 EOF
 }
 
@@ -176,6 +182,13 @@ up() {
     echo "The stack is up. Run the tests with: bash infra/e2e/stack.sh test"
 }
 
+# The captures are written only by a run that ends well: a page is never left half updated.
+guide() {
+    [[ $# -eq 0 ]] || die "guia takes no arguments: it always follows every page."
+    WRITE_CAPTURES=true
+    run_tests --project guide --update-snapshots=changed
+}
+
 run_tests() {
     [[ -s "$CA_FILE" ]] || die "the stack is not up: run 'up' first."
     if [[ -z "${E2E_TESTS_IMAGE:-}" ]]; then
@@ -183,12 +196,17 @@ run_tests() {
     fi
     docker rm --force "$TESTS_CONTAINER" >/dev/null 2>&1 || true
     rm -rf "$RESULTS" "$REPORT"
+    # Docker would create a missing folder itself, as root. The user of the container reads it.
+    (umask 022 && mkdir -p "$CAPTURES")
     local status=0
     compose --profile tests run --name "$TESTS_CONTAINER" --no-deps tests "$@" || status=$?
     # The report marks the tests that only passed on the retry, so it is copied out on success too.
     # So are the screenshots, which are in test-results/screens: that is what the CI keeps.
     docker cp "$TESTS_CONTAINER:/e2e/playwright-report" "$REPORT" >/dev/null 2>&1 || true
     docker cp "$TESTS_CONTAINER:/e2e/test-results" "$RESULTS" >/dev/null 2>&1 || true
+    if [[ $WRITE_CAPTURES == true && $status -eq 0 ]]; then
+        docker cp "$TESTS_CONTAINER:/e2e/guide-captures/." "$CAPTURES" >/dev/null
+    fi
     docker rm --force "$TESTS_CONTAINER" >/dev/null
     return "$status"
 }
@@ -225,6 +243,7 @@ cd "$HERE/.."
 case $command in
     up) up "$@" ;;
     test) run_tests "$@" ;;
+    guia) guide "$@" ;;
     logs)
         [[ -e "$ENV_FILE" ]] || die "the stack is not up."
         compose logs --no-color --timestamps

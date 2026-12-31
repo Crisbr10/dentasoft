@@ -15,6 +15,8 @@ Solo datos inventados: cada ejecución crea su clínica y sus personas, con domi
 | `tests/document-download.spec.ts` | La odontóloga dueña de una clínica nueva sube dos documentos desde el navegador (CORS con `X-File-Name`) y descarga uno con su URL firmada, directamente del almacenamiento, con las cabeceras de una descarga. Una parte del fichero (`Range`, como la pide un visor de PDF) también pasa por toda la cadena. SeaweedFS rechaza otra firma y el relé, todo lo que no sea una descarga firmada |
 | `tests/documents-screen.spec.ts` | En la pestaña «Documentos» de la ficha, la odontóloga sube una imagen arrastrándola y un PDF de varias páginas eligiéndolo. La respuesta del antivirus llega sola. El visor muestra la imagen y el PDF desde el almacenamiento, la descarga usa un nombre neutro, no hay violaciones de la CSP y la pestaña y el visor pasan axe |
 | `tests/screens.spec.ts` | Etiqueta `@screens`. Una clínica nueva con su administradora, un paciente inventado y tres citas: abre cada pantalla de la aplicación a 1440×900 y a 1366×768, la captura entera y la pasa por axe (accesibilidad). También recorre la agenda solo con el teclado, hasta la ficha y de vuelta, y mueve una cita con el teclado, el ratón, el formulario y el dedo (táctil emulado en Chromium). Por último, cambia el estado de una cita, la recupera de «No presentada» como caso especial y cancela otra. Con una cita en sala comprueba que no se puede dar de baja al paciente, y después lo da de baja con citas futuras y una pasada sin cerrar. Las citas se dan por la API, con la sesión del navegador, a horas fijas de hoy (`support/agenda.ts`). Ver [Capturas de pantalla y accesibilidad](#capturas-de-pantalla-y-accesibilidad) |
+| `tests/guide.spec.ts` | Etiqueta `@guia`. Sigue los pasos de las páginas de la [guía de uso](../docs/guia/README.md) y compara sus capturas. Ver [Capturas de la guía de uso](#capturas-de-la-guía-de-uso) |
+| `support/guide-report.spec.ts` | El aviso de la CI con las capturas de la guía desactualizadas. No usa navegador |
 | `support/totp.spec.ts` | El cálculo del OTP (vectores de la RFC 6238) y la espera al siguiente periodo. No usa navegador |
 
 ## Ejecutarlos
@@ -48,6 +50,19 @@ bash infra/e2e/stack.sh test                      # todo, capturas incluidas (es
 - **Solo desde esta pila, con datos inventados**: las capturas salen de una clínica, unas personas y un paciente que el propio test crea con dominios `.test`. No hagas capturas para el plan, el PR o la documentación desde el entorno local ni desde ningún otro con datos reales.
 - **Política de axe**: se ejecutan todas las reglas por defecto (incluidas las de buenas prácticas: un `h1` por página, orden de encabezados, regiones con nombre). Todo hallazgo se guarda (JSON junto a la captura, adjunto al test y anotación en el informe), pero **solo falla el test una violación de impacto `critical` o `serious`**. Hoy no hay ninguna de esas dos, y sí `moderate`: `region` (la marca, el botón de la clínica y el usuario de la barra superior, fuera de una región con nombre) y `landmark-unique` (dos `nav` sin nombre distinto en Configuración). Las `moderate` y `minor` se muestran sin bloquear: las pantallas actuales no se hicieron con axe y las rehacen M00-T17..T20 sobre el sistema de maquetación. Cuando una pantalla quede sin ellas, se puede endurecer aquí.
 - Todas las pantallas se visitan aunque una falle: los hallazgos se acumulan y el test falla al final con la lista completa.
+
+## Capturas de la guía de uso
+
+`tests/guide.spec.ts` corre en su propio proyecto de Playwright (`guide`): doble resolución, una ventana donde cabe un formulario entero, reloj de 24 horas y una fuente parecida a la de una clínica. Las decisiones están en el [ADR 0045](../docs/adr/0045-capturas-y-comprobaciones-de-la-guia.md).
+
+```bash
+bash infra/e2e/stack.sh guia                      # escribe en docs/guia/capturas las nuevas y las que se ven distintas
+bash infra/e2e/stack.sh test --project guide      # solo las compara, como la CI
+```
+
+- **`guia` solo escribe si el test termina bien.** Una captura que se ve igual no se toca.
+- **`test` nunca las escribe.** Si una se ve distinta, el test pasa y deja en `e2e/test-results/guia/` la imagen nueva y `capturas-desactualizadas.html`, con las dos. Si falta una captura, o no existe lo que hay que marcar, falla.
+- **Una captura nueva**: `capture('<paso>', <lo que se pulsa>, <qué más tiene que verse>…)` en el recorrido de la página. Los datos tienen que ser siempre los mismos: ni la fecha de hoy ni nombres al azar.
 
 ## Reglas al escribir tests
 

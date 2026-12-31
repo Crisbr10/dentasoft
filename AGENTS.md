@@ -61,6 +61,7 @@ cd frontend; pnpm api:gen               # regenera el cliente desde el OpenAPI d
 
 # Tests de extremo a extremo (Git Bash; ver e2e/README.md)
 bash infra/e2e/stack.sh up; bash infra/e2e/stack.sh test; bash infra/e2e/stack.sh down
+bash infra/e2e/stack.sh guia            # con la pila levantada, rehace las capturas de la guía de uso
 ```
 
 ## Reglas obligatorias
@@ -150,7 +151,9 @@ bash infra/e2e/stack.sh up; bash infra/e2e/stack.sh test; bash infra/e2e/stack.s
 - Si la página está pendiente en el índice de la guía, la tarea escribe al menos la parte que toca. No deja el resto como hecho.
 - Si la tarea no afecta al usuario (backend sin pantalla, infraestructura, tests), el PR dice «No afecta a la guía» y por qué.
 - Los textos, botones y permisos de la página se comprueban contra `es.json` y el código, nunca de memoria.
-- Al terminar un módulo, sus páginas se siguen paso a paso en el entorno de pruebas y se corrige lo que no coincida.
+- Las comillas « » de una página son solo para textos de la pantalla, y toda pantalla está en la columna «Pantallas» del índice. `frontend/scripts/guide` lo verifica.
+- Si la tarea cambia una pantalla con captura en la guía, la captura se rehace en el mismo PR (`stack.sh guia`, ADR 0045).
+- Al terminar un módulo, sus páginas se siguen paso a paso en el entorno de pruebas, se corrige lo que no coincida y se rehacen todas sus capturas.
 
 ## Flujo de trabajo con GitHub Issues
 

@@ -13,17 +13,13 @@ export interface InventedAgenda {
   giveToday(this: void, start: string, end: string): Promise<void>;
 }
 
-/** Leaves today's agenda of the clinic with three appointments of the patient, one of them cancelled. */
-export async function prepareAgenda(page: Page, patientId: string): Promise<InventedAgenda> {
+/**
+ * A clinic with a practitioner, a room and a schedule: it opens on Monday mornings, and the
+ * practitioner works then.
+ */
+export async function prepareSchedule(page: Page): Promise<{ practitioner: string; room: string }> {
   const names = { practitioner: 'Dra. Alba Prueba', room: 'Gabinete Prueba' };
-
-  await page.goto('/configuracion/profesionales');
-  const practitioner = page.getByRole('form', { name: 'Nuevo profesional' });
-  await practitioner.locator('[formcontrolname=displayName]').fill(names.practitioner);
-  await practitioner.locator('[formcontrolname=specialty]').click();
-  await page.getByRole('option', { name: 'Higiene dental' }).click();
-  await practitioner.getByRole('button', { name: 'Añadir profesional' }).click();
-  await expect(page.getByText(`${names.practitioner} se ha añadido a los profesionales.`)).toBeVisible();
+  await addPractitioner(page, names.practitioner);
 
   await page.goto('/configuracion/clinica');
   const room = page.getByRole('region', { name: 'Nuevo gabinete' });
@@ -32,6 +28,22 @@ export async function prepareAgenda(page: Page, patientId: string): Promise<Inve
   await expect(page.getByText(`${names.room} se ha añadido a los gabinetes.`)).toBeVisible();
 
   await giveSchedule(page, names.practitioner);
+  return names;
+}
+
+export async function addPractitioner(page: Page, name: string): Promise<void> {
+  await page.goto('/configuracion/profesionales');
+  const practitioner = page.getByRole('form', { name: 'Nuevo profesional' });
+  await practitioner.locator('[formcontrolname=displayName]').fill(name);
+  await practitioner.locator('[formcontrolname=specialty]').click();
+  await page.getByRole('option', { name: 'Higiene dental' }).click();
+  await practitioner.getByRole('button', { name: 'Añadir profesional' }).click();
+  await expect(page.getByText(`${name} se ha añadido a los profesionales.`)).toBeVisible();
+}
+
+/** Leaves today's agenda of the clinic with three appointments of the patient, one of them cancelled. */
+export async function prepareAgenda(page: Page, patientId: string): Promise<InventedAgenda> {
+  const names = await prepareSchedule(page);
 
   const api = await clinicApi(page);
   const practitionerRoleId = await api.onlyId('/practitioner-roles');
@@ -74,17 +86,22 @@ export async function prepareAgenda(page: Page, patientId: string): Promise<Inve
  * cancelled one does not count (M06-T07).
  */
 export async function blockToday(page: Page): Promise<void> {
+  const [year, month, day] = todayAt('00:00').slice(0, 10).split('-');
+  await blockClinic(page, `${day}/${month}/${year}`);
+  await expect(page.getByText('Al guardar el bloqueo, pisaba 2 citas.')).toBeVisible();
+}
+
+/** Blocks the whole clinic a day (`dd/mm/yyyy`), as a holiday. */
+export async function blockClinic(page: Page, day: string): Promise<void> {
   await page.goto('/configuracion/agenda');
   const block = page.getByRole('form', { name: 'Nuevo bloqueo' });
   await block.getByRole('combobox', { name: 'Qué se bloquea' }).click();
   await page.getByRole('option', { name: 'Toda la clínica' }).click();
   await block.getByRole('combobox', { name: 'Motivo' }).click();
   await page.getByRole('option', { name: 'Festivo' }).click();
-  const [year, month, day] = todayAt('00:00').slice(0, 10).split('-');
-  await block.locator('[formcontrolname=startsOn]').fill(`${day}/${month}/${year}`);
+  await block.locator('[formcontrolname=startsOn]').fill(day);
   await block.locator('[formcontrolname=startsOn]').blur();
   await block.getByRole('button', { name: 'Añadir bloqueo' }).click();
-  await expect(page.getByText('Al guardar el bloqueo, pisaba 2 citas.')).toBeVisible();
 }
 
 /** Fills «Nueva cita» for a check-up of the patient, all but its time (M06-T05). */
