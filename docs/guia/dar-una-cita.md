@@ -38,7 +38,7 @@ Reserva una hora para un paciente. Si no sabes cuál, Dentasoft busca los huecos
 
    ![Huecos libres de un lunes, uno por botón, con el de las 10:00 marcado](capturas/dar-una-cita/elegir.png)
 
-7. Si ninguna te sirve, pulsa «Ver más huecos» o cambia la búsqueda: desde qué día, por la mañana o por la tarde, o «Con cualquier profesional».
+7. Si ninguna te sirve, pulsa «Ver más huecos». También puedes cambiar la búsqueda (desde qué día, por la mañana o por la tarde, o «Con cualquier profesional») y volver a pulsar «Buscar huecos».
 
 8. Si quieres, escribe el «Motivo de la visita» y las «Notas», y pulsa «Dar cita».
 

@@ -48,9 +48,10 @@ Por qué es así: [ADR 0045](../adr/0045-capturas-y-comprobaciones-de-la-guia.md
 - una página sigue pendiente y su tarea ya está hecha;
 - la cabecera, el título o las pantallas de una página no son los del índice;
 - una página no empieza «**Quién puede hacerlo**» con la lista de roles y un punto, o nombra un rol que no existe. Lo que haya que matizar va después de ese punto. Vale «Todos los roles»;
+- un enlace o una imagen no está escrito como `[texto](destino)`;
 - un enlace no lleva a otra página de la guía, o a uno de sus apartados;
 - una captura no existe, no se usa, pesa más de 100 kB o no tiene su texto alternativo;
-- algo entre comillas, o en la primera columna de «Si algo no sale», no es un texto completo de la pantalla. El punto final no cuenta, y donde la aplicación pone un dato vale cualquiera: «Mostrar canceladas (3)».
+- algo entre comillas, o en la primera columna de «Si algo no sale», no es un texto completo de la pantalla. El punto final no cuenta, y donde la aplicación pone un dato va un ejemplo con números o el dato en cursiva: «Mostrar canceladas (3)», «No hay huecos hasta el *día*».
 
 **Lo que no ve**: un botón que desaparece de una pantalla pero cuyo texto sigue en otra, como «Guardar». Solo lo detecta `guide.spec.ts`, y solo en los pasos que recorre. Al cambiar una pantalla, hay que releer su página.
 
