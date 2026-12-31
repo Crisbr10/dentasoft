@@ -204,7 +204,7 @@ En Claude Code lo aplican un hook (`.claude/hooks/guard.mjs`) y las reglas de `.
 
 - El hook y `.claude/settings.json` no se cambian de paso en otra tarea: van en un pull request dedicado. Edit y Write piden confirmación a Cristhian, y desde la terminal están bloqueados.
 - Cada bloqueo tiene su test, y también los comandos normales que deben seguir funcionando: `node --test ".claude/hooks/*.test.mjs"`.
-- **Límite**: evita errores, no es un aislamiento. Lee el comando, no lo que hace por dentro un programa. Lo que no entiende, lo bloquea.
+- **Límite**: evita errores, no es un aislamiento. Lee el comando, no lo que hace por dentro un programa. Lo que no entiende, lo bloquea. Un script añadido a Git cuenta como revisado: quien lo añade lo lee antes, y Cristhian lo ve en el pull request.
 
 **Si el hook se rompe**, bloquea todas las herramientas que vigila. Cristhian lo desactiva en su terminal, en la carpeta del repositorio, y lo activa otra vez cuando está arreglado:
 
