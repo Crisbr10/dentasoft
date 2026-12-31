@@ -2,9 +2,11 @@
 // be a whole text of es.json, so nothing has to guess whether a quote is a button or a phrase.
 
 /**
- * A text with variables («Mostrar canceladas ({{count}})») matches any value of them. One with
- * fewer letters of its own than this («{{start}}–{{end}}») would match nearly anything, so it is
- * not taken into account.
+ * A text with variables («Mostrar canceladas ({{count}})») matches when each value has a number, is
+ * written in *cursiva* («No hay huecos hasta el *día*») or is itself a text of the screen. Any other
+ * value is a mistake: «Desde el menú» is not the «Desde el {{from}}» of the application. One with
+ * fewer letters of its own than this («{{start}}–{{end}}») says nothing, so it is not taken into
+ * account.
  */
 const MIN_LETTERS = 6;
 
@@ -40,14 +42,19 @@ export function screenTexts(translations, errors = []) {
       exact.add(text);
     } else if ((parts.join('').match(/\p{L}/gu) ?? []).length >= MIN_LETTERS) {
       const literal = parts.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-      patterns.push({ text, pattern: new RegExp(`^${literal.join('.+')}$`, 'u') });
+      patterns.push({ text, pattern: new RegExp(`^${literal.join('(.+)')}$`, 'u') });
     }
   }
   const known = [...exact, ...patterns.map(({ text }) => text)];
+  const isValue = (value) =>
+    /\d/.test(value) || /^\*[^*]+\*$/.test(value) || exact.has(normalize(value));
   return {
     has(quote) {
       const text = normalize(quote);
-      return exact.has(text) || patterns.some(({ pattern }) => pattern.test(text));
+      return (
+        exact.has(text) ||
+        patterns.some(({ pattern }) => pattern.exec(text)?.slice(1).every(isValue))
+      );
     },
     closest(quote) {
       const text = normalize(quote);

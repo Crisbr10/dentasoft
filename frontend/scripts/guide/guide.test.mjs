@@ -216,6 +216,21 @@ describe('the rules of the guide', () => {
     onlyProblem(problems(inPage('(#pasos)', '(../adr/README.md)')), 'no es una página de la guía');
   });
 
+  it('a link or an image written in another way is not left unchecked', () => {
+    for (const link of [
+      '[mover](mover.md "Mover")',
+      '![](capturas/dar-una-cita/no.png "x")',
+      '[mover][otra]',
+      '<img src="capturas/dar-una-cita/no.png">',
+      '\n\n[otra]: mover.md\n\n',
+    ]) {
+      const [first, ...others] = problems(inPage('*cursiva*', link));
+      assert.ok(first?.includes('no está escrito como'), link);
+      assert.deepEqual(others, [], link);
+      rmSync(root, { recursive: true });
+    }
+  });
+
   it('a capture exists, belongs to the page and is used', () => {
     const capture = 'docs/guia/capturas/dar-una-cita/dar-cita.png';
     onlyProblem(problems({ [capture]: null }), ':18:', 'no existe');
@@ -253,21 +268,34 @@ describe('the rules of the guide', () => {
 
   it('so is a message of «Si algo no sale», without quotes too', () => {
     onlyProblem(problems(inPage('| La clínica está cerrada |', '| La clínica cierra |')), ':27:');
+    rmSync(root, { recursive: true });
+    onlyProblem(
+      problems(inPage('| La clínica está cerrada |', '| Sale «Dar cita» o Botón inventado |')),
+      ':27:',
+      'fuera de las comillas',
+    );
   });
 });
 
 describe('the texts of the screen', () => {
   const texts = screenTexts(JSON.parse(FILES['frontend/src/assets/i18n/es.json']));
 
-  it('match whole, with any value of their variables and without the final full stop', () => {
+  it('match whole, with the values of their variables and without the final full stop', () => {
     for (const text of [
       'La clínica está cerrada',
       'La clínica está cerrada.',
       'Mostrar canceladas (12)',
+      'Mostrar canceladas (*número*)',
+      'Mostrar canceladas (Dar cita)',
     ]) {
       assert.ok(texts.has(text), text);
     }
-    for (const text of ['La clínica', 'dar cita', 'Mostrar canceladas']) {
+    for (const text of [
+      'La clínica',
+      'dar cita',
+      'Mostrar canceladas',
+      'Mostrar canceladas (todas)',
+    ]) {
       assert.ok(!texts.has(text), text);
     }
   });
@@ -318,6 +346,7 @@ describe('the screens', () => {
       'build()',
       '[{ path: PATH, component: A }]',
       "[{ path: 'x' }]",
+      "[{ path: 'x', component: A, children: [{ path: 'y', component: B }] }]",
       "[{ path: 'x', component: A, outlet: 'side' }]",
       "[{ ...base, path: 'x' }]",
       '[{ matcher: any, component: A }]',

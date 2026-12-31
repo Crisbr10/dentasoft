@@ -105,6 +105,13 @@ function fromRoute(node, context) {
   }
   const address = path.text === '' ? parent : `${parent}/${path.text}`;
   if (route.has('children')) {
+    // With a component it is the frame of the routes inside, unless its own address has none.
+    if (
+      (route.has('component') || route.has('loadComponent')) &&
+      !hasOwnAddress(route.get('children'), context)
+    ) {
+      fail(node, file, app, 'la ruta tiene pantalla y rutas dentro, pero ninguna con «path» vacío');
+    }
     return fromArray(route.get('children'), { ...context, parent: address });
   }
   if (route.has('loadChildren')) {
@@ -115,6 +122,24 @@ function fromRoute(node, context) {
     fail(node, file, app, 'la ruta no tiene pantalla, rutas dentro ni redirección');
   }
   return [address === '' ? '/' : address];
+}
+
+/** Tells whether one of the routes is the one with an empty path. */
+function hasOwnAddress(children, { file }) {
+  return (
+    ts.isArrayLiteralExpression(children) &&
+    children.elements.some(
+      (child) =>
+        ts.isObjectLiteralExpression(child) &&
+        child.properties.some(
+          (property) =>
+            ts.isPropertyAssignment(property) &&
+            property.name.getText(file) === 'path' &&
+            ts.isStringLiteralLike(property.initializer) &&
+            property.initializer.text === '',
+        ),
+    )
+  );
 }
 
 /** `() => import('./file').then((m) => m.NAME)`. */

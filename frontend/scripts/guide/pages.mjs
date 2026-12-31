@@ -90,16 +90,22 @@ export function readPage(guide, file) {
   const lineOf = (offset) => text.slice(0, offset).split('\n').length;
   const images = [];
   const links = [];
-  for (const match of text.matchAll(/(!?)\[([^\]]*)\]\(([^)\s]*)\)/g)) {
+  const LINK = /(!?)\[([^\]]*)\]\(([^)\s]*)\)/g;
+  for (const match of text.matchAll(LINK)) {
     const found = { line: lineOf(match.index), text: match[2].trim(), target: match[3] };
     (match[1] ? images : links).push(found);
   }
+  // A link or an image written in any other way would go unchecked.
+  const rest = text.replace(LINK, (link) => ' '.repeat(link.length));
+  const unread = [...rest.matchAll(/\]\(|\]\[|^\s*\[[^\]]+\]:|<(?:img|a|https?:)\b/gim)].map(
+    (match) => lineOf(match.index + match[0].search(/\S/)),
+  );
   const headings = [...text.matchAll(/^(#{1,6})\s+(.+?)\s*$/gm)].map((match) => ({
     line: lineOf(match.index),
     level: match[1].length,
     text: match[2],
   }));
-  return { file, slug: basename(file, '.md'), header, text, images, links, headings };
+  return { file, slug: basename(file, '.md'), header, text, images, links, unread, headings };
 }
 
 /** The anchor GitHub gives a heading, which is also the one the Help has to give it. */

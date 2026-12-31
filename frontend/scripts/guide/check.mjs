@@ -141,8 +141,12 @@ function checkWho({ text }, { roles }) {
   }));
 }
 
-function checkLinks({ file, links }, { pages }) {
-  return links.flatMap(({ line, target }) => {
+function checkLinks({ file, links, unread }, { pages }) {
+  const problems = unread.map((line) => ({
+    line,
+    what: 'un enlace o una imagen no está escrito como [texto](destino) o ![texto](captura)',
+  }));
+  const broken = links.flatMap(({ line, target }) => {
     if (/^https:\/\//.test(target)) return [];
     const [path, anchor] = target.split('#');
     const page = pages.get(path === '' ? file : path);
@@ -151,6 +155,7 @@ function checkLinks({ file, links }, { pages }) {
       ? []
       : [{ line, what: `enlaza a ${target}, y esa página no tiene ese apartado` }];
   });
+  return [...problems, ...broken];
 }
 
 function checkCaptures({ slug, images }, { guide }) {
@@ -203,7 +208,17 @@ function checkTexts({ text, headings }, { texts }) {
       .filter(({ content }) => content.trim().startsWith('|'));
     for (const { content, line } of table.slice(2)) {
       const [message] = cells(content);
-      if (!message.includes('«')) check(line, message);
+      if (!message.includes('«')) {
+        check(line, message);
+        continue;
+      }
+      const rest = quotesOf(message).reduce(
+        (left, quote) => left.replace(`«${quote.text}»`, ''),
+        message,
+      );
+      if (/\p{L}{2,}/u.test(rest)) {
+        problems.push({ line, what: `«${rest.trim()}» está fuera de las comillas del mensaje` });
+      }
     }
   }
   return problems;
