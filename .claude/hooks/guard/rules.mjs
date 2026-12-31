@@ -103,7 +103,7 @@ function copyPlaces(name, args, dialect) {
       const [, option, value] = /^(-\w+):?(.*)$/s.exec(text);
       const word = value ? makeWord(value) : next;
       const place = /^-d(?:es\w*)?$/i.test(option);
-      const source = /^-(?:p|l|psp)/i.test(option) && !/^-passt/i.test(option);
+      const source = /^-(?:pa(?!ss)|l|psp)/i.test(option);
       if (place && word) target = word;
       if (source && word) values.push(word);
       if (!value && (place || source || COPY_VALUES.test(option))) index += 1;
@@ -317,7 +317,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
       let before = '';
       if (operator.includes('>>')) {
         before = this.state.files.get(path) ?? (existsSync(path) ? this.smallFile(path) : '');
-        if (before === null) before = UNKNOWN;
+        if (before === null || before.includes(UNKNOWN)) before = UNKNOWN;
         else if (before && !before.endsWith('\n')) before += '\n';
       }
       const hidden = content === null || before === UNKNOWN;

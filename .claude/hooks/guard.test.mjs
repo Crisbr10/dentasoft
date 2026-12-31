@@ -643,6 +643,7 @@ describe('lists, pipes and wrappers', () => {
   it('does not start a Compose file that it cannot see', () => {
     for (const command of [
       'docker compose -f "$X" up',
+      'sed s/a/b/ x > {t}/claude/d.yml; echo "#" >> {t}/claude/d.yml; docker compose -f {t}/claude/d.yml up',
       'sed s/a/b/ x > {t}/claude/c.yml; docker compose -f {t}/claude/c.yml up',
     ]) {
       const text = command.replaceAll('{t}', temp.replaceAll('\\', '/'));
@@ -695,6 +696,8 @@ describe('ways around that are easy to take without noticing', () => {
     'Copy-Item -Destination .claude/hooks x.mjs',
     'Copy-Item x.mjs -DESTINATION:.claude/hooks',
     'Copy-Item -Debug x.mjs .claude/hooks',
+    'Copy-Item x.mjs .claude/hooks -ProgressAction SilentlyContinue',
+    'Copy-Item -Path x.mjs .claude/hooks',
     'Copy-Item x.mjs .claude/hooks -OutBuffer 5',
     'Copy-Item x.mjs -Des .claude/hooks -ErrorAction Stop',
     'Copy-Item x.mjs .claude/hooks -ErrorAction Stop',
@@ -736,6 +739,7 @@ describe('ways around that are easy to take without noticing', () => {
       'git switch -c x || true; git push',
       'git switch -c x && ls; git push',
       'git switch -c x; (git push)',
+      'git switch -c x && git switch -c y; git push',
       'git -C {x} switch -c y && git push',
     ]) {
       const text = command.replace('{x}', outside.replaceAll('\\', '/'));

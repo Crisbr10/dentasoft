@@ -49,7 +49,7 @@ export const GitRules = (Base) =>
         const before = this.branches(folder);
         // Only with "&&" is it sure that the new branch exists.
         const checkout = this.paths.checkout(folder);
-        if (created >= 0) this.state.unsure = { checkout, before };
+        if (created >= 0) this.state.unsure ??= { checkout, before };
         const after = created >= 0 ? [target] : [...before, target];
         if (target) this.state.branches.set(checkout, after);
       }
