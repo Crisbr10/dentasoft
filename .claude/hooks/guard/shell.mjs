@@ -27,6 +27,16 @@ export function makeWord(text, extra = {}) {
   return { ...newWord(), text, unknown: text.includes(UNKNOWN), ...extra };
 }
 
+/** The items of a PowerShell list. A comma inside quotes is part of the name. */
+export function listItems(word) {
+  if (!word.commas) return [word];
+  const ends = [...word.commas, word.text.length];
+  return ends
+    .map((end, index) => word.text.slice(index ? ends[index - 1] + 1 : 0, end))
+    .filter(Boolean)
+    .map((text) => ({ ...word, text, unknown: text.includes(UNKNOWN), commas: null }));
+}
+
 /** The value of `$(…)` or `(…)` when it is one of the few that can be known. */
 function substitute(commands, state) {
   if (commands.length !== 1) return null;
@@ -87,10 +97,10 @@ class Parser {
 
   /** Runs what is inside parentheses or braces. A `cd` in there does not leave them. */
   nested(index, close, options) {
-    const { cwd } = this.state;
+    const { cwd, listed } = this.state;
     const seen = [];
     const end = this.parse(index, close, { ...options, seen });
-    this.state.cwd = cwd;
+    Object.assign(this.state, { cwd, listed });
     return { end, seen };
   }
 }
@@ -527,6 +537,7 @@ class PowerShell extends Parser {
       } else {
         word ??= newWord();
         if ('*?['.includes(char)) word.glob = true;
+        if (char === ',') word.commas = [...(word.commas ?? []), word.text.length];
         this.append(word, char);
         index += 1;
       }

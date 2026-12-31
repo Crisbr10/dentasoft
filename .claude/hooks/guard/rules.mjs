@@ -7,7 +7,7 @@ import { basename, dirname } from 'node:path';
 import { Blocked, block, set, short, split } from './common.mjs';
 import { DockerRules } from './docker.mjs';
 import { GitRules } from './git.mjs';
-import { UNKNOWN, UnreadableCommand, makeWord, parseShell } from './shell.mjs';
+import { UNKNOWN, UnreadableCommand, listItems, makeWord, parseShell } from './shell.mjs';
 import { Paths, expandBraces, globPattern, isSecret, real } from './paths.mjs';
 
 export { Blocked };
@@ -62,6 +62,18 @@ const PS_BLOCKS = set(
   'if elseif while foreach for switch catch until function filter param trap class enum using',
 );
 
+// The programs that read or copy the files whose names PowerShell sends them.
+const PIPED_READERS = set(
+  'get-content gc cat type select-string sls copy-item cpi cp copy move-item mi mv move import-csv foreach-object foreach %',
+);
+
+/** With the options of `find`, a pattern in quotes is still a pattern. */
+function namesSecret(word) {
+  const wildcards = word.brace || /[*?[]/.test(word.text) ? 'dot' : null;
+  const texts = word.brace ? expandBraces(word.text) : [word.text];
+  return texts.some((text) => isSecret(text, { wildcards }));
+}
+
 export class Guard extends GitRules(DockerRules(Object)) {
   constructor({ root, cwd, env = process.env, paths = new Paths(root) }) {
     super();
@@ -83,6 +95,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
       files: new Map(),
       depth: 0,
       branches: null,
+      listed: null,
       wsl: false,
       remote: false,
       read: (path) => this.smallFile(path),
@@ -283,7 +296,8 @@ export class Guard extends GitRules(DockerRules(Object)) {
 
   program(command) {
     const { words, dialect } = command;
-    const [first, ...args] = words;
+    const first = words[0];
+    let args = words.slice(1);
     let name = first.text.split(/[\\/]/).pop();
     if (first.text === '[' || first.text === '[[') name = first.text;
     if (name.includes(UNKNOWN) || name === '') {
@@ -295,13 +309,19 @@ export class Guard extends GitRules(DockerRules(Object)) {
     if (/^\[/.test(name) && dialect === 'powershell') return this.expression(command);
     if (/system32[\\/]bash/i.test(first.text)) name = 'wsl';
     const tool = name.replace(/\.(?:cmd|bat|ps1)$/, '');
+    // `a,b` is a list for PowerShell, but one argument for these programs.
+    if (dialect === 'powershell' && !/^(?:docker|podman|git|gh)/.test(tool)) {
+      args = args.flatMap(listItems);
+    }
     const context = { command, name: tool, args, dialect };
 
     // `ls .env` is fine, but not to hand the name to another program.
     const names = LISTERS.has(tool) || PRINTERS.has(tool) || tool === 'find' || tool === 'git';
-    if (names) this.named = args.some((word) => isSecret(word.text));
-    else if (!command.piped) this.named = false;
-    if (tool === 'xargs' && command.piped && this.named) {
+    if (names) this.state.listed = this.listing(context);
+    else if (!command.piped) this.state.listed = null;
+    const reads = tool === 'xargs' || (dialect === 'powershell' && PIPED_READERS.has(tool));
+    const deletes = tool === 'xargs' && args.some((word) => DELETERS.has(word.text));
+    if (reads && !deletes && command.piped && this.state.listed?.secret()) {
       block('Ese fichero puede tener claves', 'secret');
     }
     if (PRINTERS.has(tool)) return undefined;
@@ -326,6 +346,38 @@ export class Guard extends GitRules(DockerRules(Object)) {
     this.command({ dialect: 'bash', redirects: [], piped: false, ...extra, words });
   }
 
+  /** What a command that lists names sends to the next one: its folders, and any .env. */
+  listing({ name, args, dialect }) {
+    const named = args.some(namesSecret);
+    const finds = name === 'find';
+    if (!finds && !/^(?:ls|dir|ll|get-childitem|gci)$/.test(name)) {
+      return { folders: null, secret: () => named };
+    }
+    const has = (option) => args.some(({ text }) => option.test(text));
+    const recursive = finds ? !has(/^-maxdepth$/) : has(/^-(?:\w*R\w*|r\w*)$/) || has(/^\/s$/i);
+    const filtered = has(/^-(?:i?name|i?path|i?regex|filter|include)$/i);
+    const end = finds ? args.findIndex(({ text }) => /^[-(!]/.test(text)) : -1;
+    const places = end < 0 ? args : args.slice(0, end);
+    const folders = places.filter(({ text }) => !text.startsWith('-'));
+    if (folders.length === 0) folders.push(makeWord('.'));
+    const secret = () =>
+      named ||
+      (!filtered &&
+        folders.some((word) => {
+          const path = this.absolute(word.text, dialect);
+          const found = path ? this.paths.secretsUnder(path) : [];
+          return found.some((file) => recursive || dirname(file) === real(path));
+        }));
+    return { folders, recursive, secret };
+  }
+
+  /** Files deleted by the names that another command sends. */
+  deleteListed(dialect) {
+    const { listed } = this.state;
+    if (!listed?.folders) block('No se puede saber qué borra', 'delete');
+    if (listed.recursive) this.deletable(listed.folders, dialect);
+  }
+
   wrapped({ name, args, command }) {
     let index = 0;
     const withValue = WRAPPER_VALUES[name] ?? [];
@@ -339,7 +391,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
       index += withValue.includes(args[index].text) ? 2 : 1;
     }
     if (name === 'timeout') index += 1;
-    return this.rest(null, args.slice(index), { ...command, redirects: [], call: true });
+    return this.rest(null, args.slice(index), { ...command, call: true });
   }
 
   // ---------------------------------------------------------------- secrets and the hook itself
@@ -603,7 +655,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
     this.source('cmd', line);
   }
 
-  wsl({ args }) {
+  wsl({ args, command }) {
     const { state } = this;
     if (args.some((word) => word.text === '--unregister')) {
       block('Borra una distribución de WSL con todos sus datos, también los de Docker', 'volumes');
@@ -617,7 +669,8 @@ export class Guard extends GitRules(DockerRules(Object)) {
     const outer = state.wsl;
     state.wsl = true;
     try {
-      this.rest(null, args.slice(index));
+      const { redirects, piped } = command;
+      this.rest(null, args.slice(index), { redirects, piped });
     } finally {
       state.wsl = outer;
     }
@@ -672,11 +725,13 @@ export class Guard extends GitRules(DockerRules(Object)) {
     );
   }
 
-  xargs({ args }) {
+  xargs({ args, command }) {
     const withValue = ['-n', '-P', '-I', '-L', '-d', '-s', '-a', '-E'];
     let index = 0;
     while (args[index]?.text.startsWith('-')) index += withValue.includes(args[index].text) ? 2 : 1;
-    this.rest(null, [...args.slice(index), makeWord(UNKNOWN)].slice(args.length > index ? 0 : 1));
+    if (args.length === index) return;
+    const { piped } = command;
+    this.rest(null, [...args.slice(index), makeWord(UNKNOWN)], { piped });
   }
 
   find({ args, dialect }) {
@@ -875,6 +930,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
         else if (!/^-(?!\0)/.test(text) || args[index].quoted) targets.push(args[index]);
       }
       if (recursive) this.deletable(targets, dialect);
+      else if (command.piped) this.deleteListed(dialect);
       return;
     }
     if (dialect === 'cmd' || args.some((word) => /^\/{1,2}s$/i.test(word.text))) {
@@ -895,6 +951,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
     // An option that comes from a variable could be -r.
     const hidden = args.some((word) => word.unknown && !word.quoted && /^\0|^-/.test(word.text));
     if (always || recursive) this.deletable(values, dialect);
+    else if (command.piped && args.at(-1)?.unknown) this.deleteListed(dialect);
     else if (hidden && !command.piped && args.length > 1 && args[0].unknown) {
       block('No se puede saber qué borra', 'delete');
     }
@@ -903,9 +960,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
   deletable(words, dialect) {
     if (words.length === 0) block('No se puede saber qué carpeta borra', 'delete');
     for (const word of words) {
-      const texts = (word.brace ? expandBraces(word.text) : [word.text]).flatMap((text) =>
-        dialect === 'powershell' && !word.quoted ? text.split(',').filter(Boolean) : [text],
-      );
+      const texts = word.brace ? expandBraces(word.text) : [word.text];
       for (const text of texts) {
         const path = this.absolute(text, dialect);
         if (!path) block('No se puede saber qué carpeta borra', 'delete');

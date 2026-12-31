@@ -563,6 +563,38 @@ describe('a text that mentions a command is not the command', () => {
   ]);
 });
 
+describe('lists, pipes and wrappers', () => {
+  const blocked = /Borra solo|\.env\.example|pull request dedicado|Instala desde Windows/;
+  cases('PowerShell', blocked, [
+    'Remove-Item "frontend\\dist\\browser","frontend\\src" -Recurse -Force',
+    'Remove-Item "$env:TEMP\\claude\\work","docs" -Recurse -Force',
+    'Remove-Item .claude\\settings.json, notes.txt',
+    "Remove-Item notes.txt,'.claude\\settings.json'",
+    'Get-ChildItem infra -Recurse -File | Select-String PASSWORD',
+    'gci infra/.env | % { gc $_ }',
+    'Get-ChildItem docs -Recurse -File | Remove-Item -Force',
+    'Get-Content list.txt | Remove-Item',
+  ]);
+  cases('PowerShell', 'pass', [
+    'Remove-Item "frontend\\dist", "frontend\\coverage" -Recurse',
+    'Get-ChildItem docs -Recurse | Select-String x',
+    'Get-ChildItem frontend/dist -Recurse | Remove-Item',
+    'Get-ChildItem docs -Filter *.tmp | Remove-Item',
+  ]);
+  cases('Bash', blocked, [
+    "timeout 60 bash <<'EOF'\nrm -rf docs\nEOF",
+    "wsl bash <<'EOF'\npnpm install\nEOF",
+    'find infra -type f | xargs grep KEY',
+    'find docs -type f | xargs rm -f',
+    'cat list.txt | xargs rm -f',
+  ]);
+  cases('Bash', 'pass', [
+    "timeout 60 bash <<'EOF'\nls docs\nEOF",
+    'find frontend/dist -type f | xargs rm -f',
+    "find docs -name '*.md' | xargs wc -l",
+  ]);
+});
+
 describe('ways around that are easy to take without noticing', () => {
   const blocked = /Borra solo|\.env\.example|pull request dedicado|push a main|git clean -nd/;
   cases('Bash', blocked, [
