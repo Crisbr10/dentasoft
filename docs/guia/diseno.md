@@ -25,4 +25,7 @@ Aprobado por Cristhian el 2026-12-29. Lo construye M00-T25. Las imágenes mandan
 
 - El botón «Ayuda» de la barra superior abre un panel con la guía de la pantalla en la que se está. No navega: lo escrito sigue en su sitio.
 - Muestra los pasos sin capturas, las guías relacionadas y un enlace a la guía completa, que se abre en otra pestaña.
+- Con sitio (desde 1024 px) va al lado y la pantalla se sigue usando. En una tablet en vertical va encima, con el fondo atenuado, y en un móvil la ocupa entera. Al girar la tablet pasa de una forma a otra sin perder nada.
+- Si la pantalla no tiene guía principal, lo dice y ofrece buscar en toda la Ayuda.
+- «Reintentar» nunca recarga la página. Si no sirve porque hay una versión nueva, lo explica, pide guardar antes de recargar y ofrece la guía completa en otra pestaña.
 - Con el teclado: el foco entra en el panel al abrirlo, Escape lo cierra y el foco vuelve al botón.

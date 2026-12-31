@@ -213,6 +213,11 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
     height: 48px
+  help-panel:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    width: 360px
   page-wide:
     width: 1280px
   page-form:
@@ -283,8 +288,13 @@ Principios:
 - **Barra superior** (`topbar`, 48 px):
   - A la izquierda, la marca y el selector de clínica: un botón con su nombre. Si el usuario tiene varias clínicas, el botón permite cambiar de clínica; si solo tiene una, lleva a `/clinica`.
   - En el centro, un buscador global de pacientes, con el atajo Ctrl+K. Busca desde 3 caracteres, tras unos 300 ms sin escribir, y cancela la petición anterior. El texto buscado nunca va en la URL de la pantalla, y cada búsqueda queda en la auditoría.
-  - A la derecha, un menú de usuario con su nombre, preferencias y salir.
+  - A la derecha, el botón «Ayuda» y un menú de usuario con su nombre, preferencias y salir. En una pantalla estrecha, «Ayuda» se queda en su icono.
 - **Menú lateral** (`sidebar`, 256 px): las entradas se agrupan en «Clínica», «Gestión» y «Administración», y un grupo sin entradas visibles no se muestra. Se pliega a una barra de iconos (`sidebar-collapsed`, 56 px), con el nombre de cada entrada en su tooltip y en su `aria-label`.
+- **Panel de ayuda** (`help-panel`, 360 px, [diseño aprobado](docs/guia/diseno.md)): lo abre «Ayuda», a la derecha y debajo de la barra superior. Abrirlo, cerrarlo o cambiar el ancho de la ventana no vuelve a crear la pantalla.
+  - Desde 1024 px va **al lado** del contenido, que se sigue usando. Por debajo de 1280 px, el menú lateral se pliega mientras está abierto, sin cambiar lo que eligió el usuario.
+  - Entre 600 y 1023 px va **encima**, con el fondo atenuado y fuera del alcance del teclado y del lector de pantalla. Se cierra con su botón, con Escape o tocando fuera.
+  - Por debajo de 600 px ocupa toda la pantalla.
+  - Nunca recarga la página: puede haber algo a medias. Sus enlaces se abren en otra pestaña.
 
 ### Anchos de contenido
 
@@ -310,7 +320,7 @@ Se eligen con la variante de ancho de `app-page`; el de lectura lo pone `app-hel
   - Cabecera: título, datos clave en una línea, etiquetas de estado, acción principal y menú «Más».
   - Franja de alertas.
   - Pestañas.
-  - Contenido en dos columnas desde 1280 px: la principal ocupa 2/3 y el resumen 1/3.
+  - Contenido en dos columnas si la ficha tiene al menos 960 px para ella (una ventana de 1280 px con el menú desplegado): la principal ocupa 2/3 y el resumen 1/3.
   - Los datos de lectura van en una rejilla de 2 o 3 columnas.
 - **Formulario:**
   - Rejilla de 12 columnas, con cada campo según su contenido:
@@ -349,7 +359,7 @@ Se eligen con la variante de ancho de `app-page`; el de lectura lo pone `app-hel
 | `app-action-bar` | La barra de acciones fija abajo, con Cancelar y Guardar a la derecha; en los bloques de una página de ajustes, no fija (`[sticky]="false"`) |
 | `app-detail-grid` | Los datos de lectura de una ficha, en 2 o 3 columnas |
 | `app-settings-layout` | Las dos columnas de una página de ajustes: el menú de secciones y la sección abierta |
-| `app-split-layout` | Las dos columnas de una ficha (2/3 y 1/3, desde 1280 px) |
+| `app-split-layout` | Las dos columnas de una ficha (2/3 y 1/3, con 960 px o más de espacio propio) |
 | `app-help-frame` | El marco de la Ayuda, en lugar del de la aplicación |
 | `app-help-layout` | Las tres columnas de una página de la Ayuda |
 | `app-empty-state` | Una lista o sección sin datos |
