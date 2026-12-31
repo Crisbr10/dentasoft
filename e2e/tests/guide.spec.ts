@@ -169,6 +169,8 @@ test('«Dar una cita y buscar un hueco»', { tag: '@guia' }, async ({ page, brow
     await expect(user.getByRole('button', { name: new RegExp(PATIENT.family) })).toHaveCount(1);
   });
 
+  // Step 7 is optional and comes after step 8 on purpose: the extra slots it lists would move the
+  // bottom bar in the capture of step 8. So it opens a second form of its own, and cancels it.
   await test.step('step 7: another search, and more slots', async () => {
     await start(practitioner, room);
     const slot = form.getByRole('button', { name: '09:30', exact: true }).first();
