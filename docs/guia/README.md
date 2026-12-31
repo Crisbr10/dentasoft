@@ -2,7 +2,7 @@
 
 Explica **cómo se usa** Dentasoft a quien trabaja con él: recepción, odontólogos, higienistas, facturación y administración de la clínica. No explica cómo está construido: eso está en los [ADR](../adr/README.md), en el [plan](../plan/README.md) y en [`operaciones/`](../operaciones/).
 
-Estos ficheros son la única fuente: la Ayuda de la aplicación (M00-T25) los muestra tal cual. Su diseño está aprobado: ver [`diseno.md`](diseno.md).
+Estos ficheros son la única fuente: la Ayuda de la aplicación, en `/ayuda`, los muestra tal cual, y se abre también sin sesión. Su diseño está aprobado: ver [`diseno.md`](diseno.md).
 
 ## Cuándo se escribe
 
@@ -40,6 +40,18 @@ bash infra/e2e/stack.sh guia    # escribe las capturas nuevas y las que se ven d
 
 Por qué es así: [ADR 0045](../adr/0045-capturas-y-comprobaciones-de-la-guia.md).
 
+## Cómo llega a la aplicación
+
+Al compilar el frontend, `node scripts/guide/build.mjs` convierte las páginas escritas en datos que la Ayuda dibuja. Una página pendiente no aparece en ningún sitio. Para verla mientras se escribe: `pnpm guide:build` en `frontend/`, con `pnpm start` en marcha.
+
+- **Lo que admite una página**: títulos `##` y `###`, párrafos, listas, listas numeradas desde el 1, tablas, capturas solas en su párrafo, enlaces, **negrita**, *cursiva* y `código`. Cualquier otra cosa (HTML, citas, casillas, líneas horizontales…) hace fallar la conversión, con el fichero y la línea.
+- **Los enlaces** solo van a otra página ya escrita, a un apartado o a una dirección `https://`.
+- **«Conviene saber»** se ve como un aviso, y cada fila de **«Si algo no sale»**, como una pregunta que se despliega. Por eso esos títulos se escriben siempre igual.
+- **`actualizada`**, en la cabecera, es el día en que alguien comprobó la página en la aplicación. Se cambia al repasarla, no al corregir una falta.
+- **Lo que se destaca en la portada** (`USUAL_GUIDES`, en `help-home.ts`) se amplía al escribir cada guía habitual.
+
+Por qué es así: [ADR 0046](../adr/0046-ayuda-dentro-de-la-aplicacion.md).
+
 ## Qué se comprueba
 
 `frontend/scripts/guide` compara la guía con el código, con `pnpm test` y en la CI. Falla si:
@@ -62,7 +74,7 @@ Una página sin enlace está pendiente, y la tarea que la escribe está al lado.
 | Apartado | Página | Pantallas | Tarea |
 | --- | --- | --- | --- |
 | Primeros pasos | Aceptar la invitación y entrar | `/clinica` | M00-T22 |
-| Primeros pasos | Moverse por Dentasoft: menú, buscador y cambio de clínica | `/`, `/clinica`, `/configuracion` | M00-T22 |
+| Primeros pasos | Moverse por Dentasoft: menú, buscador, Ayuda y cambio de clínica | `/`, `/clinica`, `/configuracion`, `/ayuda`, `/ayuda/:guia` | M00-T22 |
 | Primeros pasos | Poner en marcha la clínica: por dónde empezar | — | M00-T22 |
 | Configuración | Datos, logo, horario y gabinetes de la clínica | `/configuracion/clinica` | M00-T22 |
 | Configuración | Usuarios y roles | `/configuracion/usuarios` | M00-T22 |

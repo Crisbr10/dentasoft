@@ -1,0 +1,87 @@
+<app-help-frame>
+  <app-help-search helpSearch />
+  <app-help-layout>
+    <app-help-menu helpMenu />
+    <button helpMenuButton mat-stroked-button type="button" (click)="openMenu()">
+      <mat-icon svgIcon="menu" />
+      {{ 'help.menu.open' | transloco }}
+    </button>
+
+    <article>
+      @if (summary(); as guide) {
+        <app-page-header [title]="guide.title">
+          <ol class="page-breadcrumbs" pageBreadcrumbs>
+            <li>
+              <a routerLink="/ayuda">{{ 'help.breadcrumb' | transloco }}</a>
+            </li>
+            <li>
+              <a routerLink="/ayuda" [fragment]="section()?.id">{{ guide.section }}</a>
+            </li>
+          </ol>
+          @if (page(); as content) {
+            <div class="help-page__start" pageMeta>
+              <p class="help-page__intro"><app-guide-text [content]="content.intro" /></p>
+              <p class="help-page__who">
+                <strong>{{ 'help.page.who' | transloco }}</strong>&ngsp;<app-guide-text
+                  [content]="content.who"
+                />
+              </p>
+            </div>
+          }
+        </app-page-header>
+      } @else {
+        <app-page-header [title]="'help.title' | transloco" />
+      }
+
+      <app-tab-state [state]="state()" [notFoundKey]="'help.page.notFound'" (retry)="load(true)">
+        @if (page(); as content) {
+          <app-guide-blocks [blocks]="content.blocks" />
+        }
+      </app-tab-state>
+    </article>
+
+    @if (previous() || next()) {
+      <nav class="help-page__around" [attr.aria-label]="'help.page.around' | transloco">
+        @if (previous(); as guide) {
+          <a class="help-page__other" [routerLink]="['/ayuda', guide.slug]">
+            <span class="help-page__where">{{ 'help.page.previous' | transloco }}</span>
+            {{ guide.title }}
+          </a>
+        }
+        @if (next(); as guide) {
+          <a class="help-page__other help-page__other--next" [routerLink]="['/ayuda', guide.slug]">
+            <span class="help-page__where">{{ 'help.page.next' | transloco }}</span>
+            {{ guide.title }}
+          </a>
+        }
+      </nav>
+    }
+
+    <aside helpAside [hidden]="!page()" [attr.aria-label]="'help.page.about' | transloco">
+      @if (page(); as content) {
+        @if (headings().length > 0) {
+          <nav class="help-page__contents" aria-labelledby="help-contents">
+            <p class="help-page__contents-title" id="help-contents">
+              {{ 'help.page.contents' | transloco }}
+            </p>
+            <ul class="help-page__headings" role="list">
+              @for (heading of headings(); track heading.id) {
+                <li>
+                  <a [routerLink]="[]" [fragment]="heading.id"
+                    ><app-guide-text [content]="heading.content"
+                  /></a>
+                </li>
+              }
+            </ul>
+          </nav>
+        }
+        <button mat-stroked-button type="button" (click)="print()">
+          {{ 'help.page.print' | transloco }}
+        </button>
+        <p class="help-page__updated">
+          {{ 'help.page.updated' | transloco: { day: content.updated | date: 'dd/MM/yyyy' } }}
+        </p>
+      }
+    </aside>
+  </app-help-layout>
+</app-help-frame>

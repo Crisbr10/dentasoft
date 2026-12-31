@@ -1,0 +1,72 @@
+.help-page__start {
+  padding-block-end: var(--ds-space-4);
+  border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+}
+
+.help-page__intro {
+  margin: 0 0 var(--ds-space-3);
+}
+
+.help-page__who {
+  margin: 0;
+  color: var(--ds-color-text);
+  font: var(--ds-font-body-small);
+}
+
+.help-page__around {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-4);
+  margin-block-start: var(--ds-space-8);
+}
+
+.help-page__other {
+  flex: 1 1 40%;
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-color-surface);
+}
+
+.help-page__other--next {
+  text-align: end;
+}
+
+.help-page__where {
+  display: block;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-caption);
+}
+
+.help-page__contents {
+  margin-block-end: var(--ds-space-4);
+  padding-block-end: var(--ds-space-4);
+  border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+  font: var(--ds-font-body-small);
+}
+
+.help-page__contents-title {
+  margin: 0 0 var(--ds-space-3);
+  font: var(--ds-font-label);
+  font-weight: var(--ds-font-weight-semibold);
+}
+
+.help-page__headings {
+  display: grid;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-page__updated {
+  margin: var(--ds-space-3) 0 0;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+@media print {
+  .help-page__around {
+    display: none;
+  }
+}

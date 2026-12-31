@@ -6,6 +6,11 @@ import { Shell } from './core/layout/shell';
 
 // Guards are only a convenience; the backend checks every request (see core/auth/guards.ts).
 export const routes: Routes = [
+  // Without sessionGuard: whoever has not accepted their invitation yet reads it too (ADR 0046).
+  {
+    path: 'ayuda',
+    loadChildren: () => import('./features/help/help.routes').then((m) => m.HELP_ROUTES),
+  },
   {
     path: '',
     component: Shell,
