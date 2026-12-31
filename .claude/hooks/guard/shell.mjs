@@ -68,6 +68,13 @@ class Parser {
     return this.state.vars.get(this.key(name)) ?? null;
   }
 
+  /** With two different values, which one is in force may depend on a condition. */
+  remember(name, values) {
+    const { vars } = this.state;
+    const same = !vars.has(name) || vars.get(name)?.join('\n') === values?.join('\n');
+    vars.set(name, same ? values : null);
+  }
+
   fail(what) {
     throw new UnreadableCommand(what);
   }
@@ -158,7 +165,7 @@ class Bash extends Parser {
           this.append((word ??= newWord()), next ?? '', { quoted: true });
           index += 2;
         }
-      } else if (char === '#' && !word) {
+      } else if (char === '#' && !word && /[\s;|&(){}]/.test(source[index - 1] ?? ' ')) {
         while (index < source.length && source[index] !== '\n') index += 1;
       } else if (char === "'") {
         const end = source.indexOf("'", index + 1);
@@ -173,11 +180,26 @@ class Bash extends Parser {
         end.lastIndex = index + 2;
         const [body] = end.exec(source);
         if (source[end.lastIndex] !== "'") this.fail('a quote that is not closed');
-        const text = body.replace(/\\(x[0-9a-f]{1,2}|[0-7]{1,3}|[^])/gi, (_, code) => {
-          if (/^x/i.test(code)) return String.fromCharCode(parseInt(code.slice(1), 16));
-          if (/^[0-7]/.test(code)) return String.fromCharCode(parseInt(code, 8));
-          return { n: '\n', t: '\t', r: '\r' }[code] ?? code;
-        });
+        const text = body.replace(
+          /\\(x[0-9a-f]{1,2}|u[0-9a-f]{1,4}|U[0-9a-f]{1,8}|[0-7]{1,3}|[^])/gi,
+          (_, code) => {
+            if (/^[xu]./i.test(code)) return String.fromCodePoint(parseInt(code.slice(1), 16));
+            if (/^[0-7]/.test(code)) return String.fromCharCode(parseInt(code, 8));
+            const plain = {
+              n: '\n',
+              t: '\t',
+              r: '\r',
+              a: '\x07',
+              b: '\b',
+              e: '\x1b',
+              E: '\x1b',
+              f: '\f',
+              v: '\v',
+            };
+            if (code in plain) return plain[code];
+            return /[\\'"?]/.test(code) ? code : this.fail('an escape sequence');
+          },
+        );
         this.append((word ??= newWord()), text, { quoted: true });
         index = end.lastIndex + 1;
       } else if (char === '$' || char === '`') {
@@ -211,7 +233,7 @@ class Bash extends Parser {
           index = this.nested(index + 1, ')', { list: values }).end;
           const name = word.text.replace(/\+?=$/, '');
           const known = !word.text.endsWith('+=') && values.every((v) => !v.unknown);
-          this.state.vars.set(name, known ? values.map((v) => v.text) : null);
+          this.remember(name, known ? values.map((v) => v.text) : null);
           word = null;
         } else if (/^\s*\)/.test(source.slice(index + 1, index + 20)) && (word || words.length)) {
           // The name of a function; its body is read as any other command.
@@ -280,12 +302,13 @@ class Bash extends Parser {
       for (let end = index + 1; end < source.length; end += 1) {
         if (source[end] === '(') depth += 1;
         if (source[end] === ')') depth -= 1;
+        // `$((a) ; (b))` is a command substitution: its two last parentheses are not a pair.
+        if (depth === 1 && end > index + 2 && source[end + 1] !== ')') break;
         if (depth === 0) {
           this.scan(source.slice(index + 3, end - 1));
           return { end: end + 1, values: [UNKNOWN] };
         }
       }
-      return this.fail('an arithmetic expression that is not closed');
     }
     if (rest.startsWith('$(')) {
       const { end, seen } = this.nested(index + 2, ')');
@@ -326,7 +349,13 @@ class Bash extends Parser {
     const match = /^[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|(\\?[^\s;&|<>()'"]+))/.exec(
       source.slice(index),
     );
-    if (!match) this.fail('a heredoc without a delimiter');
+    if (
+      !match ||
+      !/^(?:$|[\s;&|<>()])/.test(source.slice(index + match[0].length, index + match[0].length + 1))
+    ) {
+      this.fail('the delimiter of a heredoc');
+    }
+    if (/\\/.test(match[3]?.slice(1) ?? '')) this.fail('the delimiter of a heredoc');
     const delimiter = match[1] ?? match[2] ?? match[3].replace(/^\\/, '');
     const literal = match[3] === undefined || match[3].startsWith('\\');
     const newline = source.indexOf('\n', index + match[0].length);
@@ -381,7 +410,7 @@ class PowerShell extends Parser {
       const expression = !call && words.length > 0 && (words[0].quoted || words[0].variable);
       if (assignment) {
         const known = assignment.plain && words.length === 1 && !words[0].unknown && expression;
-        this.state.vars.set(assignment.name, known ? [words[0].text] : null);
+        this.remember(assignment.name, known ? [words[0].text] : null);
       }
       if (words.length > 0 || redirects.length > 0) {
         const command = { dialect: 'powershell', words, redirects, piped, call, expression };
@@ -416,7 +445,7 @@ class PowerShell extends Parser {
         const end = source.indexOf('#>', index + 2);
         if (end < 0) this.fail('a comment that is not closed');
         index = end + 2;
-      } else if (char === '#' && !word) {
+      } else if (char === '#' && !word && /[\s;|&(){}]/.test(source[index - 1] ?? ' ')) {
         while (index < source.length && source[index] !== '\n') index += 1;
       } else if (/^@['"][ \t\r]*\n/.test(source.slice(index, index + 80))) {
         const start = source.indexOf('\n', index) + 1;
@@ -428,19 +457,19 @@ class PowerShell extends Parser {
         if (next === "'") this.append(word, body);
         else new PowerShell(`${body}"`, this.state, this.run).doubleQuoted(0, word, true);
         index = end + 3;
-      } else if (char === "'" || char === '‘' || char === '’') {
+      } else if (/['‘’‚‛]/.test(char)) {
         word ??= newWord();
         word.quoted = true;
         for (index += 1; ; index += 1) {
           if (index >= source.length) this.fail('a quote that is not closed');
-          if (/['‘’]/.test(source[index])) {
-            if (!/['‘’]/.test(source[index + 1] ?? '')) break;
+          if (/['‘’‚‛]/.test(source[index])) {
+            if (!/['‘’‚‛]/.test(source[index + 1] ?? '')) break;
             index += 1;
           }
           this.append(word, source[index]);
         }
         index += 1;
-      } else if (/["“”]/.test(char)) {
+      } else if (/["“”„]/.test(char)) {
         word ??= newWord();
         index = this.doubleQuoted(index + 1, word);
       } else if (char === '$') {
@@ -512,8 +541,8 @@ class PowerShell extends Parser {
     word.quoted = true;
     while (index < source.length) {
       const char = source[index];
-      if (/["“”]/.test(char) && (!hereString || index === source.length - 1)) {
-        if (!/["“”]/.test(source[index + 1] ?? '')) return index + 1;
+      if (/["“”„]/.test(char) && (!hereString || index === source.length - 1)) {
+        if (!/["“”„]/.test(source[index + 1] ?? '')) return index + 1;
         this.append(word, char);
         index += 2;
       } else if (char === '`') {
@@ -558,14 +587,24 @@ function parseCmd(source, state, run) {
   for (const line of source.split(/\r?\n/)) {
     if (/^\s*(?:@?rem\b|::)/i.test(line)) continue;
     let words = [];
+    let redirects = [];
+    let redirect = null;
     let word = null;
     let quoted = false;
     let piped = false;
-    const endCommand = () => {
-      if (word) words.push(word);
+    const endWord = () => {
+      if (word && redirect) redirects.push({ ...redirect, word });
+      else if (word) words.push(word);
+      if (word) redirect = null;
       word = null;
-      if (words.length > 0) run({ dialect: 'cmd', words, redirects: [], piped });
+    };
+    const endCommand = () => {
+      endWord();
+      if (words.length > 0 || redirects.length > 0) {
+        run({ dialect: 'cmd', words, redirects, piped });
+      }
       words = [];
+      redirects = [];
     };
     const text = line.replace(/^\s*@/, '').replace(/%([^%\s]+)%/g, (_, name) => {
       const value = state.vars.get(`env:${name.toLowerCase()}`);
@@ -583,9 +622,14 @@ function parseCmd(source, state, run) {
       } else if (!quoted && /[&|()]/.test(char)) {
         endCommand();
         piped = char === '|' && text[index + 1] !== '|';
-      } else if (!quoted && /[\s,;=<>]/.test(char)) {
-        if (word) words.push(word);
-        word = null;
+      } else if (!quoted && /[<>]/.test(char)) {
+        if (word && /^\d$/.test(word.text)) word = null;
+        endWord();
+        const [operator] = /^(?:>>|[<>]&?)/.exec(text.slice(index));
+        redirect = { operator };
+        index += operator.length - 1;
+      } else if (!quoted && /[\s,;=]/.test(char)) {
+        endWord();
       } else {
         word ??= newWord();
         word.text += char;

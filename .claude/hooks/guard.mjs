@@ -22,18 +22,7 @@ try {
 
   const { Blocked, Guard } = await import('./guard/rules.mjs');
   try {
-    const confirmation = new Guard({ root: ROOT, cwd: input.cwd }).check(
-      input.tool_name,
-      input.tool_input,
-    );
-    if (confirmation) {
-      const hookSpecificOutput = {
-        hookEventName: 'PreToolUse',
-        permissionDecision: 'ask',
-        permissionDecisionReason: confirmation,
-      };
-      process.stdout.write(JSON.stringify({ hookSpecificOutput }));
-    }
+    new Guard({ root: ROOT, cwd: input.cwd }).check(input.tool_name, input.tool_input);
   } catch (error) {
     if (!(error instanceof Blocked)) throw error;
     refuse(`Bloqueado por la protección del equipo: ${error.message}`);

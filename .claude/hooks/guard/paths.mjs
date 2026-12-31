@@ -40,6 +40,8 @@ export function isInside(path, folder) {
 }
 
 export function expandBraces(text) {
+  // {a..c} could give anything in between.
+  text = text.replace(/\{[^{},]*\.\.[^{},]*\}/g, '*');
   const match = /^(.*?)\{([^{}]*,[^{}]*)\}(.*)$/s.exec(text);
   if (!match) return [text];
   return match[2].split(',').flatMap((part) => expandBraces(match[1] + part + match[3]));
@@ -56,7 +58,15 @@ export class Paths {
 
   /** The absolute path of a word, or null when it cannot be known. */
   absolute(text, { cwd, dialect, wsl = false, remote = false }) {
-    let path = text.replace(/^\\\\\?\\/, '').replace(/^filesystem::/i, '');
+    let path = text
+      .replace(/^filesystem::/i, '')
+      .replace(/^[\\/]{2}[?.][\\/](?:UNC(?=[\\/]))?/i, (prefix) =>
+        /UNC$/i.test(prefix) ? '\\' : '',
+      )
+      .replace(
+        /^[\\/]{2}(?:localhost|127\.0\.0\.1|\[?::1\]?|[\w-]+)[\\/]([a-z])\$(?=[\\/]|$)/i,
+        '$1:',
+      );
     // A longer text is not a path but a list of them, such as a Java class path.
     if (remote || path.includes('\0') || path.length > 1000) return null;
     if (/^~(?=$|[\\/])/.test(path)) path = this.home + path.slice(1);
@@ -220,7 +230,9 @@ export class Paths {
 }
 
 export function isEnvFile(name) {
-  return /^\.env(?:\..+)?$/i.test(name) && !/\.example$/i.test(name);
+  // Windows ignores the dots and the spaces at the end of a name.
+  const clean = name.replace(/[. ]+$/, '');
+  return /^\.env(?:\..+)?$/i.test(clean) && !/\.example$/i.test(clean);
 }
 
 /**
@@ -229,10 +241,11 @@ export function isEnvFile(name) {
  */
 export function isSecret(text, { wildcards = null } = {}) {
   return text
-    .replace(/::\$DATA$/i, '')
+    .replace(/::?\$DATA$/i, '')
+    .replace(/\[\[:\w+:\]\]/g, '?')
     .split(/[\\/=:@,]/)
     .some((part) => {
-      if (/^\.ssh$/i.test(part) || isEnvFile(part)) return true;
+      if (/^\.ssh[. ]*$/i.test(part) || isEnvFile(part)) return true;
       if (!wildcards || !/[*?[]/.test(part)) return false;
       if (wildcards === 'dot' && !part.startsWith('.')) return false;
       const pattern = globPattern(part);

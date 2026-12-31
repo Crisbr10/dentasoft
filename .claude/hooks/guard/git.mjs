@@ -24,7 +24,10 @@ export const GitRules = (Base) =>
       if (sub.text === 'reset' && names.some((name) => /^--h(?:ard?|a)?$/.test(name))) {
         block('Descarta todo el trabajo sin guardar', 'discard');
       }
-      if (sub.text === 'clean' && !names.some((name) => /^--dry/.test(name) || short(name, 'n'))) {
+      if (
+        sub.text === 'clean' &&
+        !names.some((name) => /^--dry/.test(name) || /^-[a-df-z]*n/i.test(name))
+      ) {
         block('Borra ficheros que no están en Git', 'clean');
       }
       if (sub.text === 'rm' && !names.includes('--cached')) {
@@ -41,8 +44,10 @@ export const GitRules = (Base) =>
       }
       if (sub.text === 'switch' || sub.text === 'checkout') {
         const created = rest.findIndex((word) => /^-[cCbB]$/.test(word.text));
-        const target = created >= 0 ? rest[created + 1] : values.length === 1 ? values[0] : null;
-        if (target && !rest.some((word) => word.text === '--')) this.state.branch = target.text;
+        const target = created >= 0 ? rest[created + 1]?.text : values[0]?.text;
+        // A plain switch may fail, and the push then goes to the branch it was on.
+        if (created >= 0) this.state.branches = [target];
+        else if (target) this.state.branches = [...this.branches(folder), target];
       }
       if (sub.text === 'push') this.push(rest, folder);
       if (sub.text === 'rebase') {
@@ -51,6 +56,11 @@ export const GitRules = (Base) =>
       }
       if (sub.text === 'submodule' && values[0]?.text === 'foreach')
         this.text('bash', values.slice(1));
+    }
+
+    /** The branches the command may be on. */
+    branches(folder) {
+      return this.state.branches ?? [this.paths.branch(folder)];
     }
 
     push(rest, folder) {
@@ -71,14 +81,15 @@ export const GitRules = (Base) =>
         block('No se puede saber a qué rama sube. Escribe el nombre de la rama, o HEAD', 'main');
       }
       const refs = values.slice(1).map((word) => word.text);
-      const current = () => this.state.branch ?? this.paths.branch(folder);
       const deletes = options.some(({ name }) => /^--de/.test(name) || short(name, 'd'));
       if (refs.length === 0 && !deletes) refs.push('HEAD');
       for (const ref of refs) {
         if (ref.startsWith('+')) block('Es un push forzado: borra commits ya publicados', 'force');
         const target = ref.includes(':') ? ref.slice(ref.lastIndexOf(':') + 1) : ref;
-        const branch = target === 'HEAD' || target === '@' || target === '' ? current() : target;
-        if (branch?.replace(/^(?:refs\/)?heads\//, '') === 'main' || target.includes('*')) {
+        const here = target === 'HEAD' || target === '@' || target === '';
+        const branches = here ? this.branches(folder) : [target];
+        const toMain = branches.some((name) => name?.replace(/^(?:refs\/)?heads\//, '') === 'main');
+        if (toMain || target.includes('*')) {
           block('Es un push a main', 'main');
         }
       }

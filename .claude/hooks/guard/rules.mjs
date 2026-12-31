@@ -32,6 +32,30 @@ const PACKAGE_MANAGERS = set('pnpm npm yarn bun npx pnpx bunx corepack');
 const WRAPPERS = set(
   'sudo command builtin exec nohup time env timeout nice winpty stdbuf setsid busybox',
 );
+const WRAPPER_VALUES = {
+  env: ['-u', '--unset', '-C', '--chdir'],
+  timeout: ['-s', '--signal', '-k', '--kill-after'],
+  sudo: [
+    '-u',
+    '--user',
+    '-g',
+    '--group',
+    '-h',
+    '--host',
+    '-p',
+    '--prompt',
+    '-C',
+    '-D',
+    '--chdir',
+    '-r',
+    '-t',
+  ],
+  nice: ['-n', '--adjustment'],
+  stdbuf: ['-i', '-o', '-e', '--input', '--output', '--error'],
+  exec: ['-a'],
+  time: ['-f', '--format', '-o', '--output'],
+};
+const DESTINATION = ['-Destination', '-destination', '-Dest', '-dest'];
 const RESERVED = set('if then elif else fi do done while until { } ! esac coproc');
 const PS_RESERVED = set('else do try finally return throw begin process end exit');
 const PS_BLOCKS = set(
@@ -42,7 +66,6 @@ export class Guard extends GitRules(DockerRules(Object)) {
   constructor({ root, cwd, env = process.env, paths = new Paths(root) }) {
     super();
     this.paths = paths;
-    this.confirmations = new Set();
     this.start = cwd;
     const vars = new Map([
       ['HOME', [paths.home]],
@@ -59,7 +82,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
       root: paths.root,
       files: new Map(),
       depth: 0,
-      branch: null,
+      branches: null,
       wsl: false,
       remote: false,
       read: (path) => this.smallFile(path),
@@ -75,13 +98,12 @@ export class Guard extends GitRules(DockerRules(Object)) {
     this.state.cwd = cwd;
   }
 
-  /** Throws Blocked, or returns the reason why the call needs a confirmation, or null. */
+  /** Throws Blocked when the call cannot run. */
   check(tool, input) {
     if (tool === 'Bash' || tool === 'Monitor') {
       if (input.command !== undefined) this.source('bash', input.command);
     } else if (tool === 'PowerShell') this.source('powershell', input.command);
     else this.fileTool(tool, input);
-    return this.confirmations.size > 0 ? [...this.confirmations].join(' ') : null;
   }
 
   source(dialect, text) {
@@ -123,8 +145,8 @@ export class Guard extends GitRules(DockerRules(Object)) {
       if (isSecret(path) || (absolute && isSecret(real(absolute)))) {
         block('Ese fichero puede tener claves', 'secret');
       }
-      const writes = !['Read', 'Grep', 'Glob'].includes(tool);
-      if (writes && absolute && this.paths.isProtection(absolute)) this.confirm(basename(absolute));
+      // Edit and Write on the hook itself are not here: the "ask" rules of settings.json have
+      // Cristhian confirm them. A hook cannot: with bypassPermissions its "ask" is ignored.
     }
     if (tool === 'Grep' && input.output_mode === 'content' && input.glob) {
       const globs = expandBraces(input.glob).flatMap((glob) => glob.split(/[\s,]+/));
@@ -139,12 +161,6 @@ export class Guard extends GitRules(DockerRules(Object)) {
     if (tool === 'Glob' && isSecret((input.pattern ?? '').replace(/\.env[^\\/]*$/i, ''))) {
       block('Esa carpeta tiene claves', 'secret');
     }
-  }
-
-  confirm(name) {
-    this.confirmations.add(
-      `Este cambio toca la protección del equipo (${name}). Solo se cambia a propósito, en un pull request dedicado.`,
-    );
   }
 
   // ---------------------------------------------------------------- one simple command
@@ -184,6 +200,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
       if (first.quoted || !RESERVED.has(text)) {
         if (first.quoted) break;
         if (text === 'for' || text === 'select') {
+          this.noSecrets(words.slice(3));
           if (words[1]) this.state.vars.set(words[1].text, null);
           return;
         }
@@ -211,10 +228,13 @@ export class Guard extends GitRules(DockerRules(Object)) {
       if (/&$/.test(operator) && /^(?:\d+|-)$/.test(word.text)) continue;
       if (isSecret(word.text, { wildcards: word.glob ? 'dot' : null }))
         block('Ese fichero puede tener claves', 'secret');
+      const place = this.absolute(word.text, dialect);
+      if (place && isSecret(real(place))) block('Ese fichero puede tener claves', 'secret');
       if (operator.includes('<')) continue;
       const path = this.absolute(word.text, dialect);
       if (!path) continue;
-      if (this.paths.isProtection(path)) this.confirm(basename(path));
+      if (this.paths.isProtection(path))
+        block(`Cambia la protección del equipo (${basename(path)})`, 'protection');
       // A script written and run in the same call is read from here.
       const heredoc = redirects.find((other) => other.operator === '<<');
       const printed = /^(?:echo|printf)$/.test(words[0]?.text ?? '');
@@ -231,12 +251,28 @@ export class Guard extends GitRules(DockerRules(Object)) {
     }
   }
 
+  noSecrets(words) {
+    for (const word of words) {
+      const wildcards = word.glob || word.brace ? 'dot' : null;
+      const texts = word.brace ? expandBraces(word.text) : [word.text];
+      if (texts.some((text) => isSecret(text, { wildcards }))) {
+        block('Ese fichero puede tener claves', 'secret');
+      }
+    }
+  }
+
   /** PowerShell values and calls to .NET, such as [IO.Directory]::Delete(…). */
   expression({ words }) {
     for (const word of words) {
       if (isSecret(word.text) && !/\s/.test(word.text))
         block('Ese fichero puede tener claves', 'secret');
       for (const calls of word.calls ?? []) {
+        if (/(?:Write|Append|Delete|Move|Copy|Replace|Create|Open|Set)\w*\0/i.test(word.text)) {
+          for (const { text } of calls.flatMap((call) => call.words)) {
+            const path = text !== ',' && this.absolute(text.replace(/,$/, ''), 'powershell');
+            if (path && this.paths.isProtection(path)) this.protected(path);
+          }
+        }
         const last = calls.at(-1)?.words.at(-1)?.text;
         if (/(?:::|\.)Delete\0/i.test(word.text) && /^\$true$/i.test(last ?? '')) {
           block('Es un borrado recursivo que no se puede comprobar', 'delete');
@@ -261,6 +297,13 @@ export class Guard extends GitRules(DockerRules(Object)) {
     const tool = name.replace(/\.(?:cmd|bat|ps1)$/, '');
     const context = { command, name: tool, args, dialect };
 
+    // `ls .env` is fine, but not to hand the name to another program.
+    const names = LISTERS.has(tool) || PRINTERS.has(tool) || tool === 'find' || tool === 'git';
+    if (names) this.named = args.some((word) => isSecret(word.text));
+    else if (!command.piped) this.named = false;
+    if (tool === 'xargs' && command.piped && this.named) {
+      block('Ese fichero puede tener claves', 'secret');
+    }
     if (PRINTERS.has(tool)) return undefined;
     if (WRAPPERS.has(tool)) return this.wrapped(context);
     this.secrets(context);
@@ -285,15 +328,14 @@ export class Guard extends GitRules(DockerRules(Object)) {
 
   wrapped({ name, args, command }) {
     let index = 0;
-    const withValue =
-      { env: ['-u', '-C', '-S'], timeout: ['-s', '-k'], sudo: ['-u', '-g'], nice: ['-n'] }[name] ??
-      [];
+    const withValue = WRAPPER_VALUES[name] ?? [];
     if (name === 'command' && /^-[vV]$/.test(args[0]?.text ?? '')) return;
     while (
       args[index]?.text.startsWith('-') ||
       (name === 'env' && /^\w+=/.test(args[index]?.text ?? ''))
     ) {
-      if (args[index].text === '-S') return this.source('bash', args[index + 1]?.text ?? '');
+      if (/^(?:-S|--split-string)$/.test(args[index].text))
+        return this.source('bash', args[index + 1]?.text ?? '');
       index += withValue.includes(args[index].text) ? 2 : 1;
     }
     if (name === 'timeout') index += 1;
@@ -367,12 +409,16 @@ export class Guard extends GitRules(DockerRules(Object)) {
     const words = dialect === 'powershell' && command.words[0].quoted ? command.words : args;
     for (const word of words) {
       if (text.has(word)) continue;
-      const wildcards = word.glob ? 'dot' : null;
+      const wildcards = word.glob || word.brace ? 'dot' : null;
       if (word.glob && dialect === 'powershell') {
         const path = this.absolute(word.text, dialect);
         if (path && this.paths.matchesEnv(path)) block('Ese fichero puede tener claves', 'secret');
       }
       const texts = word.brace ? expandBraces(word.text) : [word.text];
+      const wildcard = word.brace && texts.some((part) => part.includes('*'));
+      const path = !word.glob && !wildcard && this.absolute(word.text, dialect);
+      // A link, or the short name of a file.
+      if (path && isSecret(real(path))) block('Ese fichero puede tener claves', 'secret');
       if (texts.some((part) => isSecret(part, { wildcards })))
         block('Ese fichero puede tener claves', 'secret');
       for (const call of (word.calls ?? []).flat()) {
@@ -429,6 +475,10 @@ export class Guard extends GitRules(DockerRules(Object)) {
     }
   }
 
+  protected(path) {
+    block(`Cambia la protección del equipo (${basename(path)})`, 'protection');
+  }
+
   protection({ name, args, dialect, command }) {
     const reads =
       LISTERS.has(name) ||
@@ -441,12 +491,28 @@ export class Guard extends GitRules(DockerRules(Object)) {
       SHELLS.has(name) ||
       PACKAGE_MANAGERS.has(name);
     if (reads) return;
-    const copies = /^(?:cp|copy|copy-item|cpi|scp|install)$/.test(name);
-    const words = copies ? args.filter((w) => !w.text.startsWith('-')).slice(-1) : args;
+    const copies = /^(?:cp|copy|copy-item|cpi|scp|install|xcopy)$/.test(name);
+    let words = args;
+    if (copies) {
+      const { options, values } = split(args, ['-t', '--target-directory', ...DESTINATION]);
+      const target = options.find(({ value }) => value)?.value ?? values.pop();
+      // `cp -r x/.claude .` writes inside .claude without naming it as the target.
+      const inside = values.map(({ text }) =>
+        makeWord(`${target?.text}/${text.split(/[\\/]/).pop()}`),
+      );
+      words = target ? [target, ...inside] : [];
+    }
     for (const word of words) {
       for (const text of word.brace ? expandBraces(word.text) : [word.text]) {
-        const path = this.absolute(text.replace(/^--?[\w-]+[=:]/, ''), dialect);
-        if (path && this.paths.isProtection(path)) this.confirm(basename(path));
+        const wildcard = /[*?[]/.test(text);
+        const plain = text.replace(/^--?[\w-]+[=:]/, '').replace(/[^\\/]*[*?[].*$/, '');
+        const path = plain && this.absolute(plain, dialect);
+        if (
+          path &&
+          (this.paths.isProtection(path) || (wildcard && this.paths.isProtection(`${path}/hooks`)))
+        ) {
+          this.protected(path);
+        }
       }
     }
     if (name === 'tee') {
@@ -462,15 +528,22 @@ export class Guard extends GitRules(DockerRules(Object)) {
     const heredoc = command.redirects.find(({ operator }) => operator === '<<');
     const text = command.redirects.find(({ operator }) => operator === '<<<');
     const file = command.redirects.find(({ operator }) => operator === '<');
-    const { options, values } = split(args, ['-o', '-O', '--rcfile', '--init-file']);
+    // The options of the shell end where the script or the command starts.
+    let index = 0;
+    const flags = [];
+    while (/^[-+]./.test(args[index]?.text ?? '') && args[index].text !== '--') {
+      flags.push(args[index].text);
+      index += /^(?:[-+][oO]|--rcfile|--init-file)$/.test(args[index].text) ? 2 : 1;
+    }
+    if (args[index]?.text === '--') index += 1;
+    const [first] = args.slice(index);
     // `bash -n` only checks the syntax.
-    if (options.some(({ name }) => short(name, 'n'))) return undefined;
-    if (options.some(({ name }) => short(name, 'c'))) return this.text('bash', values.slice(0, 1));
-    if (values.length > 0 && !options.some(({ name }) => name === '-s'))
-      return this.script(values[0], 'bash');
+    if (flags.some((flag) => short(flag, 'n'))) return undefined;
+    if (flags.some((flag) => short(flag, 'c'))) return this.text('bash', first ? [first] : []);
+    if (first && !flags.includes('-s')) return this.script(first, 'bash', 'bash');
     if (heredoc) return this.source('bash', heredoc.body);
     if (text) return this.text('bash', [text.word]);
-    if (file) return this.script(file.word, 'bash');
+    if (file) return this.script(file.word, 'bash', 'bash');
     if (command.piped) block('No se ve qué comandos recibe el intérprete', 'script');
     return undefined;
   }
@@ -493,7 +566,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
       const text = args[index].text;
       if (/^[-/](?:e|ec|en\w*)$/i.test(text)) block('El comando está codificado', 'literal');
       if (/^[-/]f(?:i|il|ile)?$/i.test(text)) {
-        return args[index + 1] && this.script(args[index + 1], 'powershell');
+        return args[index + 1] && this.script(args[index + 1], 'powershell', 'powershell');
       }
       if (/^[-/]c(?:o\w*)?$/i.test(text))
         return this.commandText(args.slice(index + 1), command, dialect);
@@ -655,11 +728,11 @@ export class Guard extends GitRules(DockerRules(Object)) {
   }
 
   sourced({ args, dialect }) {
-    if (args[0]) this.script(args[0], dialect);
+    if (args[0]) this.script(args[0], dialect, dialect === 'powershell' ? 'powershell' : 'bash');
   }
 
   /** Reads a script that is not in Git. One in Git was reviewed in its pull request. */
-  script(word, dialect) {
+  script(word, dialect, forced = null) {
     if (this.state.remote) return;
     const path = this.absolute(word.text, dialect);
     if (!path) block('No se puede saber qué script se ejecuta', 'script');
@@ -668,7 +741,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
     if (written === undefined) {
       if (/[\\/]node_modules[\\/]/.test(path)) return;
       if (!existsSync(path)) {
-        if (/^(?:sh|bash|ps1|bat|cmd)$/.test(extension ?? ''))
+        if (forced || /^(?:sh|bash|ps1|bat|cmd)$/.test(extension ?? ''))
           block(`No se puede leer el script ${word.text}`, 'script');
         return;
       }
@@ -681,6 +754,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
     let language = { ps1: 'powershell', bat: 'cmd', cmd: 'cmd', sh: 'bash', bash: 'bash' }[
       extension
     ];
+    if (forced) language = forced;
     language ??= shebang ? (/node|python/.test(shebang) ? 'code' : 'bash') : null;
     if (!language && dialect === 'bash' && extension === undefined && !text.includes('\0'))
       language = 'bash';
@@ -692,25 +766,24 @@ export class Guard extends GitRules(DockerRules(Object)) {
       if (!(error instanceof Blocked)) throw error;
       if (written === undefined && this.isTracked(path)) return;
       throw new Blocked(
-        `Dentro de ${word.text}: ${error.message} Es un script que no está en Git`,
+        `Dentro de ${word.text}: ${error.message} Es un script que no está en Git, o con cambios sin añadir`,
         'script',
       );
     }
   }
 
+  /** In Git, and without changes that nobody has added: `ls-files -m` names it a second time. */
   isTracked(path) {
     if (!this.paths.isProject(path)) return false;
     try {
-      execFileSync(
-        'git',
-        ['-C', dirname(path), 'ls-files', '--error-unmatch', '--', basename(path)],
-        {
-          stdio: 'ignore',
-          timeout: 5000,
-          windowsHide: true,
-        },
-      );
-      return true;
+      const options = ['-C', dirname(path), 'ls-files', '-c', '-m', '--', basename(path)];
+      const names = execFileSync('git', options, {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 5000,
+        windowsHide: true,
+      });
+      return /^[^\n]+\n$/.test(names);
     } catch {
       return false;
     }
@@ -734,7 +807,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
         if (!(error instanceof Blocked)) throw error;
         if (written === undefined && this.isTracked(path)) continue;
         throw new Blocked(
-          `Dentro de ${word.text}: ${error.message} Es un script que no está en Git`,
+          `Dentro de ${word.text}: ${error.message} Es un script que no está en Git, o con cambios sin añadir`,
           'script',
         );
       }
@@ -758,10 +831,20 @@ export class Guard extends GitRules(DockerRules(Object)) {
       /\.claude[\\/'", ]+(?:hooks|settings)/.test(text) &&
       /write|append|unlink|rename|copy|rm|remove|replace/i.test(text)
     ) {
-      this.confirm('código que escribe en .claude');
+      block('Ese código puede cambiar la protección del equipo', 'protection');
     }
-    if (!/child_process|subprocess|os\.system|execa|\bspawn/.test(text)) return;
+    if (!/child_process|subprocess|\bsystem\b|execa|\bspawn|\bpopen|\bexec\s*\(|%x|qx/i.test(text))
+      return;
     const plain = text.replace(/['"`,[\]()]+/g, ' ').replace(/\s+/g, ' ');
+    if (/\brm -\w*r|\bRemove-Item [^;]*-r|\b(?:rd|rmdir) \/s/i.test(plain)) {
+      block('Es un borrado recursivo que no se puede comprobar', 'delete');
+    }
+    if (
+      /(?:^|[\s\\/])\.(?:env(?!\.example)|ssh)(?=[\s\\/.]|$)/.test(plain) &&
+      /\b(?:cat|type|cp|Get-Content|source)\b/.test(plain)
+    ) {
+      block('Ese código puede leer claves', 'secret');
+    }
     if (/\bgit (?:\S+ )*?push [^;]*?(?:-f\b|--force|--mirror|\+\w|\bmain\b)/.test(plain))
       block('Es un push forzado o a main', 'force');
     if (/\bgit (?:\S+ )*?(?:reset --hard|clean -\w*f)/.test(plain))

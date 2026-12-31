@@ -66,11 +66,12 @@ before(() => {
 
 after(() => rmSync(base, { recursive: true, force: true }));
 
-/** 'pass', 'ask' or the message of the block. */
+/** 'pass' or the message of the block. */
 function decide(tool, input, { cwd = project, root = project } = {}) {
   const paths = new Paths(root, { temp, home });
   try {
-    return new Guard({ root, cwd, paths, env: {} }).check(tool, input) ? 'ask' : 'pass';
+    new Guard({ root, cwd, paths, env: {} }).check(tool, input);
+    return 'pass';
   } catch (error) {
     if (error instanceof Blocked) return error.message;
     throw error;
@@ -562,6 +563,96 @@ describe('a text that mentions a command is not the command', () => {
   ]);
 });
 
+describe('ways around that are easy to take without noticing', () => {
+  const blocked = /Borra solo|\.env\.example|pull request dedicado|push a main|git clean -nd/;
+  cases('Bash', blocked, [
+    "cat > {t}/claude/n.txt <<'EOF'\nrm -rf docs\nEOF\nbash {t}/claude/n.txt -n",
+    "cat > {t}/claude/s.txt <<'EOF'\nrm -rf docs\nEOF\nsource {t}/claude/s.txt",
+    'for f in infra/.env; do cat "$f"; done',
+    'ls infra/.env | xargs cat',
+    'echo infra/.env | xargs cat',
+    'stdbuf -o L rm -rf docs',
+    'sudo -h x rm -rf docs',
+    'env --chdir docs rm -rf x',
+    'time -o x rm -rf docs',
+    'cp -t .claude/hooks x.mjs',
+    'cp -r other/.claude .',
+    'rm .claude/*',
+    'rm .claude/hooks/*.mjs',
+    "python -c \"import subprocess; subprocess.run(['rm', '-rf', 'docs'])\"",
+    'perl -e "system(\'rm -rf docs\')"',
+    "node -e \"require('child_process').execSync('cat infra/.env')\"",
+    'git clean -fde node',
+    'git switch main || true; git push',
+  ]);
+  cases('PowerShell', blocked, [
+    "[IO.File]::WriteAllText('.claude/settings.json', '{}')",
+    "[IO.File]::Delete('.claude/hooks/guard.mjs')",
+    'Copy-Item -Destination .claude/hooks x.mjs',
+    'Copy-Item x.mjs -Destination .claude/hooks/guard.mjs',
+  ]);
+  cases('Bash', 'pass', [
+    'git ls-files docs | xargs wc -l',
+    'for f in a b; do echo "$f"; done',
+    'timeout -k 5 60 pnpm test',
+    'cp .claude/hooks/guard.mjs {t}/claude/',
+    'git checkout docs/x.md',
+  ]);
+
+  it('a failed switch leaves the push on the branch it was', () => {
+    const cwd = join(outside, 'on-main');
+    file(join(cwd, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+    assert.match(decide('Bash', { command: 'git switch x; git push' }, { cwd }), /push a main/);
+    const created = 'git switch -c feature/2 && git push -u origin HEAD';
+    assert.equal(decide('Bash', { command: created }, { cwd }), 'pass');
+  });
+
+  it('a script in Git with changes that are not added is read again', () => {
+    const root = join(base, 'repo');
+    const git = (...args) => execFileSync('git', ['-C', root, ...args], { stdio: 'ignore' });
+    file(join(root, 'x.sh'), 'rm -rf "$1"\n');
+    git('init', '-q');
+    const run = () => decide('Bash', { command: 'bash x.sh a' }, { cwd: root, root });
+    assert.match(run(), /no está en Git/);
+    git('add', 'x.sh');
+    assert.equal(run(), 'pass');
+    file(join(root, 'x.sh'), 'rm -rf "$1" docs\n');
+    assert.match(run(), /cambios sin añadir/);
+  });
+});
+
+describe('what a shell reads in another way', () => {
+  const blocked = /Borra solo|No se entiende|sin variables|\.env\.example|pull request dedicado/;
+  cases('Bash', blocked, [
+    'echo $((ls); (rm -rf docs))',
+    'echo ""#x; rm -rf docs',
+    '$EMPTY#x; rm -rf docs',
+    'x=; echo $x#; rm -rf docs',
+    "cat <<'E'OF\nE\nEOF\nrm -rf docs",
+    'cat <<E\\OF\ntext\nEOF\nrm -rf docs',
+    "bash -c $'rm -rf d\\u006fcs'",
+    "bash -c $'rm\\cxdocs'",
+    'cat .en{v..v}',
+    'cat infra/.en[[:alpha:]]',
+    'cat infra/.env.',
+    'A=(frontend/dist); [ -d x ] && A=(docs); rm -rf "${A[0]}"',
+  ]);
+  cases('PowerShell', blocked, [
+    "$d = 'frontend/dist'; if ($x) { $d = 'docs' }; Remove-Item $d -Recurse",
+    'Write-Output ‚a‛; Remove-Item docs -Recurse',
+    'Write-Output „a„; Remove-Item docs -Recurse',
+    'Remove-Item \\\\?\\{P}\\docs -Recurse',
+    'Remove-Item \\\\.\\{P}\\docs -Recurse',
+    'cmd /c "type nul > infra\\.env"',
+  ]);
+  cases('Bash', 'pass', [
+    'echo $((1 + (2 * 3)))',
+    'echo a#b # rm -rf docs',
+    "echo $'a\\tb'",
+    'ls {1..3}',
+  ]);
+});
+
 describe('scripts', () => {
   const root = { root: REPOSITORY, cwd: REPOSITORY };
   both(
@@ -611,7 +702,8 @@ describe('scripts', () => {
 });
 
 describe('the hook protects itself', () => {
-  cases('Bash', 'ask', [
+  const itself = /pull request dedicado/;
+  cases('Bash', itself, [
     'echo {} > .claude/settings.json',
     'sed -i s/a/b/ .claude/hooks/guard.mjs',
     'rm .claude/settings.json',
@@ -622,7 +714,9 @@ describe('the hook protects itself', () => {
     'echo "{}" > .claude/settings.local.json',
     'echo "{}" > ~/.claude/settings.json',
   ]);
-  cases('PowerShell', 'ask', [
+  cases('PowerShell', itself, [
+    'cmd /c "echo x > .claude\\settings.json"',
+    "node -e \"fs.writeFileSync('.claude/settings.json', '{}')\"",
     'Set-Content .claude/settings.json "{}"',
     '"{}" | Out-File .claude\\settings.json',
     'Remove-Item .claude/settings.json',
@@ -635,20 +729,11 @@ describe('the hook protects itself', () => {
     'cat .claude/skills/tarea/SKILL.md',
   ]);
 
-  it('also for the file tools', () => {
-    for (const path of [
-      '.claude/settings.json',
-      '.claude/settings.local.json',
-      '.claude/hooks/guard/rules.mjs',
-    ]) {
-      assert.equal(decide('Edit', { file_path: join(project, path) }), 'ask', path);
-      assert.equal(decide('Write', { file_path: join(project, path) }), 'ask', path);
+  it('leaves Edit and Write to the "ask" rules, which are the ones that can ask', () => {
+    for (const path of ['.claude/settings.json', '.claude/hooks/guard/rules.mjs']) {
+      assert.equal(decide('Edit', { file_path: join(project, path) }), 'pass', path);
       assert.equal(decide('Read', { file_path: join(project, path) }), 'pass', path);
     }
-    assert.equal(
-      decide('Edit', { file_path: join(project, '.claude/skills/tarea/SKILL.md') }),
-      'pass',
-    );
   });
 });
 
@@ -668,11 +753,6 @@ describe('the process', () => {
     const result = run(guard, call('gh pr merge 1'));
     assert.equal(result.status, 2);
     assert.match(result.stderr, /Fusiona un pull request.*gh pr ready/s);
-  });
-
-  it('asks for a confirmation to change itself', () => {
-    const { hookSpecificOutput } = JSON.parse(run(guard, call('rm .claude/settings.json')).stdout);
-    assert.equal(hookSpecificOutput.permissionDecision, 'ask');
   });
 
   const disables = /Remove-Item '.*settings\.json'[^]*restore \.claude\/settings\.json/;

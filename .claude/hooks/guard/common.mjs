@@ -24,6 +24,8 @@ const INSTEAD = {
   close: 'Pon «Closes #N» en la descripción del pull request: el issue se cierra al fusionarlo.',
   config:
     'Usa «docker compose config --quiet» (o --services, --images): no muestra los valores del .env.',
+  protection:
+    'Se cambia a propósito y en un pull request dedicado, con las herramientas Edit y Write, que piden confirmación a Cristhian.',
   literal: 'Escribe el comando sin variables ni sustituciones, para que se vea qué hace.',
   script:
     'Escribe los comandos directamente, o añade el script a Git («git add») después de revisarlo.',
