@@ -292,15 +292,15 @@
 
 ### M00-T21 · Base de la guía de uso
 
-- **Estado**: pendiente
+- **Estado**: hecho
 - **Depende de**: M00-T20
 - **Descripción**: lo que necesita la guía de `docs/guia/` para no quedarse vieja: capturas sacadas de los tests e2e y comprobaciones automáticas. Incluye una primera página real, «Dar una cita y buscar un hueco», para probar la plantilla antes de escribir las demás.
 - **Criterios de aceptación**:
-  - [ ] Un comando saca de los e2e las capturas que usa la guía, con datos inventados, y las deja junto a las páginas. ADR con dónde se guardan y cómo se evita que cada PR cambie imágenes sin motivo
-  - [ ] Un test falla si una pantalla (las rutas y las secciones de Configuración) no está en el índice de la guía, si un enlace o una captura no existe, o si una página no dice quién puede hacerlo
-  - [ ] Un test falla si una página cita entre comillas un botón o un aviso que ya no está en `es.json`
-  - [ ] Los tests se ejecutan en la CI también cuando solo cambia `docs/guia/`
-  - [ ] Página «Dar una cita y buscar un hueco» escrita y enlazada en el índice
+  - [x] Un comando saca de los e2e las capturas que usa la guía, con datos inventados, y las deja junto a las páginas. ADR con dónde se guardan y cómo se evita que cada PR cambie imágenes sin motivo
+  - [x] Un test falla si una pantalla (las rutas y las secciones de Configuración) no está en el índice de la guía, si un enlace o una captura no existe, o si una página no dice quién puede hacerlo
+  - [x] Un test falla si una página cita entre comillas un botón o un aviso que ya no está en `es.json`
+  - [x] Los tests se ejecutan en la CI también cuando solo cambia `docs/guia/`
+  - [x] Página «Dar una cita y buscar un hueco» escrita y enlazada en el índice
 
 ### M00-T25 · Ayuda dentro de la aplicación
 
