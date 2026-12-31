@@ -182,12 +182,12 @@ describe('HelpPanel', () => {
       dialog().dispatchEvent(new MouseEvent(type, { clientX, clientY: 10, bubbles: true }));
 
     at('pointerdown', 500);
-    at('pointerup', 100);
+    at('click', 100);
     await fixture.whenStable();
     expect(dialog().open).toBe(true);
 
     at('pointerdown', 100);
-    at('pointerup', 100);
+    at('click', 100);
     await fixture.whenStable();
     expect(dialog().open).toBe(false);
   });

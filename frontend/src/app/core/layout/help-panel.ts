@@ -63,7 +63,7 @@ export const HELP_PANEL_CONTENT = new InjectionToken<() => Promise<Type<unknown>
   host: {
     '(keydown.escape)': 'escape($event)',
     '(pointerdown)': 'press($event)',
-    '(pointerup)': 'release($event)',
+    '(click)': 'release($event)',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -187,15 +187,18 @@ export class HelpPanel {
     this.pressedOutside = this.isOutside(event);
   }
 
-  /** Both ends of the click outside: selecting text and letting go there does not close it. */
-  protected release(event: PointerEvent): void {
+  /**
+   * Both ends of the click outside: selecting text and letting go there does not close it. It waits
+   * for the click: closed any earlier, a tap would go on to the screen behind.
+   */
+  protected release(event: MouseEvent): void {
     if (this.pressedOutside && this.isOutside(event)) {
       this.closing.emit();
     }
     this.pressedOutside = false;
   }
 
-  private isOutside(event: PointerEvent): boolean {
+  private isOutside(event: MouseEvent): boolean {
     const { left, right, top, bottom } = this.dialog().nativeElement.getBoundingClientRect();
     const { clientX: x, clientY: y } = event;
     return this.modal() && (x < left || x > right || y < top || y > bottom);

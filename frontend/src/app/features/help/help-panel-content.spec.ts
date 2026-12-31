@@ -97,6 +97,7 @@ describe('HelpPanelContent', () => {
     const root = await render(null, '/pacientes/:id');
 
     expect(root.textContent).toContain(es.help.panel.none);
+    expect(root.textContent).not.toContain(es.help.panel.more);
     expect([...root.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
       '/ayuda',
     ]);

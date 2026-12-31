@@ -54,23 +54,25 @@ const MORE = 4;
       <p class="content__none">{{ 'help.panel.none' | transloco }}</p>
     }
 
-    <h3 class="content__more">{{ 'help.panel.more' | transloco }}</h3>
-    <ul class="content__links" role="list">
-      @for (other of others(); track other.slug) {
-        <li>
-          <a [routerLink]="['/ayuda', other.slug]" target="_blank"
-            >{{ other.title
-            }}<span class="cdk-visually-hidden"> {{ 'help.panel.newTab' | transloco }}</span></a
-          >
-        </li>
+    <div class="content__more">
+      @if (others().length > 0) {
+        <h3 class="content__subtitle">{{ 'help.panel.more' | transloco }}</h3>
+        <ul class="content__links" role="list">
+          @for (other of others(); track other.slug) {
+            <li>
+              <a [routerLink]="['/ayuda', other.slug]" target="_blank"
+                >{{ other.title
+                }}<span class="cdk-visually-hidden"> {{ 'help.panel.newTab' | transloco }}</span></a
+              >
+            </li>
+          }
+        </ul>
       }
-      <li>
-        <a routerLink="/ayuda" target="_blank"
-          >{{ 'help.panel.all' | transloco
-          }}<span class="cdk-visually-hidden"> {{ 'help.panel.newTab' | transloco }}</span></a
-        >
-      </li>
-    </ul>
+      <a routerLink="/ayuda" target="_blank"
+        >{{ 'help.panel.all' | transloco
+        }}<span class="cdk-visually-hidden"> {{ 'help.panel.newTab' | transloco }}</span></a
+      >
+    </div>
   `,
   styles: `
     .content__title {
@@ -90,16 +92,20 @@ const MORE = 4;
     }
 
     .content__more {
-      margin: var(--ds-space-4) 0 var(--ds-space-3);
+      margin-block-start: var(--ds-space-4);
       padding-block-start: var(--ds-space-4);
       border-block-start: var(--ds-border-width) solid var(--ds-color-border-subtle);
+    }
+
+    .content__subtitle {
+      margin: 0 0 var(--ds-space-3);
       font: var(--ds-font-subsection-title);
     }
 
     .content__links {
       display: grid;
       gap: var(--ds-space-2);
-      margin: 0;
+      margin: 0 0 var(--ds-space-4);
       padding: 0;
       list-style: none;
     }

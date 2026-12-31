@@ -6,7 +6,7 @@
   (cancel)="cancel($event)"
 >
   @if (open()) {
-    <header class="help-panel__head">
+    <div class="help-panel__head">
       <h2 #title class="help-panel__title" id="shell-help-title" tabindex="-1">
         {{ 'help.title' | transloco }}
       </h2>
@@ -19,7 +19,7 @@
       >
         <mat-icon svgIcon="close" />
       </button>
-    </header>
+    </div>
     <div #body class="help-panel__body">
       @if (content(); as component) {
         <ng-container *ngComponentOutlet="component; inputs: inputs()" />
