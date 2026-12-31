@@ -51,6 +51,8 @@
   --ds-sidebar-width: 16rem;
   --ds-sidebar-collapsed-width: 3.5rem;
   --ds-topbar-height: 3rem;
+  // The Help beside the screen.
+  --ds-help-panel-width: 22.5rem;
   --ds-page-width-wide: 80rem;
   --ds-page-width-form: 60rem;
   // The text of a guide of the Help, so its lines are not too long to read.
@@ -71,6 +73,11 @@
   --ds-font-label: 500 0.8125rem / 1.3 var(--ds-font-family);
   --ds-font-caption: 400 0.75rem / 1.4 var(--ds-font-family);
   --ds-font-data: 400 0.875rem / 1.4 var(--ds-font-family);
+  // Only for the guides of the Help, which are read and not worked with.
+  --ds-font-reading-title: 600 1.5rem / 1.3 var(--ds-font-family);
+  --ds-font-reading-section-title: 600 1.25rem / 1.4 var(--ds-font-family);
+  --ds-font-reading-subsection-title: 600 1rem / 1.4 var(--ds-font-family);
+  --ds-font-reading-body: 400 1rem / 1.5 var(--ds-font-family);
   --ds-font-weight-regular: 400;
   --ds-font-weight-medium: 500;
   --ds-font-weight-semibold: 600;

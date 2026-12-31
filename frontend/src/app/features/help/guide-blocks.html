@@ -64,9 +64,7 @@
       }
     }
     @case ('notice') {
-      <app-alert kind="warning" [live]="false"
-        ><app-guide-blocks [blocks]="block.blocks"
-      /></app-alert>
+      <app-alert kind="info" [live]="false"><app-guide-blocks [blocks]="block.blocks" /></app-alert>
     }
   }
 }

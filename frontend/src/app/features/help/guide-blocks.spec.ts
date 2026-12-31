@@ -94,6 +94,8 @@ describe('GuideBlocks', () => {
       blocks: [{ kind: 'paragraph', content: [text('Uno')] }],
     });
     expect(root.querySelector('.alert')?.textContent).toContain('Uno');
+    // It informs. Orange is for what may cause a problem.
+    expect(root.querySelector('.alert')?.classList).toContain('alert--info');
     expect(root.querySelector('[role=status], [role=alert]')).toBeNull();
   });
 

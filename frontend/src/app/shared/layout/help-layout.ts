@@ -3,7 +3,8 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 /**
  * The columns of a page of the Help (DESIGN.md «Maquetación», «Ayuda»): every guide on the left
  * (`helpMenu`), the guide in the middle, as wide as a text is comfortable to read, and what is on
- * the page on the right (`helpAside`).
+ * the page on the right (`helpAside`). It is a text to read and not a screen to work with, so its
+ * type is larger (DESIGN.md «Typography», `reading-*`), also in the shared components inside.
  *
  * As the room shrinks the right column goes first, and then the left one, whose place takes the
  * button projected as `helpMenuButton`. On paper only the guide is left.
@@ -56,6 +57,12 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
       max-inline-size: calc(var(--ds-page-width-reading) + 2 * var(--ds-space-4));
       margin-inline: auto;
       padding: var(--ds-space-6) var(--ds-space-4) var(--ds-space-8);
+      font: var(--ds-font-reading-body);
+      --page-header-title-font: var(--ds-font-reading-title);
+      --page-header-meta-font: var(--ds-font-reading-body);
+      --alert-font: var(--ds-font-reading-body);
+      --guide-section-font: var(--ds-font-reading-section-title);
+      --guide-subsection-font: var(--ds-font-reading-subsection-title);
     }
 
     .help-layout__content:focus {

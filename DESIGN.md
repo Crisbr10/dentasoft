@@ -66,6 +66,26 @@ typography:
     fontWeight: 400
     lineHeight: 1.4
     fontFeature: "\"tnum\" 1"
+  reading-title:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 24px
+    fontWeight: 600
+    lineHeight: 1.3
+  reading-section-title:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: 1.4
+  reading-subsection-title:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 16px
+    fontWeight: 600
+    lineHeight: 1.4
+  reading-body:
+    fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: 16px
+    fontWeight: 400
+    lineHeight: 1.5
 rounded:
   none: 0px
   sm: 4px
@@ -240,6 +260,7 @@ Principios:
 - **Fuentes del sistema** (`system-ui`, Segoe UI en Windows, San Francisco en Mac e iPad). No se carga ninguna fuente externa: la CSP no lo permite y no hace falta.
 - Tamaño base **14 px**, pensado para pantallas de escritorio y de trabajo diario.
 - Jerarquía corta: `page-title` (20 px) para el título de la pantalla, una vez por pantalla; `section-title` (16 px) para bloques; `subsection-title` (14 px semibold) dentro de un bloque; `body` para el texto; `body-small` y `caption` para ayudas y metadatos; `label` para etiquetas de campos, cabeceras de tabla y botones.
+- **Texto de lectura** (`reading-*`): solo en una guía de la Ayuda, que se lee y no se trabaja con ella. Texto y subapartados a 16 px, apartados a 20 px y título a 24 px. Lo pone `app-help-layout`, también a los componentes de dentro. El panel de ayuda, que está al lado del trabajo, sigue en 14 px.
 - **Números con cifras tabulares** (`data`): importes, fechas, horas y códigos en tablas, para que las columnas se alineen.
 - Solo dos pesos: 400 y 600 (500 para etiquetas). Nada de cursivas para destacar, ni texto en mayúsculas sostenidas salvo siglas.
 - Los botones y las etiquetas van en **tipo frase** («Guardar cambios»), no en mayúsculas.
