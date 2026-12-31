@@ -42,6 +42,7 @@ jobs:
       server: ${{ steps.filter.outputs.server }}
       staging: ${{ steps.filter.outputs.staging }}
       e2e: ${{ steps.filter.outputs.e2e }}
+      guide: ${{ steps.filter.outputs.guide }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,8 +73,14 @@ jobs:
               - 'infra/compose.monitor.yml'
               - 'infra/.env.example'
               - '.github/workflows/ci.yml'
+            guide:
+              - 'docs/guia/**'
+              - 'docs/plan/**'
+              - 'backend/src/main/resources/messages.properties'
+              - '.github/workflows/ci.yml'
             e2e:
               - 'e2e/**'
+              - 'docs/guia/capturas/**'
               - 'backend/**'
               - 'frontend/**'
               - 'infra/e2e/**'
@@ -163,6 +170,35 @@ jobs:
           DENTASOFT_URLS_API: https://api.dentasoft.test
           DENTASOFT_URLS_AUTH: https://auth.dentasoft.test
           DENTASOFT_S3_PUBLIC_ENDPOINT: https://s3.dentasoft.test
+
+  # The user guide against the application (frontend/scripts/guide, ADR 0045). A change of the
+  # frontend already runs these tests with the rest of its own: this job is for the changes that do
+  # not touch it. The plan counts because a page may only be pending while its task is.
+  guide:
+    name: guide
+    needs: changes
+    if: needs.changes.outputs.guide == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Test
+        run: node --test "scripts/guide/*.test.mjs"
 
   # Pester tests of scripts/. They run on Windows PowerShell 5.1, as the scripts do locally,
   # and with Pester 3.4.0, the version Windows ships and the one the tests' syntax targets.
@@ -365,6 +401,37 @@ jobs:
           path: e2e/test-results/screens/
           retention-days: 7
           if-no-files-found: warn
+      # A capture of the user guide that no longer looks like the application does not fail the job
+      # (ADR 0045): it is told in the annotations and the summary, with a page that shows both
+      # images. It opens in the browser because it is not zipped.
+      - name: Look for outdated captures of the guide
+        id: guide
+        if: always()
+        run: |
+          if [ -f e2e/test-results/guia/avisos.txt ]; then
+            while IFS= read -r notice; do
+              echo "::warning title=Captura de la guía desactualizada::$notice"
+            done < e2e/test-results/guia/avisos.txt
+            echo "outdated=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Keep the new captures of the guide
+        id: guide-images
+        if: always() && steps.guide.outputs.outdated == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: e2e/test-results/guia/capturas-desactualizadas.html
+          archive: false
+          retention-days: 30
+      - name: Tell it in the summary
+        if: always() && steps.guide.outputs.outdated == 'true'
+        env:
+          IMAGES_URL: ${{ steps.guide-images.outputs.artifact-url }}
+        run: |
+          {
+            cat e2e/test-results/guia/resumen.md
+            echo
+            echo "[Ver cada captura y cómo se ve ahora]($IMAGES_URL)"
+          } >> "$GITHUB_STEP_SUMMARY"
       # Only when something failed: the HTML report, and the trace and the screenshot of each
       # failed attempt. They only hold invented data and passwords of a stack that no longer exists.
       - name: Keep the report and the traces
@@ -385,7 +452,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, secrets, backend, frontend, scripts, server, staging, e2e, image, frontend-image]
+    needs: [changes, secrets, backend, frontend, scripts, server, staging, e2e, guide, image, frontend-image]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
