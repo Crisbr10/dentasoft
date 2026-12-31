@@ -101,6 +101,11 @@
   }
 }
 
+// It is text to read like the rest: only the icon and the background say that it stands out.
+.blocks__notice {
+  color: var(--ds-color-text);
+}
+
 @media print {
   .blocks__step,
   .blocks__trouble {

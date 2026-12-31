@@ -17,6 +17,7 @@ Aprobado por Cristhian el 2026-12-29. Lo construye M00-T25. Las imágenes mandan
 - Tres columnas: todas las guías a la izquierda, la guía en el centro y «En esta página» a la derecha. En una pantalla estrecha, la izquierda pasa a un menú y la derecha se quita.
 - Orden fijo: para qué sirve, quién puede hacerlo, pasos con captura, avisos, «Si algo no sale», y anterior y siguiente.
 - En la captura se marca lo que hay que pulsar. El texto del paso lo dice también: la marca nunca es la única pista.
+- «Conviene saber» es información, no un aviso de peligro. Su texto va en el color normal (`--ds-color-text`), y el azul queda solo para el icono y el fondo. Es así solo en la guía: los demás avisos de la aplicación llevan el texto en el color de su estado.
 - **«¿Te ha servido esta guía?» no se hace**: habría que guardar las respuestas, y sin clínicas todavía no aporta nada.
 
 ## Ayuda al lado de la pantalla
