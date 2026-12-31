@@ -20,6 +20,40 @@ pnpm api:gen               # regenera src/app/api desde el OpenAPI del backend l
 
 El build falla si el paquete inicial pasa del límite de `angular.json`, que está a propósito cerca de lo que ocupa hoy. Antes de subirlo, mide qué ha entrado con `pnpm exec ng build --stats-json` y explícalo en el PR ([ADR 0044](../docs/adr/0044-limite-del-paquete-inicial.md)).
 
+## Si `pnpm install` falla con el error 448 en Windows
+
+**Cómo reconocerlo**: `pnpm install` termina con `ERR_PNPM_CMD_SHIM_READ_MANIFEST` y `os error 448`, o con «La ruta no se puede recorrer porque contiene un punto de montaje no confiable». Borrar `node_modules` no lo arregla.
+
+**Compruébalo** en la misma terminal. Crea un junction de prueba en la carpeta temporal, lee a través de él y lo borra:
+
+```powershell
+$d = Join-Path $env:TEMP "junction-$PID"
+New-Item -ItemType Directory "$d\real" | Out-Null
+Set-Content "$d\real\f.txt" 'El junction funciona'
+New-Item -ItemType Junction "$d\link" -Target "$d\real" | Out-Null
+Get-Content "$d\link\f.txt"
+[IO.Directory]::Delete("$d\link"); Remove-Item "$d\real\f.txt", "$d\real", $d
+```
+
+- Si escribe «El junction funciona», la terminal está bien y el problema es otro.
+- Si da el error del punto de montaje, la causa es la terminal. **No ejecutes `pnpm install` en ella**: puede dejar `node_modules` a medias.
+
+**Solución**:
+
+1. Cierra todas las ventanas de la terminal. Comprueba en el Administrador de tareas que no queda ninguno de sus procesos.
+2. Ábrela desde el menú Inicio, no desde un instalador ni desde otra terminal afectada.
+3. Repite la comprobación y, si pasa, `pnpm install`.
+
+No hace falta desactivar ninguna protección de Windows, usar una terminal de administrador ni cambiar la configuración de pnpm.
+
+**Por qué pasa**
+
+- **Demostrado** (31 de diciembre de 2026):
+  - La terminal (SCM 0.2.0) y todo lo que se abría desde ella tenían activa RedirectionGuard, una protección de Windows que impide seguir junctions creados sin permisos de administrador. pnpm enlaza así los paquetes de `node_modules`. Los procesos hijos la heredan.
+  - VS Code, abierto a la vez, no la tenía.
+  - Al cerrar SCM y abrirlo desde el menú Inicio, el junction y `pnpm install` volvieron a funcionar, sin ningún otro cambio.
+- **Probable, sin demostrar**: la terminal heredó la protección del instalador de SCM, que la abrió al terminar de actualizarse. Se hizo con Inno Setup 6.7, que [la activa en su propio proceso](https://jrsoftware.org/ishelp/topic_setup_redirectionguard.htm) y, si se instala sin permisos de administrador, [la pasa a los programas que abre](https://jrsoftware.org/files/is6-whatsnew.htm). Si es así, volverá a pasar cuando una actualización abra la terminal: ciérrala y ábrela desde Inicio.
+
 ## Cliente de la API
 
 `src/app/api/` es código generado con [ng-openapi-gen](https://github.com/cyclosproject/ng-openapi-gen) a partir del OpenAPI del backend. **Va en el repositorio y no se edita a mano**. ESLint, Prettier y las revisiones de código no lo incluyen.
