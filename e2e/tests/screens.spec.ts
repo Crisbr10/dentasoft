@@ -104,6 +104,11 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
 
   const ownerScreens: Screen[] = [
     {
+      name: 'ayuda',
+      open: '/ayuda',
+      ready: (page) => [heading(page, '¿Qué quieres hacer?', 1), heading(page, 'Agenda', 3)],
+    },
+    {
       name: 'inicio',
       open: '/',
       ready: (page) => [heading(page, 'Inicio', 1), page.locator('[data-status=up]')],
