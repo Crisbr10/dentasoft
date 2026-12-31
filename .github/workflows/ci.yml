@@ -417,10 +417,13 @@ jobs:
       - name: Keep the new captures of the guide
         id: guide-images
         if: always() && steps.guide.outputs.outdated == 'true'
+        # An outdated capture never fails the job, and neither does keeping its image.
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: e2e/test-results/guia/capturas-desactualizadas.html
           archive: false
+          overwrite: true
           retention-days: 30
       - name: Tell it in the summary
         if: always() && steps.guide.outputs.outdated == 'true'
@@ -430,7 +433,11 @@ jobs:
           {
             cat e2e/test-results/guia/resumen.md
             echo
-            echo "[Ver cada captura y cómo se ve ahora]($IMAGES_URL)"
+            if [ -n "$IMAGES_URL" ]; then
+              echo "[Ver cada captura y cómo se ve ahora]($IMAGES_URL)"
+            else
+              echo "Las imágenes no se han podido guardar. Repite este trabajo para verlas."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
       # Only when something failed: the HTML report, and the trace and the screenshot of each
       # failed attempt. They only hold invented data and passwords of a stack that no longer exists.
