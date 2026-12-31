@@ -44,7 +44,11 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
   });
 
   await test.step('registers the patient and lands on the record, by its id only', async () => {
-    await dentist.getByRole('link', { name: 'Nuevo paciente' }).click();
+    const register = dentist.getByRole('link', { name: 'Nuevo paciente' });
+    // A button of Material that is a link keeps its own colour.
+    await expect(register).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(register).toHaveCSS('text-decoration-line', 'none');
+    await register.click();
     const form = dentist.getByRole('form', { name: 'Datos del nuevo paciente' });
     await form.locator('[formcontrolname=givenName]').fill(patient.given);
     await form.locator('[formcontrolname=familyName]').fill(patient.family);
@@ -78,12 +82,29 @@ test('a dentist registers a patient and sees the allergy alert of the record', a
     await expect(alert).not.toContainText('no consta');
   });
 
+  const breadcrumbs = dentist.getByRole('navigation', { name: 'Migas de pan' });
+  await test.step('the breadcrumbs have the colours of DESIGN.md, not those of the browser', async () => {
+    // The list was already visited. The browser does not tell a script the colour of a visited link:
+    // the captures of the guide show it.
+    const list = breadcrumbs.getByRole('link', { name: 'Pacientes', exact: true });
+    await expect(list).toHaveCSS('color', 'rgb(15, 118, 110)');
+    await expect(list).toHaveCSS('text-decoration-line', 'underline');
+    await list.hover();
+    await expect(list).toHaveCSS('color', 'rgb(17, 94, 89)');
+    // The focus is only marked for the keyboard.
+    await dentist.keyboard.press('Shift');
+    await list.focus();
+    await expect(list).toHaveCSS('outline', '2px solid rgb(15, 118, 110)');
+
+    const current = breadcrumbs.getByRole('link', { name: fullName });
+    await current.hover();
+    await expect(current).toHaveCSS('color', 'rgb(15, 23, 42)');
+    await expect(current).toHaveCSS('text-decoration-line', 'none');
+  });
+
   await test.step('finds the patient and opens the record again, with the alert', async () => {
     // The way back to the list is the breadcrumb of the record.
-    await dentist
-      .getByRole('navigation', { name: 'Migas de pan' })
-      .getByRole('link', { name: 'Pacientes', exact: true })
-      .click();
+    await breadcrumbs.getByRole('link', { name: 'Pacientes', exact: true }).click();
     await search.getByRole('searchbox', { name: 'Buscar paciente' }).fill(patient.nationalId);
     await search.getByRole('button', { name: 'Buscar' }).click();
     await dentist.getByRole('link', { name: fullName }).click();
