@@ -55,7 +55,13 @@ const WRAPPER_VALUES = {
   exec: ['-a'],
   time: ['-f', '--format', '-o', '--output'],
 };
-const DESTINATION = ['-Destination', '-destination', '-Dest', '-dest'];
+const CHANGES_FOLDER = {
+  env: /^(?:-C|--chdir(?:=|$))(.*)$/s,
+  sudo: /^(?:-D|--chdir(?:=|$))(.*)$/s,
+};
+// The parameters of Copy-Item that take a value, without the ones that name a place.
+const COPY_VALUES =
+  /^-(?:fil|inc|exc|cred|erroraction|ea$|warninga|wa$|errorv|ev$|outv|ov$|fromse|tose)/i;
 const RESERVED = set('if then elif else fi do done while until { } ! esac coproc');
 const PS_RESERVED = set('else do try finally return throw begin process end exit');
 const PS_BLOCKS = set(
@@ -72,6 +78,32 @@ function namesSecret(word) {
   const wildcards = word.brace || /[*?[]/.test(word.text) ? 'dot' : null;
   const texts = word.brace ? expandBraces(word.text) : [word.text];
   return texts.some((text) => isSecret(text, { wildcards }));
+}
+
+/** Where a copy writes, and what it copies. */
+function copyPlaces(name, args, dialect) {
+  const values = [];
+  let target = null;
+  for (let index = 0; index < args.length; index += 1) {
+    const { text } = args[index];
+    const next = args[index + 1];
+    if (dialect === 'powershell' && /^-[a-z]/i.test(text)) {
+      const [, option, value] = /^(-\w+):?(.*)$/s.exec(text);
+      const word = value ? makeWord(value) : next;
+      const place = /^-d/i.test(option);
+      const source = /^-(?:p|l|psp)/i.test(option) && !/^-passt/i.test(option);
+      if (place && word) target = word;
+      if (source && word) values.push(word);
+      if (!value && (place || source || COPY_VALUES.test(option))) index += 1;
+    } else if (/^-/.test(text) && text !== '-') {
+      const [, value] = /^(?:-[a-zA-Z]*?t|--target-directory(?:=|$))(.*)$/s.exec(text) ?? [];
+      if (value !== undefined) target = value ? makeWord(value) : next;
+      if (value === '' || /^(?:-[a-zA-Z]*S|-[mog]|--suffix|--mode|--owner|--group)$/.test(text))
+        index += 1;
+    } else if (!/^x?copy$/.test(name) || !/^\/[a-z-]+(?::.*)?$/i.test(text))
+      values.push(args[index]);
+  }
+  return { target: target ?? values.pop(), values };
 }
 
 export class Guard extends GitRules(DockerRules(Object)) {
@@ -94,8 +126,10 @@ export class Guard extends GitRules(DockerRules(Object)) {
       root: paths.root,
       files: new Map(),
       depth: 0,
-      branches: null,
+      branches: new Map(),
+      unsure: null,
       listed: null,
+      block: null,
       wsl: false,
       remote: false,
       read: (path) => this.smallFile(path),
@@ -182,6 +216,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
     const { dialect } = command;
     let words = [...command.words];
     this.redirects(command, words);
+    this.settleBranch(command);
 
     for (;;) {
       const [first] = words;
@@ -217,7 +252,11 @@ export class Guard extends GitRules(DockerRules(Object)) {
           if (words[1]) this.state.vars.set(words[1].text, null);
           return;
         }
-        if (text === 'case' || text === 'function') return;
+        if (text === 'case') return;
+        if (text === 'function') {
+          words = words.slice(2);
+          continue;
+        }
         break;
       }
       words = words.slice(1);
@@ -259,19 +298,19 @@ export class Guard extends GitRules(DockerRules(Object)) {
               .map((w) => w.text)
               .join(' ')
           : null);
-      const before = operator.includes('>>') ? (this.state.files.get(path) ?? '') : '';
-      this.state.files.set(path, content === null ? UNKNOWN : `${before}${content}\n`);
+      let before = '';
+      if (operator.includes('>>')) {
+        before = this.state.files.get(path) ?? (existsSync(path) ? this.smallFile(path) : '');
+        if (before === null) before = UNKNOWN;
+        else if (before && !before.endsWith('\n')) before += '\n';
+      }
+      const hidden = content === null || before === UNKNOWN;
+      this.state.files.set(path, hidden ? UNKNOWN : `${before}${content}\n`);
     }
   }
 
   noSecrets(words) {
-    for (const word of words) {
-      const wildcards = word.glob || word.brace ? 'dot' : null;
-      const texts = word.brace ? expandBraces(word.text) : [word.text];
-      if (texts.some((text) => isSecret(text, { wildcards }))) {
-        block('Ese fichero puede tener claves', 'secret');
-      }
-    }
+    if (words.some(namesSecret)) block('Ese fichero puede tener claves', 'secret');
   }
 
   /** PowerShell values and calls to .NET, such as [IO.Directory]::Delete(…). */
@@ -329,15 +368,28 @@ export class Guard extends GitRules(DockerRules(Object)) {
     this.secrets(context);
     this.protection(context);
 
-    if (SHELLS.has(tool)) return this.shell(context);
+    if (SHELLS.has(tool)) return this.child(() => this.shell(context));
     if (DELETERS.has(tool)) return this.remove(context);
     if (INTERPRETERS.has(tool)) return this.interpreter(context);
     const handler = HANDLERS[tool];
+    if (/^(?:powershell|pwsh|cmd)$/.test(tool)) return this.child(() => this[handler](context));
     if (handler) return this[handler](context);
     if (PACKAGE_MANAGERS.has(tool)) return this.packages(context);
     if (/[\\/]/.test(first.text) || /\.(?:sh|ps1|bat|cmd)$/.test(name))
       return this.script(first, dialect);
     return undefined;
+  }
+
+  /** A shell of its own: its folder and its variables do not come back. */
+  child(run) {
+    const { cwd, previous, vars } = this.state;
+    this.state.vars = new Map(vars);
+    try {
+      return run();
+    } finally {
+      this.state.vars = vars;
+      Object.assign(this.state, { cwd, previous });
+    }
   }
 
   /** Runs the rest of the words as a command of its own. */
@@ -354,8 +406,17 @@ export class Guard extends GitRules(DockerRules(Object)) {
       return { folders: null, secret: () => named };
     }
     const has = (option) => args.some(({ text }) => option.test(text));
-    const recursive = finds ? !has(/^-maxdepth$/) : has(/^-(?:\w*R\w*|r\w*)$/) || has(/^\/s$/i);
-    const filtered = has(/^-(?:i?name|i?path|i?regex|filter|include)$/i);
+    const depth = args[args.findIndex(({ text }) => text === '-maxdepth') + 1]?.text;
+    const recursive = finds
+      ? !has(/^-maxdepth$/) || !/^[01]$/.test(depth)
+      : has(/^-(?:\w*R\w*|r\w*)$/) ||
+        has(/^\/s$/i) ||
+        (dialect === 'powershell' && has(/^-(?:s|dep\w*)$/i));
+    // A filter leaves the .env out when it does not match them, and nothing turns it around.
+    const filtered =
+      has(/^-(?:i?name|filter|include)$/i) &&
+      !has(/^(?:!|-not|-or?)$/) &&
+      !args.some((word) => word.unknown || isSecret(word.text, { wildcards: 'all' }));
     const end = finds ? args.findIndex(({ text }) => /^[-(!]/.test(text)) : -1;
     const places = end < 0 ? args : args.slice(0, end);
     const folders = places.filter(({ text }) => !text.startsWith('-'));
@@ -372,26 +433,39 @@ export class Guard extends GitRules(DockerRules(Object)) {
   }
 
   /** Files deleted by the names that another command sends. */
-  deleteListed(dialect) {
-    const { listed } = this.state;
+  deleteListed(dialect, { listed } = this.state) {
     if (!listed?.folders) block('No se puede saber qué borra', 'delete');
     if (listed.recursive) this.deletable(listed.folders, dialect);
   }
 
   wrapped({ name, args, command }) {
     let index = 0;
+    let folder = null;
     const withValue = WRAPPER_VALUES[name] ?? [];
     if (name === 'command' && /^-[vV]$/.test(args[0]?.text ?? '')) return;
     while (
       args[index]?.text.startsWith('-') ||
       (name === 'env' && /^\w+=/.test(args[index]?.text ?? ''))
     ) {
-      if (/^(?:-S|--split-string)$/.test(args[index].text))
-        return this.source('bash', args[index + 1]?.text ?? '');
-      index += withValue.includes(args[index].text) ? 2 : 1;
+      const { text } = args[index];
+      const line = name === 'env' && /^(?:-[a-z0]*S|--split-string(?:=|$))(.*)$/s.exec(text);
+      if (line) {
+        const words = args.slice(index + 1).map((word) => word.text);
+        return this.text('bash', [makeWord([line[1], ...words].join(' '))]);
+      }
+      const moves = CHANGES_FOLDER[name]?.exec(text);
+      if (moves) folder = moves[1] ? makeWord(moves[1]) : args[index + 1];
+      index += withValue.includes(text) ? 2 : 1;
     }
     if (name === 'timeout') index += 1;
-    return this.rest(null, args.slice(index), { ...command, call: true });
+    const { cwd, previous } = this.state;
+    if (folder) {
+      this.secrets({ name: 'cd', args: [folder], dialect: command.dialect, command });
+      this.changeFolder({ args: [folder] });
+    }
+    this.rest(null, args.slice(index), { ...command, call: true });
+    if (folder) Object.assign(this.state, { cwd, previous });
+    return undefined;
   }
 
   // ---------------------------------------------------------------- secrets and the hook itself
@@ -532,10 +606,11 @@ export class Guard extends GitRules(DockerRules(Object)) {
   }
 
   protection({ name, args, dialect, command }) {
+    const writes = args.some(({ text }) => /^(?:-o|--output|--write$|-w$|--fix)/.test(text));
     const reads =
       LISTERS.has(name) ||
       SEARCHERS.has(name) ||
-      READERS.has(name) ||
+      (READERS.has(name) && !writes) ||
       (SCRIPTED.has(name) && !args.some((word) => /^(?:-i|--in-place)/.test(word.text))) ||
       (name === 'git' &&
         !args.some((w) => /^(?:checkout|restore|rm|mv|apply|config)$/.test(w.text))) ||
@@ -546,8 +621,7 @@ export class Guard extends GitRules(DockerRules(Object)) {
     const copies = /^(?:cp|copy|copy-item|cpi|scp|install|xcopy)$/.test(name);
     let words = args;
     if (copies) {
-      const { options, values } = split(args, ['-t', '--target-directory', ...DESTINATION]);
-      const target = options.find(({ value }) => value)?.value ?? values.pop();
+      const { target, values } = copyPlaces(name, args, dialect);
       // `cp -r x/.claude .` writes inside .claude without naming it as the target.
       const inside = values.map(({ text }) =>
         makeWord(`${target?.text}/${text.split(/[\\/]/).pop()}`),
@@ -585,7 +659,10 @@ export class Guard extends GitRules(DockerRules(Object)) {
     const flags = [];
     while (/^[-+]./.test(args[index]?.text ?? '') && args[index].text !== '--') {
       flags.push(args[index].text);
-      index += /^(?:[-+][oO]|--rcfile|--init-file)$/.test(args[index].text) ? 2 : 1;
+      const { text: flag } = args[index];
+      // `-eo pipefail` takes a value too, and one for each "o".
+      const taken = /^[-+][a-z]+$/i.test(flag) ? flag.match(/o/gi)?.length : 0;
+      index += 1 + (/^--(?:rcfile|init-file)$/.test(flag) ? 1 : (taken ?? 0));
     }
     if (args[index]?.text === '--') index += 1;
     const [first] = args.slice(index);
@@ -931,6 +1008,9 @@ export class Guard extends GitRules(DockerRules(Object)) {
       }
       if (recursive) this.deletable(targets, dialect);
       else if (command.piped) this.deleteListed(dialect);
+      else if (this.state.block && targets.some((word) => word.unknown)) {
+        this.deleteListed(dialect, this.state.block);
+      }
       return;
     }
     if (dialect === 'cmd' || args.some((word) => /^\/{1,2}s$/i.test(word.text))) {

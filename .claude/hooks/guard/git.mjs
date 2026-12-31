@@ -46,8 +46,10 @@ export const GitRules = (Base) =>
         const created = rest.findIndex((word) => /^-[cCbB]$/.test(word.text));
         const target = created >= 0 ? rest[created + 1]?.text : values[0]?.text;
         // A plain switch may fail, and the push then goes to the branch it was on.
-        if (created >= 0) this.state.branches = [target];
-        else if (target) this.state.branches = [...this.branches(folder), target];
+        const before = this.branches(folder);
+        // Only with "&&" is it sure that the new branch exists.
+        if (created >= 0) this.state.unsure = { folder, before };
+        if (target) this.state.branches.set(folder, created >= 0 ? [target] : [...before, target]);
       }
       if (sub.text === 'push') this.push(rest, folder);
       if (sub.text === 'rebase') {
@@ -60,7 +62,16 @@ export const GitRules = (Base) =>
 
     /** The branches the command may be on. */
     branches(folder) {
-      return this.state.branches ?? [this.paths.branch(folder)];
+      return this.state.branches.get(folder) ?? [this.paths.branch(folder)];
+    }
+
+    /** A command that is not joined with "&&" also runs when the new branch was not created. */
+    settleBranch({ and }) {
+      const { unsure, branches } = this.state;
+      if (unsure && !and) {
+        branches.set(unsure.folder, [...unsure.before, ...branches.get(unsure.folder)]);
+      }
+      this.state.unsure = null;
     }
 
     push(rest, folder) {

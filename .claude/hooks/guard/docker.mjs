@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { E2E_PROJECT, block, short, split } from './common.mjs';
+import { UNKNOWN } from './shell.mjs';
 
 export const DockerRules = (Base) =>
   class extends Base {
@@ -109,8 +110,10 @@ export const DockerRules = (Base) =>
       for (const name of names.length > 0 ? names : defaults) {
         if (name === '-') block('No se ve qué monta ese fichero de Compose', 'mount');
         const path = this.absolute(name, dialect);
-        if (!path || !(existsSync(path) || this.state.files.has(path))) continue;
-        const written = this.state.files.get(path);
+        const written = path && this.state.files.get(path);
+        if (!path || written === UNKNOWN)
+          block('No se ve qué monta ese fichero de Compose', 'mount');
+        if (written === undefined && !existsSync(path)) continue;
         const text = written ?? readFileSync(path, 'utf8');
         const folder = dirname(path);
         const shorts = [

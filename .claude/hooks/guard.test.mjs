@@ -574,12 +574,18 @@ describe('lists, pipes and wrappers', () => {
     'gci infra/.env | % { gc $_ }',
     'Get-ChildItem docs -Recurse -File | Remove-Item -Force',
     'Get-Content list.txt | Remove-Item',
+    "$d = 'frontend/dist/a','docs'; Remove-Item $d -Recurse",
+    'Get-ChildItem docs -Depth 3 | Remove-Item',
+    'Get-ChildItem docs -s | Remove-Item',
+    'Get-ChildItem docs -Recurse -File | % { Remove-Item $_.FullName }',
+    'Get-ChildItem docs -Recurse | ForEach-Object { $_ | Remove-Item }',
   ]);
   cases('PowerShell', 'pass', [
     'Remove-Item "frontend\\dist", "frontend\\coverage" -Recurse',
     'Get-ChildItem docs -Recurse | Select-String x',
     'Get-ChildItem frontend/dist -Recurse | Remove-Item',
     'Get-ChildItem docs -Filter *.tmp | Remove-Item',
+    'Get-ChildItem docs -Filter *.tmp | % { Remove-Item $_ }',
   ]);
   cases('Bash', blocked, [
     "timeout 60 bash <<'EOF'\nrm -rf docs\nEOF",
@@ -587,12 +593,38 @@ describe('lists, pipes and wrappers', () => {
     'find infra -type f | xargs grep KEY',
     'find docs -type f | xargs rm -f',
     'cat list.txt | xargs rm -f',
+    'find docs -maxdepth 5 -type f | xargs rm -f',
+    "find infra -name '*env*' | xargs cat",
+    "find infra ! -name '*.yml' | xargs cat",
+    "find infra -name '*.yml' -o -type f | xargs cat",
+    'sort x -o .claude/settings.json',
+    'pnpm exec prettier --write .claude/settings.json',
+    'function clean { rm -rf docs; }; clean',
   ]);
   cases('Bash', 'pass', [
     "timeout 60 bash <<'EOF'\nls docs\nEOF",
     'find frontend/dist -type f | xargs rm -f',
     "find docs -name '*.md' | xargs wc -l",
+    'bash -c "cd frontend && ls"; rm -rf frontend/dist',
+    'function hi { echo hi; }; hi',
+    'pnpm exec prettier --check .claude/settings.json',
   ]);
+
+  it('reads what an old script already had when more is added', () => {
+    file(join(project, 'docs', 'old.sh'), 'rm -rf docs\n');
+    const command = 'echo ls >> docs/old.sh; bash docs/old.sh';
+    assert.match(decide('Bash', { command }), /Borra solo/);
+  });
+
+  it('does not start a Compose file that it cannot see', () => {
+    for (const command of [
+      'docker compose -f "$X" up',
+      'sed s/a/b/ x > {t}/claude/c.yml; docker compose -f {t}/claude/c.yml up',
+    ]) {
+      const text = command.replaceAll('{t}', temp.replaceAll('\\', '/'));
+      assert.match(decide('Bash', { command: text }), /No se ve qué monta/, command);
+    }
+  });
 });
 
 describe('ways around that are easy to take without noticing', () => {
@@ -616,11 +648,33 @@ describe('ways around that are easy to take without noticing', () => {
     "node -e \"require('child_process').execSync('cat infra/.env')\"",
     'git clean -fde node',
     'git switch main || true; git push',
+    "find infra -name '.env*' | xargs cat",
+    'find infra -type f | xargs cat',
+    'ls infra/.en{v,x} | xargs cat',
+    'cp -rt .claude/hooks x.mjs',
+    'cp -t.claude/hooks x.mjs',
+    'bash -eo pipefail -c "rm -rf docs"',
+    'env -S"rm -rf docs"',
+    'env --split-string="rm -rf" docs',
+    'env -iS "rm -rf docs"',
+    'env -C infra cat .env',
+    'env --chdir=.claude/hooks rm guard.mjs',
+    'sudo -D .claude/hooks rm guard.mjs',
+    'E=; echo ${E}#x; rm -rf docs',
+    'echo $(true)#x; rm -rf docs',
+    'echo $((1 + ")" )); rm -rf docs',
+    'echo $(( \\( )); rm -rf docs))',
   ]);
   cases('PowerShell', blocked, [
     "[IO.File]::WriteAllText('.claude/settings.json', '{}')",
     "[IO.File]::Delete('.claude/hooks/guard.mjs')",
     'Copy-Item -Destination .claude/hooks x.mjs',
+    'Copy-Item x.mjs -DESTINATION:.claude/hooks',
+    'Copy-Item x.mjs -Des .claude/hooks -ErrorAction Stop',
+    'Copy-Item x.mjs .claude/hooks -ErrorAction Stop',
+    'cmd /c "copy x.mjs .claude\\hooks /y"',
+    'Get-ChildItem infra/.env | Get-Content',
+    'Get-ChildItem infra -Recurse | Select-String KEY',
     'Copy-Item x.mjs -Destination .claude/hooks/guard.mjs',
   ]);
   cases('Bash', 'pass', [
@@ -629,12 +683,30 @@ describe('ways around that are easy to take without noticing', () => {
     'timeout -k 5 60 pnpm test',
     'cp .claude/hooks/guard.mjs {t}/claude/',
     'git checkout docs/x.md',
+    "find docs -name '*.md' | xargs wc -l",
+    'find docs -type f | xargs wc -l',
+    'bash -euo pipefail -c "ls docs"',
+    'env -C docs ls',
+    'cp -S .bak .claude/hooks/guard.mjs {t}/claude/',
+    'echo $((16#ff))',
+  ]);
+  cases('PowerShell', 'pass', [
+    'Copy-Item .claude/hooks/guard.mjs {t}/claude -ErrorAction Stop',
+    'Get-ChildItem docs | Select-String x',
   ]);
 
   it('a failed switch leaves the push on the branch it was', () => {
     const cwd = join(outside, 'on-main');
     file(join(cwd, '.git', 'HEAD'), 'ref: refs/heads/main\n');
-    assert.match(decide('Bash', { command: 'git switch x; git push' }, { cwd }), /push a main/);
+    for (const command of [
+      'git switch x; git push',
+      'git switch -c x; git push',
+      'git switch -c x || true; git push',
+      'git -C {x} switch -c y && git push',
+    ]) {
+      const text = command.replace('{x}', outside.replaceAll('\\', '/'));
+      assert.match(decide('Bash', { command: text }, { cwd }), /push a main/, command);
+    }
     const created = 'git switch -c feature/2 && git push -u origin HEAD';
     assert.equal(decide('Bash', { command: created }, { cwd }), 'pass');
   });

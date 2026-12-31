@@ -6,7 +6,7 @@
 // `state` holds what a real shell would know: `vars` (name -> list of values, or null when the
 // value is unknown), `cwd` and `read(path)`, the text of a small file or null. `run(command)` is called for each command in execution order,
 // nested ones first, and may change `state`. A command is
-//   { dialect, words, redirects, piped, call }
+//   { dialect, words, redirects, piped, and, call }
 // and a word is { text, unknown, quoted, glob, brace, calls }, with UNKNOWN in `text` where a
 // value cannot be known without running the command.
 
@@ -42,7 +42,10 @@ function substitute(commands, state) {
   if (commands.length !== 1) return null;
   const { words, expression } = commands[0];
   if (words.length === 0) return null;
-  if (expression) return words.length === 1 && !words[0].unknown ? words[0].text : null;
+  if (expression) {
+    const single = words.length === 1 && !words[0].unknown && !words[0].commas;
+    return single ? words[0].text : null;
+  }
   const name = words[0].text.toLowerCase();
   const args = words.slice(1);
   const values = args.filter((word) => !word.text.startsWith('-'));
@@ -70,6 +73,8 @@ class Parser {
     this.source = source;
     this.state = state;
     this.run = run;
+    // Where the last expansion ended: a # there goes on with the word, even if it gave nothing.
+    this.expanded = -1;
     // Newline where a heredoc body starts -> where the command goes on.
     this.heredocs = new Map();
   }
@@ -97,10 +102,12 @@ class Parser {
 
   /** Runs what is inside parentheses or braces. A `cd` in there does not leave them. */
   nested(index, close, options) {
-    const { cwd, listed } = this.state;
+    const { cwd, listed, block } = this.state;
     const seen = [];
+    // Inside `… | % { }`, `$_` is each name that was listed.
+    if (options?.piped) this.state.block = { listed };
     const end = this.parse(index, close, { ...options, seen });
-    Object.assign(this.state, { cwd, listed });
+    Object.assign(this.state, { cwd, listed, block });
     return { end, seen };
   }
 }
@@ -119,6 +126,7 @@ class Bash extends Parser {
     let word = null;
     let redirect = null;
     let piped = false;
+    let and = false;
     let cases = 0;
 
     const endWord = () => {
@@ -140,10 +148,11 @@ class Bash extends Parser {
       if (redirect) this.fail('a redirection without a target');
       if (list) list.push(...words);
       else if (words.length > 0 || redirects.length > 0) {
-        const command = { dialect: 'bash', words, redirects, piped };
+        const command = { dialect: 'bash', words, redirects, piped, and };
         seen?.push(command);
         this.run(command);
         piped = false;
+        and = false;
       }
       words = [];
       redirects = [];
@@ -175,7 +184,12 @@ class Bash extends Parser {
           this.append((word ??= newWord()), next ?? '', { quoted: true });
           index += 2;
         }
-      } else if (char === '#' && !word && /[\s;|&(){}]/.test(source[index - 1] ?? ' ')) {
+      } else if (
+        char === '#' &&
+        !word &&
+        index !== this.expanded &&
+        /[\s;|&(){}]/.test(source[index - 1] ?? ' ')
+      ) {
         while (index < source.length && source[index] !== '\n') index += 1;
       } else if (char === "'") {
         const end = source.indexOf("'", index + 1);
@@ -216,9 +230,11 @@ class Bash extends Parser {
         const { end, values } = this.expansion(index);
         expand(values);
         index = end;
+        this.expanded = end;
       } else if (char === ';' || char === '|' || (char === '&' && next !== '>')) {
         endCommand();
         if (char === '|' && next !== '|') piped = true;
+        and = char === '&' && next === '&';
         index += next === char || (char === '|' && next === '&') ? 2 : 1;
       } else if (char === '<' || char === '>' || char === '&') {
         if (next === '(' && char !== '&') {
@@ -315,7 +331,10 @@ class Bash extends Parser {
         // `$((a) ; (b))` is a command substitution: its two last parentheses are not a pair.
         if (depth === 1 && end > index + 2 && source[end + 1] !== ')') break;
         if (depth === 0) {
-          this.scan(source.slice(index + 3, end - 1));
+          const inner = source.slice(index + 3, end - 1);
+          // A quote may hide a parenthesis: it is read as commands, which is the strict way.
+          if (/['"\\;\n]/.test(inner)) break;
+          this.scan(inner);
           return { end: end + 1, values: [UNKNOWN] };
         }
       }
@@ -403,6 +422,7 @@ class PowerShell extends Parser {
     let word = null;
     let redirect = null;
     let piped = false;
+    let and = false;
     let call = false;
     let assignment = null;
 
@@ -419,14 +439,17 @@ class PowerShell extends Parser {
       redirect = null;
       const expression = !call && words.length > 0 && (words[0].quoted || words[0].variable);
       if (assignment) {
-        const known = assignment.plain && words.length === 1 && !words[0].unknown && expression;
+        const [value] = words;
+        const single = words.length === 1 && !value.unknown && !value.commas;
+        const known = assignment.plain && single && expression;
         this.remember(assignment.name, known ? [words[0].text] : null);
       }
       if (words.length > 0 || redirects.length > 0) {
-        const command = { dialect: 'powershell', words, redirects, piped, call, expression };
+        const command = { dialect: 'powershell', words, redirects, piped, and, call, expression };
         seen?.push(command);
         this.run(command);
         piped = false;
+        and = false;
       }
       words = [];
       redirects = [];
@@ -455,7 +478,12 @@ class PowerShell extends Parser {
         const end = source.indexOf('#>', index + 2);
         if (end < 0) this.fail('a comment that is not closed');
         index = end + 2;
-      } else if (char === '#' && !word && /[\s;|&(){}]/.test(source[index - 1] ?? ' ')) {
+      } else if (
+        char === '#' &&
+        !word &&
+        index !== this.expanded &&
+        /[\s;|&(){}]/.test(source[index - 1] ?? ' ')
+      ) {
         while (index < source.length && source[index] !== '\n') index += 1;
       } else if (/^@['"][ \t\r]*\n/.test(source.slice(index, index + 80))) {
         const start = source.indexOf('\n', index) + 1;
@@ -497,6 +525,7 @@ class PowerShell extends Parser {
         const { end, value } = this.expansion(index);
         this.append(word, value);
         index = end;
+        this.expanded = end;
       } else if (char === '|' || char === '&') {
         if (char === '&' && next !== '&' && !word && words.length === 0) {
           call = true;
@@ -505,6 +534,7 @@ class PowerShell extends Parser {
         }
         endCommand();
         if (char === '|' && next !== '|') piped = true;
+        and = char === '&' && next === '&';
         index += next === char ? 2 : 1;
       } else if (char === '>') {
         if (word && !word.quoted && /^[\d*]$/.test(word.text)) word = null;
@@ -519,6 +549,7 @@ class PowerShell extends Parser {
         const { end, seen: calls } = this.nested(
           index + (char === '@' ? 2 : 1),
           open === '(' ? ')' : '}',
+          { piped: piped && open === '{' },
         );
         word ??= newWord();
         const value =

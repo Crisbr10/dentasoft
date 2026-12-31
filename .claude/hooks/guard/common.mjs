@@ -17,7 +17,7 @@ const INSTEAD = {
   volumes: `Solo se borran los de la pila ${E2E_PROJECT}: «bash infra/e2e/stack.sh down». ${BY_HAND}`,
   discard: `Guarda los cambios con «git stash» o deshaz ficheros concretos con «git restore <fichero>». ${BY_HAND}`,
   clean: 'Mira qué borraría con «git clean -nd» y borra los ficheros por su nombre.',
-  main: 'Sube la rama de la tarea («git push -u origin HEAD») y abre un pull request. A main solo llega lo que fusiona Cristhian.',
+  main: 'Sube la rama de la tarea por su nombre («git push -u origin feature/…»), o une la creación de la rama y el push con «&&», y abre un pull request. A main solo llega lo que fusiona Cristhian.',
   force:
     'Añade commits nuevos y haz un push normal. Si hay que reescribir la rama, lo decide y lo ejecuta Cristhian.',
   merge: 'Deja el pull request listo con «gh pr ready» y avisa. Lo fusiona Cristhian.',
