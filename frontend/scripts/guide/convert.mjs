@@ -15,6 +15,8 @@ const WHO = 'Quién puede hacerlo';
 const KINDS = ['recorrido', 'guia', 'consulta'];
 /** Where the captures are served. Everything under /media/ is cached for good: hence the hash. */
 const MEDIA = 'media/guia';
+/** A capture has twice the pixels it is shown with (ADR 0045). */
+const CAPTURE_SCALE = 2;
 
 /** What a page cannot have, as whoever writes it would call it. */
 const REFUSED = {
@@ -106,6 +108,8 @@ class PageConverter {
     const [title, intro, who, ...rest] = tokens;
     if (title?.token.type !== 'heading' || title.token.depth !== 1) {
       this.fail(title?.line ?? 1, 'no empieza con su título (#)');
+    } else if (title.token.text !== this.row.title) {
+      this.fail(title.line, `el título no es el del índice, «${this.row.title}»`);
     }
     if (intro?.token.type !== 'paragraph') {
       this.fail(intro?.line ?? 1, 'no dice para qué sirve en un párrafo debajo del título');
@@ -138,9 +142,10 @@ class PageConverter {
     let section = '';
     for (const entry of entries) {
       const { token, line } = entry;
-      if (token.type === 'heading' && token.depth === 2) {
-        section = token.text;
+      if (token.type === 'heading') {
+        // What comes after a heading, also a level 3 one, never goes in the notice before it.
         notice = null;
+        if (token.depth === 2) section = token.text;
       }
       const converted = this.block(entry);
       if (!converted) continue;
@@ -250,8 +255,8 @@ class PageConverter {
       kind: 'image',
       src: `${MEDIA}/${file}`,
       alt: token.text,
-      width: Math.round(size.width / 2),
-      height: Math.round(size.height / 2),
+      width: Math.round(size.width / CAPTURE_SCALE),
+      height: Math.round(size.height / CAPTURE_SCALE),
     };
   }
 

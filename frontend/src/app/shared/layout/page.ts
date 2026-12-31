@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** The content widths of DESIGN.md «Maquetación»; there is no other. */
+/** The content widths of DESIGN.md «Maquetación»; there is no other. The reading one is of app-help-layout. */
 export type PageWidth = 'full' | 'wide' | 'form';
 
 /**

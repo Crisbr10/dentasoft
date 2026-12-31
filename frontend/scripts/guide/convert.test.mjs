@@ -66,7 +66,7 @@ function write(body, { header, files = {} } = {}) {
   const all = {
     'README.md': INDEX,
     'dar-una-cita.md': page(body, header),
-    'buscar.md': page('## Por su nombre\n\nEscríbelo.\n'),
+    'buscar.md': page('## Por su nombre\n\nEscríbelo.\n').replace('# Dar una cita', '# Buscar'),
     'capturas/dar-una-cita/dar.png': png(),
     ...files,
   };
@@ -164,6 +164,22 @@ describe('the conversion of a page', () => {
     );
     assert.deepEqual(converted[3].rows, [[[text('c')], [text('d')]]]);
     assert.deepEqual(converted[5].items, [{ seen: [text('«No»')], answer: [text('Repite.')] }]);
+  });
+
+  it('keeps the order of a notice with a heading inside', () => {
+    const converted = blocks('## Conviene saber\n\nUno.\n\n### Más\n\nDos.\n');
+    assert.deepEqual(
+      converted.map(({ kind }) => kind),
+      ['heading', 'notice', 'heading', 'notice'],
+    );
+    assert.equal(converted[3].blocks[0].content[0].text, 'Dos.');
+  });
+
+  it('refuses a title that is not the one of the index', () => {
+    const buscar = page('## Pasos\n\nUno.\n');
+    assert.throws(() => convertGuide(write('Uno.\n', { files: { 'buscar.md': buscar } })), {
+      problems: ['buscar.md:9: el título no es el del índice, «Buscar»'],
+    });
   });
 
   it('has the written pages only, in the order of the index, and what the search looks at', () => {

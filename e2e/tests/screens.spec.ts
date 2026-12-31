@@ -103,6 +103,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
   ];
 
   const ownerScreens: Screen[] = [
+    // With a session; without one, in help.spec.ts.
     {
       name: 'ayuda',
       open: '/ayuda',

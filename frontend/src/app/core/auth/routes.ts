@@ -13,5 +13,5 @@ export const HELP_ROUTE = '/ayuda';
 
 /** Whether an address of the app is one of the Help. */
 export function isHelp(path: string): boolean {
-  return /^\/ayuda(?:[/?#]|$)/.test(path);
+  return path === HELP_ROUTE || ['/', '?', '#'].some((next) => path.startsWith(HELP_ROUTE + next));
 }
