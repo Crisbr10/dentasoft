@@ -16,7 +16,7 @@ Las capturas traen dos problemas más. Hechas a mano, acabarían con datos reale
 
 - Los nombres inventados son siempre los mismos, y las citas van en un lunes fijo y lejano (07/01/2030). El recorte deja fuera la barra superior y el menú, donde sale el nombre de la clínica, que es otro cada vez.
 - Se hacen en el contenedor de los tests, con la versión de Chromium del lockfile y una sola fuente, Liberation Sans.
-- Una captura solo se reescribe si se ve distinta: más de 60 píxeles fuera de tolerancia. Un texto distinto pasa de ahí; el suavizado de un borde, no.
+- Una captura solo se reescribe si se ve distinta. Cada píxel admite una diferencia pequeña de color, la del suavizado de un borde, y basta uno que la pase. Con un margen de 60 píxeles, una tilde o un punto de más no se notaban.
 
 **3. En la CI, una captura desactualizada avisa y no bloquea.** El job `e2e` sigue los pasos en cada PR que cambia la aplicación:
 

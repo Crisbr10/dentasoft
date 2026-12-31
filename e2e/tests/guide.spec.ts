@@ -1,8 +1,12 @@
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
 import { expect, Locator, Page, test } from '@playwright/test';
 
 import { addPractitioner, blockClinic, prepareSchedule } from '../support/agenda.ts';
 import { createClinic, inventedClinic, inviteOwner, joinClinic, platformAccount } from '../support/clinic.ts';
-import { captureStep, surrounding } from '../support/guide.ts';
+import { BEFORE, writeReport } from '../support/guide-report.ts';
+import { CHANGED_FOLDER, captureStep, surrounding, takeCapture } from '../support/guide.ts';
 import { passKeycloak } from '../support/keycloak.ts';
 import { attemptId, inventedAccount } from '../support/people.ts';
 
@@ -32,6 +36,43 @@ test.describe('the area of a capture', () => {
   test('never leaves the content of the screen', () => {
     expect(surrounding([{ x: 100, y: 50, width: 900, height: 700 }], limits)).toEqual(limits);
   });
+});
+
+test('a capture that is missing fails, and one that looks different is only reported', async ({ page }, testInfo) => {
+  test.skip(testInfo.config.updateSnapshots === 'changed', 'It would write its capture in the guide');
+  const name = 'prueba';
+  const stored = testInfo.snapshotPath(name, 'boton.png');
+  const reports = join(testInfo.project.outputDir, CHANGED_FOLDER);
+  const reported = join(reports, name, 'boton.png');
+  const mark = page.getByRole('button');
+  const step = { page: name, step: 'boton', mark, around: [] };
+  await page.setContent(
+    '<main style="padding: 40px"><button style="font: 14px system-ui; width: 120px; text-align: left">Mas huecos</button></main>',
+  );
+  try {
+    await expect(captureStep(page, testInfo, step)).rejects.toThrow('has no capture');
+
+    mkdirSync(dirname(stored), { recursive: true });
+    writeFileSync(stored, await takeCapture(page, step));
+    await captureStep(page, testInfo, step);
+    expect(existsSync(reported)).toBe(false);
+
+    // The smallest changes of a text: an accent and a full stop.
+    for (const text of ['Más huecos', 'Mas huecos.']) {
+      await mark.evaluate((button) => (button.textContent = 'Mas huecos'));
+      writeFileSync(stored, await takeCapture(page, step));
+      await mark.evaluate((button, value) => (button.textContent = value), text);
+      await captureStep(page, testInfo, step);
+      expect(existsSync(reported), text).toBe(true);
+      rmSync(reported);
+    }
+  } finally {
+    // The report of the CI is only for the guide.
+    for (const folder of [dirname(stored), join(reports, name), join(reports, BEFORE, name)]) {
+      rmSync(folder, { recursive: true, force: true });
+    }
+    writeReport(reports);
+  }
 });
 
 test('«Dar una cita y buscar un hueco»', { tag: '@guia' }, async ({ page, browser }, testInfo) => {
@@ -110,7 +151,7 @@ test('«Dar una cita y buscar un hueco»', { tag: '@guia' }, async ({ page, brow
     await choose('Gabinete', room);
   });
 
-  await test.step('step 4: a free slot', async () => {
+  await test.step('steps 4 to 6: a free slot', async () => {
     const search = button('Buscar huecos');
     await capture('buscar', search, heading('Fecha y hora'), control('durationMinutes'), control('from'));
     await search.click();
@@ -121,11 +162,28 @@ test('«Dar una cita y buscar un hueco»', { tag: '@guia' }, async ({ page, brow
     await expect(form.getByText('Termina a las 10:30.')).toBeVisible();
   });
 
-  await test.step('step 5: the appointment is given', async () => {
+  await test.step('step 8: the appointment is given', async () => {
     await capture('dar', give, heading('Motivo y notas'), control('reason'));
     await give.click();
     await given();
     await expect(user.getByRole('button', { name: new RegExp(PATIENT.family) })).toHaveCount(1);
+  });
+
+  await test.step('step 7: another search, and more slots', async () => {
+    await start(practitioner, room);
+    const slot = form.getByRole('button', { name: '09:30', exact: true }).first();
+    await button('Buscar huecos').click();
+    await expect(slot).toBeVisible();
+    // Changing the search hides the slots until it is asked for again.
+    await choose('Franja', 'Mañana');
+    await expect(slot).toBeHidden();
+    await button('Buscar huecos').click();
+    await expect(slot).toBeVisible();
+    const days = form.getByRole('list');
+    const seen = await days.count();
+    await button('Ver más huecos').click();
+    await expect.poll(() => days.count()).toBeGreaterThan(seen);
+    await form.getByRole('button', { name: 'Cancelar' }).click();
   });
 
   await test.step('what is missing is said, and so is a patient that was not chosen', async () => {

@@ -184,6 +184,7 @@ up() {
 
 # The captures are written only by a run that ends well: a page is never left half updated.
 guide() {
+    [[ $# -eq 0 ]] || die "guia takes no arguments: it always follows every page."
     WRITE_CAPTURES=true
     run_tests --project guide --update-snapshots=changed
 }
@@ -242,7 +243,7 @@ cd "$HERE/.."
 case $command in
     up) up "$@" ;;
     test) run_tests "$@" ;;
-    guia) guide ;;
+    guia) guide "$@" ;;
     logs)
         [[ -e "$ENV_FILE" ]] || die "the stack is not up."
         compose logs --no-color --timestamps

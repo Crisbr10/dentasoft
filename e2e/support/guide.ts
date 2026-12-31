@@ -26,10 +26,14 @@ export interface Capture {
 const MARGIN = 16;
 const MARK_GAP = 5;
 
-/** How much of the image may change without being another image: smoothing, never a text. */
-const TOLERANCE = { threshold: 0.2, maxDiffPixels: 60 };
+/**
+ * How different a pixel may be without counting: smoothing. Not one more may change, because an
+ * accent or a full stop is only a few of them.
+ */
+const TOLERANCE = { threshold: 0.2, maxDiffPixels: 0 };
 
-const CHANGED_FOLDER = 'guia';
+/** Where the captures that look different are left, in the folder of results. */
+export const CHANGED_FOLDER = 'guia';
 
 interface Box {
   readonly x: number;
@@ -73,7 +77,8 @@ function save(path: string, content: Buffer): void {
   writeFileSync(path, content);
 }
 
-async function takeCapture(page: Page, { mark, around }: Capture): Promise<Buffer> {
+/** The image of a step, with its mark. */
+export async function takeCapture(page: Page, { mark, around }: Capture): Promise<Buffer> {
   for (const locator of [mark, ...around]) {
     await expect(locator).toBeVisible();
   }
