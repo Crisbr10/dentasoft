@@ -258,6 +258,7 @@
       "range": "de {{opening}} a {{closing}}",
       "addSlot": "Añadir tramo",
       "removeSlot": "Quitar",
+      "removeSlotOf": "Quitar: {{slot}}",
       "full": "La semana ya tiene {{max}} tramos, el máximo.",
       "errors": {
         "closesBeforeOpening": "El tramo debe cerrar después de abrir.",

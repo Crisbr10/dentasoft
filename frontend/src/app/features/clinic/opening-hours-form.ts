@@ -38,9 +38,7 @@ import { invalidWith } from '../../shared/forms/invalid-with';
 import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
-import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
-import { FormSpan } from '../../shared/layout/form-span';
 import { DAYS, DayOfWeek, MAX_SLOTS, dayRules, slotRules, wallClock } from './clinic-rules';
 
 type SlotForm = FormGroup<{
@@ -88,9 +86,7 @@ function slotForm(opening = '', closing = ''): SlotForm {
     Alert,
     ControlError,
     FormActions,
-    FormGrid,
     FormSection,
-    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -128,22 +124,22 @@ function slotForm(opening = '', closing = ''): SlotForm {
                   <p class="clinic-hours__closed">{{ 'clinic.hours.closed' | transloco }}</p>
                 }
                 @for (slot of slots.controls; track slot; let index = $index) {
+                  @let slotName =
+                    'clinic.hours.slot'
+                      | transloco
+                        : { day: 'clinic.hours.days.' + day | transloco, number: index + 1 };
                   <div
                     class="clinic-hours__slot"
                     role="group"
-                    [attr.aria-label]="
-                      'clinic.hours.slot'
-                        | transloco
-                          : { day: 'clinic.hours.days.' + day | transloco, number: index + 1 }
-                    "
+                    [attr.aria-label]="slotName"
                     [formGroup]="slot"
                   >
                     @let backwards = slot.touched && slot.hasError('closesBeforeOpening');
                     @let errorId = 'clinic-hours-error-' + day;
                     @let describedBy =
                       backwards ? errorId + '-' + index : overlapping ? errorId : '';
-                    <app-form-grid>
-                      <mat-form-field span="s">
+                    <div class="clinic-hours__row">
+                      <mat-form-field>
                         <mat-label>{{ 'clinic.hours.opening' | transloco }}</mat-label>
                         <input
                           matInput
@@ -160,7 +156,7 @@ function slotForm(opening = '', closing = ''): SlotForm {
                           ><app-control-error [control]="slot.controls.openingTime"
                         /></mat-error>
                       </mat-form-field>
-                      <mat-form-field span="s">
+                      <mat-form-field>
                         <mat-label>{{ 'clinic.hours.closing' | transloco }}</mat-label>
                         <input
                           matInput
@@ -175,7 +171,15 @@ function slotForm(opening = '', closing = ''): SlotForm {
                           ><app-control-error [control]="slot.controls.closingTime"
                         /></mat-error>
                       </mat-form-field>
-                      <button mat-button type="button" span="s" (click)="removeSlot(day, index)">
+                      <button
+                        mat-button
+                        type="button"
+                        class="clinic-hours__remove"
+                        [attr.aria-label]="
+                          'clinic.hours.removeSlotOf' | transloco: { slot: slotName }
+                        "
+                        (click)="removeSlot(day, index)"
+                      >
                         {{ 'clinic.hours.removeSlot' | transloco }}
                       </button>
                       @if (backwards) {
@@ -183,7 +187,7 @@ function slotForm(opening = '', closing = ''): SlotForm {
                           {{ 'clinic.hours.errors.closesBeforeOpening' | transloco }}
                         </p>
                       }
-                    </app-form-grid>
+                    </div>
                   </div>
                 }
                 @if (overlapping) {

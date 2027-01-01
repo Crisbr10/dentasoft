@@ -506,6 +506,10 @@ describe('ClinicHome', () => {
       await show();
 
       const tuesday = hours().querySelector('[data-day="TUESDAY"]') as HTMLElement;
+      const remove = button(tuesday, es.clinic.hours.removeSlot);
+      expect(remove?.getAttribute('aria-label')).toBe('Quitar: Martes, tramo 1');
+      // On the row of the slot it removes.
+      expect(remove?.parentElement?.querySelectorAll('input')).toHaveLength(2);
       click(tuesday, es.clinic.hours.removeSlot);
       await settle();
       expect(tuesday.textContent).toContain(es.clinic.hours.closed);
@@ -806,15 +810,9 @@ describe('ClinicHome', () => {
       expect(size(settingsBlock(), 'contactEmail')).toBe('m');
       expect(size(settingsBlock(), 'contactPhone')).toBe('m');
 
-      // The times and the button that removes the slot, for the two slots of Monday.
-      const monday = hours().querySelector('[data-day="MONDAY"]') as HTMLElement;
-      expect(monday.querySelectorAll('input[type="time"]')).toHaveLength(4);
-      for (const input of monday.querySelectorAll('input[type="time"]')) {
-        expect(input.closest('app-form-grid')).not.toBeNull();
-      }
-      expect(
-        [...monday.querySelectorAll('[data-span]')].map((span) => span.getAttribute('data-span')),
-      ).toEqual(['s', 's', 's', 's', 's', 's']);
+      // The two times and the button that removes the slot share a row of their own.
+      const rows = [...hours().querySelectorAll('[data-day="MONDAY"] .clinic-hours__row')];
+      expect(rows.map((row) => row.querySelectorAll('input[type="time"]').length)).toEqual([2, 2]);
 
       const form = rooms().querySelector('app-location-form') as HTMLElement;
       expect(size(form, 'name')).toBe('m');
