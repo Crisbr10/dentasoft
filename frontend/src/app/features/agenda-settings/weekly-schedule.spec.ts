@@ -259,6 +259,21 @@ describe('WeeklySchedule', () => {
     await answer();
     await pick(daySelect(), 'Domingo');
     expect(text(form())).toContain(TEXTS.form.closed);
+    const link = form()!.querySelector('a');
+    expect(text(link)).toBe(TEXTS.form.openingHours);
+    expect(link?.getAttribute('href')).toBe('/configuracion/clinica#horario');
+
+    await pick(daySelect(), 'Lunes');
+    expect(form()!.querySelector('a')).toBeNull();
+  });
+
+  it('tells a practitioner whom to ask to open a closed day, without a link', async () => {
+    roles.set(['ODONTOLOGO']);
+    await open([ALBA, BRUNO], 'p-2');
+    await answer();
+    await pick(daySelect(), 'Domingo');
+    expect(text(form())).toContain(TEXTS.form.closedAsk);
+    expect(form()!.querySelector('a')).toBeNull();
   });
 
   it('does not send a slot that ends before it starts', async () => {

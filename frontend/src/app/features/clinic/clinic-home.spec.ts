@@ -9,6 +9,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
+import { Router } from '@angular/router';
 
 import { expectCorrected, expectRefused, expectUnchanged } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
@@ -500,6 +501,18 @@ describe('ClinicHome', () => {
         await settle();
         expect(confirmation(hours())).toBe(es.clinic.hours.saved);
       });
+    });
+
+    it('goes to the opening hours from a link to them, and only then', async () => {
+      await show();
+      expect(document.activeElement).toBe(document.body);
+      fixture.destroy();
+
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
+        '/configuracion/clinica#horario',
+      );
+      await show();
+      expect(document.activeElement).toBe(hours().querySelector('h3'));
     });
 
     it('removes a slot, so the day may end up closed', async () => {

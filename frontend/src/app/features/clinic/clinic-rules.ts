@@ -6,6 +6,9 @@ import { Slot } from '../../api/models/slot';
 export type DayOfWeek = NonNullable<Slot['dayOfWeek']>;
 export type LocationStatus = NonNullable<LocationDetails['status']>;
 
+/** In the address of «Clínica», what leads to its opening hours (M00-T28). */
+export const HOURS_FRAGMENT = 'horario';
+
 /** The days in the order of the week the clinic reads it, as the backend sorts them. */
 export const DAYS: readonly DayOfWeek[] = [
   'MONDAY',

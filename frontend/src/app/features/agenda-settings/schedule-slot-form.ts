@@ -19,6 +19,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { map, merge } from 'rxjs';
 
@@ -27,6 +28,7 @@ import { changePractitionerSchedule } from '../../api/fn/practitioner-schedules-
 import { createPractitionerSchedule } from '../../api/fn/practitioner-schedules-controller/create-practitioner-schedule';
 import { ScheduleSlot } from '../../api/models/schedule-slot';
 import { Slot } from '../../api/models/slot';
+import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { ControlError } from '../../shared/forms/control-error';
 import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { FormActions } from '../../shared/forms/form-actions';
@@ -34,10 +36,11 @@ import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { invalidWith } from '../../shared/forms/invalid-with';
 import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
-import { DAYS, DayOfWeek, wallClock } from '../clinic/clinic-rules';
+import { DAYS, DayOfWeek, HOURS_FRAGMENT, wallClock } from '../clinic/clinic-rules';
 import { openingOn, scheduleTimes } from './schedule-rules';
 
 /** What the form saved, so the list can show it. */
@@ -64,6 +67,7 @@ interface SlotValues {
 @Component({
   selector: 'app-schedule-slot-form',
   imports: [
+    Alert,
     ControlError,
     FormActions,
     FormGrid,
@@ -75,6 +79,7 @@ interface SlotValues {
     MatInputModule,
     MatSelectModule,
     ReactiveFormsModule,
+    RouterLink,
     TranslocoPipe,
   ],
   providers: [provideDates()],
@@ -160,6 +165,23 @@ interface SlotValues {
             <mat-error><app-control-error [control]="form.controls.validTo" /></mat-error>
           </mat-form-field>
         </app-form-grid>
+        @if (opening()?.length === 0) {
+          <app-alert kind="info">
+            @if (clinic.roles().includes('ADMIN_CLINICA')) {
+              <p class="schedule-form__closed">
+                {{ 'agendaSettings.schedule.form.closedOpen' | transloco }}
+              </p>
+              <a
+                mat-stroked-button
+                routerLink="/configuracion/clinica"
+                [fragment]="hoursFragment"
+                >{{ 'agendaSettings.schedule.form.openingHours' | transloco }}</a
+              >
+            } @else {
+              {{ 'agendaSettings.schedule.form.closedAsk' | transloco }}
+            }
+          </app-alert>
+        }
         <p id="schedule-form-error" class="schedule-form__error" role="alert">
           @if (timesInvalid()) {
             {{ 'agendaSettings.schedule.form.endsBeforeStart' | transloco }}
@@ -189,6 +211,10 @@ interface SlotValues {
       display: block;
     }
 
+    .schedule-form__closed {
+      margin-block: 0 var(--ds-space-2);
+    }
+
     .schedule-form__error {
       margin-block: var(--ds-space-2) var(--ds-space-4);
       color: var(--mat-sys-error);
@@ -205,6 +231,8 @@ interface SlotValues {
 })
 export class ScheduleSlotForm {
   private readonly api = inject(Api);
+  /** Whether the user may open the clinic that day; the backend decides, this is only the link. */
+  protected readonly clinic = inject(ActiveClinic);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -222,6 +250,7 @@ export class ScheduleSlotForm {
   readonly cancelled = output<void>();
 
   protected readonly days = DAYS;
+  protected readonly hoursFragment = HOURS_FRAGMENT;
   protected readonly timesMatcher = invalidWith('endsBeforeStart');
 
   protected readonly form = new FormGroup(

@@ -4,6 +4,8 @@
 
 :host {
   display: block;
+  // A link may lead to the block: it stays below the top bar.
+  scroll-margin-block-start: calc(var(--ds-topbar-height) + var(--ds-space-4));
 }
 
 // The fields, then what follows them in the block.

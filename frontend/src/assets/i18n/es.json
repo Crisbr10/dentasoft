@@ -594,6 +594,9 @@
         "validToHint": "Opcional. Vacío, sin fin.",
         "opening": "La clínica abre {{hours}}.",
         "closed": "La clínica no abre este día.",
+        "closedOpen": "Para añadir una franja este día, primero ábrelo en el horario de apertura de la clínica.",
+        "closedAsk": "Para añadir una franja este día, pide a quien administra la clínica que lo abra en su horario de apertura.",
+        "openingHours": "Ir al horario de apertura",
         "endsBeforeStart": "La franja debe terminar después de empezar."
       }
     },
