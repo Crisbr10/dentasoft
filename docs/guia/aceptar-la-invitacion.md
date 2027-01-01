@@ -45,9 +45,9 @@ Valen, por ejemplo, **Google Authenticator**, **Microsoft Authenticator** o **Fr
 
    ![Pantalla «Elige una clínica» con la invitación de una clínica, el rol de la persona y el botón «Aceptar invitación» marcado](capturas/aceptar-la-invitacion/aceptar.png)
 
-9. La clínica pasa a «Tus clínicas», como «Clínica actual». Ya puedes trabajar: elige por dónde seguir en el menú de la izquierda.
+9. La clínica pasa a «Tus clínicas», como «Clínica actual». Pulsa «Empezar a trabajar».
 
-   ![La misma pantalla después de aceptar: la clínica está en «Tus clínicas», con la marca «Clínica actual» marcada](capturas/aceptar-la-invitacion/aceptada.png)
+   ![La misma pantalla después de aceptar: la clínica está en «Tus clínicas», con el botón «Empezar a trabajar» marcado](capturas/aceptar-la-invitacion/aceptada.png)
 
 ## Entrar los demás días
 

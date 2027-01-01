@@ -24,7 +24,7 @@ Necesitas haber entrado ya en Dentasoft. Si no, empieza por [aceptar la invitaci
 
 - **Primero el horario de la clínica, y después el de cada profesional.** Una clínica nueva tiene todos los días cerrados. Mientras lo estén, Dentasoft no acepta el horario de nadie.
 - **Invitar a un odontólogo no lo pone en la agenda.** La invitación solo le deja entrar en Dentasoft. Para darle citas hace falta, además, su ficha de profesional.
-- **El número de colegiado es obligatorio**, salvo en higiene dental. Hasta que no lo escribes, el botón «Añadir profesional» no se puede pulsar.
+- **El número de colegiado es obligatorio**, salvo en higiene dental. Si falta, al pulsar «Añadir profesional» no se guarda nada, y la pantalla te lleva a lo que tienes que rellenar.
 
 ## Pasos
 
@@ -34,7 +34,7 @@ Todo se hace en «Configuración», en el menú de la izquierda, menos los dos �
 
    ![Horario de apertura, con las horas del lunes escritas y el botón «Añadir tramo» del lunes marcado](capturas/poner-en-marcha/horario.png)
 
-   Cada bloque de esta pantalla tiene su propio «Guardar». Sabrás que ha ido bien al leer «Horario guardado.»
+   Cada bloque de esta pantalla tiene su propio «Guardar». Sabrás que ha ido bien al leer «Horario guardado.» Para borrar un tramo, pulsa «Quitar», en su misma línea, y guarda.
 
 2. **Añade los gabinetes.** En la misma pantalla, más abajo, escribe el nombre en «Nuevo gabinete» y pulsa «Añadir gabinete». Repítelo con cada uno.
 
@@ -43,6 +43,10 @@ Todo se hace en «Configuración», en el menú de la izquierda, menos los dos �
 3. **Invita a tu equipo.** En «Usuarios y roles», escribe el email, el nombre y los apellidos, elige sus roles y pulsa «Enviar invitación». Puedes dar varios roles a la misma persona. Si no sabes cuáles, mira [los permisos de cada rol](permisos-de-cada-rol.md). Si lo haces todo tú, sáltate este paso.
 
    ![Formulario para invitar a una persona, con sus datos, el rol de Odontología elegido y el botón «Enviar invitación» marcado](capturas/poner-en-marcha/invitar.png)
+
+   Si has invitado a alguien de odontología o de higiene dental, debajo sale un aviso: falta su ficha. Pulsa «Crear su ficha de profesional» para ir al paso siguiente con esa persona ya elegida.
+
+   ![Aviso de que falta la ficha de la persona invitada, con el botón «Crear su ficha de profesional» marcado](capturas/poner-en-marcha/ficha.png)
 
 4. **Crea la ficha de cada profesional que atiende a pacientes.** En «Profesionales», rellena «Nombre en la agenda y los documentos», el «Área clínica» y, salvo en higiene dental, la «Provincia del colegio» y el «Número de colegiado». Si esa persona va a entrar en Dentasoft, elígela en «Usuario de Dentasoft». Si aún no ha aceptado la invitación, sale con su email en lugar de su nombre. Pulsa «Añadir profesional».
 
@@ -54,7 +58,7 @@ Todo se hace en «Configuración», en el menú de la izquierda, menos los dos �
 
    ![Formulario «Nueva franja» con un lunes por la mañana y el botón «Añadir franja» marcado](capturas/poner-en-marcha/franja.png)
 
-   Debajo del día pone cuándo abre la clínica. Si lees «La clínica no abre este día.», vuelve al paso 1.
+   Debajo del día pone cuándo abre la clínica. Si lees «La clínica no abre este día.», pulsa «Ir al horario de apertura», que te lleva al paso 1.
 
 6. **Apunta los festivos y las vacaciones.** En la misma pantalla, más abajo, rellena «Nuevo bloqueo» y pulsa «Añadir bloqueo». Para un festivo, elige «Toda la clínica».
 
@@ -86,8 +90,10 @@ Cuando leas «Cita dada.», la clínica está en marcha.
 
 | Lo que se ve | Qué significa y qué hacer |
 | --- | --- |
-| «Todavía no hay profesionales activos, así que no hay ninguna agenda que mostrar.» | Falta la ficha de algún profesional. Ve al paso 4, aunque ya lo hayas invitado. |
-| «La clínica no abre este día.» | Ese día no tiene horario de apertura. Ponlo en el paso 1 y vuelve. |
+| «Todavía no hay profesionales activos, así que no hay ninguna agenda que mostrar.» | Falta la ficha de algún profesional, aunque ya lo hayas invitado. Pulsa «Ir a añadir un profesional» y sigue en el paso 4. |
+| «La clínica no abre este día.» | Ese día no tiene horario de apertura. Pulsa «Ir al horario de apertura», ponlo y vuelve. |
+| «Revisa los campos marcados.» | Falta algo o está mal escrito, y no se ha guardado nada. Cada campo marcado dice qué le pasa. |
+| «No hay cambios que guardar.» | Ya estaba todo guardado. |
 | «Fuera del horario de la clínica» | El profesional no puede trabajar cuando la clínica está cerrada. Cambia sus horas, o amplía el horario de apertura. |
 | «El colegiado es obligatorio salvo en higiene dental.» | Escribe el número y la provincia del colegio. |
 | «Este profesional no tiene horario: no se ofrecen huecos con él.» | Añade sus franjas en el paso 5. |
