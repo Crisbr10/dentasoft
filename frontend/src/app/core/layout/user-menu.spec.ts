@@ -63,6 +63,15 @@ describe('UserMenu', () => {
     expect(button?.textContent).toContain(es.layout.user.account);
   });
 
+  it('shows the whole name in the menu, which the button may shorten or hide', async () => {
+    await open(await render());
+
+    const name = document.querySelector('.user-menu__full-name');
+    expect(name?.textContent?.trim()).toBe('Ana Prueba');
+    // The aria-label of the button already says it, and a menu only holds entries.
+    expect(name?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('offers the preferences and the way out', async () => {
     const items = await open(await render());
 

@@ -78,18 +78,26 @@ import { PageExit } from '../leaving/page-exit';
       visibility: hidden;
     }
 
-    /* The drawing fills the icon: as inline content it would leave room for a line of text below. */
-    .clinic-menu__button > .mat-icon {
-      display: flex;
-    }
-
     .clinic-menu__name {
       display: inline-block;
-      max-inline-size: 14rem;
+      /* Whole from 1000px of bar, and down to 8rem as the bar narrows, so the search keeps its room. */
+      max-inline-size: clamp(8rem, 41.6cqi - 12rem, 14rem);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       vertical-align: middle;
+    }
+
+    /* On a narrow bar only the icon is left: the name goes on in the aria-label, and pressing the
+       button shows it. */
+    @container topbar (inline-size < 40rem) {
+      .clinic-menu__button {
+        min-inline-size: var(--topbar-button-size);
+      }
+
+      .clinic-menu__name {
+        display: none;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

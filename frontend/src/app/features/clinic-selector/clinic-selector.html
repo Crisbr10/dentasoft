@@ -21,8 +21,12 @@
       <app-form-section [title]="'clinicSelector.clinics' | transloco">
         <mat-list role="list">
           @for (item of clinic.clinics(); track item.clinicId) {
-            <mat-list-item role="listitem" [attr.data-clinic]="item.clinicId">
-              <span matListItemTitle>{{ item.name }}</span>
+            <mat-list-item
+              class="selector__item"
+              role="listitem"
+              [attr.data-clinic]="item.clinicId"
+            >
+              <span matListItemTitle class="selector__name">{{ item.name }}</span>
               <span matListItemLine>
                 <!-- The comma goes in the same text as the role: a separate text node would put a space before it. -->
                 @for (role of item.roles; track role) {
@@ -57,8 +61,12 @@
         </app-alert>
         <mat-list role="list">
           @for (invitation of clinic.invitations(); track invitation.id) {
-            <mat-list-item role="listitem" [attr.data-invitation]="invitation.id">
-              <span matListItemTitle>{{ invitation.name }}</span>
+            <mat-list-item
+              class="selector__item"
+              role="listitem"
+              [attr.data-invitation]="invitation.id"
+            >
+              <span matListItemTitle class="selector__name">{{ invitation.name }}</span>
               <span matListItemLine>
                 <!-- The comma goes in the same text as the role: a separate text node would put a space before it. -->
                 @for (role of invitation.roles; track role) {

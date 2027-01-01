@@ -1,9 +1,15 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
 }
 
 .topbar {
-  container-type: inline-size;
+  // Named, as the clinic and user menus ask it how much room there is.
+  container: topbar / inline-size;
+  // What a button measures on a narrow bar, where a finger presses it: 40px.
+  --topbar-button-size: calc(var(--ds-space-8) + var(--ds-space-2));
+
   display: flex;
   align-items: center;
   gap: var(--ds-space-3);
@@ -42,20 +48,49 @@
   background: var(--ds-color-primary-subtle);
 }
 
-// On a narrow screen the brand gives way to the search. The name of the user is not hidden: the
-// user menu shortens it instead.
-@container (inline-size < 48rem) {
+// On a narrow bar the brand gives way to the search, the Help keeps its icon only and the buttons
+// grow for a finger. The names of the clinic and the user are shortened by their menus, which hide
+// them below 40rem.
+@container topbar (inline-size < 48rem) {
   .topbar__brand,
   .topbar__help-text {
     display: none;
   }
 
+  .topbar__start,
+  .topbar__end {
+    @include mat.button-overrides(
+      (
+        outlined-container-height: var(--topbar-button-size),
+        text-container-height: var(--topbar-button-size),
+      )
+    );
+    @include mat.icon-button-overrides(
+      (
+        state-layer-size: var(--topbar-button-size),
+      )
+    );
+  }
+
   .topbar__help {
-    min-inline-size: 0;
+    min-inline-size: var(--topbar-button-size);
     padding-inline: var(--ds-space-2);
   }
 
   .topbar__help .mat-icon {
     margin: 0;
+  }
+}
+
+@container topbar (inline-size < 40rem) {
+  .topbar__start,
+  .topbar__end {
+    @include mat.button-overrides(
+      (
+        text-with-icon-horizontal-padding: var(--ds-space-2),
+        text-icon-offset: 0,
+        text-icon-spacing: 0,
+      )
+    );
   }
 }
