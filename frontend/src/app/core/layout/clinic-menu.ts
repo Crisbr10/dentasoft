@@ -1,4 +1,3 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,24 +15,17 @@ import { PageExit } from '../leaving/page-exit';
  * one it leads to /clinica, where invitations are accepted too. A user with no clinic and no
  * invitation (a platform administrator) has nothing to choose, so it shows nothing.
  *
+ * The icon goes straight inside each button: mat-button only sets apart an icon it receives
+ * directly, and one from an ng-template lands in the text and pushes it down (#329).
+ *
  * It never decides which clinic is valid: ActiveClinic.select only takes one of the user's own
  * clinics, and the backend checks X-Clinic-Id against the membership on every request.
  */
 @Component({
   selector: 'app-clinic-menu',
-  imports: [
-    MatButtonModule,
-    MatIconModule,
-    MatMenuModule,
-    NgTemplateOutlet,
-    RouterLink,
-    TranslocoPipe,
-  ],
+  imports: [MatButtonModule, MatIconModule, MatMenuModule, RouterLink, TranslocoPipe],
   template: `
-    <ng-template #label>
-      <mat-icon svgIcon="business" />
-      <span class="clinic-menu__name">{{ name() ?? ('layout.clinic.choose' | transloco) }}</span>
-    </ng-template>
+    @let label = name() ?? ('layout.clinic.choose' | transloco);
     @if (visible()) {
       @if (several()) {
         <button
@@ -43,7 +35,8 @@ import { PageExit } from '../leaving/page-exit';
           [matMenuTriggerFor]="menu"
           [attr.aria-label]="name() ? ('layout.clinic.switch' | transloco: { name: name() }) : null"
         >
-          <ng-container [ngTemplateOutlet]="label" />
+          <mat-icon svgIcon="business" />
+          <span class="clinic-menu__name">{{ label }}</span>
         </button>
         <mat-menu #menu="matMenu" [aria-label]="'layout.clinic.menu' | transloco">
           @for (option of clinic.selectable(); track option.clinicId) {
@@ -74,7 +67,8 @@ import { PageExit } from '../leaving/page-exit';
           [attr.aria-label]="name() ? ('layout.clinic.open' | transloco: { name: name() }) : null"
           (click)="openClinics()"
         >
-          <ng-container [ngTemplateOutlet]="label" />
+          <mat-icon svgIcon="business" />
+          <span class="clinic-menu__name">{{ label }}</span>
         </button>
       }
     }
@@ -82,6 +76,11 @@ import { PageExit } from '../leaving/page-exit';
   styles: `
     .clinic-menu__check--off {
       visibility: hidden;
+    }
+
+    /* The drawing fills the icon: as inline content it would leave room for a line of text below. */
+    .clinic-menu__button > .mat-icon {
+      display: flex;
     }
 
     .clinic-menu__name {
