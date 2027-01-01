@@ -20,6 +20,8 @@ export interface Capture {
   readonly mark: Locator;
   /** What else has to be in the capture, so that the screen is recognised. */
   readonly around: readonly Locator[];
+  /** With the bar and the menu, for a clinic and a person whose names never change. */
+  readonly wholeWindow?: boolean;
 }
 
 /** Space left around what the capture shows, and between the mark and what it marks. */
@@ -78,7 +80,7 @@ function save(path: string, content: Buffer): void {
 }
 
 /** The image of a step, with its mark. */
-export async function takeCapture(page: Page, { mark, around }: Capture): Promise<Buffer> {
+export async function takeCapture(page: Page, { mark, around, wholeWindow }: Capture): Promise<Buffer> {
   for (const locator of [mark, ...around]) {
     await expect(locator).toBeVisible();
   }
@@ -91,7 +93,9 @@ export async function takeCapture(page: Page, { mark, around }: Capture): Promis
   const boxes = [marked, ...(await Promise.all(around.map(boxOf)))];
   // The bar and the menu stay out: they have the name of the clinic, which is another each time.
   // Not by its role: an open dialog hides it from assistive technology.
-  const limits = await boxOf(page.locator('main'));
+  const limits = wholeWindow
+    ? { x: 0, y: 0, ...(page.viewportSize() ?? { width: 0, height: 0 }) }
+    : await boxOf(page.locator('main'));
   const clip = surrounding(boxes, limits);
   const removeMark = await drawMark(page, marked);
   try {

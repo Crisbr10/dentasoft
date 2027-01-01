@@ -34,14 +34,14 @@ export default defineConfig({
     {
       name: 'chromium',
       testMatch: 'tests/**/*.spec.ts',
-      testIgnore: 'tests/guide.spec.ts',
+      testIgnore: 'tests/guide*.spec.ts',
       use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--lang=es-ES'] } },
     },
     // The user guide and its captures (ADR 0045): twice the pixels, a window where a whole form
     // fits, and the font and the 24-hour clock a clinic sees.
     {
       name: 'guide',
-      testMatch: 'tests/guide.spec.ts',
+      testMatch: 'tests/guide*.spec.ts',
       snapshotPathTemplate: '{testDir}/guide-captures/{arg}{ext}',
       use: {
         ...devices['Desktop Chrome'],

@@ -1,4 +1,4 @@
-import { expect, Page } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
 import { environment } from './env.ts';
 import { Account, passKeycloak } from './keycloak.ts';
@@ -44,22 +44,29 @@ export async function createClinic(page: Page, clinic: Clinic): Promise<void> {
   await form.locator('[formcontrolname=taxId]').fill(clinic.taxId);
   await form.getByRole('button', { name: 'Guardar' }).click();
 
-  const row = page.locator('tr[data-clinic]').filter({ hasText: clinic.name });
-  await expect(row).toContainText(clinic.taxId);
+  const row = rowOf(page, clinic);
+  await expect(row).toContainText(clinic.name);
   await expect(row.locator('[data-status]')).toHaveAttribute('data-status', 'ACTIVE');
+}
+
+/** By its tax number: the clinics of the guide always have the same name. */
+function rowOf(page: Page, clinic: Clinic): Locator {
+  return page.locator('tr[data-clinic]').filter({ hasText: clinic.taxId });
 }
 
 /**
  * On the platform's «Clínicas» screen: invites the first administrator of the clinic, who is also
- * its dentist (M02-T13): the platform gives both roles at once.
+ * its dentist (M02-T13), the platform gives both roles at once, unless told otherwise.
  */
-export async function inviteOwner(page: Page, clinic: Clinic, owner: Account): Promise<void> {
-  await page.getByRole('button', { name: `Gestionar ${clinic.name}` }).click();
+export async function inviteOwner(page: Page, clinic: Clinic, owner: Account, dentist = true): Promise<void> {
+  await rowOf(page, clinic).getByRole('button', { name: `Gestionar ${clinic.name}` }).click();
   const form = page.getByRole('form', { name: 'Primer administrador' });
   await form.locator('[formcontrolname=email]').fill(owner.email);
   await form.locator('[formcontrolname=firstName]').fill('Alba');
   await form.locator('[formcontrolname=lastName]').fill('Administradora Prueba');
-  await form.getByRole('option', { name: 'Odontología' }).click();
+  if (dentist) {
+    await form.getByRole('option', { name: 'Odontología' }).click();
+  }
   await form.getByRole('button', { name: 'Enviar invitación' }).click();
 
   await expect(page.getByText('Pendiente de aceptar')).toBeVisible();
