@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -8,6 +8,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
+import { provideRouter } from '@angular/router';
 import { Session } from '../../core/auth/session';
 
 import { expectCorrected, expectRefused } from '../../../testing/form-actions';
@@ -18,6 +19,7 @@ import { ClinicUsersHome } from './clinic-users-home';
 
 const API = 'https://api.dentasoft.test';
 const USERS = `${API}/api/v1/clinic/users`;
+const PRACTITIONERS = `${API}/api/v1/clinic/practitioner-roles`;
 
 /** The signed-in clinic administrator. */
 const ME: ClinicUserDetails = {
@@ -58,7 +60,7 @@ const FORMER: ClinicUserDetails = {
   profile: { email: 'antes@clinica-norte.test', firstName: 'Eva', lastName: 'Ruiz' },
 };
 
-function page(content: ClinicUserDetails[], number = 0, totalElements = content.length) {
+function page(content: object[], number = 0, totalElements = content.length) {
   return {
     content,
     page: { number, size: 20, totalElements, totalPages: Math.ceil(totalElements / 20) },
@@ -91,6 +93,7 @@ describe('ClinicUsersHome', () => {
       imports: [ClinicUsersHome, MatIconTestingModule, translocoTesting()],
       providers: [
         provideHttpClient(),
+        provideRouter([]),
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
         { provide: Session, useValue: { userId: signal(ME.userId) } },
@@ -311,6 +314,31 @@ describe('ClinicUsersHome', () => {
       await chooseInvitedRole(es.roles.ODONTOLOGO);
     }
 
+    /**
+     * After inviting who treats patients: the list again, and everything needed to know whether
+     * they have a practitioner record. `inactive` is null when that fails.
+     */
+    async function answerLookup(
+      users: ClinicUserDetails[],
+      inactive: object[] | null = [],
+    ): Promise<void> {
+      const records = (status: string) => (req: HttpRequest<unknown>) =>
+        req.url === PRACTITIONERS && req.params.get('status') === status;
+      await vi.waitFor(async () => {
+        await settle();
+        const lists = http.match((req) => req.method === 'GET' && req.url === USERS);
+        expect(lists).toHaveLength(2);
+        lists.forEach((list) => list.flush(page(users)));
+      });
+      const last = http.expectOne(records('INACTIVE'));
+      http.expectOne(records('ACTIVE')).flush(page([]));
+      if (inactive) {
+        last.flush(page(inactive));
+      } else {
+        last.flush(null, { status: 500, statusText: 'Error' });
+      }
+    }
+
     it('offers the five roles, any number of them, and labels its button', async () => {
       await show([ME]);
 
@@ -346,7 +374,7 @@ describe('ClinicUsersHome', () => {
         roles: ['ODONTOLOGO'],
         profile: { email: 'odontologa@clinica-norte.test' },
       };
-      (await expectRequest('GET', USERS)).flush(page([ME, marta]));
+      await answerLookup([ME, marta]);
       await vi.waitFor(async () => {
         await settle();
         expect(row('m-5')).not.toBeNull();
@@ -356,6 +384,11 @@ describe('ClinicUsersHome', () => {
       expect(row('m-5').textContent).toContain(es.clinicUsers.status.PENDING);
       expect(form().querySelector('.alert--success')?.textContent).toContain(
         'Invitación enviada a odontologa@clinica-norte.test.',
+      );
+      const link = form().querySelector('.alert--info a');
+      expect(link?.textContent?.trim()).toBe(es.clinicUsers.invite.createRecord);
+      expect(link?.getAttribute('href')).toBe(
+        `/configuracion/profesionales?usuario=${marta.userId}`,
       );
       expect(input('email').value).toBe('');
       expect(selected(es.roles.ODONTOLOGO)).toBe(false);
@@ -390,6 +423,30 @@ describe('ClinicUsersHome', () => {
       expectCorrected(form());
     });
 
+    it('says nothing of a practitioner record to who has one, or if it cannot be read', async () => {
+      await show([ME]);
+      const marta: ClinicUserDetails = {
+        ...PENDING,
+        id: 'm-5',
+        roles: ['ODONTOLOGO'],
+        profile: { email: 'odontologa@clinica-norte.test' },
+      };
+      for (const inactive of [[{ id: 'p-9', userId: marta.userId }], null]) {
+        await fill();
+        await send();
+        (await expectRequest('POST', `${USERS}/invitations`)).flush('', {
+          status: 202,
+          statusText: 'Accepted',
+        });
+        await answerLookup([ME, marta], inactive);
+        await settle();
+        expect(form().querySelector('.alert--success')?.textContent).toContain(
+          'Invitación enviada',
+        );
+        expect(form().querySelector('.alert--info a')).toBeNull();
+      }
+    });
+
     it('invites with several roles, sent in the order of the roles (M02-T13)', async () => {
       await show([ME]);
       await type('email', 'duena@clinica-norte.test');
@@ -408,8 +465,12 @@ describe('ClinicUsersHome', () => {
         roles: ['ADMIN_CLINICA', 'ODONTOLOGO'],
       });
       request.flush('', { status: 202, statusText: 'Accepted' });
-      (await expectRequest('GET', USERS)).flush(page([ME]));
+      await answerLookup([ME]);
       await settle();
+      // The users read do not say who it is: the link chooses nobody.
+      expect(form().querySelector('.alert--info a')?.getAttribute('href')).toBe(
+        '/configuracion/profesionales',
+      );
     });
 
     it('puts the field errors of the server on their fields', async () => {

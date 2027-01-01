@@ -171,6 +171,7 @@
 
 @if (canEdit()) {
   <app-practitioner-form
+    [newFor]="newFor"
     [practitioner]="editing()"
     (saved)="saved($event)"
     (cancelled)="cancelEdit()"

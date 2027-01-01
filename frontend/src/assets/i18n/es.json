@@ -397,7 +397,9 @@
       "lastName": "Apellidos",
       "roles": "Roles",
       "send": "Enviar invitación",
-      "invited": "Invitación enviada a {{email}}."
+      "invited": "Invitación enviada a {{email}}.",
+      "recordMissing": "Para que {{email}} tenga agenda y se le puedan dar citas, falta crear su ficha de profesional. No hace falta esperar a que acepte la invitación.",
+      "createRecord": "Crear su ficha de profesional"
     }
   },
   "practitioners": {

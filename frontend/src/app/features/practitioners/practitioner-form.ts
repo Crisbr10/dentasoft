@@ -40,6 +40,7 @@ import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { displayName } from '../clinic-users/clinic-user-names';
+import { CLINICAL_ROLES } from './missing-record';
 import {
   DISPLAY_NAME_MAX,
   PROVINCES,
@@ -58,9 +59,6 @@ const USERS_PAGE_SIZE = 50;
 
 /** The colour a new practitioner starts with; the native picker always has one. */
 const DEFAULT_COLOR = '#1E88E5';
-
-/** Only members with these roles may have a practitioner record (`requireEligible`). */
-const CLINICAL_ROLES: readonly ClinicRole[] = ['ODONTOLOGO', 'HIGIENISTA'];
 
 /** A choice of the user select: a clinic member, or the linked user when it is no longer one. */
 interface UserOption {
@@ -341,6 +339,8 @@ export class PractitionerForm implements OnInit {
 
   /** The record to edit; none for a new one. */
   readonly practitioner = input<PractitionerDetails | null>(null);
+  /** The user a new record is for, chosen once the users are read (M00-T28). */
+  readonly newFor = input<string | null>(null);
   readonly saved = output<SavedPractitioner>();
   /** The user left the edit without saving. */
   readonly cancelled = output<void>();
@@ -372,6 +372,8 @@ export class PractitionerForm implements OnInit {
   /** The clinic's users, read once; the select offers those who may be linked. */
   private readonly users = signal<readonly ClinicUserDetails[]>([]);
   protected readonly usersFailed = signal(false);
+  /** {@link newFor} while it is one of the choices and has no record yet: not the user's change. */
+  private suggested: string | null = null;
 
   protected readonly color = toSignal(
     this.form.controls.agendaColor.valueChanges.pipe(map((value) => value.toUpperCase())),
@@ -444,13 +446,7 @@ export class PractitionerForm implements OnInit {
         this.fill(practitioner);
         this.failure.set(null);
         if (practitioner) {
-          afterNextRender(
-            () =>
-              this.host.nativeElement
-                .querySelector<HTMLElement>('[formcontrolname="displayName"]')
-                ?.focus(),
-            { injector: this.injector },
-          );
+          this.focusName();
         }
       });
     });
@@ -473,6 +469,7 @@ export class PractitionerForm implements OnInit {
           })
         : await this.api.invoke(create1, { body });
       if (!editing) {
+        this.suggested = null;
         this.fill(null);
       }
       this.saved.emit({ practitioner, created: !editing });
@@ -487,6 +484,16 @@ export class PractitionerForm implements OnInit {
   protected discard(): void {
     this.fill(this.practitioner());
     this.failure.set(null);
+  }
+
+  private focusName(): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('[formcontrolname="displayName"]')
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /** The request: the colour and licence number as the backend keeps them, empty fields left out. */
@@ -511,7 +518,7 @@ export class PractitionerForm implements OnInit {
       licenseNumber: practitioner?.licenseNumber ?? '',
       // The native picker only takes lower case.
       agendaColor: (practitioner?.agendaColor ?? DEFAULT_COLOR).toLowerCase(),
-      userId: practitioner?.userId ?? null,
+      userId: practitioner ? (practitioner.userId ?? null) : this.suggested,
     });
     // Once linked, the user stays (the backend answers 409 otherwise).
     if (practitioner?.userId) {
@@ -532,6 +539,20 @@ export class PractitionerForm implements OnInit {
     });
   }
 
+  /** Chooses who the new record is for, unless the user already started on something else. */
+  private suggest(): void {
+    const userId = this.newFor();
+    if (!this.userOptions().some((option) => option.userId === userId)) {
+      return;
+    }
+    this.suggested = userId;
+    if (this.practitioner() || this.form.dirty) {
+      return;
+    }
+    this.fill(null);
+    this.focusName();
+  }
+
   /** Every page of the clinic's users, so all who may be linked are offered. */
   private async loadUsers(): Promise<void> {
     try {
@@ -546,6 +567,7 @@ export class PractitionerForm implements OnInit {
         }
       }
       this.users.set(users);
+      this.suggest();
     } catch {
       this.usersFailed.set(true);
     }
