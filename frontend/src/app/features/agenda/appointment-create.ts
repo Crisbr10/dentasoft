@@ -295,6 +295,14 @@ export class AppointmentCreate implements OnInit {
     this.form.markAsDirty();
   }
 
+  /** The free slots need a duration: its field says what is wrong with it. */
+  protected askDuration(): void {
+    this.form.controls.durationMinutes.markAsTouched();
+    this.host.nativeElement
+      .querySelector<HTMLElement>('[formcontrolname="durationMinutes"]')
+      ?.focus();
+  }
+
   protected async submit(): Promise<void> {
     if (this.saving()) {
       return;

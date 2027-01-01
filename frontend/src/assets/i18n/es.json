@@ -372,6 +372,8 @@
       "self": "Es tu cuenta: otra persona con el rol de administración puede cambiar tus roles o desactivarte.",
       "newRoles": "Roles",
       "applyRoles": "Cambiar roles",
+      "rolesMissing": "Elige al menos un rol. Para quitarle el acceso, usa «Desactivar».",
+      "rolesUnchanged": "Ya tiene esos roles: elige otros antes de cambiarlos.",
       "resend": "Reenviar invitación",
       "deactivate": "Desactivar"
     },

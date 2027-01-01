@@ -99,6 +99,9 @@
                         <mat-label>{{ 'clinicUsers.actions.newRoles' | transloco }}</mat-label>
                         <mat-select
                           multiple
+                          [aria-describedby]="
+                            rolesRefusal()?.id === user.id ? 'clinic-users-roles-refusal' : ''
+                          "
                           [value]="choice(user)"
                           [disabled]="busy() !== null"
                           (valueChange)="choose(user, $event)"
@@ -114,7 +117,7 @@
                         mat-stroked-button
                         type="button"
                         class="clinic-users__apply-role"
-                        [disabled]="busy() !== null || !canApply(user)"
+                        [disabled]="busy() !== null"
                         (click)="applyRoles(user)"
                       >
                         {{ 'clinicUsers.actions.applyRoles' | transloco }}
@@ -128,6 +131,16 @@
                       >
                         {{ 'clinicUsers.actions.deactivate' | transloco }}
                       </button>
+                      <!-- Always in the DOM, so that screen readers announce it. -->
+                      <p class="clinic-users__roles-refusal" role="status">
+                        @if (rolesRefusal(); as refusal) {
+                          @if (refusal.id === user.id) {
+                            <span id="clinic-users-roles-refusal">
+                              {{ 'clinicUsers.actions.' + refusal.key | transloco }}
+                            </span>
+                          }
+                        }
+                      </p>
                     }
                   </div>
                 </td>

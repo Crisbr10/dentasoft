@@ -11,7 +11,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { translocoTesting } from '../../../testing/i18n';
+import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { AppointmentRequest } from '../../api/models/appointment-request';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
@@ -494,6 +494,28 @@ describe('AppointmentCreate', () => {
         'false',
         'true',
       ]);
+    });
+
+    it('asks for what the search needs instead of turning its button off', async () => {
+      await open();
+      write(field('durationMinutes'), '');
+      await fixture.whenStable();
+      press('Buscar huecos');
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(field('durationMinutes'));
+      expect(text(field('durationMinutes').closest('mat-form-field'))).toContain(
+        es.forms.errors.required,
+      );
+
+      write(field('durationMinutes'), '30');
+      await fixture.whenStable();
+      write(field('from'), '');
+      await fixture.whenStable();
+      press('Buscar huecos');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(field('from'));
+      expect(http.match((req) => req.url.endsWith('available-slots'))).toEqual([]);
     });
 
     it('searches for any practitioner, says whose each slot is, and keeps the list', async () => {

@@ -29,6 +29,7 @@ import { AvailableSlot } from '../../api/models/available-slot';
 import { PractitionerDetails } from '../../api/models/practitioner-details';
 import { ControlError } from '../../shared/forms/control-error';
 import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
+import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSpan } from '../../shared/layout/form-span';
@@ -135,7 +136,8 @@ function keyOf(start: number, practitionerRoleId: string | null | undefined): st
         mat-stroked-button
         class="slots__search"
         type="button"
-        [disabled]="searching() || durationMinutes() === null"
+        disabledInteractive
+        [disabled]="searching()"
         (click)="search()"
       >
         <mat-icon svgIcon="search" />
@@ -260,6 +262,8 @@ export class SlotFinder implements OnInit {
   /** When the appointment of the form starts, to mark its slot. */
   readonly start = input.required<number | null>();
   readonly picked = output<AvailableSlot>();
+  /** Searching without a valid duration: the form goes to its field, which is not here. */
+  readonly durationMissing = output<void>();
 
   protected readonly bands = BANDS;
   protected readonly form = new FormGroup({
@@ -346,14 +350,20 @@ export class SlotFinder implements OnInit {
 
   protected enter(event: Event): void {
     event.preventDefault();
-    if (this.durationMinutes() !== null) {
-      void this.search();
-    }
+    void this.search();
   }
 
   protected async search(): Promise<void> {
+    if (this.searching()) {
+      return;
+    }
+    if (this.durationMinutes() === null) {
+      this.durationMissing.emit();
+      return;
+    }
     this.form.markAllAsTouched();
     if (this.form.invalid) {
+      focusFirstInvalid(this.form, this.host.nativeElement);
       return;
     }
     if (this.practitionerRoleId() === null) {

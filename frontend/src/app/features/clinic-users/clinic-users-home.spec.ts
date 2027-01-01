@@ -498,11 +498,14 @@ describe('ClinicUsersHome', () => {
       await show([ME, LUIS]);
       const apply = () =>
         button(row('m-2'), es.clinicUsers.actions.applyRoles) as HTMLButtonElement;
-      expect(apply().disabled).toBe(true);
+      apply().click();
+      await settle();
+      expect(row('m-2').textContent).toContain(es.clinicUsers.actions.rolesUnchanged);
+      expect(document.activeElement).toBe(row('m-2').querySelector('mat-select'));
 
       await chooseRole('m-2', es.roles.ODONTOLOGO);
       expect(http.match((req) => req.url.endsWith('/roles'))).toEqual([]);
-      expect(apply().disabled).toBe(false);
+      expect(row('m-2').textContent).not.toContain(es.clinicUsers.actions.rolesUnchanged);
 
       apply().click();
       const request = await expectRequest('PUT', `${USERS}/m-2/roles`);
@@ -517,7 +520,6 @@ describe('ClinicUsersHome', () => {
         );
       });
       expect(row('m-2').textContent).toContain(`${es.roles.ODONTOLOGO}, ${es.roles.RECEPCION}`);
-      expect(apply().disabled).toBe(true);
 
       // The next change goes with the new version.
       await chooseRole('m-2', es.roles.RECEPCION);
@@ -528,14 +530,20 @@ describe('ClinicUsersHome', () => {
       await settle();
     });
 
-    it('cannot apply a member without roles', async () => {
+    it('says why it cannot leave a member without roles, and goes to them', async () => {
       await show([ME, LUIS]);
 
       await chooseRole('m-2', es.roles.RECEPCION);
 
-      expect(
-        (button(row('m-2'), es.clinicUsers.actions.applyRoles) as HTMLButtonElement).disabled,
-      ).toBe(true);
+      click(row('m-2'), es.clinicUsers.actions.applyRoles);
+      await settle();
+
+      const select = row('m-2').querySelector('mat-select')!;
+      expect(document.activeElement).toBe(select);
+      const reason = document.getElementById('clinic-users-roles-refusal')!;
+      expect(reason.textContent).toContain(es.clinicUsers.actions.rolesMissing);
+      expect(select.getAttribute('aria-describedby')).toContain(reason.id);
+      expect(http.match((req) => req.url.endsWith('/roles'))).toEqual([]);
     });
 
     it('shows why the change was refused', async () => {
