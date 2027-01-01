@@ -233,6 +233,21 @@ describe('AuditLogHome', () => {
     await settled();
   });
 
+  it('offers every kind of record in the filter, with its text', async () => {
+    await show([BY_SYSTEM]);
+
+    const trigger = root().querySelector(
+      'mat-select[name="entityType"] .mat-mdc-select-trigger',
+    ) as HTMLElement;
+    trigger.click();
+    await fixture.whenStable();
+    const offered = [...document.querySelectorAll('mat-option')].map((o) => o.textContent?.trim());
+
+    expect(offered.sort()).toEqual(
+      [es.auditLog.filters.anyEntity, ...Object.values(es.auditLog.entityTypes)].sort(),
+    );
+  });
+
   it('never asks beyond now, even for a day still to come', async () => {
     await show([]);
     type('to', '31/12/2999');
