@@ -46,6 +46,7 @@ import { FormSpan } from '../../shared/layout/form-span';
 import { allPages } from '../../shared/lists/all-pages';
 import { dateIn } from '../../shared/time-grid/zoned-day';
 import { DEFAULT_TIME_ZONE, wallClock } from '../clinic/clinic-rules';
+import { NoPractitioners } from '../practitioners/no-practitioners';
 import { ownPractitionerId } from './own-practitioner';
 import { SavedSlot, ScheduleSlotForm } from './schedule-slot-form';
 import { expired, managesSchedule } from './schedule-rules';
@@ -85,6 +86,7 @@ type Notice = 'created' | 'updated' | 'removed';
     MatSelectModule,
     ScheduleSlotForm,
     TranslocoPipe,
+    NoPractitioners,
   ],
   templateUrl: './weekly-schedule.html',
   styleUrl: './agenda-settings.scss',

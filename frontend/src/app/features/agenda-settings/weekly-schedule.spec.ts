@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideHttpClient } from '@angular/common/http';
 import {
@@ -61,6 +62,7 @@ describe('WeeklySchedule', () => {
       imports: [WeeklySchedule, MatIconTestingModule, translocoTesting()],
       providers: [
         provideHttpClient(),
+        provideRouter([]),
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: 'https://api.dentasoft.test' } },
         { provide: ActiveClinic, useValue: { roles } },
@@ -381,6 +383,9 @@ describe('WeeklySchedule', () => {
     await open([]);
     await loaded();
     expect(text(root())).toContain(TEXTS.noPractitioners);
+    expect(root().querySelector('app-no-practitioners a')?.getAttribute('href')).toBe(
+      '/configuracion/profesionales',
+    );
     expect(form()).toBeNull();
   });
 

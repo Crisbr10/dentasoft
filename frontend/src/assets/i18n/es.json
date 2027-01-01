@@ -401,6 +401,10 @@
     }
   },
   "practitioners": {
+    "none": {
+      "add": "Ir a añadir un profesional",
+      "ask": "Los profesionales los añade quien administra la clínica: pídeselo."
+    },
     "title": "Profesionales",
     "intro": "Las personas que atienden a los pacientes de la clínica: su área clínica, su número de colegiado y el color con el que aparecen en la agenda.",
     "filter": {
