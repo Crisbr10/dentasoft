@@ -27,7 +27,7 @@ Estos ficheros son la única fuente: la Ayuda de la aplicación, en `/ayuda`, lo
 
 ## Capturas
 
-Están en `capturas/<página>/<paso>.png`. Solo las escribe este comando, que sigue los pasos de las páginas en la aplicación ([`guide.spec.ts`](../../e2e/tests/guide.spec.ts)):
+Están en `capturas/<página>/<paso>.png`. Solo las escribe este comando, que sigue los pasos de las páginas en la aplicación ([`guide.spec.ts`](../../e2e/tests/guide.spec.ts) y [`guide-first-steps.spec.ts`](../../e2e/tests/guide-first-steps.spec.ts)):
 
 ```bash
 bash infra/e2e/stack.sh up      # si la pila no está levantada, o si ha cambiado la aplicación (antes, down)
@@ -76,9 +76,9 @@ Una página sin enlace está pendiente, y la tarea que la escribe está al lado.
 
 | Apartado | Página | Pantallas | Tarea |
 | --- | --- | --- | --- |
-| Primeros pasos | Aceptar la invitación y entrar | `/clinica` | M00-T22 |
-| Primeros pasos | Moverse por Dentasoft: menú, buscador, Ayuda y cambio de clínica | `/`, `/clinica`, `/configuracion`, `/ayuda`, `/ayuda/:guia` | M00-T22 |
-| Primeros pasos | Poner en marcha la clínica: por dónde empezar | — | M00-T22 |
+| Primeros pasos | [Aceptar la invitación y entrar](aceptar-la-invitacion.md) | `/clinica` | M00-T22 |
+| Primeros pasos | [Moverse por Dentasoft: menú, buscador, Ayuda y cambio de clínica](moverse-por-dentasoft.md) | `/`, `/clinica`, `/configuracion`, `/ayuda`, `/ayuda/:guia` | M00-T22 |
+| Primeros pasos | [Poner en marcha la clínica: por dónde empezar](poner-en-marcha.md) | — | M00-T22 |
 | Configuración | Datos, logo, horario y gabinetes de la clínica | `/configuracion/clinica` | M00-T22 |
 | Configuración | Usuarios y roles | `/configuracion/usuarios` | M00-T22 |
 | Configuración | Profesionales | `/configuracion/profesionales` | M00-T22 |
