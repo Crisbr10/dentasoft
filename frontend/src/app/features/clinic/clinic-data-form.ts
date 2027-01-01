@@ -149,7 +149,7 @@ function normalized(text: string): string {
             </p>
 
             <app-alert kind="success">
-              @if (saved()) {
+              @if (saved() && form.pristine) {
                 {{ 'clinic.data.saved' | transloco }}
               }
             </app-alert>
@@ -246,12 +246,6 @@ export class ClinicDataForm implements OnInit {
 
   protected async save(): Promise<void> {
     this.saved.set(false);
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
-      return;
-    }
     const value = this.form.getRawValue();
     this.saving.set(true);
     this.failure.set(null);

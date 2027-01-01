@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 
+import { expectCorrected, expectRefused } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { SettingsDetails } from '../../api/models/settings-details';
@@ -140,7 +141,7 @@ describe('ErasureBlockingPeriod', () => {
       'Dentasoft no propone ningún valor',
     );
     expect(field().value).toBe('');
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(root(), settle);
   });
 
   it('shows the period that applies once it is set', async () => {
@@ -154,7 +155,7 @@ describe('ErasureBlockingPeriod', () => {
     await render(NOT_SET);
 
     await type('24');
-    expect(saveButton().disabled).toBe(false);
+    expectCorrected(root());
     saveButton().click();
 
     const saved = await expectRequest('PUT', SETTINGS);
@@ -256,7 +257,7 @@ describe('ErasureBlockingPeriod', () => {
 
     for (const wrong of ['0', '1201', '1.5']) {
       await type(wrong);
-      expect(saveButton().disabled).toBe(true);
+      await expectRefused(root(), settle);
       expect(root().querySelector('mat-error')?.textContent).toContain(
         'Escribe un número entero de meses entre 1 y 1200.',
       );
@@ -264,23 +265,22 @@ describe('ErasureBlockingPeriod', () => {
     expect(http.match((req) => req.method === 'PUT')).toEqual([]);
 
     await type('1200');
-    expect(saveButton().disabled).toBe(false);
+    expectCorrected(root());
     await type('1');
-    expect(saveButton().disabled).toBe(false);
+    expectCorrected(root());
   });
 
-  it('may stay empty until a period is set, and from then on cannot be emptied', async () => {
+  it('never saves an empty period, set before or not', async () => {
     await render(NOT_SET);
-    expect(field().required).toBe(false);
     await type('');
-    expect(field().validity.valid).toBe(true);
+    await expectRefused(root(), settle);
 
     fixture.destroy();
     http.verify();
     await render(TWENTY_FOUR);
     expect(field().required).toBe(true);
     await type('');
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(root(), settle);
     expect(root().querySelector('mat-error')?.textContent).toContain(es.forms.errors.required);
   });
 

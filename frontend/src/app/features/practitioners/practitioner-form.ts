@@ -156,6 +156,7 @@ function eligible(user: ClinicUserDetails): boolean {
                 <mat-label>{{ 'practitioners.form.licenseProvince' | transloco }}</mat-label>
                 <mat-select
                   formControlName="licenseProvince"
+                  [attr.data-form-error]="licenseMissing() === 'licenseProvince' ? '' : null"
                   [errorStateMatcher]="licenseMatcher"
                   [aria-describedby]="licenseDescribedBy()"
                 >
@@ -177,6 +178,7 @@ function eligible(user: ClinicUserDetails): boolean {
                 <input
                   matInput
                   formControlName="licenseNumber"
+                  [attr.data-form-error]="licenseMissing() === 'licenseNumber' ? '' : null"
                   autocomplete="off"
                   spellcheck="false"
                   [attr.autocapitalize]="'characters'"
@@ -205,11 +207,14 @@ function eligible(user: ClinicUserDetails): boolean {
               id="practitioner-color"
               type="color"
               formControlName="agendaColor"
-              [attr.aria-describedby]="'practitioner-color-value'"
+              [attr.aria-describedby]="'practitioner-color-value practitioner-color-error'"
             />
             <span id="practitioner-color-value" class="practitioner-form__color-value">{{
               color()
             }}</span>
+            <span id="practitioner-color-error" class="practitioner-form__license-error"
+              ><app-control-error [control]="form.controls.agendaColor"
+            /></span>
           </div>
 
           <mat-form-field span="m">
@@ -391,8 +396,19 @@ export class PractitionerForm implements OnInit {
     if (licenseProvince.touched || licenseNumber.touched) {
       return error;
     }
-    // Saving stays off while the licence is missing (M00-T19): say why once the area asks for one.
+    // Once the area asks for a licence, say that it is missing without waiting for the save (M00-T19).
     return error === 'licenseGiven' && specialty.touched ? error : null;
+  });
+
+  /** The field to go to when the licence as a whole is wrong. */
+  protected readonly licenseMissing = this.watch(() => {
+    const error = licenseError(this.form);
+    if (!error) {
+      return null;
+    }
+    return error === 'licenseComplete' && this.form.controls.licenseProvince.value !== null
+      ? 'licenseNumber'
+      : 'licenseProvince';
   });
 
   protected readonly licenseDescribedBy = computed(() =>
@@ -445,12 +461,6 @@ export class PractitionerForm implements OnInit {
   }
 
   protected async save(): Promise<void> {
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      this.focusInvalid();
-      return;
-    }
     const editing = this.practitioner();
     const body = this.body();
     this.saving.set(true);
@@ -468,7 +478,7 @@ export class PractitionerForm implements OnInit {
       this.saved.emit({ practitioner, created: !editing });
     } catch (error) {
       this.failure.set(toSaveFailure(this.form, error));
-      this.focusInvalid();
+      focusFirstInvalid(this.form, this.host.nativeElement);
     } finally {
       this.saving.set(false);
     }
@@ -509,24 +519,6 @@ export class PractitionerForm implements OnInit {
     } else {
       this.form.controls.userId.enable();
     }
-  }
-
-  /** The first invalid field or, when only the licence as a whole is wrong, its missing field. */
-  private focusInvalid(): void {
-    const host = this.host.nativeElement;
-    if (Object.values(this.form.controls).some((control) => control.invalid)) {
-      focusFirstInvalid(this.form, host);
-      return;
-    }
-    const error = licenseError(this.form);
-    if (!error) {
-      return;
-    }
-    const missing =
-      error === 'licenseComplete' && this.form.controls.licenseProvince.value !== null
-        ? 'licenseNumber'
-        : 'licenseProvince';
-    host.querySelector<HTMLElement>(`[formcontrolname="${missing}"]`)?.focus();
   }
 
   /**

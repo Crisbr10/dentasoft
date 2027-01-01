@@ -11,6 +11,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { provideRouter } from '@angular/router';
 
+import { expectCorrected, expectRefused } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
@@ -363,18 +364,15 @@ describe('AgendaBlocks', () => {
     await type(field('startsOn'), '28/03/2027');
     await type(field('startTime'), '02:30');
     await type(field('endTime'), '05:00');
-    const create = [...form()!.querySelectorAll('button')].find(
-      (button) => text(button) === TEXTS.form.create,
-    )!;
     expect(text(form())).toContain(TEXTS.form.skippedHour);
-    expect(create.disabled).toBe(true);
+    await expectRefused(form()!, () => fixture.whenStable());
 
     await type(field('startTime'), '06:00');
     expect(text(form())).toContain(TEXTS.form.endsBeforeStart);
-    expect(create.disabled).toBe(true);
+    await expectRefused(form()!, () => fixture.whenStable());
 
     await type(field('startTime'), '04:00');
-    expect(create.disabled).toBe(false);
+    expectCorrected(form()!);
   });
 
   it('changes the period of a block, never whom it blocks', async () => {

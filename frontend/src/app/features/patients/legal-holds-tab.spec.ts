@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 
+import { expectCorrected, expectRefused } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { LegalHoldDetails } from '../../api/models/legal-hold-details';
@@ -96,6 +97,10 @@ describe('LegalHoldsTab', () => {
       expect(found?.textContent?.trim()).toBeTruthy();
     });
     return found!;
+  }
+
+  function form(): HTMLElement {
+    return root().querySelector('form')!;
   }
 
   function saveButton(): HTMLButtonElement {
@@ -192,20 +197,23 @@ describe('LegalHoldsTab', () => {
 
   it('needs a reason and a note, and refuses a note of only spaces', async () => {
     await render([]);
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(form(), settle);
+    expect(root().querySelector('#legal-holds-reason-error')?.textContent).toContain(
+      es.forms.errors.required,
+    );
 
     await choose(0);
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(form(), settle);
     await write('   ');
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(form(), settle);
     expect(root().querySelector('mat-error')?.textContent).toContain(es.forms.errors.required);
     await write('Reclamación de un tercero');
-    expect(saveButton().disabled).toBe(false);
+    expectCorrected(form());
     await write('x'.repeat(2001));
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(form(), settle);
     expect(root().querySelector('mat-error')?.textContent).toContain('2000');
     await write('x'.repeat(2000));
-    expect(saveButton().disabled).toBe(false);
+    expectCorrected(form());
 
     expect(http.match((req) => req.method === 'POST')).toEqual([]);
   });
@@ -242,7 +250,7 @@ describe('LegalHoldsTab', () => {
     // The form is empty again, ready for the next one.
     expect(note().value).toBe('');
     expect(reasonRadios().every((radio) => !radio.checked)).toBe(true);
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(form(), settle);
   });
 
   it("puts the server's refusal of the note on the field", async () => {
@@ -302,7 +310,7 @@ describe('LegalHoldsTab', () => {
     await settle();
 
     expect(note().value).toBe('');
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(form(), settle);
     expect(http.match((req) => req.method === 'POST')).toEqual([]);
   });
 

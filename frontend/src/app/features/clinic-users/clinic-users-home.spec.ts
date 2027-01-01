@@ -10,6 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { Session } from '../../core/auth/session';
 
+import { expectCorrected, expectRefused } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ClinicUserDetails } from '../../api/models/clinic-user-details';
@@ -353,18 +354,14 @@ describe('ClinicUsersHome', () => {
 
       expect(row('m-5').textContent).toContain(es.roles.ODONTOLOGO);
       expect(row('m-5').textContent).toContain(es.clinicUsers.status.PENDING);
-      expect(form().querySelector('[role="status"]')?.textContent).toContain(
+      expect(form().querySelector('.alert--success')?.textContent).toContain(
         'Invitación enviada a odontologa@clinica-norte.test.',
       );
       expect(input('email').value).toBe('');
       expect(selected(es.roles.ODONTOLOGO)).toBe(false);
     });
 
-    function saveButton(): HTMLButtonElement {
-      return form().querySelector('.form-actions__save') as HTMLButtonElement;
-    }
-
-    it('keeps sending off and shows the error of an invalid email once left', async () => {
+    it('does not send an invalid email, and shows its error once left', async () => {
       await show([ME]);
       await fill();
       await type('email', 'no-es-un-email');
@@ -372,26 +369,25 @@ describe('ClinicUsersHome', () => {
       await settle();
 
       expect(form().textContent).toContain(es.forms.errors.email);
-      expect(saveButton().disabled).toBe(true);
-      saveButton().click();
+      await expectRefused(form(), settle);
       expect(http.match((req) => req.url.endsWith('/invitations'))).toEqual([]);
     });
 
-    it('asks for a role when the last one is unchecked, and keeps sending off', async () => {
+    it('asks for a role when the last one is unchecked, and sends nothing', async () => {
       await show([ME]);
       await fill();
-      expect(saveButton().disabled).toBe(false);
+      expectCorrected(form());
 
       await chooseInvitedRole(es.roles.ODONTOLOGO);
 
       expect(form().querySelector('.invite-user__error')?.textContent).toContain(
         es.forms.errors.required,
       );
-      expect(saveButton().disabled).toBe(true);
+      await expectRefused(form(), settle);
 
       await chooseInvitedRole(es.roles.HIGIENISTA);
       expect(form().querySelector('.invite-user__error')?.textContent?.trim()).toBe('');
-      expect(saveButton().disabled).toBe(false);
+      expectCorrected(form());
     });
 
     it('invites with several roles, sent in the order of the roles (M02-T13)', async () => {

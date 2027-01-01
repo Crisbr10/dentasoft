@@ -10,6 +10,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { MatSelectHarness } from '@angular/material/select/testing';
 
+import { expectCorrected, expectRefused, expectUnchanged } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ClinicConfigurationDetails } from '../../api/models/clinic-configuration-details';
@@ -196,10 +197,6 @@ describe('ClinicHome', () => {
     await settle();
   }
 
-  function saveButton(scope: HTMLElement): HTMLButtonElement {
-    return scope.querySelector('.form-actions__save') as HTMLButtonElement;
-  }
-
   async function discard(scope: HTMLElement): Promise<void> {
     (scope.querySelector('.form-actions__discard') as HTMLButtonElement).click();
     await settle();
@@ -317,9 +314,7 @@ describe('ClinicHome', () => {
 
       await type(field(data(), 'timezone'), 'Mars/Olympus');
 
-      expect((data().querySelector('.form-actions__save') as HTMLButtonElement).disabled).toBe(
-        true,
-      );
+      await expectRefused(data(), settle);
       expect(matching('PUT', CLINIC)).toEqual([]);
       expect(errorsOf(data())).toContain(es.clinic.errors.timeZone);
     });
@@ -531,9 +526,11 @@ describe('ClinicHome', () => {
       const tuesday = hours().querySelector('[data-day="TUESDAY"]') as HTMLElement;
       await type(tuesday.querySelectorAll('input')[1], '08:00');
 
-      expect((hours().querySelector('.form-actions__save') as HTMLButtonElement).disabled).toBe(
-        true,
-      );
+      await expectRefused(hours(), settle);
+      // The first one on the screen, and both are marked with their reason.
+      expect(document.activeElement).toBe(monday.querySelector('input'));
+      expect(monday.querySelectorAll('[aria-invalid="true"]')).toHaveLength(4);
+      expect(tuesday.querySelectorAll('[aria-invalid="true"]')).toHaveLength(2);
       expect(matching('PUT', HOURS)).toEqual([]);
       expect(monday.textContent).toContain(es.clinic.hours.errors.overlapping);
       expect(tuesday.textContent).toContain(es.clinic.hours.errors.closesBeforeOpening);
@@ -835,7 +832,7 @@ describe('ClinicHome', () => {
       expect(regions.length).toBeGreaterThan(0);
       for (const region of regions) {
         expect(
-          region.closest('app-alert, app-empty-state, app-failure-message'),
+          region.closest('app-alert, app-empty-state, app-failure-message, app-form-actions'),
           region.outerHTML,
         ).not.toBeNull();
       }
@@ -872,61 +869,61 @@ describe('ClinicHome', () => {
   });
 
   describe('saving only what changed and is valid', () => {
-    it('keeps the save of the clinic data off until a valid change', async () => {
+    it('only saves the clinic data with a valid change', async () => {
       await show();
 
-      expect(saveButton(data()).disabled).toBe(true);
+      await expectUnchanged(data(), settle);
       await type(field(data(), 'name'), 'Clínica Prueba Centro');
-      expect(saveButton(data()).disabled).toBe(false);
+      expectCorrected(data());
       await type(field(data(), 'name'), '');
-      expect(saveButton(data()).disabled).toBe(true);
+      await expectRefused(data(), settle);
     });
 
-    it('keeps the save of the settings off until a valid change', async () => {
+    it('only saves the settings with a valid change', async () => {
       await show();
 
-      expect(saveButton(settingsBlock()).disabled).toBe(true);
+      await expectUnchanged(settingsBlock(), settle);
       await type(field(settingsBlock(), 'defaultAppointmentMinutes'), '45');
-      expect(saveButton(settingsBlock()).disabled).toBe(false);
+      expectCorrected(settingsBlock());
       await type(field(settingsBlock(), 'defaultAppointmentMinutes'), '481');
-      expect(saveButton(settingsBlock()).disabled).toBe(true);
+      await expectRefused(settingsBlock(), settle);
     });
 
-    it('keeps the save of the hours off until a valid change', async () => {
+    it('only saves the hours with a valid change', async () => {
       await show();
 
-      expect(saveButton(hours()).disabled).toBe(true);
+      await expectUnchanged(hours(), settle);
       const friday = hours().querySelector('[data-day="FRIDAY"]') as HTMLElement;
       click(friday, es.clinic.hours.addSlot);
       await settle();
       // A new slot has no times yet.
-      expect(saveButton(hours()).disabled).toBe(true);
+      await expectRefused(hours(), settle);
       const [opening, closing] = [...friday.querySelectorAll('input')];
       await type(opening, '10:00');
       await type(closing, '13:30');
-      expect(saveButton(hours()).disabled).toBe(false);
+      expectCorrected(hours());
     });
 
-    it('keeps the save of a room off while there is no valid name, a new room or an edit', async () => {
+    it('only saves a room with a valid name, a new one or an edit', async () => {
       await show();
       const form = rooms().querySelector('app-location-form') as HTMLElement;
 
-      expect(saveButton(form).disabled).toBe(true);
+      await expectRefused(form, settle);
       await type(field(form, 'name'), 'Gabinete\u0007');
-      expect(saveButton(form).disabled).toBe(true);
+      await expectRefused(form, settle);
       await type(field(form, 'name'), 'Gabinete 3');
-      expect(saveButton(form).disabled).toBe(false);
+      expectCorrected(form);
       await type(field(form, 'name'), '');
-      expect(saveButton(form).disabled).toBe(true);
+      await expectRefused(form, settle);
       expect(matching('POST', LOCATIONS)).toEqual([]);
 
       click(row('l-2'), es.clinic.locations.actions.edit);
       await settle();
-      expect(saveButton(form).disabled).toBe(true);
+      await expectUnchanged(form, settle);
       await type(field(form, 'name'), '   ');
-      expect(saveButton(form).disabled).toBe(true);
+      await expectRefused(form, settle);
       await type(field(form, 'name'), 'Gabinete Sur');
-      expect(saveButton(form).disabled).toBe(false);
+      expectCorrected(form);
     });
   });
 

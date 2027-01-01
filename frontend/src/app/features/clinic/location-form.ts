@@ -79,7 +79,7 @@ export interface SavedLocation {
           : ('clinic.locations.form.newTitle' | transloco)
       "
     >
-      <form [formGroup]="form" (ngSubmit)="save()">
+      <form [formGroup]="form" (ngSubmit)="actions.submit()">
         <app-form-grid>
           <mat-form-field span="m">
             <mat-label>{{ 'clinic.locations.form.name' | transloco }}</mat-label>
@@ -99,13 +99,17 @@ export interface SavedLocation {
               id="location-color"
               type="color"
               formControlName="color"
-              [attr.aria-describedby]="'location-color-value'"
+              [attr.aria-describedby]="'location-color-value location-color-error'"
             />
             <span id="location-color-value" class="clinic-block__color-value">{{ color() }}</span>
+            <span id="location-color-error" class="clinic-block__error"
+              ><app-control-error [control]="form.controls.color"
+            /></span>
           </div>
         </app-form-grid>
 
         <app-form-actions
+          #actions
           [form]="form"
           [saving]="saving()"
           [failure]="failure()"
@@ -204,16 +208,6 @@ export class LocationForm {
   }
 
   protected async save(): Promise<void> {
-    // Enter in the name field submits the form too: once is enough.
-    if (this.saving()) {
-      return;
-    }
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
-      return;
-    }
     const editing = this.location();
     const value = this.form.getRawValue();
     // The backend keeps the colour in upper case, as `#RRGGBB`.

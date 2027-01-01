@@ -108,6 +108,18 @@ app-form-grid {
   }
 }
 
+.clinic-hours__add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-3);
+}
+
+.clinic-hours__full {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
 .clinic-hours__ranges {
   display: flex;
   flex-wrap: wrap;

@@ -162,7 +162,7 @@ interface Option {
           (discard)="discard()"
         />
         <app-alert kind="success">
-          @if (saved()) {
+          @if (saved() && form.pristine) {
             {{ 'preferences.saved' | transloco }}
           }
         </app-alert>

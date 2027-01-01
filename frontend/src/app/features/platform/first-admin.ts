@@ -267,12 +267,6 @@ export class FirstAdmin {
 
   protected async sendInvitation(): Promise<void> {
     this.notice.set(null);
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
-      return;
-    }
     const id = this.clinicId();
     this.saving.set(true);
     this.failure.set(null);

@@ -84,7 +84,7 @@
       class="legal-holds__form"
       [attr.aria-labelledby]="'legal-holds-place-title'"
       [formGroup]="form"
-      (ngSubmit)="place()"
+      (ngSubmit)="actions.submit()"
     >
       <h3 id="legal-holds-place-title">{{ 'patients.legalHolds.place.title' | transloco }}</h3>
       <app-form-grid>
@@ -96,6 +96,11 @@
             class="legal-holds__reasons"
             formControlName="reason"
             [attr.aria-labelledby]="'legal-holds-reason-label'"
+            [attr.aria-describedby]="
+              form.controls.reason.touched && form.controls.reason.invalid
+                ? 'legal-holds-reason-error'
+                : null
+            "
             [attr.aria-required]="true"
           >
             @for (reason of reasons; track reason) {
@@ -104,6 +109,11 @@
               }}</mat-radio-button>
             }
           </mat-radio-group>
+          @if (form.controls.reason.touched && form.controls.reason.invalid) {
+            <p id="legal-holds-reason-error" class="legal-holds__error">
+              <app-control-error [control]="form.controls.reason" />
+            </p>
+          }
         </div>
         <mat-form-field span="full" [subscriptSizing]="'dynamic'">
           <mat-label>{{ 'patients.legalHolds.place.note' | transloco }}</mat-label>
@@ -115,6 +125,7 @@
         </mat-form-field>
       </app-form-grid>
       <app-form-actions
+        #actions
         [form]="form"
         [saving]="busy()"
         [failure]="failure()"

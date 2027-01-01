@@ -10,6 +10,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 
+import { expectRefused } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
@@ -265,10 +266,8 @@ describe('WeeklySchedule', () => {
     await type('startTime', '13:00');
     await type('endTime', '09:00');
     expect(text(form())).toContain(TEXTS.form.endsBeforeStart);
-    const save = [...form()!.querySelectorAll('button')].find(
-      (button) => text(button) === TEXTS.form.create,
-    );
-    expect(save!.disabled).toBe(true);
+    await expectRefused(form()!, () => fixture.whenStable());
+    expect(document.activeElement).toBe(field('endTime'));
   });
 
   it('changes the times and the last day of a slot, never its day', async () => {

@@ -8,6 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 
+import { expectCorrected, expectRefused } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ClinicUserDetails } from '../../api/models/clinic-user-details';
@@ -420,19 +421,14 @@ describe('PractitionersHome', () => {
       await settle();
     });
 
-    function saveButton(): HTMLButtonElement {
-      return form().querySelector('.form-actions__save') as HTMLButtonElement;
-    }
-
-    it('refuses a name with no letters: shows why and keeps saving off', async () => {
+    it('refuses a name with no letters: shows why and sends nothing', async () => {
       await show([]);
       await fillDentist();
-      expect(saveButton().disabled).toBe(false);
+      expectCorrected(form());
       await type('displayName', '12 34');
 
       expect(form().textContent).toContain(es.forms.errors.personName);
-      expect(saveButton().disabled).toBe(true);
-      await save();
+      await expectRefused(form(), settle);
       expect(matching('POST', PRACTITIONERS)).toEqual([]);
     });
 
@@ -442,7 +438,7 @@ describe('PractitionersHome', () => {
       await type('displayName', 'Juan​ Prieto');
 
       expect(form().textContent).toContain(es.forms.errors.personName);
-      expect(saveButton().disabled).toBe(true);
+      await expectRefused(form(), settle);
     });
 
     it('refuses a licence number with the wrong format', async () => {
@@ -451,12 +447,11 @@ describe('PractitionersHome', () => {
       await type('licenseNumber', '41--77');
 
       expect(form().textContent).toContain(es.practitioners.form.errors.licenseNumber);
-      expect(saveButton().disabled).toBe(true);
+      await expectRefused(form(), settle);
 
       await type('licenseNumber', '12');
       expect(form().textContent).toContain(es.practitioners.form.errors.licenseNumber);
-      expect(saveButton().disabled).toBe(true);
-      await save();
+      await expectRefused(form(), settle);
       expect(matching('POST', PRACTITIONERS)).toEqual([]);
     });
 
@@ -468,7 +463,7 @@ describe('PractitionersHome', () => {
       expect(form().querySelector('.practitioner-form__license-error')?.textContent).toContain(
         es.practitioners.form.errors.licenseComplete,
       );
-      expect(saveButton().disabled).toBe(true);
+      await expectRefused(form(), settle);
     });
 
     it('asks for a licence once the area needs one, unless it is dental hygiene', async () => {
@@ -482,7 +477,7 @@ describe('PractitionersHome', () => {
       expect(form().querySelector('.practitioner-form__license-error')?.textContent).toContain(
         es.practitioners.form.errors.licenseGiven,
       );
-      expect(saveButton().disabled).toBe(true);
+      await expectRefused(form(), settle);
 
       await choose('specialty', es.practitioners.areas.DENTAL_HYGIENE);
       expect(form().querySelector('.practitioner-form__license-error')?.textContent?.trim()).toBe(
@@ -609,10 +604,8 @@ describe('PractitionersHome', () => {
         field(name).closest('mat-form-field')?.querySelector('mat-error')?.textContent?.trim();
       expect(error('licenseNumber')).toBe(es.practitioners.form.errors.licenseNumber);
       expect(error('displayName')).toBeUndefined();
-      // Nothing changed: the save stays off and leaving does not ask.
-      expect((form().querySelector('.form-actions__save') as HTMLButtonElement).disabled).toBe(
-        true,
-      );
+      // Nothing changed, but it cannot be saved as it is.
+      await expectRefused(form(), settle);
     });
 
     it('keeps the linked user and does not let it change', async () => {

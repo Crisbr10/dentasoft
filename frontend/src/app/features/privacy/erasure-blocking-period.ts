@@ -115,7 +115,10 @@ export class ErasureBlockingPeriod implements OnInit {
 
   protected readonly form = new FormGroup({
     // Named as the field of the request, so a refusal of the server lands on it.
-    erasureBlockingMonths: new FormControl<number | null>(null, { validators: [...VALID_MONTHS] }),
+    // There may be none yet, but an empty one is never saved.
+    erasureBlockingMonths: new FormControl<number | null>(null, {
+      validators: [Validators.required, ...VALID_MONTHS],
+    }),
   });
 
   ngOnInit(): void {
@@ -144,8 +147,7 @@ export class ErasureBlockingPeriod implements OnInit {
     const current = this.details();
     this.done.set(false);
     const months = this.form.controls.erasureBlockingMonths.value;
-    // The save button is disabled while the field is invalid or unchanged; this guards the rest.
-    if (!current || this.form.invalid || months === null) {
+    if (!current || months === null) {
       return;
     }
     const before = this.storedMonths();
@@ -216,11 +218,6 @@ export class ErasureBlockingPeriod implements OnInit {
 
   private fill(details: SettingsDetails | null): void {
     const months = details?.erasureBlockingMonths ?? null;
-    const control = this.form.controls.erasureBlockingMonths;
-    // Empty is fine until a period is set; from then on it cannot be taken away.
-    control.setValidators(
-      months === null ? [...VALID_MONTHS] : [Validators.required, ...VALID_MONTHS],
-    );
     loadForm(this.form, { erasureBlockingMonths: months });
   }
 }

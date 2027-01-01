@@ -337,13 +337,23 @@ Se eligen con la variante de ancho de `app-page`; el de lectura lo pone `app-hel
 - **Ajustes:**
   - Subnavegación de secciones a la izquierda y contenido a la derecha (`app-settings-layout`, dentro de `app-page width="wide"`).
   - Cada sección tiene varios bloques independientes, cada uno con su Guardar: la barra de acciones de cada bloque no es fija (`app-form-actions`, con `app-action-bar [sticky]="false"`).
-  - El Guardar de un bloque está desactivado mientras el bloque no tiene cambios o no es válido.
+  - El Guardar de un bloque siempre se puede pulsar: ver «Botones que no se pueden usar».
+  - «Descartar cambios» solo aparece cuando hay cambios.
   - Si algún bloque tiene cambios sin guardar, salir de la página o cambiar de sección pide confirmación.
 - **Ayuda** (`/ayuda`, [diseño aprobado](docs/guia/diseno.md)):
   - Marco propio (`app-help-frame`), porque se abre sin sesión: la marca y «Ayuda», el buscador de guías en el centro y «Volver a Dentasoft». Ctrl+K va a ese buscador, y el primer Tab ofrece «Saltar al contenido».
   - Portada: el buscador grande sobre fondo blanco, y debajo los apartados en una rejilla de tarjetas.
   - Página (`app-help-layout`): el menú de guías, la guía y «En esta página». Con menos de 1200 px se quita la tercera columna; con menos de 960 px, el menú pasa a un botón que abre un diálogo.
   - Se desplaza la página entera, no una caja, para que se imprima completa. En papel solo queda la guía.
+
+**Botones que no se pueden usar** (M00-T28):
+
+- Si basta con rellenar o corregir algo, el botón **se puede pulsar**. Al pulsarlo no se envía nada: se marcan todos los errores, cada uno con su texto, un aviso dice «Revisa los campos marcados.» y el foco va al primero. En los bloques de ajustes lo hace `app-form-actions`; la pantalla no comprueba la validez ni mueve el foco por su cuenta.
+  - Un error que es de varios campos a la vez (un tramo que cierra antes de abrir) los marca con `invalidWith`, y el campo al que se va lleva `data-form-error` mientras dura.
+- Si no hay cambios que guardar, también se puede pulsar, y lo dice al lado: «No hay cambios que guardar.».
+- Mientras se envía, está desactivado y no envía dos veces. Conserva el foco (`disabledInteractive`).
+- Si rellenar un campo no lo arregla (un máximo alcanzado, un permiso, la clínica en solo lectura), está desactivado con **el motivo escrito al lado**, unido con `aria-describedby`, y se llega a él con el teclado (`disabledInteractive`). Quien no puede usar nunca la acción no ve el botón.
+- `frontend/scripts/design-rules.test.mjs` falla si una pantalla vuelve a desactivar un botón por otra causa. Las que faltan por cambiar están en su lista, que solo puede encoger.
 
 **Salir con algo sin guardar** (alta y ficha de paciente; en ajustes, solo la pregunta por los cambios sin guardar):
 

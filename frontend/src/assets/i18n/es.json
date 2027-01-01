@@ -1093,6 +1093,7 @@
     "saving": "Guardando…",
     "discard": "Descartar cambios",
     "invalid": "Revisa los campos marcados.",
+    "unchanged": "No hay cambios que guardar.",
     "unexpected": "No se han podido guardar los cambios. Inténtalo de nuevo.",
     "secret": {
       "configured": "Configurado",
@@ -1112,7 +1113,8 @@
       "personName": "Escribe al menos una letra, sin caracteres invisibles.",
       "date": "Escribe una fecha que exista, como dd/mm/aaaa.",
       "minDate": "La fecha no puede ser anterior al {{date}}.",
-      "maxDate": "La fecha no puede ser posterior al {{date}}."
+      "maxDate": "La fecha no puede ser posterior al {{date}}.",
+      "other": "Este valor no es válido."
     },
     "dateHint": "dd/mm/aaaa",
     "datepicker": {

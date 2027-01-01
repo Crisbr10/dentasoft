@@ -31,6 +31,7 @@ import { ControlError } from '../../shared/forms/control-error';
 import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { invalidWith } from '../../shared/forms/invalid-with';
 import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { FormGrid } from '../../shared/layout/form-grid';
@@ -105,12 +106,27 @@ interface SlotValues {
           </mat-form-field>
           <mat-form-field span="s">
             <mat-label>{{ 'agendaSettings.schedule.form.start' | transloco }}</mat-label>
-            <input matInput type="time" formControlName="startTime" required />
+            <input
+              matInput
+              type="time"
+              formControlName="startTime"
+              required
+              [errorStateMatcher]="timesMatcher"
+              [aria-describedby]="timesInvalid() ? 'schedule-form-error' : ''"
+            />
             <mat-error><app-control-error [control]="form.controls.startTime" /></mat-error>
           </mat-form-field>
           <mat-form-field span="s">
             <mat-label>{{ 'agendaSettings.schedule.form.end' | transloco }}</mat-label>
-            <input matInput type="time" formControlName="endTime" required />
+            <input
+              matInput
+              type="time"
+              formControlName="endTime"
+              required
+              [errorStateMatcher]="timesMatcher"
+              [aria-describedby]="timesInvalid() ? 'schedule-form-error' : ''"
+              [attr.data-form-error]="form.hasError('endsBeforeStart') ? '' : null"
+            />
             <mat-error><app-control-error [control]="form.controls.endTime" /></mat-error>
           </mat-form-field>
           <mat-form-field span="m">
@@ -144,7 +160,7 @@ interface SlotValues {
             <mat-error><app-control-error [control]="form.controls.validTo" /></mat-error>
           </mat-form-field>
         </app-form-grid>
-        <p class="schedule-form__error" role="alert">
+        <p id="schedule-form-error" class="schedule-form__error" role="alert">
           @if (timesInvalid()) {
             {{ 'agendaSettings.schedule.form.endsBeforeStart' | transloco }}
           }
@@ -206,6 +222,7 @@ export class ScheduleSlotForm {
   readonly cancelled = output<void>();
 
   protected readonly days = DAYS;
+  protected readonly timesMatcher = invalidWith('endsBeforeStart');
 
   protected readonly form = new FormGroup(
     {
@@ -265,12 +282,6 @@ export class ScheduleSlotForm {
   }
 
   protected async save(): Promise<void> {
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
-      return;
-    }
     const editing = this.slot();
     const values = this.form.getRawValue();
     const times = {

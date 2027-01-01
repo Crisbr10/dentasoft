@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 
+import { expectCorrected, expectRefused } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { AdminInvitationStatus } from '../../api/models/admin-invitation-status';
@@ -134,10 +135,6 @@ describe('PlatformHome', () => {
   async function leave(scope: HTMLElement, name: string): Promise<void> {
     input(scope, name).dispatchEvent(new Event('blur'));
     await settle();
-  }
-
-  function saveButton(scope: HTMLElement): HTMLButtonElement {
-    return scope.querySelector('.form-actions__save') as HTMLButtonElement;
   }
 
   async function save(scope: HTMLElement): Promise<void> {
@@ -303,23 +300,24 @@ describe('PlatformHome', () => {
       await leave(form(), 'taxId');
 
       expect(form().querySelector('mat-error')?.textContent).toContain(es.forms.errors.taxId);
-      expect(saveButton(form()).disabled).toBe(true);
+      await expectRefused(form(), settle);
 
       await type(form(), 'taxId', 'B12345674');
 
-      expect(saveButton(form()).disabled).toBe(false);
+      expectCorrected(form());
     });
 
-    it('keeps saving off while a required field is empty, and says why once it is left', async () => {
+    it('sends nothing while a required field is empty, and says why once it is left', async () => {
       await show([NORTE]);
       await type(form(), 'taxId', 'B12345674');
 
-      expect(saveButton(form()).disabled).toBe(true);
       expect(form().querySelector('mat-error')).toBeNull();
 
       await leave(form(), 'name');
 
       expect(form().querySelector('mat-error')?.textContent).toContain(es.forms.errors.required);
+      await expectRefused(form(), settle);
+      expect(document.activeElement).toBe(input(form(), 'name'));
     });
 
     it('puts the field errors of the server on their fields', async () => {
@@ -458,7 +456,7 @@ describe('PlatformHome', () => {
       await leave(form(), 'taxId');
 
       expect(form().querySelector('mat-error')?.textContent).toContain(es.forms.errors.taxId);
-      expect(saveButton(form()).disabled).toBe(true);
+      await expectRefused(form(), settle);
     });
 
     it('shows the explanation of a version conflict', async () => {
@@ -558,7 +556,7 @@ describe('PlatformHome', () => {
       await leave(form(), 'email');
 
       expect(form().querySelector('mat-error')?.textContent).toContain(es.forms.errors.email);
-      expect(saveButton(form()).disabled).toBe(true);
+      await expectRefused(form(), settle);
     });
 
     it('shows the explanation when the invitation is refused', async () => {

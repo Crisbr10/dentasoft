@@ -11,6 +11,7 @@ import { Api } from '../../api/api';
 import { changeOwnAgendaColor } from '../../api/fn/practitioner-roles-controller/change-own-agenda-color';
 import { ownAgendaColor } from '../../api/fn/practitioner-roles-controller/own-agenda-color';
 import { OwnAgendaColor } from '../../api/models/own-agenda-color';
+import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
 import { loadForm } from '../../shared/forms/load-form';
 import { Alert } from '../../shared/layout/alert';
@@ -29,6 +30,7 @@ const DEFAULT_COLOR = '#1E88E5';
   selector: 'app-own-agenda-color-form',
   imports: [
     Alert,
+    ControlError,
     FormActions,
     FormSection,
     MatButtonModule,
@@ -56,9 +58,12 @@ const DEFAULT_COLOR = '#1E88E5';
               id="own-agenda-color"
               type="color"
               formControlName="agendaColor"
-              [attr.aria-describedby]="'own-agenda-color-value'"
+              [attr.aria-describedby]="'own-agenda-color-value own-agenda-color-error'"
             />
             <span id="own-agenda-color-value" class="own-color__value">{{ color() }}</span>
+            <span id="own-agenda-color-error" class="own-color__error"
+              ><app-control-error [control]="form.controls.agendaColor"
+            /></span>
           </div>
           <app-form-actions
             [form]="form"
@@ -68,7 +73,7 @@ const DEFAULT_COLOR = '#1E88E5';
             (discard)="discard()"
           />
           <app-alert kind="success">
-            @if (saved()) {
+            @if (saved() && form.pristine) {
               {{ 'preferences.ownColor.saved' | transloco }}
             }
           </app-alert>
@@ -98,6 +103,11 @@ const DEFAULT_COLOR = '#1E88E5';
         // The swatch is the information: forced colours must not repaint it.
         forced-color-adjust: none;
       }
+    }
+
+    .own-color__error {
+      color: var(--mat-sys-error);
+      font: var(--mat-sys-body-small);
     }
 
     .own-color__value {

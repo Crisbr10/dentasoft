@@ -79,7 +79,7 @@ import { CLINIC_NAME_MAX } from './new-clinic-form';
         />
       </form>
       <app-alert kind="success">
-        @if (saved()) {
+        @if (saved() && form.pristine) {
           {{ 'platform.fiscal.saved' | transloco }}
         }
       </app-alert>
@@ -123,12 +123,6 @@ export class FiscalDataForm {
 
   protected async save(): Promise<void> {
     this.saved.set(false);
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
-      return;
-    }
     const clinic = this.clinic();
     const { legalName, taxId } = this.form.getRawValue();
     this.saving.set(true);
