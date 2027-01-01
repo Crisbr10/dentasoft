@@ -40,6 +40,7 @@
                   </mat-chip-set>
                 } @else if (item.clinicId === clinic.id()) {
                   <span class="selector__current">{{ 'clinicSelector.current' | transloco }}</span>
+                  <a mat-flat-button routerLink="/">{{ 'clinicSelector.start' | transloco }}</a>
                 } @else {
                   <button mat-flat-button type="button" (click)="choose(item.clinicId)">
                     {{ 'clinicSelector.choose' | transloco }}
@@ -78,7 +79,7 @@
                   mat-stroked-button
                   type="button"
                   [disabled]="accepting() !== null"
-                  (click)="accept(invitation.id)"
+                  (click)="accept(invitation)"
                 >
                   {{ 'clinicSelector.accept' | transloco }}
                 </button>

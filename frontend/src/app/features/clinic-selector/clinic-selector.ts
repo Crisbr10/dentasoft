@@ -1,11 +1,21 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  inject,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
+import { MyInvitation } from '../../api/models/my-invitation';
 import { withoutClinics } from '../../core/auth/guards';
 import { PLATFORM_ROUTE } from '../../core/auth/routes';
 import { Session } from '../../core/auth/session';
@@ -35,6 +45,7 @@ type LoadState = 'loading' | 'ready' | 'error';
     MatListModule,
     Page,
     PageHeader,
+    RouterLink,
     TranslocoPipe,
   ],
   templateUrl: './clinic-selector.html',
@@ -45,6 +56,8 @@ export class ClinicSelector implements OnInit {
   protected readonly clinic = inject(ActiveClinic);
   private readonly session = inject(Session);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly state = signal<LoadState>('loading');
   /** The invitation being accepted, and the one that could not be. */
@@ -78,7 +91,7 @@ export class ClinicSelector implements OnInit {
     }
   }
 
-  protected async accept(invitationId: string | undefined): Promise<void> {
+  protected async accept({ id: invitationId, clinicId }: MyInvitation): Promise<void> {
     if (!invitationId) {
       return;
     }
@@ -86,6 +99,14 @@ export class ClinicSelector implements OnInit {
     this.acceptFailed.set(null);
     try {
       await this.clinic.accept(invitationId);
+      // The invitation is gone with its button: the focus goes to the way into its clinic.
+      afterNextRender(
+        () =>
+          this.host.nativeElement
+            .querySelector<HTMLElement>(`[data-clinic="${clinicId}"] :is(a, button)`)
+            ?.focus(),
+        { injector: this.injector },
+      );
     } catch {
       this.acceptFailed.set(invitationId);
     } finally {

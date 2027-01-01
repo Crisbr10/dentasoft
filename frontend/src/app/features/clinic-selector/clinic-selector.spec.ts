@@ -142,13 +142,38 @@ describe('ClinicSelector', () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith('/'));
   });
 
-  it('marks the active clinic instead of offering it', async () => {
+  it('marks the active clinic, and leads into the application', async () => {
     const root = await show({ clinics: [NORTE, SUR], invitations: [] });
     TestBed.inject(ActiveClinic).select('a');
     await fixture.whenStable();
 
     expect(clinicRow(root, 'a').textContent).toContain(es.clinicSelector.current);
     expect(clinicRow(root, 'a').querySelector('button')).toBeNull();
+    const start = clinicRow(root, 'a').querySelector('a');
+    expect(start?.textContent?.trim()).toBe(es.clinicSelector.start);
+    expect(start?.getAttribute('href')).toBe('/');
+  });
+
+  it('goes on to work after accepting the first invitation', async () => {
+    const root = await show({ clinics: [], invitations: [INVITATION] });
+    root.querySelector<HTMLButtonElement>('[data-invitation="inv-1"] button')?.click();
+    http
+      .expectOne(`${ME}/invitations/inv-1/acceptance`)
+      .flush(null, { status: 204, statusText: 'No Content' });
+    const { clinicId } = INVITATION;
+    await vi.waitFor(() =>
+      http.expectOne(ME).flush({
+        clinics: [{ clinicId, name: 'Clínica Este', roles: ['HIGIENISTA'], suspended: false }],
+        invitations: [],
+      }),
+    );
+
+    await vi.waitFor(async () => {
+      await fixture.whenStable();
+      const start = clinicRow(root, clinicId!).querySelector('a');
+      expect(start?.textContent?.trim()).toBe(es.clinicSelector.start);
+      expect(document.activeElement).toBe(start);
+    });
   });
 
   it('accepts a pending invitation and shows the clinic it gives', async () => {
