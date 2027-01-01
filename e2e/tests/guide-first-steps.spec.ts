@@ -78,6 +78,9 @@ async function firstEntry(page: Page, account: Account): Promise<void> {
   await expect(heading(page, 'Elige una clínica')).toBeVisible();
 }
 
+/** The content of a screen is centred: in a wide window there is no text of it under the menus of the bar. */
+const WIDE = { width: 1920, height: 900 };
+
 /** With the password and a new code: Keycloak takes each code only once. */
 async function signIn(page: Page, account: Account): Promise<void> {
   await page.locator('#username').fill(account.email);
@@ -107,6 +110,7 @@ test('«Aceptar la invitación y entrar» y «Moverse por Dentasoft»', { tag: '
   const search = user.getByRole('combobox', { name: 'Buscar paciente por nombre' });
   const clinicButton = user.locator('app-clinic-menu button');
   const userButton = user.locator('app-user-menu button');
+  const window = user.viewportSize() ?? { width: 1180, height: 1500 };
 
   await test.step('the first entry, steps 1 to 7', () => firstEntry(user, owner));
 
@@ -172,11 +176,16 @@ test('«Aceptar la invitación y entrar» y «Moverse por Dentasoft»', { tag: '
   });
 
   await test.step('another clinic, and back to «Inicio» in it', async () => {
-    await menu(user, 'Pacientes').click();
+    await user.setViewportSize(WIDE);
+    await userButton.click();
+    await user.getByRole('menuitem', { name: 'Preferencias' }).click();
+    await expect(heading(user, 'Preferencias')).toBeVisible();
     await clinicButton.click();
     await expect(user.getByRole('menuitem', { name: 'Clínicas e invitaciones' })).toBeVisible();
     const other = user.getByRole('menuitemradio', { name: OTHER_CLINIC });
-    await move('clinica', other, clinicButton, user.locator('.mat-mdc-menu-panel'));
+    // From the left edge, so that no word of the bar or of the menu is cut.
+    const toggle = button(user, 'Mostrar u ocultar el menú');
+    await move('clinica', other, toggle, clinicButton, user.locator('.mat-mdc-menu-panel'));
     await other.click();
     await expect(clinicButton).toContainText(OTHER_CLINIC);
     await expect(heading(user, 'Inicio')).toBeVisible();
@@ -194,6 +203,7 @@ test('«Aceptar la invitación y entrar» y «Moverse por Dentasoft»', { tag: '
     const leave = user.getByRole('menuitem', { name: 'Cerrar sesión' });
     await move('salir', leave, userButton, user.locator('.mat-mdc-menu-panel'));
     await leave.click();
+    await user.setViewportSize(window);
   });
 
   await test.step('the other days', async () => {
