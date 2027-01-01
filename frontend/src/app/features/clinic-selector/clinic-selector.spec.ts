@@ -176,6 +176,14 @@ describe('ClinicSelector', () => {
     });
   });
 
+  it('goes to the clinic just joined even if the page was started again', async () => {
+    TestBed.inject(ActiveClinic).joined.set('a');
+    const root = await show({ clinics: [NORTE, SUR], invitations: [] });
+
+    expect(document.activeElement).toBe(clinicRow(root, 'a').querySelector('a, button'));
+    expect(TestBed.inject(ActiveClinic).joined()).toBeNull();
+  });
+
   it('accepts a pending invitation and shows the clinic it gives', async () => {
     const root = await show({ clinics: [NORTE], invitations: [INVITATION] });
     const invitation = root.querySelector('[data-invitation="inv-1"]') as HTMLElement;

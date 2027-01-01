@@ -5,6 +5,7 @@ import {
   Injector,
   OnInit,
   afterNextRender,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -15,7 +16,6 @@ import { MatListModule } from '@angular/material/list';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
-import { MyInvitation } from '../../api/models/my-invitation';
 import { withoutClinics } from '../../core/auth/guards';
 import { PLATFORM_ROUTE } from '../../core/auth/routes';
 import { Session } from '../../core/auth/session';
@@ -64,6 +64,26 @@ export class ClinicSelector implements OnInit {
   protected readonly accepting = signal<string | null>(null);
   protected readonly acceptFailed = signal<string | null>(null);
 
+  constructor() {
+    // The invitation is gone with its button: the focus goes to the way into its clinic. Not from
+    // `accept`: the first clinic of a user starts the content of the shell again, this page too.
+    effect(() => {
+      const joined = this.clinic.joined();
+      if (joined === null || this.state() !== 'ready') {
+        return;
+      }
+      afterNextRender(
+        () => {
+          this.host.nativeElement
+            .querySelector<HTMLElement>(`[data-clinic="${joined}"] :is(a, button)`)
+            ?.focus();
+          this.clinic.joined.set(null);
+        },
+        { injector: this.injector },
+      );
+    });
+  }
+
   ngOnInit(): void {
     void this.load();
   }
@@ -91,7 +111,7 @@ export class ClinicSelector implements OnInit {
     }
   }
 
-  protected async accept({ id: invitationId, clinicId }: MyInvitation): Promise<void> {
+  protected async accept(invitationId: string | undefined): Promise<void> {
     if (!invitationId) {
       return;
     }
@@ -99,14 +119,6 @@ export class ClinicSelector implements OnInit {
     this.acceptFailed.set(null);
     try {
       await this.clinic.accept(invitationId);
-      // The invitation is gone with its button: the focus goes to the way into its clinic.
-      afterNextRender(
-        () =>
-          this.host.nativeElement
-            .querySelector<HTMLElement>(`[data-clinic="${clinicId}"] :is(a, button)`)
-            ?.focus(),
-        { injector: this.injector },
-      );
     } catch {
       this.acceptFailed.set(invitationId);
     } finally {

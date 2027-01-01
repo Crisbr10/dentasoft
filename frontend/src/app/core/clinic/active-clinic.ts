@@ -39,6 +39,8 @@ export const ACTIVE_CLINIC_KEY = 'dentasoft.activeClinicId';
 export class ActiveClinic {
   private readonly api = inject(Api);
   private readonly exit = inject(PageExit);
+  /** The clinic of the invitation just accepted, until the page that lists the clinics goes to it. */
+  readonly joined = signal<string | null>(null);
   private readonly me = signal<MeResponse | null>(null);
   private readonly selectedId = signal<string | null>(sessionStorage.getItem(ACTIVE_CLINIC_KEY));
   private loading: Promise<void> | null = null;
@@ -112,12 +114,15 @@ export class ActiveClinic {
 
   /** Accepts an invitation (M02-T05): the clinic is the user's from the next request. */
   async accept(invitationId: string): Promise<void> {
+    const invitation = this.invitations().find(({ id }) => id === invitationId);
     await this.api.invoke(accept, { id: invitationId });
     await this.load();
+    this.joined.set(invitation?.clinicId ?? null);
   }
 
   /** Forgets everything, as on logout: the next user of the tab starts from scratch. */
   clear(): void {
+    this.joined.set(null);
     this.me.set(null);
     this.loading = null;
     this.store(null);

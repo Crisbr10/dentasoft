@@ -211,6 +211,11 @@ interface SlotValues {
       display: block;
     }
 
+    app-alert {
+      display: block;
+      margin-block-start: var(--ds-space-4);
+    }
+
     .schedule-form__closed {
       margin-block: 0 var(--ds-space-2);
     }
