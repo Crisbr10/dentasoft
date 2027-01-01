@@ -48,6 +48,11 @@ export const PREFERENCES_ROUTE = `${CONFIGURATION_ROUTE}/preferencias`;
     </mat-menu>
   `,
   styles: `
+    /* The drawing fills the icon: as inline content it would leave room for a line of text below. */
+    .user-menu__button > .mat-icon {
+      display: flex;
+    }
+
     .user-menu__name {
       display: inline-block;
       max-inline-size: 12rem;
