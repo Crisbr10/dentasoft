@@ -27,7 +27,7 @@ Estos ficheros son la única fuente: la Ayuda de la aplicación, en `/ayuda`, lo
 
 ## Capturas
 
-Están en `capturas/<página>/<paso>.png`. Solo las escribe este comando, que sigue los pasos de las páginas en la aplicación ([`guide.spec.ts`](../../e2e/tests/guide.spec.ts)):
+Están en `capturas/<página>/<paso>.png`. Solo las escribe este comando, que sigue los pasos de las páginas en la aplicación ([`guide.spec.ts`](../../e2e/tests/guide.spec.ts) y [`guide-first-steps.spec.ts`](../../e2e/tests/guide-first-steps.spec.ts)):
 
 ```bash
 bash infra/e2e/stack.sh up      # si la pila no está levantada, o si ha cambiado la aplicación (antes, down)
@@ -66,6 +66,8 @@ Por qué es así: [ADR 0046](../adr/0046-ayuda-dentro-de-la-aplicacion.md).
 - una captura no existe, no se usa, pesa más de 100 kB o no tiene su texto alternativo;
 - algo entre comillas, o en la primera columna de «Si algo no sale», no es un texto completo de la pantalla. El punto final no cuenta, y donde la aplicación pone un dato va un ejemplo con números o el dato en cursiva: «Mostrar canceladas (3)», «No hay huecos hasta el *día*».
 
+**«Permisos de cada rol»** se compara además con el backend, en [`GuidePermissionsTests`](../../backend/src/test/java/app/dentasoft/GuidePermissionsTests.java): evalúa cada `@PreAuthorize` con cada rol y falla si una celda dice otra cosa, con el permiso, la fila y la página en el mensaje. También falla si aparece un permiso que no está en ninguna fila. Las reglas escritas dentro de un método tienen su propio caso, y lo que no se puede comparar está en una lista de ese test, con su motivo. Las frases de la página no se comparan: solo las celdas.
+
 **Lo que no ve**: un botón que desaparece de una pantalla pero cuyo texto sigue en otra, como «Guardar». Solo lo detecta `guide.spec.ts`, y solo en los pasos que recorre. Al cambiar una pantalla, hay que releer su página.
 
 ## Índice
@@ -74,9 +76,9 @@ Una página sin enlace está pendiente, y la tarea que la escribe está al lado.
 
 | Apartado | Página | Pantallas | Tarea |
 | --- | --- | --- | --- |
-| Primeros pasos | Aceptar la invitación y entrar | `/clinica` | M00-T22 |
-| Primeros pasos | Moverse por Dentasoft: menú, buscador, Ayuda y cambio de clínica | `/`, `/clinica`, `/configuracion`, `/ayuda`, `/ayuda/:guia` | M00-T22 |
-| Primeros pasos | Poner en marcha la clínica: por dónde empezar | — | M00-T22 |
+| Primeros pasos | [Aceptar la invitación y entrar](aceptar-la-invitacion.md) | `/clinica` | M00-T22 |
+| Primeros pasos | [Moverse por Dentasoft: menú, buscador, Ayuda y cambio de clínica](moverse-por-dentasoft.md) | `/`, `/clinica`, `/configuracion`, `/ayuda`, `/ayuda/:guia` | M00-T22 |
+| Primeros pasos | [Poner en marcha la clínica: por dónde empezar](poner-en-marcha.md) | — | M00-T22 |
 | Configuración | Datos, logo, horario y gabinetes de la clínica | `/configuracion/clinica` | M00-T22 |
 | Configuración | Usuarios y roles | `/configuracion/usuarios` | M00-T22 |
 | Configuración | Profesionales | `/configuracion/profesionales` | M00-T22 |
@@ -95,7 +97,7 @@ Una página sin enlace está pendiente, y la tarea que la escribe está al lado.
 | Agenda | [Dar una cita y buscar un hueco](dar-una-cita.md) | `/agenda`, `/agenda/nueva` | M00-T21 |
 | Agenda | Mover, cancelar y cambiar el estado de una cita | `/agenda` | M00-T24 |
 | Agenda | Casos especiales: dos citas a la misma hora | `/agenda`, `/agenda/nueva` | M00-T24 |
-| Consulta rápida | Permisos de cada rol | `/configuracion/sin-acceso` | M00-T22 |
+| Consulta rápida | [Permisos de cada rol](permisos-de-cada-rol.md) | `/configuracion/sin-acceso` | M00-T22 |
 | Consulta rápida | Estados de una cita | `/agenda` | M00-T24 |
 | Consulta rápida | Avisos y qué significan | — | M00-T24 |
 | Plataforma | Dar de alta una clínica e invitar a su administrador | `/configuracion/plataforma` | M00-T26 |

@@ -80,8 +80,18 @@ test('finds a guide with the keyboard, without writing in the address what is ty
 
   // A word of the text, without its accent.
   await page.keyboard.type('NUMERO de historia');
-  await expect(page.getByRole('option', { name: TITLE })).toBeVisible();
+  const found = page.getByRole('option', { name: TITLE });
+  await expect(found).toBeVisible();
   expect(new URL(page.url()).search + new URL(page.url()).hash).toBe('');
+  // Other guides have those words too: down to this one, wherever it is.
+  const id = (await found.getAttribute('id')) ?? '';
+  for (let presses = 0; presses < (await page.getByRole('option').count()); presses++) {
+    const active = (await search(page).getAttribute('aria-activedescendant')) ?? '';
+    if (active === id) break;
+    await page.keyboard.press('ArrowDown');
+    await expect(search(page)).not.toHaveAttribute('aria-activedescendant', active);
+  }
+  await expect(search(page)).toHaveAttribute('aria-activedescendant', id);
   await page.keyboard.press('Enter');
   await expect(heading(page, TITLE, 1)).toBeVisible();
 

@@ -43,6 +43,7 @@ jobs:
       staging: ${{ steps.filter.outputs.staging }}
       e2e: ${{ steps.filter.outputs.e2e }}
       guide: ${{ steps.filter.outputs.guide }}
+      permissions: ${{ steps.filter.outputs.permissions }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,6 +81,8 @@ jobs:
               - 'docs/plan/**'
               - 'backend/src/main/resources/messages.properties'
               - '.github/workflows/ci.yml'
+            permissions:
+              - 'docs/guia/permisos-de-cada-rol.md'
             e2e:
               - 'e2e/**'
               - 'docs/guia/capturas/**'
@@ -113,7 +116,7 @@ jobs:
   backend:
     name: backend
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.permissions == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -131,7 +134,13 @@ jobs:
           cache-dependency-path: backend/pom.xml
       # Compiles, runs unit and Testcontainers integration tests, and checks the format.
       - name: Verify
+        if: needs.changes.outputs.backend == 'true'
         run: ./mvnw --batch-mode --no-transfer-progress verify
+      # Only the page of the guide changed: what each role may do has to be what the backend checks.
+      # `verify` already runs these tests.
+      - name: Compare the permissions of the guide with the backend
+        if: needs.changes.outputs.backend != 'true'
+        run: ./mvnw --batch-mode --no-transfer-progress test -Dtest='GuidePermissionsTests,*PermissionsInGuideTests'
 
   frontend:
     name: frontend
