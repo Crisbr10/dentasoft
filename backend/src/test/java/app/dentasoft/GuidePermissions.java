@@ -15,7 +15,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import java.util.stream.Stream;
 
 /**
  * The tables of «Permisos de cada rol» in the user guide, and how a permission of the backend is compared with one of
@@ -146,13 +145,17 @@ public final class GuidePermissions {
         return result[0];
     }
 
-    private static List<Row> read() {
-        List<String> lines;
-        try (Stream<String> content = Files.lines(Path.of("..").resolve(PAGE))) {
-            lines = content.toList();
+    /** The whole page. */
+    static String text() {
+        try {
+            return Files.readString(Path.of("..").resolve(PAGE));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private static List<Row> read() {
+        List<String> lines = text().lines().toList();
         List<Row> rows = new ArrayList<>();
         String section = "";
         boolean inTable = false;

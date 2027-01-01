@@ -31,6 +31,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -100,13 +101,13 @@ class GuidePermissionsTests {
                             "PractitionerSchedules.add",
                             "PractitionerSchedules.change",
                             "PractitionerSchedules.remove"),
-                    with("Bloquear días u horas de un profesional", "AgendaBlocks.create", BlockScope.PRACTITIONER),
+                    doesWith("Bloquear días u horas de un profesional", "AgendaBlocks.create", BlockScope.PRACTITIONER),
                     does("Bloquear días u horas de un profesional", "AgendaBlocks.change", "AgendaBlocks.remove"),
-                    with(
+                    doesWith(
                             "Bloquear un gabinete o toda la clínica, por ejemplo un festivo",
                             "AgendaBlocks.create",
                             BlockScope.ROOM),
-                    with(
+                    doesWith(
                             "Bloquear un gabinete o toda la clínica, por ejemplo un festivo",
                             "AgendaBlocks.create",
                             BlockScope.CLINIC),
@@ -116,7 +117,7 @@ class GuidePermissionsTests {
                             "AgendaBlocks.remove"),
                     // Pacientes
                     see("Buscar pacientes y ver sus datos", "Patients.get"),
-                    with("Buscar pacientes y ver sus datos", "Patients.search", PatientStatusFilter.ACTIVE),
+                    seesWith("Buscar pacientes y ver sus datos", "Patients.search", PatientStatusFilter.ACTIVE),
                     does(
                             "Dar de alta pacientes y corregir sus datos",
                             "Patients.create",
@@ -140,11 +141,11 @@ class GuidePermissionsTests {
                     does("Anotar un consentimiento nuevo", "Consents.grant", "Consents.listTexts"),
                     does("Dar de baja a un paciente", "Patients.deactivate", "Patients.pendingAppointments"),
                     does("Ver los pacientes de baja y reactivarlos", "Patients.reactivate"),
-                    with(
+                    doesWith(
                             "Ver los pacientes de baja y reactivarlos",
                             "Patients.search",
                             PatientStatusFilter.DEACTIVATED),
-                    with("Ver los pacientes de baja y reactivarlos", "Patients.search", PatientStatusFilter.ALL),
+                    doesWith("Ver los pacientes de baja y reactivarlos", "Patients.search", PatientStatusFilter.ALL),
                     // Documentos de un paciente
                     see(
                             "Ver y descargar los administrativos",
@@ -274,7 +275,7 @@ class GuidePermissionsTests {
      */
     private static final Map<String, String> NOT_COMPARED = Map.of(
             "«Nadie cambia sus propios roles»",
-            "it depends on who the other person is, not on a role: ClinicUsersApiTests has the rule",
+            "it depends on who the other person is, not on a role: ClinicUsersMembershipTests has the rule",
             "«hace falta, además del rol, tener ficha de profesional»",
             "it depends on a stored record, not on a role: OwnAgendaColorApiTests has the rule",
             "An administrator may remove a clinical document that is in quarantine",
@@ -370,10 +371,27 @@ class GuidePermissionsTests {
     }
 
     @Test
-    void whatIsNotComparedHasItsReason() {
-        assertThat(NOT_COMPARED)
+    void theSentencesNotComparedAreStillOnThePage() {
+        String page = GuidePermissions.text();
+        assertThat(NOT_COMPARED.keySet())
+                .filteredOn(what -> what.startsWith("«"))
                 .isNotEmpty()
-                .allSatisfy((what, why) -> assertThat(why).isNotBlank());
+                .allSatisfy(quoted -> assertThat(page).contains(quoted.substring(1, quoted.length() - 1)));
+    }
+
+    /** The lists above say which test has each rule they leave out: one renamed or deleted leaves it without any. */
+    @Test
+    void theTestsNamedInTheListsExist() throws IOException {
+        Set<String> tests;
+        try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
+            tests = files.map(file -> file.getFileName().toString().replace(".java", ""))
+                    .collect(Collectors.toSet());
+        }
+        List<String> named = Stream.concat(NOT_COMPARED.values().stream(), ROLES_READ_INSIDE.values().stream())
+                .flatMap(why -> Pattern.compile("\\w+Tests\\b").matcher(why).results())
+                .map(MatchResult::group)
+                .toList();
+        assertThat(named).isNotEmpty().allSatisfy(test -> assertThat(tests).contains(test));
     }
 
     /** The message is what whoever breaks a permission reads: what changed, in which row and on which page. */
@@ -413,14 +431,18 @@ class GuidePermissionsTests {
         return Arrays.stream(methods).map(method -> new Use(row, kind, method, List.of(), wholeClinic));
     }
 
-    private static Stream<Use> with(String row, String method, Object argument) {
+    private static Stream<Use> seesWith(String row, String method, Object argument) {
+        return Stream.of(new Use(row, SEE, method, List.of(argument), false));
+    }
+
+    private static Stream<Use> doesWith(String row, String method, Object argument) {
         return Stream.of(new Use(row, DO, method, List.of(argument), false));
     }
 
     private static Stream<Use> uploads(String row, boolean clinical) {
         return Arrays.stream(DocumentCategory.values())
                 .filter(category -> category.isClinical() == clinical)
-                .flatMap(category -> with(row, "DocumentUploads.upload", category));
+                .flatMap(category -> doesWith(row, "DocumentUploads.upload", category));
     }
 
     /** Every method with {@code @PreAuthorize}, its own or its class's, by «Class.method». */

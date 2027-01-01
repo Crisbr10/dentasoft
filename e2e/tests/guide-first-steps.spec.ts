@@ -1,7 +1,12 @@
 import { expect, Locator, Page, test, TestInfo } from '@playwright/test';
 
-import { addPractitioner } from '../support/agenda.ts';
-import { Clinic, createClinic, inventedClinic, inviteOwner, platformAccount } from '../support/clinic.ts';
+import {
+  Clinic,
+  createClinic,
+  inventedClinic,
+  inviteOwner,
+  platformAccount,
+} from '../support/clinic.ts';
 import { captureStep } from '../support/guide.ts';
 import { Account, passKeycloak } from '../support/keycloak.ts';
 import { invitationLink } from '../support/mailpit.ts';
@@ -29,14 +34,21 @@ const PATIENT = { given: 'Lucía', family: 'Inventada Prueba' };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 const menu = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name, exact: true });
+  page
+    .getByRole('navigation', { name: 'Navegación principal' })
+    .getByRole('link', { name, exact: true });
 
 function named(name: string): Clinic {
   return { ...inventedClinic(attemptId()), name };
 }
 
 /** The platform creates the clinic and invites its administrator, as happens before the guide. */
-async function invited(page: Page, clinic: Clinic, account: Account, dentist: boolean): Promise<void> {
+async function invited(
+  page: Page,
+  clinic: Clinic,
+  account: Account,
+  dentist: boolean,
+): Promise<void> {
   await page.goto('/configuracion/plataforma');
   await createClinic(page, clinic);
   await inviteOwner(page, clinic, account, dentist);
@@ -93,120 +105,139 @@ function capturing(page: Page, testInfo: TestInfo, name: string, wholeWindow = f
     captureStep(page, testInfo, { page: name, step, mark, around, wholeWindow });
 }
 
-test('«Aceptar la invitación y entrar» y «Moverse por Dentasoft»', { tag: '@guia' }, async ({ page, browser }, testInfo) => {
-  test.setTimeout(300_000);
-  const attempt = attemptId();
-  const owner = inventedAccount('primeros', attempt);
-  await page.goto('/');
-  await passKeycloak(page, platformAccount());
-  await invited(page, named(CLINIC), owner, true);
+test(
+  '«Aceptar la invitación y entrar» y «Moverse por Dentasoft»',
+  { tag: '@guia' },
+  async ({ page, browser }, testInfo) => {
+    test.setTimeout(300_000);
+    const attempt = attemptId();
+    const owner = inventedAccount('primeros', attempt);
+    await page.goto('/');
+    await passKeycloak(page, platformAccount());
+    await invited(page, named(CLINIC), owner, true);
 
-  const user = await (await browser.newContext()).newPage();
-  user.setDefaultTimeout(15_000);
-  const accept = capturing(user, testInfo, 'aceptar-la-invitacion');
-  const move = capturing(user, testInfo, 'moverse-por-dentasoft', true);
-  const search = user.getByRole('combobox', { name: 'Buscar paciente por nombre' });
-  const clinicButton = user.locator('app-clinic-menu button');
-  const userButton = user.locator('app-user-menu button');
+    const user = await (await browser.newContext()).newPage();
+    user.setDefaultTimeout(15_000);
+    const accept = capturing(user, testInfo, 'aceptar-la-invitacion');
+    const move = capturing(user, testInfo, 'moverse-por-dentasoft', true);
+    const search = user.getByRole('combobox', { name: 'Buscar paciente por nombre' });
+    const clinicButton = user.locator('app-clinic-menu button');
+    const userButton = user.locator('app-user-menu button');
 
-  await test.step('the first entry, steps 1 to 7', () => firstEntry(user, owner));
+    await test.step('the first entry, steps 1 to 7', () => firstEntry(user, owner));
 
-  await test.step('steps 8 and 9: the clinic', async () => {
-    const press = button(user, 'Aceptar invitación');
-    await accept('aceptar', press, heading(user, 'Elige una clínica'), user.locator('[data-invitation]'));
-    await press.click();
-    const current = user.getByText('Clínica actual');
-    await accept('aceptada', current, heading(user, 'Elige una clínica'), user.locator('[data-clinic]'));
-  });
+    await test.step('steps 8 and 9: the clinic', async () => {
+      const press = button(user, 'Aceptar invitación');
+      await accept(
+        'aceptar',
+        press,
+        heading(user, 'Elige una clínica'),
+        user.locator('[data-invitation]'),
+      );
+      await press.click();
+      const current = user.getByText('Clínica actual');
+      await accept(
+        'aceptada',
+        current,
+        heading(user, 'Elige una clínica'),
+        user.locator('[data-clinic]'),
+      );
+    });
 
-  await test.step('a used link says so', async () => {
-    const other = await (await browser.newContext()).newPage();
-    await other.goto(await invitationLink(other.request, owner.email));
-    await expect(other.getByText(/Acción caducada/)).toBeVisible();
-    await other.context().close();
-  });
+    await test.step('a used link says so', async () => {
+      const other = await (await browser.newContext()).newPage();
+      await other.goto(await invitationLink(other.request, owner.email));
+      await expect(other.getByText(/Acción caducada/)).toBeVisible();
+      await other.context().close();
+    });
 
-  await test.step('another screen, and a narrower menu', async () => {
-    const patients = menu(user, 'Pacientes');
-    await move('menu', patients, user.getByRole('group', { name: 'Clínica' }), menu(user, 'Configuración'));
-    await patients.click();
-    await expect(heading(user, 'Pacientes')).toBeVisible();
-    const toggle = button(user, 'Mostrar u ocultar el menú');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  });
+    await test.step('another screen, and a narrower menu', async () => {
+      const patients = menu(user, 'Pacientes');
+      await move(
+        'menu',
+        patients,
+        user.getByRole('group', { name: 'Clínica' }),
+        menu(user, 'Configuración'),
+      );
+      await patients.click();
+      await expect(heading(user, 'Pacientes')).toBeVisible();
+      const toggle = button(user, 'Mostrar u ocultar el menú');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
 
-  await test.step('a patient, found by name', async () => {
-    await registerPatient(user);
-    await menu(user, 'Inicio').click();
-    await user.keyboard.press('Control+k');
-    await expect(search).toBeFocused();
-    await search.fill('In');
-    await expect(user.getByText('Escribe al menos 3 letras.', { exact: true })).toBeVisible();
-    await search.fill('Nadie');
-    await expect(user.getByText('Ningún paciente coincide.')).toBeVisible();
-    await search.fill('Inventada');
-    const found = user.getByRole('option', { name: new RegExp(PATIENT.family) });
-    await move('buscar', found, user.getByRole('search'));
-    await found.click();
-    await expect(user).toHaveURL(/\/pacientes\/[0-9a-f-]{36}$/);
-  });
+    await test.step('a patient, found by name', async () => {
+      await registerPatient(user);
+      await menu(user, 'Inicio').click();
+      await user.keyboard.press('Control+k');
+      await expect(search).toBeFocused();
+      await search.fill('In');
+      await expect(user.getByText('Escribe al menos 3 letras.', { exact: true })).toBeVisible();
+      await search.fill('Nadie');
+      await expect(user.getByText('Ningún paciente coincide.')).toBeVisible();
+      await search.fill('Inventada');
+      const found = user.getByRole('option', { name: new RegExp(PATIENT.family) });
+      await move('buscar', found, user.getByRole('search'));
+      await found.click();
+      await expect(user).toHaveURL(/\/pacientes\/[0-9a-f-]{36}$/);
+    });
 
-  await test.step('the help of the screen', async () => {
-    await menu(user, 'Inicio').click();
-    const help = button(user, 'Ayuda');
-    await move('ayuda', help, user.getByRole('banner'));
-    await help.click();
-    // Not which guide it shows: a page is only in the application once it has its captures.
-    await expect(user.getByRole('dialog', { name: 'Ayuda', exact: true })).toBeVisible();
-    await button(user, 'Cerrar la Ayuda').click();
-  });
+    await test.step('the help of the screen', async () => {
+      await menu(user, 'Inicio').click();
+      const help = button(user, 'Ayuda');
+      await move('ayuda', help, user.getByRole('banner'));
+      await help.click();
+      // Not which guide it shows: a page is only in the application once it has its captures.
+      await expect(user.getByRole('dialog', { name: 'Ayuda', exact: true })).toBeVisible();
+      await button(user, 'Cerrar la Ayuda').click();
+    });
 
-  await test.step('a second clinic, which sends no email', async () => {
-    await invited(page, named(OTHER_CLINIC), owner, true);
-    await clinicButton.click();
-    await expect(heading(user, 'Invitaciones pendientes')).toBeVisible();
-    await button(user, 'Aceptar invitación').click();
-    await expect(user.locator('[data-clinic]')).toHaveCount(2);
-  });
+    await test.step('a second clinic, which sends no email', async () => {
+      await invited(page, named(OTHER_CLINIC), owner, true);
+      await clinicButton.click();
+      await expect(heading(user, 'Invitaciones pendientes')).toBeVisible();
+      await button(user, 'Aceptar invitación').click();
+      await expect(user.locator('[data-clinic]')).toHaveCount(2);
+    });
 
-  await test.step('another clinic, and back to «Inicio» in it', async () => {
-    await menu(user, 'Pacientes').click();
-    await clinicButton.click();
-    await expect(user.getByRole('menuitem', { name: 'Clínicas e invitaciones' })).toBeVisible();
-    const other = user.getByRole('menuitemradio', { name: OTHER_CLINIC });
-    await move('clinica', other, clinicButton, user.locator('.mat-mdc-menu-panel'));
-    await other.click();
-    await expect(clinicButton).toContainText(OTHER_CLINIC);
-    await expect(heading(user, 'Inicio')).toBeVisible();
-    await search.fill('Inventada');
-    await expect(user.getByText('Ningún paciente coincide.')).toBeVisible();
-    await search.fill('');
-  });
+    await test.step('another clinic, and back to «Inicio» in it', async () => {
+      await menu(user, 'Pacientes').click();
+      await clinicButton.click();
+      await expect(user.getByRole('menuitem', { name: 'Clínicas e invitaciones' })).toBeVisible();
+      const other = user.getByRole('menuitemradio', { name: OTHER_CLINIC });
+      await move('clinica', other, clinicButton, user.locator('.mat-mdc-menu-panel'));
+      await other.click();
+      await expect(clinicButton).toContainText(OTHER_CLINIC);
+      await expect(heading(user, 'Inicio')).toBeVisible();
+      await search.fill('Inventada');
+      await expect(user.getByText('Ningún paciente coincide.')).toBeVisible();
+      await search.fill('');
+    });
 
-  await test.step('preferences, and out', async () => {
-    await expect(userButton).toContainText(USER);
-    await userButton.click();
-    await user.getByRole('menuitem', { name: 'Preferencias' }).click();
-    await expect(heading(user, 'Preferencias')).toBeVisible();
-    await userButton.click();
-    const leave = user.getByRole('menuitem', { name: 'Cerrar sesión' });
-    await move('salir', leave, userButton, user.locator('.mat-mdc-menu-panel'));
-    await leave.click();
-  });
+    await test.step('preferences, and out', async () => {
+      await expect(userButton).toContainText(USER);
+      await userButton.click();
+      await user.getByRole('menuitem', { name: 'Preferencias' }).click();
+      await expect(heading(user, 'Preferencias')).toBeVisible();
+      await userButton.click();
+      const leave = user.getByRole('menuitem', { name: 'Cerrar sesión' });
+      await move('salir', leave, userButton, user.locator('.mat-mdc-menu-panel'));
+      await leave.click();
+    });
 
-  await test.step('the other days', async () => {
-    await expect(user.getByRole('link', { name: '¿Has olvidado tu contraseña?' })).toBeVisible();
-    await user.locator('#username').fill(owner.email);
-    await user.locator('#password').fill('no-es-esta-clave');
-    await button(user, 'Iniciar sesión').click();
-    await expect(user.getByText('Usuario o contraseña incorrectos.')).toBeVisible();
-    await signIn(user, owner);
-    await expect(userButton).toContainText(USER);
-  });
-});
+    await test.step('the other days', async () => {
+      await expect(user.getByRole('link', { name: '¿Has olvidado tu contraseña?' })).toBeVisible();
+      await user.locator('#username').fill(owner.email);
+      await user.locator('#password').fill('no-es-esta-clave');
+      await button(user, 'Iniciar sesión').click();
+      await expect(user.getByText('Usuario o contraseña incorrectos.')).toBeVisible();
+      await signIn(user, owner);
+      await expect(userButton).toContainText(USER);
+    });
+  },
+);
 
 test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser }, testInfo) => {
   test.setTimeout(300_000);
@@ -229,7 +260,8 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
     await user.getByRole('option', { name: option }).click();
   };
   const field = (form: Locator, name: string) => form.locator(`[formcontrolname=${name}]`);
-  const boxed = (form: Locator, name: string) => form.locator('mat-form-field').filter({ has: user.locator(`[formcontrolname=${name}]`) });
+  const boxed = (form: Locator, name: string) =>
+    form.locator('mat-form-field').filter({ has: user.locator(`[formcontrolname=${name}]`) });
 
   await firstEntry(user, owner);
   await button(user, 'Aceptar invitación').click();
@@ -247,13 +279,25 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
     await expect(hours.getByText('Cerrado', { exact: true })).toHaveCount(7);
     const monday = hours.locator('fieldset[data-day=MONDAY]');
     const add = monday.getByRole('button', { name: 'Añadir tramo' });
-    for (const [number, [opens, closes]] of [['09:00', '14:00'], ['16:00', '20:00']].entries()) {
+    for (const [number, [opens, closes]] of [
+      ['09:00', '14:00'],
+      ['16:00', '20:00'],
+    ].entries()) {
       await add.click();
-      await field(monday, 'openingTime').nth(number).fill(opens ?? '');
-      await field(monday, 'closingTime').nth(number).fill(closes ?? '');
+      await field(monday, 'openingTime')
+        .nth(number)
+        .fill(opens ?? '');
+      await field(monday, 'closingTime')
+        .nth(number)
+        .fill(closes ?? '');
     }
     await field(monday, 'closingTime').last().blur();
-    await capture('horario', add, heading(user, 'Horario de apertura'), field(monday, 'closingTime').first());
+    await capture(
+      'horario',
+      add,
+      heading(user, 'Horario de apertura'),
+      field(monday, 'closingTime').first(),
+    );
     await button(user, 'Guardar').and(hours.getByRole('button')).click();
     await expect(user.getByText('Horario guardado.')).toBeVisible();
   });
@@ -298,15 +342,24 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
     await expect(add).toBeDisabled();
     await field(form, 'licenseNumber').fill('28009999');
     await choose(form, 'Usuario de Dentasoft', new RegExp(DENTIST.email));
-    await capture('profesional', add, form.getByText('Colegiado', { exact: true }), boxed(form, 'userId'));
+    await capture(
+      'profesional',
+      add,
+      form.getByText('Colegiado', { exact: true }),
+      boxed(form, 'userId'),
+    );
     await add.click();
-    await expect(user.getByText(`${DENTIST.agenda} se ha añadido a los profesionales.`)).toBeVisible();
+    await expect(
+      user.getByText(`${DENTIST.agenda} se ha añadido a los profesionales.`),
+    ).toBeVisible();
   });
 
   await test.step('step 5: their week, inside the opening hours', async () => {
     await section('Agenda');
     await expect(user.getByRole('combobox', { name: 'Profesional' })).toContainText(DENTIST.agenda);
-    await expect(user.getByText('Este profesional no tiene horario: no se ofrecen huecos con él.')).toBeVisible();
+    await expect(
+      user.getByText('Este profesional no tiene horario: no se ofrecen huecos con él.'),
+    ).toBeVisible();
     const form = user.getByRole('form', { name: 'Nueva franja' });
     const add = form.getByRole('button', { name: 'Añadir franja' });
     await choose(form, 'Día', 'Martes');
@@ -372,7 +425,10 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
 });
 
 /** From the menu, as the guide says, with only what is required and a phone. */
-async function registerPatient(page: Page, before?: (form: Locator) => Promise<void>): Promise<void> {
+async function registerPatient(
+  page: Page,
+  before?: (form: Locator) => Promise<void>,
+): Promise<void> {
   await menu(page, 'Pacientes').click();
   await page.getByRole('link', { name: 'Nuevo paciente' }).first().click();
   const form = page.getByRole('form', { name: 'Datos del nuevo paciente' });
