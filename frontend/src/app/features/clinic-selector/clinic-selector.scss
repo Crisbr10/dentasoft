@@ -1,3 +1,13 @@
+// A long name takes the lines it needs: this is where the top bar leads to see it whole (#331).
+.selector__item.mat-mdc-list-item {
+  block-size: auto;
+}
+
+.selector__name.mat-mdc-list-item-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .selector__alert-text {
   margin-block: 0 var(--ds-space-2);
 }

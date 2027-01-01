@@ -15,7 +15,7 @@ export const PREFERENCES_ROUTE = `${CONFIGURATION_ROUTE}/preferencias`;
 
 /**
  * The user menu of the top bar (DESIGN.md «Maquetación», «Marco»): the user's name on the button,
- * and in the menu their preferences and the way out. The preferences belong to a clinic, so a
+ * and in the menu the whole name, their preferences and the way out. The preferences belong to a clinic, so a
  * user without an active clinic (a platform administrator) does not see them; hiding the entry is
  * not access control, the section guard and the backend decide.
  */
@@ -35,6 +35,8 @@ export const PREFERENCES_ROUTE = `${CONFIGURATION_ROUTE}/preferencias`;
       <span class="user-menu__name">{{ name }}</span>
     </button>
     <mat-menu #menu="matMenu">
+      <!-- The whole name, which the button may shorten or hide. Its aria-label already says it. -->
+      <p class="user-menu__full-name" aria-hidden="true">{{ name }}</p>
       @if (canSeePreferences()) {
         <a mat-menu-item [routerLink]="preferencesRoute">
           <mat-icon svgIcon="tune" />
@@ -48,18 +50,35 @@ export const PREFERENCES_ROUTE = `${CONFIGURATION_ROUTE}/preferencias`;
     </mat-menu>
   `,
   styles: `
-    /* The drawing fills the icon: as inline content it would leave room for a line of text below. */
-    .user-menu__button > .mat-icon {
-      display: flex;
+    .user-menu__full-name {
+      margin: 0;
+      padding: var(--ds-space-2) var(--ds-space-4);
+      border-block-end: var(--ds-border-width) solid var(--ds-color-border-subtle);
+      color: var(--ds-color-text-secondary);
+      font: var(--ds-font-label);
+      overflow-wrap: anywhere;
     }
 
     .user-menu__name {
       display: inline-block;
-      max-inline-size: 12rem;
+      /* As the name of the clinic: whole from 1000px of bar, and down to 8rem below. */
+      max-inline-size: clamp(8rem, 27.6cqi - 5.25rem, 12rem);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       vertical-align: middle;
+    }
+
+    /* On a narrow bar only the icon is left: the name goes on in the aria-label, and pressing the
+       button shows it. */
+    @container topbar (inline-size < 40rem) {
+      .user-menu__button {
+        min-inline-size: var(--topbar-button-size);
+      }
+
+      .user-menu__name {
+        display: none;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

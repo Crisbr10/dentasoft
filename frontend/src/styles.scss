@@ -142,6 +142,13 @@ html {
   }
 }
 
+// The icon of a button with text, centred (#332): its drawing is inline content, which leaves room
+// for a line of text below, and Material lets the icon grow with it. Two classes of the button, to
+// weigh more than the rule of Material that makes the icon inline-block.
+.mdc-button.mat-mdc-button-base > .mat-icon {
+  display: flex;
+}
+
 // The label of an outlined field sits on its top border: this room keeps it clear of the hint or
 // the error of the field above.
 mat-form-field {

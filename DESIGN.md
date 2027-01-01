@@ -288,7 +288,12 @@ Principios:
 - **Barra superior** (`topbar`, 48 px):
   - A la izquierda, la marca y el selector de clínica: un botón con su nombre. Si el usuario tiene varias clínicas, el botón permite cambiar de clínica; si solo tiene una, lleva a `/clinica`.
   - En el centro, un buscador global de pacientes, con el atajo Ctrl+K. Busca desde 3 caracteres, tras unos 300 ms sin escribir, y cancela la petición anterior. El texto buscado nunca va en la URL de la pantalla, y cada búsqueda queda en la auditoría.
-  - A la derecha, el botón «Ayuda» y un menú de usuario con su nombre, preferencias y salir. En una pantalla estrecha, «Ayuda» se queda en su icono.
+  - A la derecha, el botón «Ayuda» y un menú de usuario con su nombre, preferencias y salir. El menú empieza por el nombre completo.
+  - Lo que cabe depende del ancho de la barra, no del dispositivo (`@container topbar`, que no cuenta sus 24 px de márgenes):
+    - Con menos de 1000 px de barra, los nombres de la clínica y del usuario se acortan con puntos suspensivos, para dejar sitio al buscador.
+    - Con menos de 768 px se quita la marca, «Ayuda» se queda en su icono y los botones pasan a medir 40 px.
+    - Con menos de 640 px, la clínica y el usuario se quedan también en su icono. El nombre completo sigue en su `aria-label` y se ve al pulsarlos: en el menú o, con una sola clínica, en `/clinica`.
+  - Las partes de la barra nunca se solapan, se tocan ni se salen de ella.
 - **Menú lateral** (`sidebar`, 256 px): las entradas se agrupan en «Clínica», «Gestión» y «Administración», y un grupo sin entradas visibles no se muestra. Se pliega a una barra de iconos (`sidebar-collapsed`, 56 px), con el nombre de cada entrada en su tooltip y en su `aria-label`.
 - **Panel de ayuda** (`help-panel`, 360 px, [diseño aprobado](docs/guia/diseno.md)): lo abre «Ayuda», a la derecha y debajo de la barra superior. Abrirlo, cerrarlo o cambiar el ancho de la ventana no vuelve a crear la pantalla.
   - Desde 1024 px va **al lado** del contenido, que se sigue usando. Por debajo de 1280 px, el menú lateral se pliega mientras está abierto, sin cambiar lo que eligió el usuario.
