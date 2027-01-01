@@ -43,38 +43,46 @@ type Action = NonNullable<AuditLogEntry['action']>;
 type EntityType = NonNullable<AuditLogEntry['entityType']>;
 
 const ACTIONS: readonly Action[] = ['CREATE', 'READ', 'UPDATE', 'DELETE'];
-const ENTITY_TYPES: readonly EntityType[] = [
-  'CLINIC',
-  'CLINIC_SETTINGS',
-  'LOCATION',
-  'HOURS_OF_OPERATION',
-  'CLINIC_MEMBERSHIP',
-  'PRACTITIONER_ROLE',
-  'PATIENT',
-  'PATIENT_CONTACT',
-  'PATIENT_STATUS_CHANGE',
-  'MEDICAL_HISTORY',
-  'ALLERGY',
-  'PATIENT_CLINICAL',
-  'PATIENT_CLINICAL_HISTORY',
-  'ALLERGY_ALERT',
-  'CONSENT_TEXT',
-  'CONSENT_RECORD',
-  'CONSENT_PURPOSE',
-  'PATIENT_CONSENTS',
-  'PATIENT_RETENTION',
-  'PATIENT_EXPORT',
-  'DOCUMENT',
-  'PATIENT_DOCUMENTS',
-  'DOCUMENT_QUARANTINE',
-  'DOCUMENT_DOWNLOAD_URL',
-  'CLINIC_LOGO',
-  'APPOINTMENT',
-  'PRACTITIONER_SCHEDULE',
-  'AVAILABILITY_BLOCK',
-  'AUDIT_LOG',
-  'AUDIT_LOG_EXPORT',
-];
+/**
+ * Every kind of record, in the order the filter offers them. As a record of the API's type, so
+ * that a new one does not compile until it is here (#335).
+ */
+const ENTITY_TYPES = Object.keys({
+  CLINIC: true,
+  CLINIC_SETTINGS: true,
+  LOCATION: true,
+  HOURS_OF_OPERATION: true,
+  CLINIC_MEMBERSHIP: true,
+  PRACTITIONER_ROLE: true,
+  PATIENT: true,
+  PATIENT_CONTACT: true,
+  PATIENT_STATUS_CHANGE: true,
+  MEDICAL_HISTORY: true,
+  ALLERGY: true,
+  PATIENT_CLINICAL: true,
+  PATIENT_CLINICAL_HISTORY: true,
+  ALLERGY_ALERT: true,
+  CONSENT_TEXT: true,
+  CONSENT_RECORD: true,
+  CONSENT_PURPOSE: true,
+  PATIENT_CONSENTS: true,
+  PATIENT_RETENTION: true,
+  PATIENT_EXPORT: true,
+  BLOCKED_PATIENT_EXPORT: true,
+  PATIENT_LEGAL_HOLD: true,
+  PATIENT_ERASURE: true,
+  PATIENT_ERASURE_CANDIDATES: true,
+  DOCUMENT: true,
+  PATIENT_DOCUMENTS: true,
+  DOCUMENT_QUARANTINE: true,
+  DOCUMENT_DOWNLOAD_URL: true,
+  CLINIC_LOGO: true,
+  APPOINTMENT: true,
+  PRACTITIONER_SCHEDULE: true,
+  AVAILABILITY_BLOCK: true,
+  AUDIT_LOG: true,
+  AUDIT_LOG_EXPORT: true,
+} satisfies Record<EntityType, true>) as EntityType[];
 
 /** The filters as the API takes them: instants, and always an end. */
 interface Query {
