@@ -35,11 +35,7 @@ const SCREENS: readonly Screen[] = [
     open: '/ayuda',
     ready: (page) => [heading(page, '¿Qué quieres hacer?', 1), heading(page, 'Agenda', 3)],
   },
-  {
-    name: 'ayuda-pagina',
-    open: GUIDE,
-    ready: (page) => [heading(page, TITLE, 1), steps(page).first()],
-  },
+  { name: 'ayuda-pagina', open: GUIDE, ready: (page) => [heading(page, TITLE, 1), steps(page).first()] },
 ];
 
 /** The captures below the fold are only downloaded on getting there. */
@@ -47,9 +43,7 @@ async function seeCaptures(page: Page): Promise<void> {
   for (const image of await page.locator('app-guide-capture img').all()) {
     await image.scrollIntoViewIfNeeded();
     await expect(image).toHaveJSProperty('complete', true);
-    expect(
-      await image.evaluate((element: HTMLImageElement) => element.naturalWidth),
-    ).toBeGreaterThan(0);
+    expect(await image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
   }
   await page.evaluate(() => window.scrollTo(0, 0));
 }
@@ -78,9 +72,7 @@ test('opens without a session, asking only the application for its own files', a
   await page.waitForURL((url) => url.href.startsWith(`${environment.authUrl}/realms/dentasoft/`));
 });
 
-test('finds a guide with the keyboard, without writing in the address what is typed', async ({
-  page,
-}) => {
+test('finds a guide with the keyboard, without writing in the address what is typed', async ({ page }) => {
   await page.goto('/ayuda');
   await expect(heading(page, '¿Qué quieres hacer?', 1)).toBeVisible();
   await page.keyboard.press('Control+k');
@@ -127,67 +119,49 @@ test('finds a guide with the keyboard, without writing in the address what is ty
   await expect(answers.nth(1)).toHaveAttribute('open', '');
 });
 
-test(
-  'is read whole on a desktop, a tablet and a phone',
-  { tag: '@screens' },
-  async ({ page }, testInfo) => {
-    test.setTimeout(180_000);
-    const failures: string[] = [];
-    for (const viewport of VIEWPORTS) {
-      await page.setViewportSize(viewport);
-      for (const screen of SCREENS) {
-        await openScreen(page, screen);
-        await seeCaptures(page);
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-        if (overflow > 0) failures.push(`${viewport.name} ${screen.name}: ${overflow}px too wide`);
-        const violations = await checkAccessibility(page, testInfo, viewport, screen);
-        failures.push(
-          ...violations.map(
-            ({ id, example }) => `${viewport.name} ${screen.name}: ${id} ${example}`,
-          ),
-        );
-        expect(blocking(violations)).toEqual([]);
-        await captureScreen(page, testInfo, viewport, screen);
-      }
-      const menu = page.getByRole('navigation', { name: 'Guías de la Ayuda' });
-      if (viewport.width >= 1024) {
-        await expect(menu).toBeVisible();
-      } else {
-        await page.getByRole('button', { name: 'Todas las guías' }).click();
-        const dialog = page.getByRole('dialog', { name: 'Todas las guías' });
-        await dialog.getByRole('link', { name: TITLE }).click();
-        await expect(dialog).toBeHidden();
-      }
+test('is read whole on a desktop, a tablet and a phone', { tag: '@screens' }, async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const failures: string[] = [];
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+    for (const screen of SCREENS) {
+      await openScreen(page, screen);
+      await seeCaptures(page);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      if (overflow > 0) failures.push(`${viewport.name} ${screen.name}: ${overflow}px too wide`);
+      const violations = await checkAccessibility(page, testInfo, viewport, screen);
+      failures.push(...violations.map(({ id, example }) => `${viewport.name} ${screen.name}: ${id} ${example}`));
+      expect(blocking(violations)).toEqual([]);
+      await captureScreen(page, testInfo, viewport, screen);
     }
-    // Every finding of axe, not only the serious ones: the criterion of the task is none.
-    expect(failures).toEqual([]);
-  },
-);
+    const menu = page.getByRole('navigation', { name: 'Guías de la Ayuda' });
+    if (viewport.width >= 1024) {
+      await expect(menu).toBeVisible();
+    } else {
+      await page.getByRole('button', { name: 'Todas las guías' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Todas las guías' });
+      await dialog.getByRole('link', { name: TITLE }).click();
+      await expect(dialog).toBeHidden();
+    }
+  }
+  // Every finding of axe, not only the serious ones: the criterion of the task is none.
+  expect(failures).toEqual([]);
+});
 
-test('«Conviene saber» reads as the rest of the text, with only its icon and background in blue', async ({
-  page,
-}) => {
+test('«Conviene saber» reads as the rest of the text, with only its icon and background in blue', async ({ page }) => {
   await page.goto(GUIDE);
   await expect(steps(page).first()).toBeVisible();
   const colour = (selector: string, property: 'color' | 'backgroundColor') =>
-    page
-      .locator(selector)
-      .first()
-      .evaluate((element, name) => getComputedStyle(element)[name], property);
+    page.locator(selector).first().evaluate((element, name) => getComputedStyle(element)[name], property);
   const text = await colour('.blocks__steps .blocks__text', 'color');
   expect(await colour('.alert--info li .blocks__text', 'color')).toBe(text);
   expect(await colour('.alert__icon--info', 'color')).not.toBe(text);
-  expect(await colour('.alert--info', 'backgroundColor')).not.toBe(
-    await colour('body', 'backgroundColor'),
-  );
+  expect(await colour('.alert--info', 'backgroundColor')).not.toBe(await colour('body', 'backgroundColor'));
 });
 
-test('says what was not downloaded, and brings it back on trying again', async ({
-  page,
-  context,
-}) => {
+test('says what was not downloaded, and brings it back on trying again', async ({ page, context }) => {
   await page.goto('/ayuda');
   await expect(heading(page, '¿Qué quieres hacer?', 1)).toBeVisible();
   await context.setOffline(true);
@@ -200,9 +174,7 @@ test('says what was not downloaded, and brings it back on trying again', async (
   await expect(heading(page, TITLE, 1)).toBeVisible();
   const retry = notice.getByRole('button', { name: 'Reintentar' });
   // Its last step is to ask the server for anything: until that fails, this try has not ended.
-  const ended = page.waitForEvent('requestfailed', (request) =>
-    request.url().endsWith('/config.json'),
-  );
+  const ended = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/config.json'));
   await retry.click();
   await ended;
   // Still offline: the notice stays, not the error page of the browser.
@@ -230,9 +202,7 @@ test('gets the new version when the old files are gone', async ({ page }) => {
   await Promise.race([reloaded, steps(page).first().waitFor()]);
   await expect(steps(page).first()).toBeVisible();
 
-  const broken = page
-    .getByRole('status')
-    .filter({ hasText: 'No se ha podido descargar esta captura' });
+  const broken = page.getByRole('status').filter({ hasText: 'No se ha podido descargar esta captura' });
   await expect(broken.first()).toContainText('el botón «Dar cita» marcado');
   await page.unroute(/\/media\/guia\//);
   await broken.first().getByRole('button', { name: 'Reintentar' }).click();
