@@ -419,3 +419,18 @@
   - [x] Los permisos no cambian: decide el backend
   - [x] Las páginas de la guía afectadas, al día (ninguna: «Privacidad», el logo y la ficha todavía no tienen página)
 - **Nota (decidido por Cristhian)**: la columna «Se puede destruir desde» pasa a ser «Fin del plazo de bloqueo», porque con una retención legal activa esa fecha no basta. Las citas de un paciente desde su ficha son M06-T09.
+
+### M00-T31 · La aplicación se cierra sola cuando se pierde el acceso a la clínica
+
+- **Estado**: en curso
+- **Depende de**: M02-T03, M02-T07
+- **Descripción**: la aplicación comprueba cada minuto, y al volver a la pestaña, que el usuario conserva el acceso a la clínica en la que trabaja y sus roles. Si ya no lo tiene, se cierra sola y le explica qué ha pasado.
+- **Criterios de aceptación**:
+  - [ ] La comprobación no alarga la sesión: un ordenador sin nadie delante se desconecta igual por inactividad. Con test
+  - [ ] Solo cierra cuando el servidor confirma que ya no hay acceso: un corte de red, un 429 o un 5xx no echan a nadie ni le hacen perder lo que escribe
+  - [ ] Al cerrar se borra todo (datos en memoria, buscador, diálogos y panel de Ayuda), sin preguntar por los cambios sin guardar. «Atrás» no lo recupera. Un mensaje explica qué ha pasado, sin datos de pacientes
+  - [ ] Cubre también el cambio de rol y la suspensión de la clínica
+  - [ ] Quien pierde una de sus clínicas sigue trabajando en las demás
+  - [ ] La petición es ligera: no escribe en la auditoría ni gasta de forma apreciable el límite de peticiones. Con varias pestañas, se cierran todas
+  - [ ] Cualquier respuesta que confirme la pérdida del acceso hace lo mismo al momento. Un 403 por un permiso concreto no cierra nada
+  - [ ] Tests unitarios y de extremo a extremo con dos sesiones
