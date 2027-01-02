@@ -38,7 +38,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 @EnableConfigurationProperties({CorsProperties.class, HttpProperties.class, RateLimitProperties.class})
 class WebConfiguration {
 
-    static final List<String> CORS_PATHS = List.of("/api/**", "/actuator/health/**");
+    static final List<String> CORS_PATHS = List.of("/api/**");
 
     /** The OpenAPI server URL is the public API URL of the current environment. */
     @Bean

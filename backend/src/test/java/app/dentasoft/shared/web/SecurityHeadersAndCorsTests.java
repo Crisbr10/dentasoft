@@ -2,6 +2,7 @@ package app.dentasoft.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.dentasoft.TestTokens;
 import app.dentasoft.WithTestEnvironment;
 import java.util.UUID;
 import org.junit.jupiter.api.Nested;
@@ -101,11 +102,10 @@ class SecurityHeadersAndCorsTests {
     @Nested
     class Cors {
 
-        @ParameterizedTest
-        @ValueSource(strings = {"/actuator/health", "/actuator/health/readiness", "/api/v1/test/ping"})
-        void preflightFromTheFrontendIsAllowedWithoutCredentials(String path) {
+        @Test
+        void preflightFromTheFrontendIsAllowedWithoutCredentials() {
             MvcTestResult result = mvc.options()
-                    .uri(path)
+                    .uri("/api/v1/test/ping")
                     .header(HttpHeaders.ORIGIN, WithTestEnvironment.APP)
                     .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
                     .header(
@@ -222,8 +222,9 @@ class SecurityHeadersAndCorsTests {
         @Test
         void actualRequestFromTheFrontendExposesTheHeadersItReads() {
             MvcTestResult result = mvc.get()
-                    .uri("/actuator/health")
+                    .uri("/api/v1/test/ping")
                     .header(HttpHeaders.ORIGIN, WithTestEnvironment.APP)
+                    .header(HttpHeaders.AUTHORIZATION, TestTokens.anyUser())
                     .exchange();
 
             assertThat(result)
@@ -242,13 +243,30 @@ class SecurityHeadersAndCorsTests {
                     .doesNotContainHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN);
         }
 
-        @Test
-        void pathsOutsideTheApiAndHealthHaveNoCors() {
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "/actuator/health",
+                    "/actuator/health/liveness",
+                    "/actuator/health/readiness",
+                    "/actuator/info"
+                })
+        void preflightOutsideTheApiHasNoCors(String path) {
             assertThat(mvc.options()
-                            .uri("/actuator/info")
+                            .uri(path)
                             .header(HttpHeaders.ORIGIN, WithTestEnvironment.APP)
                             .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
                     .doesNotContainHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN);
+        }
+
+        /** The health checks answer without a session, but no page of another origin can read them (#344). */
+        @ParameterizedTest
+        @ValueSource(strings = {"/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness"})
+        void healthAnswersWithoutCorsHeaders(String path) {
+            assertThat(mvc.get().uri(path).header(HttpHeaders.ORIGIN, WithTestEnvironment.APP))
+                    .hasStatusOk()
+                    .doesNotContainHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN)
+                    .doesNotContainHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS);
         }
     }
 }
