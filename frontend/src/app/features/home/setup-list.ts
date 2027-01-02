@@ -105,6 +105,8 @@ const ICONS: Readonly<Record<SetupState, string>> = {
     }
 
     .setup__steps {
+      // The background of a step stays inside the rounded corners.
+      overflow: hidden;
       margin: 0;
       padding: 0;
       border: var(--ds-border-width) solid var(--ds-color-border-subtle);
