@@ -57,7 +57,7 @@
 
 - **Estado**: pendiente
 - **Depende de**: M10-T02, M09-T06
-- **Descripción**: editor de plan con fases y arrastrar y soltar, vista de progreso (realizado frente a pendiente), comparación de planes alternativos y acceso a programar sesiones.
+- **Descripción**: editor de plan con fases y arrastrar y soltar, vista de progreso (realizado frente a pendiente), comparación de planes alternativos y acceso a programar sesiones. Los planes de un paciente se abren desde la pestaña «Planes de tratamiento» de su ficha, que se crea aquí (M00-T30 quitó la que estaba desactivada).
 - **Criterios de aceptación**:
   - [ ] Total por fase y total del plan siempre visibles
   - [ ] Textos con Transloco y formato de moneda en euros
