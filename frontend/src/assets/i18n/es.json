@@ -1488,7 +1488,7 @@
       "holdsLabel": "Retenciones legales del paciente bloqueado {{id}}",
       "legalExport": "Exportar por requerimiento",
       "legalExporting": "Exportando…",
-      "legalExportLabel": "Exportar los datos del paciente bloqueado {{id}} por requerimiento legal",
+      "legalExportLabel": "Exportar por requerimiento los datos del paciente bloqueado {{id}}",
       "selected": "Seleccionados: {{count}}",
       "destroy": "Destruir los seleccionados",
       "destroying": "Destruyendo…",
