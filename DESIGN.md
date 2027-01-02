@@ -349,14 +349,17 @@ Se eligen con la variante de ancho de `app-page`; el de lectura lo pone `app-hel
   - Página (`app-help-layout`): el menú de guías, la guía y «En esta página». Con menos de 1200 px se quita la tercera columna; con menos de 960 px, el menú pasa a un botón que abre un diálogo.
   - Se desplaza la página entera, no una caja, para que se imprima completa. En papel solo queda la guía.
 
-**Botones que no se pueden usar** (M00-T28):
+**Botones que no se pueden usar** (M00-T28, M00-T30):
 
 - Si basta con rellenar o corregir algo, el botón **se puede pulsar**. Al pulsarlo no se envía nada: se marcan todos los errores, cada uno con su texto, un aviso dice «Revisa los campos marcados.» y el foco va al primero. En los bloques de ajustes lo hace `app-form-actions`; la pantalla no comprueba la validez ni mueve el foco por su cuenta.
   - Un error que es de varios campos a la vez (un tramo que cierra antes de abrir) los marca con `invalidWith`, y el campo al que se va lleva `data-form-error` mientras dura.
 - Si no hay cambios que guardar, también se puede pulsar, y lo dice al lado: «No hay cambios que guardar.».
+- Si lo que falta es elegir en una tabla, el botón también se puede pulsar. Solo dice qué falta («Elige al menos un paciente para destruirlo.»), con `app-failure-message` debajo: no marca a nadie, no abre la confirmación y no envía nada. El aviso se va en cuanto se elige a alguien.
+  - El foco se queda en el botón. Nunca va a una casilla: el siguiente Espacio elegiría a alguien sin querer.
+  - Si no se puede elegir nada, el botón y «Seleccionar todos» están desactivados y remiten al mismo motivo. Cada fila dice el suyo, con la fecha si se sabe.
 - Mientras se envía, está desactivado y no envía dos veces. Conserva el foco (`disabledInteractive`).
 - Si rellenar un campo no lo arregla (un máximo alcanzado, un permiso, la clínica en solo lectura), está desactivado con **el motivo escrito al lado**, unido con `aria-describedby`, y se llega a él con el teclado (`disabledInteractive`). Quien no puede usar nunca la acción no ve el botón.
-- `frontend/scripts/design-rules.test.mjs` falla si una pantalla vuelve a desactivar un botón por otra causa. Las que faltan por cambiar están en su lista, que solo puede encoger.
+- `frontend/scripts/design-rules.test.mjs` falla si una pantalla vuelve a desactivar un botón por otra causa. Lo que está desactivado con su motivo al lado va en su lista `WITH_REASON`.
 
 **Salir con algo sin guardar** (alta y ficha de paciente; en ajustes, solo la pregunta por los cambios sin guardar):
 

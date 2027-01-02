@@ -29,6 +29,7 @@ import { ConsentTextDetails } from '../../api/models/consent-text-details';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { ControlError } from '../../shared/forms/control-error';
 import { FailureMessage } from '../../shared/forms/failure-message';
+import { FormActions } from '../../shared/forms/form-actions';
 import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { UnsavedChanges } from '../../shared/forms/unsaved-changes';
@@ -75,6 +76,7 @@ function notBlank(control: AbstractControl<string>): ValidationErrors | null {
     ControlError,
     DatePipe,
     FailureMessage,
+    FormActions,
     FormGrid,
     FormSection,
     FormSpan,
@@ -125,7 +127,8 @@ export class LegalTexts implements OnInit {
 
   constructor() {
     // Text being written is a change not saved yet: leaving the page asks, until it is published
-    // or cancelled (both leave the form pristine).
+    // or cancelled (both leave the form pristine). Tracked here too because `app-form-actions`,
+    // which also does, is not there during the preview.
     const release = inject(UnsavedChanges, { optional: true })?.track(this.form);
     if (release) {
       inject(DestroyRef).onDestroy(release);
@@ -158,11 +161,19 @@ export class LegalTexts implements OnInit {
 
   /** Starts writing the next version, from the current text when there is one. */
   protected startEditing(group: PurposeTexts): void {
-    loadForm(this.form, { body: group.current?.body ?? '' });
+    if (this.editing() !== null) {
+      return;
+    }
+    this.discard(group);
     this.editing.set(group.purpose);
     this.step.set('edit');
-    this.failure.set(null);
     this.published.set(null);
+  }
+
+  /** Puts back the current text, or none when it is the first one. */
+  protected discard(group: PurposeTexts): void {
+    loadForm(this.form, { body: group.current?.body ?? '' });
+    this.failure.set(null);
   }
 
   protected cancel(): void {
@@ -170,11 +181,8 @@ export class LegalTexts implements OnInit {
     this.failure.set(null);
   }
 
-  /** Only a text that changed and is not blank gets a preview: the button is disabled otherwise. */
+  /** Only a text that changed and is not blank gets here: `app-form-actions` says why otherwise. */
   protected showPreview(): void {
-    if (this.form.invalid) {
-      return;
-    }
     this.failure.set(null);
     this.step.set('preview');
   }

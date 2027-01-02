@@ -150,3 +150,18 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - [ ] Lo hacen los roles que gestionan los bloqueos de clínica (`ADMIN_CLINICA` y `RECEPCION`, ADR 0040), con tests de cada rol
   - [ ] Crear a mano un bloqueo idéntico a otro que ya existe (mismo ámbito y misma franja) avisa antes de guardarlo, sin impedirlo
 - **Por decidir al planificarla**: repetir un festivo cada año o copiar los del año anterior. Copiar encaja con el modelo actual, donde un bloqueo son dos instantes; repetir necesita una regla y seguramente una migración. Los festivos que cambian de fecha (Semana Santa) se corrigen a mano en los dos casos.
+
+### M06-T09 · Citas de un paciente desde su ficha
+
+- **Estado**: pendiente
+- **Depende de**: M06-T05
+- **Descripción**: pestaña «Citas» en la ficha del paciente, con las que vienen y las que ya pasaron. Recepción lo necesita a diario, y hoy tiene que buscarlas día a día en la agenda. Va antes de la primera clínica (#347).
+- **Criterios de aceptación**:
+  - [ ] Citas futuras y pasadas separadas: fecha y hora en la zona de la clínica, profesional, tipo de visita, gabinete y estado
+  - [ ] Desde una cita se va a ese día en la agenda
+  - [ ] La ven los roles que ya pueden ver la agenda. Decide el backend, con tests de cada rol
+  - [ ] Una clínica no ve las citas de otra, con su test de aislamiento
+  - [ ] Un paciente sin citas lo dice. Un historial largo no se carga entero de golpe
+  - [ ] Textos con Transloco, y axe sin errores graves
+  - [ ] Su página de la guía, con las capturas
+- **Nota (de M00-T30)**: la ficha tuvo una pestaña «Citas» desactivada desde M04-T06, sin ninguna tarea que la hiciera. Se quitó hasta que exista.

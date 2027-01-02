@@ -39,6 +39,7 @@ import {
 } from '../../shared/forms/save-failure';
 import { ActionBar } from '../../shared/layout/action-bar';
 import { Alert } from '../../shared/layout/alert';
+import { goToBlock } from '../../shared/layout/arrival';
 import { DetailGrid } from '../../shared/layout/detail-grid';
 import { DetailItem } from '../../shared/layout/detail-item';
 import { FormGrid } from '../../shared/layout/form-grid';
@@ -188,6 +189,11 @@ export class ErasureBlockingPeriod implements OnInit {
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /** Goes to this block, from another one of the page that needs the period set. */
+  goTo(): void {
+    goToBlock(this.host.nativeElement);
   }
 
   /**

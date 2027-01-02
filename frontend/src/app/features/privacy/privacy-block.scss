@@ -173,3 +173,33 @@ app-alert p {
   color: var(--ds-color-text-secondary);
   font: var(--ds-font-body-small);
 }
+
+// The action and, when it cannot be used, why: side by side, or one above the other if narrow.
+.privacy-block__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-4);
+}
+
+.privacy-block__why,
+.privacy-table__why {
+  margin: 0;
+  color: var(--ds-color-text-secondary);
+  font: var(--ds-font-body-small);
+}
+
+.privacy-table__why {
+  margin-block-start: var(--ds-space-1);
+}
+
+// As the ones of the other editors: below the actions, at the end of the line.
+.legal-text__cancel {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: var(--ds-space-2);
+}
+
+.legal-text__why {
+  align-self: center;
+}

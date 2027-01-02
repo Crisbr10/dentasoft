@@ -136,11 +136,8 @@ describe('PatientRecord', () => {
     expect(tabs[2].textContent).toContain(es.patients.tabs.consents);
     expect(tabs[3].textContent).toContain(es.patients.tabs.documents);
     expect(tabs[3].getAttribute('aria-disabled')).toBe('false');
-    expect(tabs.slice(4).map((tab) => tab.getAttribute('aria-disabled'))).toEqual([
-      'true',
-      'true',
-      'true',
-    ]);
+    // Only what exists: nothing that cannot be opened (M00-T30).
+    expect(tabs.length).toBe(4);
   });
 
   it('does not ask for the allergies, nor show the alert, to a non-clinical role', async () => {

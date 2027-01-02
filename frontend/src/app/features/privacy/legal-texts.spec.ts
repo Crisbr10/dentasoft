@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 
+import { expectCorrected, expectRefused, expectUnchanged } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ConsentTextDetails } from '../../api/models/consent-text-details';
@@ -263,12 +264,9 @@ describe('LegalTexts', () => {
     button(purpose('SERVICE_NOTICES'), es.privacy.texts.write)!.click();
     await settle();
     expect((root().querySelector('textarea') as HTMLTextAreaElement).value).toBe('');
-    expect(previewButton().disabled).toBe(true);
     await type('   ');
 
-    expect(previewButton().disabled).toBe(true);
-    previewButton().click();
-    await settle();
+    await expectRefused(purpose('SERVICE_NOTICES'), settle);
     expect(root().querySelector('.legal-text__body--preview')).toBeNull();
     expect(root().querySelector('mat-error')?.textContent).toContain(es.forms.errors.required);
   });
@@ -278,12 +276,64 @@ describe('LegalTexts', () => {
 
     button(purpose('APPOINTMENT_REMINDERS'), 'Corregir')!.click();
     await settle();
-    expect(previewButton().disabled).toBe(true);
+    await expectUnchanged(purpose('APPOINTMENT_REMINDERS'), settle);
+    expect(root().querySelector('.legal-text__body--preview')).toBeNull();
 
-    await type('Recordatorios, tercera versión.');
-    expect(previewButton().disabled).toBe(false);
     await type('');
-    expect(previewButton().disabled).toBe(true);
+    await expectRefused(purpose('APPOINTMENT_REMINDERS'), settle);
+    expect(root().querySelector('.legal-text__body--preview')).toBeNull();
+    await type('Recordatorios, tercera versión.');
+    expectCorrected(purpose('APPOINTMENT_REMINDERS'));
+    previewButton().click();
+    await settle();
+    expect(root().querySelector('.legal-text__body--preview')?.textContent).toBe(
+      'Recordatorios, tercera versión.',
+    );
+  });
+
+  it('discards what was written and keeps the editor open', async () => {
+    await render();
+
+    button(purpose('APPOINTMENT_REMINDERS'), 'Corregir')!.click();
+    await settle();
+    await type('Recordatorios, tercera versión.');
+    button(root(), es.forms.discard)!.click();
+    await settle();
+
+    expect((root().querySelector('textarea') as HTMLTextAreaElement).value).toBe(
+      'Recordatorios, versión corregida.\nSegunda línea.',
+    );
+  });
+
+  it('says why no other text can be written until this one is done (M00-T30)', async () => {
+    await render();
+
+    button(purpose('APPOINTMENT_REMINDERS'), 'Corregir')!.click();
+    await settle();
+    const others = [
+      button(purpose('SERVICE_NOTICES'), es.privacy.texts.write)!,
+      button(purpose('MARKETING'), 'Corregir')!,
+    ];
+    for (const other of others) {
+      expect(other.getAttribute('aria-disabled')).toBe('true');
+      // Still reached with the keyboard, to hear why.
+      expect(other.disabled).toBe(false);
+      const reason = root().querySelector(`[id="${other.getAttribute('aria-describedby')}"]`);
+      expect(reason?.textContent?.trim()).toBe(es.privacy.texts.otherOpen);
+      other.click();
+      await settle();
+    }
+    expect(root().querySelectorAll('textarea').length).toBe(1);
+    expect(purpose('APPOINTMENT_REMINDERS').querySelector('textarea')).not.toBeNull();
+
+    button(root(), es.privacy.texts.cancel)!.click();
+    await settle();
+    for (const name of ['SERVICE_NOTICES', 'MARKETING'] as const) {
+      const other = purpose(name).querySelector('button')!;
+      expect(other.getAttribute('aria-disabled')).not.toBe('true');
+      expect(other.getAttribute('aria-describedby')).toBeNull();
+    }
+    expect(root().textContent).not.toContain(es.privacy.texts.otherOpen);
   });
 
   it('blocks going back and publishing while the version is being published', async () => {

@@ -23,14 +23,16 @@
                   [aria-label]="'privacy.blocked.selectAll' | transloco"
                   [checked]="allSelected()"
                   [indeterminate]="someSelected()"
-                  [disabled]="destroyable().length === 0 || working()"
+                  disabledInteractive
+                  [disabled]="nobody() !== null || working()"
+                  [aria-describedby]="nobody() ? 'blocked-nobody' : ''"
                   (change)="toggleAll($event.checked)"
                 />
               </th>
               <th [attr.scope]="'col'">{{ 'privacy.blocked.patient' | transloco }}</th>
               <th [attr.scope]="'col'">{{ 'privacy.blocked.lastCare' | transloco }}</th>
               <th [attr.scope]="'col'">{{ 'privacy.blocked.blockedAt' | transloco }}</th>
-              <th [attr.scope]="'col'">{{ 'privacy.blocked.destroyableFrom' | transloco }}</th>
+              <th [attr.scope]="'col'">{{ 'privacy.blocked.periodEnds' | transloco }}</th>
               <th [attr.scope]="'col'">{{ 'privacy.blocked.status' | transloco }}</th>
               <th [attr.scope]="'col'">
                 <span class="cdk-visually-hidden">{{ 'privacy.blocked.actions' | transloco }}</span>
@@ -44,7 +46,9 @@
                   <mat-checkbox
                     [aria-label]="'privacy.blocked.selectOne' | transloco: { id: shortId(patient) }"
                     [checked]="isSelected(patient)"
+                    disabledInteractive
                     [disabled]="!canDestroy(patient) || working()"
+                    [aria-describedby]="canDestroy(patient) ? '' : 'blocked-why-' + id(patient)"
                     (change)="toggle(patient, $event.checked)"
                   />
                 </td>
@@ -70,6 +74,18 @@
                   >
                     {{ 'privacy.blocked.states.' + status(patient) | transloco }}
                   </span>
+                  @if (!canDestroy(patient)) {
+                    <p class="privacy-table__why" [id]="'blocked-why-' + id(patient)">
+                      {{
+                        'privacy.blocked.why.' + why(patient)
+                          | transloco
+                            : {
+                                date: (patient.destroyableFrom | date: 'dd/MM/yyyy'),
+                                time: (patient.destroyableFrom | date: 'HH:mm'),
+                              }
+                      }}
+                    </p>
+                  }
                 </td>
                 <td class="privacy-table__actions">
                   <button
@@ -112,19 +128,43 @@
         <p class="privacy-block__count" role="status">
           {{ 'privacy.blocked.selected' | transloco: { count: selected().size } }}
         </p>
-        <button
-          mat-stroked-button
-          type="button"
-          data-destroy
-          [disabled]="selected().size === 0 || working()"
-          (click)="destroy()"
-        >
-          {{ (working() ? 'privacy.blocked.destroying' : 'privacy.blocked.destroy') | transloco }}
-        </button>
+        <div class="privacy-block__action">
+          @if (nobody(); as nobody) {
+            <p class="privacy-block__why" id="blocked-nobody">
+              {{
+                'privacy.blocked.nobody.' + nobody
+                  | transloco
+                    : {
+                        date: (firstDestroyable() | date: 'dd/MM/yyyy'),
+                        time: (firstDestroyable() | date: 'HH:mm'),
+                      }
+              }}
+              @if (nobody === 'noPeriod' && !canSetPeriod()) {
+                {{ 'privacy.blocked.nobody.askPeriod' | transloco }}
+              }
+            </p>
+            @if (nobody === 'noPeriod' && canSetPeriod()) {
+              <button mat-button type="button" data-set-period (click)="periodWanted.emit()">
+                {{ 'privacy.blocked.nobody.setPeriod' | transloco }}
+              </button>
+            }
+          }
+          <button
+            mat-stroked-button
+            type="button"
+            data-destroy
+            disabledInteractive
+            [disabled]="nobody() !== null || working()"
+            [attr.aria-describedby]="nobody() ? 'blocked-nobody' : null"
+            (click)="destroy()"
+          >
+            {{ (working() ? 'privacy.blocked.destroying' : 'privacy.blocked.destroy') | transloco }}
+          </button>
+        </div>
       </div>
     }
   </app-tab-state>
-  <app-failure-message [failure]="failure()" />
+  <app-failure-message [failure]="shownFailure()" />
   <app-alert kind="success">
     @if (destroyed(); as count) {
       {{ 'privacy.blocked.destroyed' | transloco: { count: count } }}
