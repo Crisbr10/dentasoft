@@ -183,7 +183,7 @@ class RateLimitTests {
         }
 
         MvcTestResult rejected = mvc.get()
-                .uri(ANONYMOUS_PATH)
+                .uri(PING)
                 .header(HttpHeaders.ORIGIN, WithTestEnvironment.APP)
                 .with(from("203.0.113.2")::apply)
                 .exchange();
