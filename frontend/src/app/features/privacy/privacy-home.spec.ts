@@ -156,6 +156,8 @@ describe('PrivacyHome', () => {
     const first = await expectRequest('PUT', SETTINGS_URL);
     expect(first.request.body).toMatchObject({ erasureBlockingMonths: 24, version: 1 });
     first.flush({ ...SETTINGS, erasureBlockingMonths: 24, version: 2 });
+    // The list of blocked patients is read again: the period decides who can be destroyed.
+    await answer('patient-erasures/blocked', []);
     await vi.waitFor(async () => {
       await settle();
       expect(blocking.textContent).toContain(es.privacy.blocking.saved);
@@ -186,6 +188,35 @@ describe('PrivacyHome', () => {
     const third = await expectRequest('PUT', SETTINGS_URL);
     expect(third.request.body).toMatchObject({ erasureBlockingMonths: 36, version: 3 });
     third.flush({ ...SETTINGS, erasureBlockingMonths: 36, version: 4 });
+    await answer('patient-erasures/blocked', []);
+  });
+
+  it('goes from the blocked patients to where their missing period is set', async () => {
+    const candidates = block(es.privacy.candidates.title);
+    (candidates.querySelector('tbody input[type="checkbox"]') as HTMLInputElement).click();
+    await settle();
+    (candidates.querySelector('[data-block]') as HTMLButtonElement).click();
+    (await dialogButton('.confirm-dialog__confirm')).click();
+    (await expectRequest('POST', `${ERASURES}/blocks`)).flush([{ patientId: ANA.patientId }]);
+    await answer('patient-erasures/blocked', [
+      { erasure: { patientId: ANA.patientId }, held: false, destroyable: false },
+    ]);
+    await answer('patient-erasures/candidates', []);
+    let link: HTMLElement | null = null;
+    await vi.waitFor(async () => {
+      await settle();
+      link = block(es.privacy.blocked.title).querySelector('[data-set-period]');
+      expect(link).not.toBeNull();
+    });
+
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    link!.click();
+    await settle();
+
+    expect(document.activeElement?.textContent?.trim()).toBe(es.privacy.blocking.title);
+    expect(scrolled).toHaveBeenCalledOnce();
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 
   it('reads the list of blocked patients again after some are blocked', async () => {

@@ -16,8 +16,8 @@ import { RetentionPeriod } from './retention-period';
  * export of a patient's data. Only ADMIN_CLINICA sees it (docs/plan/configuracion.md); every
  * endpoint behind it checks the role itself. Each block reads and saves its own data, so one that
  * fails leaves the others usable. The few that depend on another are told by it: the two that save
- * the clinic's settings hand each other the version they saved, and blocking patients refreshes
- * the list of blocked ones.
+ * the clinic's settings hand each other the version they saved, blocking patients and setting the
+ * blocking period refresh the list of blocked ones, and that list leads to the blocking period while it is not set.
  */
 @Component({
   selector: 'app-privacy-home',
@@ -39,9 +39,12 @@ import { RetentionPeriod } from './retention-period';
       <app-legal-texts />
       <app-consent-purposes />
       <app-retention-period #retention (saved)="blocking.adopt($event)" />
-      <app-erasure-blocking-period #blocking (saved)="retention.adopt($event)" />
+      <app-erasure-blocking-period
+        #blocking
+        (saved)="retention.adopt($event); blockedPatients.reload()"
+      />
       <app-erasure-candidates (blocked)="blockedPatients.reload()" />
-      <app-blocked-patients #blockedPatients />
+      <app-blocked-patients #blockedPatients (periodWanted)="blocking.goTo()" />
       <app-patient-export />
     </div>
   `,

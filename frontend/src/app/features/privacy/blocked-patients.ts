@@ -6,6 +6,7 @@ import {
   OnInit,
   computed,
   inject,
+  output,
   signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,6 +19,7 @@ import { destroyPatients } from '../../api/fn/patient-erasures-controller/destro
 import { exportBlockedPatient } from '../../api/fn/patient-erasures-controller/export-blocked-patient';
 import { listBlockedPatients } from '../../api/fn/patient-erasures-controller/list-blocked-patients';
 import { BlockedPatient } from '../../api/models/blocked-patient';
+import { ActiveClinic } from '../../core/clinic/active-clinic';
 import { askReason } from '../../shared/dialogs/reason-dialog';
 import { confirm } from '../../shared/dialogs/confirm-dialog';
 import { download } from '../../shared/files/download';
@@ -33,6 +35,9 @@ import { LEGAL_HOLD_REASONS, LEGAL_HOLD_REASON_KEY } from '../patients/legal-hol
 /** Why a blocked patient is, or is not, ready to be destroyed. */
 type BlockedStatus = 'destroyable' | 'held' | 'noPeriod' | 'waiting';
 
+/** What keeps a patient from being destroyed: a legal hold does, even once the period has ended. */
+type Obstacle = 'heldEnded' | 'heldWaiting' | 'heldOnly' | 'noPeriod' | 'waiting';
+
 /**
  * The blocked patients that are not destroyed yet (M04-T08, S9, S10, S12): the second step of an
  * erasure. A blocked patient is hidden from the whole clinic, so the list names them only by their
@@ -40,6 +45,9 @@ type BlockedStatus = 'destroyable' | 'held' | 'noPeriod' | 'waiting';
  * has ended (and who hold no active legal hold) and destroys them, after a confirmation that says
  * it is final: their data and documents are deleted and only a record without personal data stays.
  * The server destroys all or none, so a 409 is shown as it explains it and the list is read again.
+ *
+ * With nobody ticked, destroying only says so: it ticks nobody, asks nothing and leaves the focus on
+ * the button. When nobody can be destroyed, it is disabled with the reason beside it (M00-T30).
  *
  * Two more actions are per patient: the legal export, for a claim, a proceeding or a request of
  * an authority (the reason is mandatory and goes to the audit log), and their legal holds, which a
@@ -65,6 +73,10 @@ export class BlockedPatients implements OnInit {
   private readonly api = inject(Api);
   private readonly dialog = inject(MatDialog);
   private readonly transloco = inject(TranslocoService);
+  private readonly clinic = inject(ActiveClinic);
+
+  /** The user wants to set the blocking period, which is another block of the page. */
+  readonly periodWanted = output<void>();
 
   protected readonly state = signal<LoadState>('loading');
   protected readonly patients = signal<readonly BlockedPatient[]>([]);
@@ -74,6 +86,17 @@ export class BlockedPatients implements OnInit {
   /** The id of the patient being exported. */
   protected readonly exporting = signal<string | null>(null);
   protected readonly failure = signal<SaveFailure | null>(null);
+  /** Destroying was pressed with nobody ticked; until somebody is. */
+  private readonly nobodyChosen = signal(false);
+  protected readonly shownFailure = computed<SaveFailure | null>(() =>
+    this.nobodyChosen()
+      ? {
+          kind: 'problem',
+          title: null,
+          detail: this.transloco.translate('privacy.blocked.chooseOne'),
+        }
+      : this.failure(),
+  );
   protected readonly destroyed = signal<number | null>(null);
   protected readonly exported = signal(false);
 
@@ -88,6 +111,26 @@ export class BlockedPatients implements OnInit {
   protected readonly periodMissing = computed(() =>
     this.patients().some((patient) => !patient.destroyableFrom),
   );
+
+  /** When the first of those only waiting for their period can be destroyed. */
+  protected readonly firstDestroyable = computed<string | null>(() => {
+    const dates = this.patients().flatMap((patient) =>
+      !patient.held && patient.destroyableFrom ? patient.destroyableFrom : [],
+    );
+    return dates.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+  });
+  /** Why nobody in the list can be destroyed; null when somebody can. */
+  protected readonly nobody = computed<'noPeriod' | 'waiting' | 'held' | null>(() => {
+    if (this.destroyable().length > 0) {
+      return null;
+    }
+    if (this.periodMissing()) {
+      return 'noPeriod';
+    }
+    return this.firstDestroyable() ? 'waiting' : 'held';
+  });
+  /** As the backend: only an administrator changes the clinic's settings. */
+  protected readonly canSetPeriod = computed(() => this.clinic.roles().includes('ADMIN_CLINICA'));
 
   ngOnInit(): void {
     void this.load();
@@ -131,12 +174,24 @@ export class BlockedPatients implements OnInit {
     return patient.destroyable === true && patient.held !== true && this.id(patient) !== '';
   }
 
+  /** What its row says under the status, for a patient who cannot be destroyed. */
+  protected why(patient: BlockedPatient): Obstacle {
+    if (!patient.held) {
+      return patient.destroyableFrom ? 'waiting' : 'noPeriod';
+    }
+    if (!patient.destroyableFrom) {
+      return 'heldOnly';
+    }
+    return Date.parse(patient.destroyableFrom) > Date.now() ? 'heldWaiting' : 'heldEnded';
+  }
+
   protected isSelected(patient: BlockedPatient): boolean {
     return this.selected().has(this.id(patient));
   }
 
   protected toggle(patient: BlockedPatient, checked: boolean): void {
     const id = this.id(patient);
+    this.nobodyChosen.set(false);
     this.selected.update((current) => {
       const next = new Set(current);
       if (checked) {
@@ -149,14 +204,22 @@ export class BlockedPatients implements OnInit {
   }
 
   protected toggleAll(checked: boolean): void {
+    this.nobodyChosen.set(false);
     this.selected.set(
       checked ? new Set(this.destroyable().map((patient) => this.id(patient))) : new Set(),
     );
   }
 
   protected async destroy(): Promise<void> {
+    if (this.nobody() !== null || this.working()) {
+      return;
+    }
     const ids = [...this.selected()];
     if (ids.length === 0) {
+      this.failure.set(null);
+      this.destroyed.set(null);
+      this.exported.set(false);
+      this.nobodyChosen.set(true);
       return;
     }
     const confirmed = await confirm(this.dialog, {
@@ -201,6 +264,7 @@ export class BlockedPatients implements OnInit {
       return;
     }
     const id = this.id(patient);
+    this.nobodyChosen.set(false);
     this.exporting.set(id);
     this.failure.set(null);
     this.destroyed.set(null);
@@ -249,6 +313,7 @@ export class BlockedPatients implements OnInit {
   }
 
   private show(patients: BlockedPatient[]): void {
+    this.nobodyChosen.set(false);
     this.patients.set(patients);
     // Only what can still be destroyed stays ticked.
     const destroyable = new Set(

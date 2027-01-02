@@ -71,20 +71,18 @@
                   <mat-error><app-control-error [control]="form.controls.body" /></mat-error>
                 </mat-form-field>
               </app-form-grid>
-              <app-failure-message [failure]="failure()" />
-              <app-action-bar [sticky]="false">
-                <button mat-stroked-button type="button" (click)="cancel()">
+              <app-form-actions
+                [form]="form"
+                [failure]="failure()"
+                [saveKey]="'privacy.texts.preview'"
+                (save)="showPreview()"
+                (discard)="discard(group)"
+              />
+              <div class="legal-text__cancel">
+                <button mat-button type="button" (click)="cancel()">
                   {{ 'privacy.texts.cancel' | transloco }}
                 </button>
-                <button
-                  mat-flat-button
-                  type="button"
-                  [disabled]="form.pristine || form.invalid"
-                  (click)="showPreview()"
-                >
-                  {{ 'privacy.texts.preview' | transloco }}
-                </button>
-              </app-action-bar>
+              </div>
             } @else {
               <h5 class="legal-text__preview-title">
                 {{ 'privacy.texts.previewTitle' | transloco: { version: nextVersion(group) } }}
@@ -117,10 +115,22 @@
           </form>
         } @else {
           <app-action-bar [sticky]="false">
+            @if (editing() !== null) {
+              <p
+                class="privacy-block__why legal-text__why"
+                [id]="'legal-text-why-' + group.purpose"
+              >
+                {{ 'privacy.texts.otherOpen' | transloco }}
+              </p>
+            }
             <button
               mat-stroked-button
               type="button"
+              disabledInteractive
               [disabled]="editing() !== null"
+              [attr.aria-describedby]="
+                editing() !== null ? 'legal-text-why-' + group.purpose : null
+              "
               (click)="startEditing(group)"
             >
               {{

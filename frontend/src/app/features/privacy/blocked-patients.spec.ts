@@ -4,12 +4,14 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { BlockedPatient } from '../../api/models/blocked-patient';
+import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
 import { BlockedPatients } from './blocked-patients';
 
 const API = 'https://api.dentasoft.test';
@@ -50,14 +52,17 @@ const idOf = (patient: BlockedPatient): string => patient.erasure!.patientId!;
 describe('BlockedPatients', () => {
   let fixture: ComponentFixture<BlockedPatients>;
   let http: HttpTestingController;
+  const roles = signal<readonly ClinicRole[]>(['ADMIN_CLINICA']);
 
   beforeEach(() => {
+    roles.set(['ADMIN_CLINICA']);
     TestBed.configureTestingModule({
       imports: [BlockedPatients, translocoTesting()],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
+        { provide: ActiveClinic, useValue: { roles } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -133,6 +138,20 @@ describe('BlockedPatients', () => {
     return root().querySelector('[data-destroy]') as HTMLButtonElement;
   }
 
+  const disabled = (element: HTMLElement) => element.getAttribute('aria-disabled') === 'true';
+
+  /** What the element's aria-describedby names, as it is read. */
+  function reasonOf(element: HTMLElement): string {
+    const ids = (element.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean);
+    return ids
+      .map((id) => root().querySelector(`[id="${id}"]`)?.textContent?.trim() ?? `no #${id}`)
+      .join(' ')
+      .replace(/\s+/g, ' ');
+  }
+
+  const notice = () =>
+    root().querySelector('app-failure-message [role="alert"]')?.textContent?.trim();
+
   it('is a block titled by its own heading, and says that destroying is final', async () => {
     await render([READY]);
 
@@ -182,23 +201,143 @@ describe('BlockedPatients', () => {
 
     expect(tick(READY).disabled).toBe(false);
     expect(tick(READY_TOO).disabled).toBe(false);
-    expect(tick(WAITING).disabled).toBe(true);
-    expect(tick(HELD).disabled).toBe(true);
-    expect(tick(NO_PERIOD).disabled).toBe(true);
-    expect(destroyButton().disabled).toBe(true);
+    for (const patient of [WAITING, HELD, NO_PERIOD]) {
+      expect(disabled(tick(patient))).toBe(true);
+      await choose(tick(patient));
+      expect(tick(patient).checked).toBe(false);
+    }
+    expect(root().textContent).toContain('Seleccionados: 0');
 
     await choose(tickAll());
     expect(tick(READY).checked).toBe(true);
     expect(tick(READY_TOO).checked).toBe(true);
     expect(tick(WAITING).checked).toBe(false);
     expect(root().textContent).toContain('Seleccionados: 2');
-    expect(destroyButton().disabled).toBe(false);
 
     await choose(tick(READY));
     expect(tickAll().indeterminate).toBe(true);
     await choose(tickAll());
     await choose(tickAll());
-    expect(destroyButton().disabled).toBe(true);
+    expect(root().textContent).toContain('Seleccionados: 0');
+  });
+
+  describe('destroying with nobody ticked (M00-T30)', () => {
+    async function press(): Promise<void> {
+      destroyButton().focus();
+      destroyButton().click();
+      await settle();
+    }
+
+    it('only says what is missing: ticks nobody, asks nothing and sends nothing', async () => {
+      await render([READY, WAITING]);
+      const opened = vi.spyOn(TestBed.inject(MatDialog), 'open');
+
+      expect(disabled(destroyButton())).toBe(false);
+      await press();
+
+      expect(notice()).toBe(es.privacy.blocked.chooseOne);
+      expect(opened).not.toHaveBeenCalled();
+      expect(http.match(() => true)).toEqual([]);
+      expect(tick(READY).checked).toBe(false);
+      expect(tickAll().checked).toBe(false);
+      expect(tickAll().indeterminate).toBe(false);
+      // Never on a box: the next Space would tick a patient.
+      expect(document.activeElement).toBe(destroyButton());
+    });
+
+    it('takes the notice away as soon as somebody is ticked, and it does not come back', async () => {
+      await render([READY, READY_TOO]);
+
+      await press();
+      await choose(tick(READY));
+      expect(notice()).toBeUndefined();
+      await choose(tick(READY));
+      expect(notice()).toBeUndefined();
+
+      await press();
+      expect(notice()).toBe(es.privacy.blocked.chooseOne);
+      await choose(tickAll());
+      expect(notice()).toBeUndefined();
+    });
+  });
+
+  describe('when nobody can be destroyed (M00-T30)', () => {
+    async function expectUnavailable(reason: string): Promise<void> {
+      const opened = vi.spyOn(TestBed.inject(MatDialog), 'open');
+      for (const control of [destroyButton(), tickAll()]) {
+        expect(disabled(control)).toBe(true);
+        // Still reached with the keyboard, to hear why.
+        expect(control.disabled).toBe(false);
+        expect(reasonOf(control)).toBe(reason);
+        control.click();
+        await settle();
+      }
+      expect(opened).not.toHaveBeenCalled();
+      expect(notice()).toBeUndefined();
+      expect(tickAll().checked).toBe(false);
+      expect(root().textContent).toContain('Seleccionados: 0');
+    }
+
+    it('says from when the first one can be', async () => {
+      const first = '2998-03-14T09:25:00Z';
+      await render([WAITING, { ...WAITING, erasure: HELD.erasure, destroyableFrom: first }, HELD]);
+
+      const at = new Date(first);
+      const time = at.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      await expectUnavailable(
+        `Ninguno se puede destruir todavía. El primero, desde el 14/03/2998 a las ${time}.`,
+      );
+    });
+
+    it('says it is their legal holds, and gives no date', async () => {
+      await render([HELD, { ...HELD, destroyableFrom: '2999-01-01T00:00:00Z' }]);
+
+      await expectUnavailable(es.privacy.blocked.nobody.held);
+    });
+
+    it('leads whoever can to where the blocking period is set', async () => {
+      await render([NO_PERIOD]);
+      const asked = vi.fn();
+      fixture.componentInstance.periodWanted.subscribe(asked);
+
+      await expectUnavailable(es.privacy.blocked.nobody.noPeriod);
+      (root().querySelector('[data-set-period]') as HTMLButtonElement).click();
+      expect(asked).toHaveBeenCalledOnce();
+    });
+
+    it('tells whoever cannot set it whom to ask', async () => {
+      roles.set(['RECEPCION']);
+      await render([NO_PERIOD]);
+
+      await expectUnavailable(
+        `${es.privacy.blocked.nobody.noPeriod} ${es.privacy.blocked.nobody.askPeriod}`,
+      );
+      expect(root().querySelector('[data-set-period]')).toBeNull();
+    });
+  });
+
+  it('says why each patient cannot be destroyed, and from when if it is known', async () => {
+    const heldStill = {
+      ...HELD,
+      erasure: READY_TOO.erasure,
+      destroyableFrom: '2999-01-01T12:00:00Z',
+    };
+    await render([READY, WAITING, HELD, heldStill, NO_PERIOD]);
+
+    expect(reasonOf(tick(READY))).toBe('');
+    expect(reasonOf(tick(WAITING))).toMatch(
+      /^Se podrá destruir desde el 01\/01\/2999 a las \d\d:\d\d\.$/,
+    );
+    // A hold keeps them even once the period has ended.
+    expect(reasonOf(tick(HELD))).toBe(es.privacy.blocked.why.heldEnded);
+    expect(reasonOf(tick(HELD))).toContain('mientras dure');
+    expect(reasonOf(tick(heldStill))).toMatch(
+      /^No se puede destruir mientras dure\. Además, su plazo de bloqueo termina el 01\/01\/2999 a las \d\d:\d\d\.$/,
+    );
+    expect(reasonOf(tick(NO_PERIOD))).toBe(es.privacy.blocked.why.noPeriod);
+    const headers = [...root().querySelectorAll('thead th')].map((th) => th.textContent?.trim());
+    expect(headers).toContain('Fin del plazo de bloqueo');
+    expect(headers).not.toContain('Se puede destruir desde');
   });
 
   it('asks first, saying it is final and what stays, and sends nothing if cancelled', async () => {
@@ -255,7 +394,7 @@ describe('BlockedPatients', () => {
     });
 
     expect(row(WAITING)).not.toBeNull();
-    expect(destroyButton().disabled).toBe(true);
+    expect(disabled(destroyButton())).toBe(true);
   });
 
   it('shows why the server refused when someone cannot be destroyed yet, and reads the list again', async () => {
@@ -277,7 +416,7 @@ describe('BlockedPatients', () => {
     await shows('Paciente no destruible todavía');
     await vi.waitFor(async () => {
       await settle();
-      expect(tick(READY).disabled).toBe(true);
+      expect(disabled(tick(READY))).toBe(true);
     });
 
     expect(root().querySelector('[role="alert"]')?.textContent).toContain(
@@ -285,7 +424,7 @@ describe('BlockedPatients', () => {
     );
     // What was ticked and can no longer be destroyed is not ticked any more.
     expect(tick(READY).checked).toBe(false);
-    expect(destroyButton().disabled).toBe(true);
+    expect(root().textContent).toContain('Seleccionados: 0');
   });
 
   describe('legal export', () => {
@@ -429,7 +568,7 @@ describe('BlockedPatients', () => {
       (await expectRequest('GET', BLOCKED)).flush([{ ...READY, held: true }]);
       await shows(es.privacy.blocked.states.held);
 
-      expect(tick(READY).disabled).toBe(true);
+      expect(disabled(tick(READY))).toBe(true);
     });
   });
 });

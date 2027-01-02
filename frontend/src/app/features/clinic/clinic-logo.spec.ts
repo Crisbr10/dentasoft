@@ -164,7 +164,15 @@ describe('ClinicLogo', () => {
     // The logo in use stays while the new one is checked.
     expect(text()).toContain(texts.pendingReplace);
     expect(image()?.getAttribute('src')).toBe(SIGNED);
-    expect(button(texts.replace)?.disabled).toBe(true);
+    // No other one until then: it says why, and is still reached with the keyboard (M00-T30).
+    const replace = button(texts.replace)!;
+    expect(replace.getAttribute('aria-disabled')).toBe('true');
+    expect(replace.disabled).toBe(false);
+    const reason = root().querySelector(`[id="${replace.getAttribute('aria-describedby')}"]`);
+    expect(reason?.textContent?.trim()).toBe(texts.wait);
+    const opened = vi.spyOn(root().querySelector<HTMLInputElement>('[data-logo-picker]')!, 'click');
+    replace.click();
+    expect(opened).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(2_000);
     (await expectRequest('GET', LOGO)).flush({ active: { id: 'logo-2', width: 60, height: 40 } });
@@ -176,6 +184,12 @@ describe('ClinicLogo', () => {
       expect(image()?.getAttribute('src')).toBe(renewed);
     });
     expect(root().querySelector('[data-logo-pending]')).toBeNull();
+    // It can be used again by itself, without loading the page again.
+    expect(replace.getAttribute('aria-disabled')).not.toBe('true');
+    expect(replace.getAttribute('aria-describedby')).toBeNull();
+    expect(text()).not.toContain(texts.wait);
+    replace.click();
+    expect(opened).toHaveBeenCalledOnce();
     // Nothing else is asked once the check is over.
     await vi.advanceTimersByTimeAsync(60_000);
   });

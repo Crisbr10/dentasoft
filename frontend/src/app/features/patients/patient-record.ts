@@ -84,9 +84,6 @@ function isLazy(tab: TabKey): tab is LazyTab {
   return tab !== 'details' && tab !== 'clinical';
 }
 
-/** Sections of the record that later tasks fill in; shown disabled so the layout is stable. */
-const UPCOMING_TABS = ['appointments', 'odontogram', 'carePlans'] as const;
-
 type TabKey = 'details' | 'clinical' | LazyTab;
 /** Drawn when the user opens them, each time anew. */
 type LazyTab = 'consents' | 'documents' | 'legalHolds';
@@ -155,8 +152,6 @@ export class PatientRecord {
 
   protected readonly unsaved = inject(UnsavedChanges, { optional: true });
   private readonly sections = viewChildren(UnsavedSection);
-
-  protected readonly upcomingTabs = UPCOMING_TABS;
 
   protected readonly patient = signal<PatientDetails | null>(null);
   /** The patient as a list of one or none: the template draws the record again for each one. */

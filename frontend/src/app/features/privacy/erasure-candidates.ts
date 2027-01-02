@@ -12,7 +12,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
 import { blockPatients } from '../../api/fn/patient-erasures-controller/block-patients';
@@ -32,7 +32,8 @@ import { TabState } from '../../shared/state/tab-state';
  * blocked by itself. Blocking cannot be undone from the application: the patient disappears for the
  * whole clinic and, if still active, is deactivated, so the confirmation says so. The server blocks
  * all or none: a patient who stopped being eligible (a new appointment, a legal hold) makes it
- * answer 409, which is shown as it explains it, and the list is read again.
+ * answer 409, which is shown as it explains it, and the list is read again. With nobody ticked,
+ * blocking only says so: it ticks nobody, asks nothing and leaves the focus on the button (M00-T30).
  */
 @Component({
   selector: 'app-erasure-candidates',
@@ -53,6 +54,7 @@ import { TabState } from '../../shared/state/tab-state';
 export class ErasureCandidates implements OnInit {
   private readonly api = inject(Api);
   private readonly dialog = inject(MatDialog);
+  private readonly transloco = inject(TranslocoService);
 
   /** Some patients were blocked: the list of blocked patients has changed. */
   readonly blocked = output<void>();
@@ -63,6 +65,17 @@ export class ErasureCandidates implements OnInit {
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly working = signal(false);
   protected readonly failure = signal<SaveFailure | null>(null);
+  /** Blocking was pressed with nobody ticked; until somebody is. */
+  private readonly nobodyChosen = signal(false);
+  protected readonly shownFailure = computed<SaveFailure | null>(() =>
+    this.nobodyChosen()
+      ? {
+          kind: 'problem',
+          title: null,
+          detail: this.transloco.translate('privacy.candidates.chooseOne'),
+        }
+      : this.failure(),
+  );
   protected readonly done = signal<number | null>(null);
 
   protected readonly allSelected = computed(
@@ -97,6 +110,7 @@ export class ErasureCandidates implements OnInit {
     if (!id) {
       return;
     }
+    this.nobodyChosen.set(false);
     this.selected.update((current) => {
       const next = new Set(current);
       if (checked) {
@@ -109,6 +123,7 @@ export class ErasureCandidates implements OnInit {
   }
 
   protected toggleAll(checked: boolean): void {
+    this.nobodyChosen.set(false);
     this.selected.set(
       checked
         ? new Set(this.candidates().flatMap((candidate) => candidate.patientId ?? []))
@@ -117,8 +132,14 @@ export class ErasureCandidates implements OnInit {
   }
 
   protected async block(): Promise<void> {
+    if (this.working()) {
+      return;
+    }
     const chosen = this.candidates().filter((candidate) => this.isSelected(candidate));
     if (chosen.length === 0) {
+      this.failure.set(null);
+      this.done.set(null);
+      this.nobodyChosen.set(true);
       return;
     }
     const one = chosen.length === 1 ? chosen[0] : null;
@@ -169,6 +190,7 @@ export class ErasureCandidates implements OnInit {
   }
 
   private show(candidates: ErasureCandidate[]): void {
+    this.nobodyChosen.set(false);
     this.candidates.set(candidates);
     // Only what is still in the list stays ticked.
     const present = new Set(candidates.flatMap((candidate) => candidate.patientId ?? []));

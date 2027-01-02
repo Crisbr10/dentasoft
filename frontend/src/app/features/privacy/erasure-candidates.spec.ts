@@ -170,11 +170,9 @@ describe('ErasureCandidates', () => {
 
   it('blocks nothing until a patient is ticked, and ticks them all from the header', async () => {
     await render([ANA, LUIS]);
-    expect(blockButton().disabled).toBe(true);
     expect(root().textContent).toContain('Seleccionados: 0');
 
     await choose(tick(ANA.patientId!));
-    expect(blockButton().disabled).toBe(false);
     expect(root().textContent).toContain('Seleccionados: 1');
     expect(tickAll().indeterminate).toBe(true);
 
@@ -184,7 +182,32 @@ describe('ErasureCandidates', () => {
 
     await choose(tickAll());
     expect(tick(ANA.patientId!).checked).toBe(false);
-    expect(blockButton().disabled).toBe(true);
+    expect(root().textContent).toContain('Seleccionados: 0');
+  });
+
+  it('only says what is missing when blocking with nobody ticked (M00-T30)', async () => {
+    await render([ANA, LUIS]);
+    const opened = vi.spyOn(TestBed.inject(MatDialog), 'open');
+    const notice = () =>
+      root().querySelector('app-failure-message [role="alert"]')?.textContent?.trim();
+
+    blockButton().focus();
+    blockButton().click();
+    await settle();
+
+    expect(notice()).toBe(es.privacy.candidates.chooseOne);
+    expect(opened).not.toHaveBeenCalled();
+    expect(http.match(() => true)).toEqual([]);
+    expect(tick(ANA.patientId!).checked).toBe(false);
+    expect(tick(LUIS.patientId!).checked).toBe(false);
+    // Never on a box: the next Space would tick a patient.
+    expect(document.activeElement).toBe(blockButton());
+
+    // Gone as soon as somebody is ticked, and it does not come back by itself.
+    await choose(tick(ANA.patientId!));
+    expect(notice()).toBeUndefined();
+    await choose(tick(ANA.patientId!));
+    expect(notice()).toBeUndefined();
   });
 
   it('names each box after the patient it ticks', async () => {
@@ -279,7 +302,6 @@ describe('ErasureCandidates', () => {
     expect(root().querySelector(`[data-candidate="${ANA.patientId}"]`)).toBeNull();
     // What was ticked and is gone no longer counts.
     expect(root().textContent).toContain('Seleccionados: 0');
-    expect(blockButton().disabled).toBe(true);
   });
 
   it('says it could not block on any other failure, and leaves the list as it was', async () => {

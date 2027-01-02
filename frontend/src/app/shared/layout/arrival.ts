@@ -7,6 +7,12 @@ export function focusTitle(title: HTMLElement | null): void {
   title?.focus({ preventScroll: true });
 }
 
+/** Goes to a block of the page: to its title, past the blocks above it. */
+export function goToBlock(block: HTMLElement): void {
+  focusTitle(block.querySelector<HTMLElement>('h3'));
+  block.scrollIntoView();
+}
+
 /**
  * For a block of a page that links point at with a fragment: to its title, past the blocks above
  * it. To be called while the component is created; it returns what to call once the block has its
@@ -22,8 +28,7 @@ export function arrivalAt(fragment: string): () => void {
     }
     afterNextRender(
       () => {
-        focusTitle(host.nativeElement.querySelector<HTMLElement>('h3'));
-        host.nativeElement.scrollIntoView();
+        goToBlock(host.nativeElement);
       },
       { injector },
     );

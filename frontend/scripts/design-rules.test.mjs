@@ -644,18 +644,12 @@ describe('design rules: dates', () => {
 const WORKING =
   /^(?:(?:saving|busy|loading|searching|accepting|reloading|retrying|exporting|publishing|working)\(\)(?: !== null)?|status\(\) === 'checking')$/;
 /** Disabled with the reason written beside it, and named by its aria-describedby. */
-const WITH_REASON = ['clinic/opening-hours-form.ts: full()'];
-/** Still as before (#342). It can only shrink: take out each one that is changed. */
-const NOT_CHANGED_YET = [
+const WITH_REASON = [
   'clinic/clinic-logo.ts: pending()',
-  'patients/patient-record.html: true',
-  'privacy/blocked-patients.html: destroyable().length === 0',
+  'clinic/opening-hours-form.ts: full()',
   'privacy/blocked-patients.html: !canDestroy(patient)',
-  'privacy/blocked-patients.html: selected().size === 0',
-  'privacy/erasure-candidates.html: selected().size === 0',
+  'privacy/blocked-patients.html: nobody() !== null',
   'privacy/legal-texts.html: editing() !== null',
-  'privacy/legal-texts.html: form.invalid',
-  'privacy/legal-texts.html: form.pristine',
 ];
 
 /** Each reason of the screens under `root` to disable something, other than being at work. */
@@ -679,11 +673,11 @@ function findDisabledReasons(root) {
 }
 
 describe('design rules: buttons that cannot be used', () => {
-  it('disables nothing for what a field would fix, except what is not changed yet', () => {
+  it('disables nothing for what a field or a choice would fix', () => {
     assert.deepEqual(
       findDisabledReasons(SRC),
-      [...WITH_REASON, ...NOT_CHANGED_YET].sort(),
-      'press it and say what is missing (DESIGN.md «Botones que no se pueden usar»), or take it out of the list if it no longer is',
+      WITH_REASON,
+      'press it and say what is missing (DESIGN.md «Botones que no se pueden usar»), or write the reason beside it',
     );
   });
 

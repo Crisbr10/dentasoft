@@ -142,11 +142,18 @@ export type LogoRefusal = (typeof REFUSALS)[number];
           <button
             mat-flat-button
             type="button"
+            disabledInteractive
             [disabled]="busy() || pending()"
-            (click)="picker.click()"
+            [attr.aria-describedby]="pending() ? 'clinic-logo-wait' : null"
+            (click)="choose(picker)"
           >
             {{ (state()?.active ? 'clinic.logo.replace' : 'clinic.logo.upload') | transloco }}
           </button>
+          @if (pending()) {
+            <span class="clinic-logo__wait" id="clinic-logo-wait">
+              {{ 'clinic.logo.wait' | transloco }}
+            </span>
+          }
           @if (state()?.active || refusal()) {
             <button mat-stroked-button type="button" [disabled]="busy()" (click)="remove()">
               {{ 'clinic.logo.remove' | transloco }}
@@ -193,9 +200,15 @@ export type LogoRefusal = (typeof REFUSALS)[number];
       margin-block-end: var(--ds-space-4);
     }
 
+    .clinic-logo__wait {
+      color: var(--ds-color-text-secondary);
+      font: var(--ds-font-body-small);
+    }
+
     .clinic-logo__actions {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: var(--ds-space-2);
       margin-block-start: var(--ds-space-4);
     }
@@ -248,6 +261,12 @@ export class ClinicLogo implements OnInit {
       this.apply(await this.api.invoke(getClinicLogo, {}));
     } catch {
       this.loadFailed.set(true);
+    }
+  }
+
+  protected choose(picker: HTMLInputElement): void {
+    if (!this.busy() && !this.pending()) {
+      picker.click();
     }
   }
 

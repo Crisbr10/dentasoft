@@ -389,6 +389,7 @@
       "pendingLabel": "Análisis del logo en curso",
       "stillPending": "El análisis está tardando más de lo normal. Puedes comprobarlo más tarde.",
       "check": "Comprobar",
+      "wait": "Podrás subir otro cuando termine el análisis.",
       "refused": {
         "INFECTED": "El último logo subido no se usa: el antivirus ha encontrado un problema en el fichero.",
         "SCAN_FAILED": "El último logo subido no se usa: el antivirus no ha podido analizarlo. Vuelve a subirlo.",
@@ -860,10 +861,7 @@
       "clinical": "Antecedentes y alergias",
       "consents": "Consentimientos",
       "documents": "Documentos",
-      "legalHolds": "Retención legal",
-      "appointments": "Citas",
-      "odontogram": "Odontograma",
-      "carePlans": "Planes de tratamiento"
+      "legalHolds": "Retención legal"
     },
     "legalHolds": {
       "title": "Retenciones legales",
@@ -1439,6 +1437,7 @@
       "active": "En activo",
       "deactivated": "De baja",
       "selected": "Seleccionados: {{count}}",
+      "chooseOne": "Elige al menos un paciente para bloquearlo.",
       "block": "Bloquear los seleccionados",
       "blocking": "Bloqueando…",
       "done": "Pacientes bloqueados: {{count}}.",
@@ -1452,7 +1451,7 @@
     "blocked": {
       "title": "Pacientes bloqueados",
       "intro": "Pacientes ya bloqueados, a la espera de que termine el plazo de bloqueo. No aparecen en ninguna otra pantalla de la clínica. Cuando termina el plazo y no tienen una retención legal activa, un administrador puede destruirlos: es definitivo.",
-      "noPeriod": "La clínica no ha fijado el plazo de bloqueo, así que ningún paciente se puede destruir todavía. Fíjalo en «Plazo de bloqueo antes de destruir».",
+      "noPeriod": "La clínica no ha fijado el plazo de bloqueo, así que ningún paciente se puede destruir todavía.",
       "empty": "No hay ningún paciente bloqueado.",
       "caption": "Pacientes bloqueados, sin destruir",
       "selectAll": "Seleccionar todos los pacientes que se pueden destruir",
@@ -1460,7 +1459,7 @@
       "patient": "Paciente bloqueado",
       "lastCare": "Última atención",
       "blockedAt": "Bloqueado el",
-      "destroyableFrom": "Se puede destruir desde",
+      "periodEnds": "Fin del plazo de bloqueo",
       "status": "Estado",
       "actions": "Acciones",
       "none": "—",
@@ -1470,6 +1469,21 @@
         "held": "Con retención legal activa",
         "noPeriod": "Plazo de bloqueo sin fijar"
       },
+      "why": {
+        "waiting": "Se podrá destruir desde el {{date}} a las {{time}}.",
+        "heldWaiting": "No se puede destruir mientras dure. Además, su plazo de bloqueo termina el {{date}} a las {{time}}.",
+        "heldEnded": "No se puede destruir mientras dure, aunque su plazo de bloqueo ya ha terminado.",
+        "heldOnly": "No se puede destruir mientras dure.",
+        "noPeriod": "No se puede destruir hasta que la clínica fije el plazo."
+      },
+      "nobody": {
+        "waiting": "Ninguno se puede destruir todavía. El primero, desde el {{date}} a las {{time}}.",
+        "held": "Ninguno se puede destruir mientras tenga una retención legal activa.",
+        "noPeriod": "Falta fijar el plazo de bloqueo.",
+        "askPeriod": "Lo fija quien administra la clínica: pídeselo.",
+        "setPeriod": "Ir a fijar el plazo"
+      },
+      "chooseOne": "Elige al menos un paciente para destruirlo.",
       "holds": "Retenciones legales",
       "holdsLabel": "Retenciones legales del paciente bloqueado {{id}}",
       "legalExport": "Exportar por requerimiento",
@@ -1537,6 +1551,7 @@
       "preview": "Ver vista previa",
       "previewTitle": "Vista previa de la versión {{version}}",
       "previewNotice": "Revisa el texto antes de publicarlo. Una vez publicada, esta versión no se podrá editar: para corregirla tendrás que publicar otra. Los consentimientos ya dados seguirán apuntando a la versión que aceptó cada paciente.",
+      "otherOpen": "Antes, publica o cancela el texto que estás escribiendo.",
       "backToEditing": "Volver a editar",
       "publish": "Publicar la versión {{version}}",
       "publishing": "Publicando…",

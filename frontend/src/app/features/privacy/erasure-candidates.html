@@ -85,7 +85,8 @@
           mat-stroked-button
           type="button"
           data-block
-          [disabled]="selected().size === 0 || working()"
+          disabledInteractive
+          [disabled]="working()"
           (click)="block()"
         >
           {{ (working() ? 'privacy.candidates.blocking' : 'privacy.candidates.block') | transloco }}
@@ -93,7 +94,7 @@
       </div>
     }
   </app-tab-state>
-  <app-failure-message [failure]="failure()" />
+  <app-failure-message [failure]="shownFailure()" />
   <app-alert kind="success">
     @if (done(); as count) {
       {{ 'privacy.candidates.done' | transloco: { count: count } }}
