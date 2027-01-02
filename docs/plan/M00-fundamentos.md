@@ -407,14 +407,15 @@
 
 ### M00-T30 · Las pantallas que quedan dicen por qué no se puede usar un botón
 
-- **Estado**: en curso
+- **Estado**: hecho
 - **Depende de**: M00-T28
 - **Descripción**: en M00-T28 los formularios dejaron de desactivar botones sin decir por qué («Botones que no se pueden usar», `DESIGN.md`). Quedan los textos legales, los pacientes bloqueados, los pacientes cuyo plazo de conservación ha vencido, el logo de la clínica y las pestañas de la ficha del paciente que todavía no existen (#342).
 - **Criterios de aceptación**:
-  - [ ] Si rellenar o elegir algo lo arregla, el botón se puede pulsar y dice qué falta. Si no, está desactivado con el motivo escrito al lado, también para el teclado y el lector de pantalla
-  - [ ] Pulsar «Destruir los seleccionados» o «Bloquear los seleccionados» sin nadie elegido solo dice qué falta: no selecciona a nadie ni abre la confirmación. La confirmación y las comprobaciones del backend no cambian. Con tests
-  - [ ] De un paciente que todavía no se puede destruir se dice el motivo y, si se conoce, desde qué fecha se podrá
-  - [ ] La ficha del paciente no enseña partes sin hacer
-  - [ ] `NOT_CHANGED_YET`, de `frontend/scripts/design-rules.test.mjs`, queda vacía
-  - [ ] Los permisos no cambian: decide el backend
-  - [ ] Las páginas de la guía afectadas, al día
+  - [x] Si rellenar o elegir algo lo arregla, el botón se puede pulsar y dice qué falta. Si no, está desactivado con el motivo escrito al lado, también para el teclado y el lector de pantalla
+  - [x] Pulsar «Destruir los seleccionados» o «Bloquear los seleccionados» sin nadie elegido solo dice qué falta: no selecciona a nadie ni abre la confirmación. La confirmación y las comprobaciones del backend no cambian. Con tests
+  - [x] De un paciente que todavía no se puede destruir se dice el motivo y, si se conoce, desde qué fecha se podrá
+  - [x] La ficha del paciente no enseña partes sin hacer
+  - [x] `NOT_CHANGED_YET`, de `frontend/scripts/design-rules.test.mjs`, queda vacía (se ha quitado)
+  - [x] Los permisos no cambian: decide el backend
+  - [x] Las páginas de la guía afectadas, al día (ninguna: «Privacidad», el logo y la ficha todavía no tienen página)
+- **Nota (decidido por Cristhian)**: la columna «Se puede destruir desde» pasa a ser «Fin del plazo de bloqueo», porque con una retención legal activa esa fecha no basta. Las citas de un paciente desde su ficha son M06-T09.
