@@ -26,6 +26,9 @@ public interface ClinicMembershipRepository extends JpaRepository<ClinicMembersh
     /** The user's membership of the active clinic, active or not: there is at most one (V007). */
     Optional<ClinicMembership> findByUserId(UUID userId);
 
+    /** Whether anyone but {@code userId} has an active membership, accepted or still an invitation. */
+    boolean existsByActiveTrueAndUserIdNot(UUID userId);
+
     /** The active clinic's memberships of any of {@code userIds}, active or not. */
     List<ClinicMembership> findByUserIdIn(Collection<UUID> userIds);
 

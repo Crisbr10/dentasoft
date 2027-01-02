@@ -2,6 +2,7 @@ package app.dentasoft.scheduling.persistence;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -21,4 +22,9 @@ public interface PractitionerScheduleRepository extends JpaRepository<Practition
     @Query(
             "SELECT s FROM PractitionerSchedule s WHERE s.validFrom <= :to AND (s.validTo IS NULL OR s.validTo >= :from)")
     List<PractitionerSchedule> findAllValidBetween(LocalDate from, LocalDate to);
+
+    /** The ids of the practitioners, active or not, with some slot that is valid on {@code day} or later. */
+    @Query("SELECT DISTINCT s.practitionerRoleId FROM PractitionerSchedule s"
+            + " WHERE s.validTo IS NULL OR s.validTo >= :day")
+    Set<UUID> findPractitionersWithScheduleFrom(LocalDate day);
 }

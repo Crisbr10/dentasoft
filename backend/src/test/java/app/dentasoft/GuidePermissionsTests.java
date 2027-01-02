@@ -261,6 +261,13 @@ class GuidePermissionsTests {
             entry("PractitionerRoles.requireActive", OTHER_MODULES),
             entry("PractitionerRoles.describe", OTHER_MODULES),
             entry("PractitionerRoles.ownId", OTHER_MODULES),
+            entry("PractitionerRoles.anyActiveAmong", OTHER_MODULES),
+            entry("ClinicSetup", SETUP_LIST),
+            entry("OpeningHoursSetupCheck", SETUP_LIST),
+            entry("RoomsSetupCheck", SETUP_LIST),
+            entry("TeamSetupCheck", SETUP_LIST),
+            entry("PractitionersSetupCheck", SETUP_LIST),
+            entry("SchedulesSetupCheck", SETUP_LIST),
             entry("UserPreferences.hideSetup", SETUP_LIST),
             entry("DocumentRecords.quarantine", "no screen shows the documents in quarantine, so the guide cannot"));
 

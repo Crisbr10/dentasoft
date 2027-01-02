@@ -9,4 +9,7 @@ public interface HoursOfOperationRepository extends JpaRepository<HoursOfOperati
 
     /** The week in order: by day, then by opening time. */
     List<HoursOfOperation> findAllByOrderByDayOfWeekAscOpeningTimeAsc();
+
+    /** Whether the clinic opens at some time of the week. */
+    boolean existsBy();
 }

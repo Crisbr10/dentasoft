@@ -34,6 +34,9 @@ public interface ActivePractitioners {
     /** The practitioners among {@code ids}, inactive ones included, by id; ids the clinic does not have are left out. */
     Map<UUID, PractitionerSummary> describe(Collection<UUID> ids);
 
+    /** Whether some practitioner among {@code ids} is active in the clinic, without reading any record. */
+    boolean anyActiveAmong(Collection<UUID> ids);
+
     /**
      * The id of the current user's own active record in the active clinic, found by their user and never by an id the
      * client sends: what they manage as themselves (their schedule and blocks, M06-T03). Empty if they have none.
