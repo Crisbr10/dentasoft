@@ -586,6 +586,8 @@
       "userHint": "Opcional. Solo personas con el rol de odontología o higiene dental.",
       "userFixed": "El usuario vinculado ya no se puede cambiar.",
       "usersLoadError": "No se han podido cargar los usuarios de la clínica: puedes guardar sin vincular ninguno.",
+      "invitedLoadError": "No se ha podido cargar la persona que has invitado. Lo que has escrito no se pierde.",
+      "invitedUnknown": "La persona que has invitado no se puede vincular. Comprueba en Usuarios y roles que sigue activa y que tiene el rol de odontología o higiene dental.",
       "noUser": "Sin usuario",
       "linkedUser": "Usuario vinculado",
       "userOption": "{{name}} ({{role}})",
@@ -600,7 +602,9 @@
       "errors": {
         "licenseNumber": "Escribe entre 3 y 12 letras o números, con como mucho un guion o una barra entre ellos.",
         "licenseComplete": "El número de colegiado y la provincia de su colegio van juntos.",
-        "licenseGiven": "El colegiado es obligatorio salvo en higiene dental."
+        "licenseGiven": "El colegiado es obligatorio salvo en higiene dental.",
+        "userLoading": "Espera un momento: se está cargando la persona que has invitado.",
+        "userFailed": "No se ha podido cargar la persona que has invitado: vuelve a intentarlo."
       }
     }
   },

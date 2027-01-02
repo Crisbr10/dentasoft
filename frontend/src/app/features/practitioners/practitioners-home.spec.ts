@@ -526,9 +526,80 @@ describe('PractitionersHome', () => {
       expect(chosen()).not.toContain('Marta Prueba');
     });
 
-    it('chooses nobody when the person of the link cannot have a record', async () => {
+    it('is not saved before the person of the link is read, and keeps what was typed', async () => {
+      newFor = USER_MARTA.userId!;
+      fixture = TestBed.createComponent(PractitionersHome);
+      fixture.detectChanges();
+      (await expectRequest('GET', PRACTITIONERS)).flush(page([]));
+      const users = await expectRequest('GET', USERS);
+      await fillDentist();
+
+      // afterEach verifies that nothing was sent.
+      await expectRefused(form(), settle);
+      expect(form().textContent).toContain(es.practitioners.form.errors.userLoading);
+
+      users.flush(page([USER_MARTA], 0, 1, 50));
+      await vi.waitFor(async () => {
+        await settle();
+        expect(field('userId').textContent).toContain('Marta Prueba');
+      });
+      expectCorrected(form());
+      expect((field('displayName') as HTMLInputElement).value).toBe('Dr. Juan Prieto');
+
+      await save();
+      const request = await expectRequest('POST', PRACTITIONERS);
+      expect(request.request.body.userId).toBe(newFor);
+      request.flush(MARTA);
+      (await expectRequest('GET', PRACTITIONERS)).flush(page([MARTA]));
+      await settle();
+    });
+
+    it('is not saved when the person of the link could not be read, until they are', async () => {
+      newFor = USER_MARTA.userId!;
+      fixture = TestBed.createComponent(PractitionersHome);
+      fixture.detectChanges();
+      (await expectRequest('GET', PRACTITIONERS)).flush(page([]));
+      (await expectRequest('GET', USERS)).flush(...problem(500, 'x'));
+      await fillDentist();
+
+      await expectRefused(form(), settle);
+      expect(form().textContent).toContain(es.practitioners.form.errors.userFailed);
+      expect(form().textContent).toContain(es.practitioners.form.invitedLoadError);
+
+      click(form(), es.practitioners.list.retry);
+      (await expectRequest('GET', USERS)).flush(page([USER_MARTA], 0, 1, 50));
+      await vi.waitFor(async () => {
+        await settle();
+        expect(field('userId').textContent).toContain('Marta Prueba');
+      });
+      expectCorrected(form());
+      expect((field('displayName') as HTMLInputElement).value).toBe('Dr. Juan Prieto');
+    });
+
+    it('can be saved without a user when nobody was invited and the users could not be read', async () => {
+      fixture = TestBed.createComponent(PractitionersHome);
+      fixture.detectChanges();
+      (await expectRequest('GET', PRACTITIONERS)).flush(page([]));
+      (await expectRequest('GET', USERS)).flush(...problem(500, 'x'));
+      await fillDentist();
+      expect(form().textContent).toContain(es.practitioners.form.usersLoadError);
+
+      await save();
+      const request = await expectRequest('POST', PRACTITIONERS);
+      expect(request.request.body.userId).toBeUndefined();
+      request.flush(IRENE);
+      (await expectRequest('GET', PRACTITIONERS)).flush(page([IRENE]));
+      await settle();
+    });
+
+    it('chooses nobody, and says so, when the person of the link cannot have a record', async () => {
       newFor = 'kc-nobody';
       await show([]);
+
+      await vi.waitFor(async () => {
+        await settle();
+        expect(form().textContent).toContain(es.practitioners.form.invitedUnknown);
+      });
 
       expect(document.activeElement).toBe(document.body);
       expect(field('userId').textContent?.trim()).not.toContain('Prueba');

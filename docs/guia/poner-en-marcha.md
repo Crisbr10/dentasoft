@@ -109,6 +109,8 @@ Cuando leas «Cita dada.», la clínica está en marcha.
 | «No hay cambios que guardar.» | Ya estaba todo guardado. |
 | «Fuera del horario de la clínica» | El profesional no puede trabajar cuando la clínica está cerrada. Cambia sus horas, o amplía el horario de apertura. |
 | «El colegiado es obligatorio salvo en higiene dental.» | Escribe el número y la provincia del colegio. |
+| «Espera un momento: se está cargando la persona que has invitado.» | Has pulsado «Añadir profesional» antes de que se cargue esa persona. Espera unos segundos y vuelve a pulsarlo: lo que has escrito sigue ahí. |
+| «No se ha podido cargar la persona que has invitado. Lo que has escrito no se pierde.» | Ha fallado la conexión. Pulsa «Volver a intentarlo» y después «Añadir profesional». |
 | «Este profesional no tiene horario: no se ofrecen huecos con él.» | Añade sus franjas en el paso 5. |
 | «No hay huecos hasta el *día*» | Ese profesional no tiene horas libres. Comprueba que tiene horario y que los festivos están bien puestos. |
 

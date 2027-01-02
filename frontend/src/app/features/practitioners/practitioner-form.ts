@@ -15,7 +15,13 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -36,6 +42,7 @@ import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
 import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
+import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
@@ -99,6 +106,7 @@ function eligible(user: ClinicUserDetails): boolean {
 @Component({
   selector: 'app-practitioner-form',
   imports: [
+    Alert,
     ControlError,
     FormActions,
     FormGrid,
@@ -238,13 +246,37 @@ function eligible(user: ClinicUserDetails): boolean {
                   | transloco
               }}
             </mat-hint>
-            <mat-error><app-control-error [control]="form.controls.userId" /></mat-error>
+            <mat-error>
+              @if (userMissing(); as missing) {
+                {{ 'practitioners.form.errors.' + missing | transloco }}
+              } @else {
+                <app-control-error [control]="form.controls.userId" />
+              }
+            </mat-error>
           </mat-form-field>
         </app-form-grid>
-        @if (usersFailed()) {
-          <p class="practitioner-form__hint">
-            {{ 'practitioners.form.usersLoadError' | transloco }}
-          </p>
+        @if (usersState() === 'failed') {
+          @if (newFor() && !editing) {
+            <app-alert kind="error">
+              {{ 'practitioners.form.invitedLoadError' | transloco }}
+            </app-alert>
+            <button
+              mat-stroked-button
+              type="button"
+              class="practitioner-form__retry"
+              (click)="loadUsers()"
+            >
+              {{ 'practitioners.list.retry' | transloco }}
+            </button>
+          } @else {
+            <p class="practitioner-form__hint">
+              {{ 'practitioners.form.usersLoadError' | transloco }}
+            </p>
+          }
+        } @else if (invitedUnknown() && !editing) {
+          <app-alert kind="warning">
+            {{ 'practitioners.form.invitedUnknown' | transloco }}
+          </app-alert>
         }
 
         <app-form-actions
@@ -290,6 +322,10 @@ function eligible(user: ClinicUserDetails): boolean {
       margin-block: 0 var(--ds-space-2);
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-small);
+    }
+
+    .practitioner-form__retry {
+      margin-block: var(--ds-space-2) var(--ds-space-4);
     }
 
     .practitioner-form__license-error {
@@ -349,6 +385,9 @@ export class PractitionerForm implements OnInit {
   protected readonly provinces = PROVINCES;
   protected readonly licenseMatcher = licenseErrorState;
 
+  /** Before the form, whose validator reads it. */
+  protected readonly usersState = signal<'loading' | 'ready' | 'failed'>('loading');
+
   protected readonly form = new FormGroup(
     {
       displayName: new FormControl('', {
@@ -362,7 +401,9 @@ export class PractitionerForm implements OnInit {
         nonNullable: true,
         validators: [Validators.required, agendaColor],
       }),
-      userId: new FormControl<string | null>(null),
+      userId: new FormControl<string | null>(null, {
+        validators: [() => this.invitedNotRead()],
+      }),
     },
     { validators: licenseRules },
   );
@@ -371,9 +412,22 @@ export class PractitionerForm implements OnInit {
 
   /** The clinic's users, read once; the select offers those who may be linked. */
   private readonly users = signal<readonly ClinicUserDetails[]>([]);
-  protected readonly usersFailed = signal(false);
   /** {@link newFor} while it is one of the choices and has no record yet: not the user's change. */
   private suggested: string | null = null;
+
+  /** Why the user of {@link newFor} could not be chosen yet, which stops the save (#352). */
+  protected readonly userMissing = this.watch((): string | null => {
+    const errors = this.form.controls.userId.errors;
+    return errors?.['userLoading'] ? 'userLoading' : errors?.['userFailed'] ? 'userFailed' : null;
+  });
+
+  /** The users were read, and the one of {@link newFor} is not among those who may be linked. */
+  protected readonly invitedUnknown = computed(
+    () =>
+      this.usersState() === 'ready' &&
+      !!this.newFor() &&
+      !this.userOptions().some((option) => option.userId === this.newFor()),
+  );
 
   protected readonly color = toSignal(
     this.form.controls.agendaColor.valueChanges.pipe(map((value) => value.toUpperCase())),
@@ -539,14 +593,32 @@ export class PractitionerForm implements OnInit {
     });
   }
 
-  /** Chooses who the new record is for, unless the user already started on something else. */
+  /**
+   * A new record for {@link newFor} waits for that user: saved before, it would have no user and
+   * nobody would know, and the record of who leaves the clinic would stay active (#352).
+   */
+  private invitedNotRead(): ValidationErrors | null {
+    const state = this.usersState();
+    return state === 'ready' || !this.newFor() || this.practitioner()
+      ? null
+      : { [state === 'loading' ? 'userLoading' : 'userFailed']: true };
+  }
+
+  /** Chooses who the new record is for, and keeps what the user already wrote in the other fields. */
   private suggest(): void {
     const userId = this.newFor();
     if (!this.userOptions().some((option) => option.userId === userId)) {
       return;
     }
     this.suggested = userId;
-    if (this.practitioner() || this.form.dirty) {
+    if (this.practitioner()) {
+      return;
+    }
+    if (this.form.dirty) {
+      const control = this.form.controls.userId;
+      if (control.pristine) {
+        control.setValue(userId);
+      }
       return;
     }
     this.fill(null);
@@ -554,7 +626,8 @@ export class PractitionerForm implements OnInit {
   }
 
   /** Every page of the clinic's users, so all who may be linked are offered. */
-  private async loadUsers(): Promise<void> {
+  protected async loadUsers(): Promise<void> {
+    this.setUsersState('loading');
     try {
       const users: ClinicUserDetails[] = [];
       for (let page = 0; ; page++) {
@@ -567,9 +640,15 @@ export class PractitionerForm implements OnInit {
         }
       }
       this.users.set(users);
+      this.setUsersState('ready');
       this.suggest();
     } catch {
-      this.usersFailed.set(true);
+      this.setUsersState('failed');
     }
+  }
+
+  private setUsersState(state: 'loading' | 'ready' | 'failed'): void {
+    this.usersState.set(state);
+    this.form.controls.userId.updateValueAndValidity();
   }
 }
