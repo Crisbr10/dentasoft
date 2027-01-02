@@ -438,6 +438,20 @@ describe('BlockedPatients', () => {
       return row(patient).querySelector('[data-legal-export]') as HTMLButtonElement;
     }
 
+    it('names each button of the row starting with the text it shows, as whoever uses voice control says it', async () => {
+      await render([WAITING]);
+
+      const buttons = [...row(WAITING).querySelectorAll<HTMLButtonElement>('button')];
+      expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+        es.privacy.blocked.holds,
+        es.privacy.blocked.legalExport,
+      ]);
+      for (const button of buttons) {
+        const shown = button.textContent!.trim();
+        expect(button.getAttribute('aria-label')!.slice(0, shown.length)).toBe(shown);
+      }
+    });
+
     it('asks for the reason, from the closed list in Spanish, and warns about health data', async () => {
       await render([WAITING]);
 
