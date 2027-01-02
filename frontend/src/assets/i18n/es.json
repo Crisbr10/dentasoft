@@ -168,13 +168,72 @@
   },
   "home": {
     "title": "Inicio",
-    "health": {
-      "title": "Estado del servidor",
-      "checking": "Comprobando el servidor…",
-      "up": "El servidor funciona correctamente.",
-      "down": "El servidor responde, pero no está disponible.",
-      "unreachable": "No se puede conectar con el servidor.",
-      "retry": "Volver a comprobar"
+    "shortcuts": {
+      "title": "¿Qué quieres hacer?",
+      "book": {
+        "title": "Dar cita",
+        "text": "Busca un hueco y da una cita."
+      },
+      "agenda": {
+        "title": "Abrir la agenda",
+        "text": "Las citas del día y de la semana."
+      },
+      "newPatient": {
+        "title": "Nuevo paciente",
+        "text": "Da de alta a un paciente."
+      },
+      "patients": {
+        "title": "Pacientes",
+        "text": "Busca un paciente y abre su ficha."
+      },
+      "configuration": {
+        "title": "Configuración",
+        "text": "Los ajustes que tu rol puede ver y tus preferencias."
+      }
+    },
+    "setup": {
+      "title": "Pon en marcha tu clínica",
+      "loading": "Cargando…",
+      "progress": "{{done}} de {{total}} hechos. Puedes parar cuando quieras: lo guardado, guardado queda.",
+      "hide": "Ocultar esta lista",
+      "show": "Mostrar la puesta en marcha",
+      "allDone": "No falta nada por hacer: la clínica ya está en marcha.",
+      "unknown": "No se ha podido comprobar la puesta en marcha de la clínica.",
+      "retry": "Reintentar",
+      "saveError": "No se ha podido guardar el cambio. Inténtalo de nuevo.",
+      "open": "Abrir",
+      "state": {
+        "DONE": "Hecho",
+        "PENDING": "Pendiente",
+        "UNKNOWN": "No se ha podido comprobar"
+      },
+      "steps": {
+        "OPENING_HOURS": {
+          "title": "Datos y horario de apertura",
+          "text": "Los días y las horas en que abre la clínica. Sin ellos, nadie puede tener horario.",
+          "action": "Poner el horario"
+        },
+        "ROOMS": {
+          "title": "Gabinetes",
+          "text": "Las salas en las que se atiende.",
+          "action": "Añadir gabinetes"
+        },
+        "TEAM": {
+          "title": "Equipo",
+          "text": "Quién más entra en Dentasoft. Si lo haces todo tú, puedes ocultar esta lista.",
+          "action": "Invitar al equipo"
+        },
+        "PRACTITIONERS": {
+          "title": "Profesionales",
+          "text": "La ficha de quien atiende a pacientes. Sin ella no aparece en la agenda.",
+          "action": "Añadir un profesional"
+        },
+        "SCHEDULES": {
+          "title": "Horario semanal de los profesionales",
+          "text": "Cuándo atiende cada uno. Sin él no se ofrecen huecos.",
+          "action": "Poner un horario"
+        }
+      }
     }
   },
   "configuration": {

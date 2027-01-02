@@ -9,6 +9,9 @@ export type LocationStatus = NonNullable<LocationDetails['status']>;
 /** In the address of «Clínica», what leads to its opening hours (M00-T28). */
 export const HOURS_FRAGMENT = 'horario';
 
+/** What leads to its treatment rooms (M00-T29). */
+export const ROOMS_FRAGMENT = 'gabinetes';
+
 /** The days in the order of the week the clinic reads it, as the backend sorts them. */
 export const DAYS: readonly DayOfWeek[] = [
   'MONDAY',

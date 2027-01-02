@@ -17,7 +17,6 @@ import { appConfig } from './app.config';
 import { BROWSER_LOCATION } from './core/auth/oidc-config';
 import { ACTIVE_CLINIC_KEY } from './core/clinic/active-clinic';
 import { RUNTIME_CONFIG_FILE } from './core/config/runtime-config';
-import { HEALTH_PATH } from './features/home/health';
 
 const APP = 'https://app.dentasoft.test';
 const API = 'https://api.dentasoft.test';
@@ -43,7 +42,7 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     invitations: [],
   },
   [`${API}/api/v1/clinic/preferences`]: { chosen: {}, effective: { language: 'ES' }, version: 0 },
-  [`${API}${HEALTH_PATH}`]: { status: 'UP' },
+  [`${API}/api/v1/clinic/setup`]: [{ step: 'OPENING_HOURS', state: 'PENDING' }],
 };
 
 /**
@@ -105,6 +104,9 @@ describe('App', () => {
     expect(page.querySelector('.topbar__brand')?.textContent).toContain(translations.app.name);
     expect(page.querySelector('app-clinic-menu button')?.textContent).toContain(CLINIC_NAME);
     expect(page.querySelector('app-home h1')?.textContent).toContain(translations.home.title);
+    expect(page.querySelector('app-setup-list h2')?.textContent).toContain(
+      translations.home.setup.title,
+    );
   });
 
   // Whoever has not accepted their invitation yet reads «Aceptar la invitación y entrar» there.

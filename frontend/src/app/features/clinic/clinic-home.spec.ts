@@ -1112,6 +1112,47 @@ describe('ClinicHome', () => {
     });
   });
 
+  describe('from a link to one of its blocks', () => {
+    /** Opens the screen with that address and answers everything it asks for. */
+    async function openAt(address: string): Promise<HTMLElement> {
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(address);
+      fixture = TestBed.createComponent(ClinicHome);
+      // In the page, as the focus only goes to what is there.
+      document.body.append(root());
+      fixture.detectChanges();
+      (await expectRequest('GET', CLINIC)).flush(DETAILS);
+      (await expectRequest('GET', SETTINGS)).flush(OPTIONS);
+      (await expectRequest('GET', HOURS)).flush(WEEK);
+      (await expectRequest('GET', LOGO)).flush({});
+      (await expectRequest('GET', LOCATIONS)).flush(page([ROOM_1]));
+      await vi.waitFor(async () => {
+        await settle();
+        expect(row('l-1')).toBeTruthy();
+      });
+      await settle();
+      return document.activeElement as HTMLElement;
+    }
+
+    afterEach(() => {
+      root().remove();
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ['horario', es.clinic.hours.title],
+      ['gabinetes', es.clinic.locations.title],
+    ])('goes to the title of #%s', async (fragment, title) => {
+      const focused = await openAt(`/configuracion/clinica#${fragment}`);
+
+      expect(focused.tagName).toBe('H3');
+      expect(focused.textContent?.trim()).toBe(title);
+    });
+
+    it('stays at the top without one', async () => {
+      expect(await openAt('/configuracion/clinica')).toBe(document.body);
+    });
+  });
+
   it('keeps the other blocks usable when one fails to load', async () => {
     fixture = TestBed.createComponent(ClinicHome);
     fixture.detectChanges();
