@@ -3,8 +3,8 @@ apartado: Primeros pasos
 tipo: guia
 pantallas: [/, /clinica, /configuracion, /ayuda, /ayuda/:guia]
 principal: [/, /configuracion]
-buscar: [menú, barra, encontrar, buscar paciente, atajo, teclado, salir, cerrar sesión, otra clínica, cambiar de clínica, ayuda, inicio, empezar]
-actualizada: 2027-01-01
+buscar: [menú, barra, encontrar, buscar paciente, atajo, teclado, salir, cerrar sesión, otra clínica, cambiar de clínica, ayuda, inicio, accesos directos, empezar]
+actualizada: 2027-01-02
 ---
 
 # Moverse por Dentasoft: menú, buscador, Ayuda y cambio de clínica
@@ -53,6 +53,14 @@ No hay un orden: cada punto se entiende por separado. Ve al que te haga falta.
 
 En la Ayuda, escribe qué quieres hacer, por ejemplo *mover una cita*. No hace falta saber el nombre de la guía ni poner las tildes. Para leerla en papel, pulsa «Imprimir esta guía».
 
+## En «Inicio»
+
+Es lo primero que ves al entrar: accesos directos a lo que más se hace. Pulsa en cualquier parte de uno para abrirlo.
+
+- **Recepción, Odontología e Higiene dental**: «Dar cita», «Abrir la agenda», «Nuevo paciente», «Pacientes» y «Configuración».
+- **Facturación**: «Pacientes» y «Configuración».
+- **Administración de la clínica**: los mismos que Recepción. Mientras falte algo por configurar, en su lugar sale una lista con lo que falta: mira [Poner en marcha la clínica](poner-en-marcha.md).
+
 ## En «Configuración»
 
 A la izquierda están los apartados que tu rol puede ver. Si uno no aparece, es que no lo tienes permitido: mira [los permisos de cada rol](permisos-de-cada-rol.md).
@@ -70,4 +78,5 @@ A la izquierda están los apartados que tu rol puede ver. Si uno no aparece, es 
 ## Relacionado
 
 - [Aceptar la invitación y entrar](aceptar-la-invitacion.md)
+- [Poner en marcha la clínica](poner-en-marcha.md)
 - [Permisos de cada rol](permisos-de-cada-rol.md)

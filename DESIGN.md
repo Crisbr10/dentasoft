@@ -281,7 +281,7 @@ Principios:
 
 ## Maquetación
 
-**Obligatoria.** Toda pantalla se monta con los componentes de `frontend/src/app/shared/layout` y es de uno de los cinco tipos de página de abajo. Una pantalla no define anchos, cabeceras, barras de acciones ni avisos propios. Esta sección solo fija la distribución y la estructura: colores, tipografía y formas siguen siendo los del resto de este fichero.
+**Obligatoria.** Toda pantalla se monta con los componentes de `frontend/src/app/shared/layout` y es de uno de los seis tipos de página de abajo. Una pantalla no define anchos, cabeceras, barras de acciones ni avisos propios. Esta sección solo fija la distribución y la estructura: colores, tipografía y formas siguen siendo los del resto de este fichero.
 
 ### Marco
 
@@ -309,13 +309,16 @@ Solo hay cuatro, siempre centrados. Ninguno más:
 | --- | --- | --- |
 | Completo | todo el ancho disponible | listados y agenda |
 | Amplio | 1280 px (`page-wide`) | fichas |
-| Formulario | 960 px (`page-form`) | formularios y portada de la Ayuda |
+| Formulario | 960 px (`page-form`) | formularios, «Inicio» y portada de la Ayuda |
 | Lectura | 720 px (`page-reading`) | una guía de la Ayuda, para que las líneas no sean demasiado largas |
 
 Se eligen con la variante de ancho de `app-page`; el de lectura lo pone `app-help-layout`. Los ficheros de `features/` no escriben `max-width`, `max-inline-size` (salvo `100%`) ni anchos fijos: `frontend/scripts/design-rules.test.mjs` lo comprueba.
 
 ### Tipos de página
 
+- **Inicio** (`/`, M00-T29), con `app-page width="form"`. Enseña una sola de estas dos cosas, nunca una y luego la otra: mientras no se sabe cuál toca, dice «Cargando…».
+  - **Puesta en marcha**, para Administración mientras falte algo: la lista de puntos en orden, cada uno con su estado (icono y texto, nunca solo el color) y el enlace a donde se hace. Solo el primero pendiente lleva el botón principal y el fondo `primary-subtle`.
+  - **Accesos directos**, para los demás: una rejilla de tarjetas con icono, título y una línea de texto. Toda la tarjeta es un enlace. «Dar cita» va la primera, con los colores de `button-primary`.
 - **Listado:**
   - Cabecera: título, número de resultados y acción principal a la derecha.
   - Barra con un solo buscador y filtros compactos en línea.
