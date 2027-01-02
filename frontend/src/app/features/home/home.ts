@@ -137,6 +137,10 @@ export class Home {
   protected show(): Promise<void> {
     return this.act(async (clinicId) => {
       await this.read(clinicId);
+      if (clinicId !== this.clinic.id()) {
+        // The change would be saved in the clinic they are in now.
+        return null;
+      }
       await this.preferences.hideSetup(false);
       if (clinicId === this.clinic.id()) {
         this.allDone.set(this.view() === 'shortcuts');

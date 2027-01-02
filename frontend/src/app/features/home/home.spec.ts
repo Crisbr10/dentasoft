@@ -408,6 +408,23 @@ describe('Home', () => {
       expect(text(list())).toContain('1 de 5 hechos.');
     });
 
+    it('never shows the list of the new clinic for what was pressed in the one left', async () => {
+      create();
+      await answerPreferences(true);
+      button(texts.show)?.click();
+      await settle();
+      const late = http.expectOne(SETUP);
+
+      clinicId.set(B);
+      await settle();
+      await answerPreferences(true);
+      await answer(late, 'PENDING');
+
+      // It would be saved in B, the clinic the requests go to now.
+      http.expectNone({ method: 'PUT', url: HIDE });
+      expect(button(texts.show)).toBeTruthy();
+    });
+
     it('hides the list only in the clinic where it was pressed', async () => {
       await open('PENDING');
       button(texts.hide)?.click();
