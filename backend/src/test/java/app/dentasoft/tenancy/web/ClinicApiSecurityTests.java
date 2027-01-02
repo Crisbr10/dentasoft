@@ -19,6 +19,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +80,9 @@ class ClinicApiSecurityTests {
             "GET /api/v1/clinic/hours-of-operation",
             "GET /api/v1/clinic/locations",
             "GET /api/v1/clinic/locations/{id}");
+
+    /** The reads only for whoever administers the clinic (M00-T29). */
+    private static final List<String> ADMIN_READS = List.of("GET /api/v1/clinic/setup");
 
     /** Every write of the module, as mapped, with a valid body: a refusal comes from the role, never from validation. */
     private static final Map<String, String> WRITES = Map.of(
@@ -153,8 +157,9 @@ class ClinicApiSecurityTests {
                 .collect(Collectors.toSet());
 
         assertThat(mapped)
-                .containsExactlyInAnyOrderElementsOf(
-                        Stream.concat(READS.stream(), WRITES.keySet().stream()).toList());
+                .containsExactlyInAnyOrderElementsOf(Stream.of(READS, ADMIN_READS, WRITES.keySet())
+                        .flatMap(Collection::stream)
+                        .toList());
     }
 
     @ParameterizedTest
@@ -173,6 +178,7 @@ class ClinicApiSecurityTests {
                 "PUT " + LOCATION,
                 "POST " + LOCATION + "/deactivation",
                 "POST " + LOCATION + "/activation",
+                "GET /api/v1/clinic/setup",
                 "GET /api/v1/clinic/",
                 "GET /api/v1/clinic/does-not-exist",
                 "OPTIONS /api/v1/clinic/locations"
@@ -190,6 +196,14 @@ class ClinicApiSecurityTests {
             assertThat(as(MEMBERS.get(role), withRoom(read)))
                     .as("%s as %s", read, role)
                     .hasStatus2xxSuccessful();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ClinicRole.class, names = "ADMIN_CLINICA", mode = EnumSource.Mode.EXCLUDE)
+    void onlyTheClinicAdministratorReadsTheSetup(ClinicRole role) {
+        for (String read : ADMIN_READS) {
+            assertForbidden(as(MEMBERS.get(role), read));
         }
     }
 
@@ -222,6 +236,7 @@ class ClinicApiSecurityTests {
         assertThat(as(admin, "PUT /api/v1/clinic/hours-of-operation " + HOURS_BODY))
                 .hasStatusOk();
         assertThat(as(admin, "GET /api/v1/clinic/locations")).hasStatusOk();
+        assertThat(as(admin, "GET /api/v1/clinic/setup")).hasStatusOk();
 
         MvcTestResult created =
                 as(admin, "POST /api/v1/clinic/locations " + LOCATION_BODY.replace("Gabinete 1", "Gabinete 2"));
@@ -240,7 +255,7 @@ class ClinicApiSecurityTests {
     @Test
     void deniesThePlatformAdministratorWithoutAMembership() {
         for (String endpoint : Stream.concat(
-                        READS.stream(),
+                        Stream.concat(READS.stream(), ADMIN_READS.stream()),
                         WRITES.entrySet().stream().map(write -> write.getKey() + " " + write.getValue()))
                 .toList()) {
             assertForbidden(request(withRoom(endpoint))
