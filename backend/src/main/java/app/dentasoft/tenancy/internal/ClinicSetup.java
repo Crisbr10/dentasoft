@@ -3,12 +3,14 @@ package app.dentasoft.tenancy.internal;
 import app.dentasoft.shared.Logging;
 import app.dentasoft.tenancy.SetupCheck;
 import app.dentasoft.tenancy.SetupStep;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,23 +32,27 @@ public class ClinicSetup {
 
     /**
      * Every step in order. One that cannot be checked is {@link State#UNKNOWN}, never done, and does not stop the
-     * others. Never inside a transaction: each check has its own (see {@link SetupCheck}).
+     * others. Without a database connection the remaining ones are not asked: each would wait for one in turn. Never
+     * inside a transaction: each check has its own (see {@link SetupCheck}).
      */
     @PreAuthorize(SetupCheck.ADMIN)
     @Transactional(propagation = Propagation.NEVER)
     public List<StepState> steps() {
-        return checks.stream()
-                .map(check -> new StepState(check.step(), stateOf(check)))
-                .toList();
-    }
-
-    private static State stateOf(SetupCheck check) {
-        try {
-            return check.done() ? State.DONE : State.PENDING;
-        } catch (RuntimeException failure) {
-            log.error("Could not check the setup step {}", check.step(), Logging.redacted(failure));
-            return State.UNKNOWN;
+        List<StepState> steps = new ArrayList<>();
+        boolean connected = true;
+        for (SetupCheck check : checks) {
+            State state = State.UNKNOWN;
+            if (connected) {
+                try {
+                    state = check.done() ? State.DONE : State.PENDING;
+                } catch (RuntimeException failure) {
+                    connected = !(failure instanceof CannotCreateTransactionException);
+                    log.error("Could not check the setup step {}", check.step(), Logging.redacted(failure));
+                }
+            }
+            steps.add(new StepState(check.step(), state));
         }
+        return steps;
     }
 
     /** {@code UNKNOWN}: it could not be checked. */
