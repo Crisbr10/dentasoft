@@ -237,6 +237,9 @@ class GuidePermissionsTests {
     private static final String PLATFORM = "the platform's administration, which has no role in the clinic";
     private static final String OTHER_MODULES = "other modules ask it for what they show: it is behind no screen";
 
+    private static final String SETUP_LIST =
+            "the list of the home page that says what the clinic still needs: each screen it opens has its own row";
+
     /** Protected methods no row talks about, and why. A whole class, or one method. */
     private static final Map<String, String> LEFT_OUT = Map.ofEntries(
             entry("ActiveClinicAccess", OWN_ACCOUNT),
@@ -258,6 +261,14 @@ class GuidePermissionsTests {
             entry("PractitionerRoles.requireActive", OTHER_MODULES),
             entry("PractitionerRoles.describe", OTHER_MODULES),
             entry("PractitionerRoles.ownId", OTHER_MODULES),
+            entry("PractitionerRoles.anyActiveAmong", OTHER_MODULES),
+            entry("ClinicSetup", SETUP_LIST),
+            entry("OpeningHoursSetupCheck", SETUP_LIST),
+            entry("RoomsSetupCheck", SETUP_LIST),
+            entry("TeamSetupCheck", SETUP_LIST),
+            entry("PractitionersSetupCheck", SETUP_LIST),
+            entry("SchedulesSetupCheck", SETUP_LIST),
+            entry("UserPreferences.hideSetup", SETUP_LIST),
             entry("DocumentRecords.quarantine", "no screen shows the documents in quarantine, so the guide cannot"));
 
     /** The files that look at the user's roles inside a method, how many times, and what checks that rule. */

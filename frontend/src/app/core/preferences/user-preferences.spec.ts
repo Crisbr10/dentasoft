@@ -121,6 +121,35 @@ describe('UserPreferences', () => {
     expect(preferences.current()).toBeNull();
   });
 
+  it('a failure in the clinic left says nothing about the new one', async () => {
+    clinicId.set('a');
+    const preferences = create();
+    http.expectOne(PREFERENCES).flush(null, { status: 500, statusText: 'Error' });
+    await vi.waitFor(() => expect(preferences.failed()).toBe(true));
+
+    clinicId.set('b');
+    TestBed.tick();
+
+    expect(preferences.failed()).toBe(false);
+    http.expectOne(PREFERENCES).flush(details('DAY'));
+  });
+
+  it('hides the setup list and keeps what the backend answered', async () => {
+    clinicId.set('a');
+    const preferences = create();
+    http.expectOne(PREFERENCES).flush({ ...details('DAY'), setupHidden: false });
+
+    const hiding = preferences.hideSetup(true);
+    const request = http.expectOne(`${PREFERENCES}/setup`);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ hidden: true });
+    request.flush({ ...details('DAY', 1), setupHidden: true });
+    await hiding;
+
+    expect(preferences.current()?.setupHidden).toBe(true);
+    expect(preferences.current()?.version).toBe(1);
+  });
+
   it('saves the choices and keeps what the backend answered', async () => {
     clinicId.set('a');
     const preferences = create();

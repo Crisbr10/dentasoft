@@ -112,7 +112,7 @@ test('every screen at 1440×900 and 1366×768, with its accessibility check', { 
     {
       name: 'inicio',
       open: '/',
-      ready: (page) => [heading(page, 'Inicio', 1), page.locator('[data-status=up]')],
+      ready: (page) => [heading(page, 'Inicio', 1), page.locator('app-setup-list [data-step=TEAM][data-state=PENDING]')],
     },
     {
       name: 'clinica-selector',

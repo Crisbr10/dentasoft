@@ -6,5 +6,6 @@ import { Effective } from '../models/effective';
 export interface PreferencesDetails {
   chosen?: Choices;
   effective?: Effective;
+  setupHidden?: boolean;
   version?: number;
 }

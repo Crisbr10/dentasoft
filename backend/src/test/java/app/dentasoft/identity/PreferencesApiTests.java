@@ -1,5 +1,6 @@
 package app.dentasoft.identity;
 
+import static app.dentasoft.SecurityResponses.assertForbidden;
 import static app.dentasoft.TestPostgresConfiguration.connectAsOwner;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -12,6 +13,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -47,6 +49,7 @@ class PreferencesApiTests {
     private static final UUID BILLING = UUID.fromString("5f0c2b1e-0000-4000-8000-0000000012a5");
     private static final List<UUID> USERS = List.of(ADMIN, DENTIST, RECEPTIONIST, HYGIENIST, BILLING);
     private static final String PATH = "/api/v1/clinic/preferences";
+    private static final String SETUP_PATH = PATH + "/setup";
     private static final String LANGUAGE_PATH = "/api/v1/me/language";
 
     @Autowired
@@ -354,7 +357,60 @@ class PreferencesApiTests {
                 .isNull();
     }
 
+    /** M00-T29: for that person in that clinic, and found again from another session. */
+    @Test
+    void anAdministratorHidesTheSetupListAndShowsItAgain() throws SQLException {
+        UUID otherAdmin = RECEPTIONIST;
+        IdentityTestDatabase.setRoles(CLINIC_A, otherAdmin, Set.of(ClinicRole.ADMIN_CLINICA));
+        IdentityTestDatabase.insertMembership(CLINIC_B, ADMIN, ClinicRole.ADMIN_CLINICA, true);
+        assertSetupHidden(get(PATH, ADMIN), false);
+
+        assertSetupHidden(put(SETUP_PATH, ADMIN, "{\"hidden\":true}"), true);
+        // Twice is the same as once.
+        assertSetupHidden(put(SETUP_PATH, ADMIN, "{\"hidden\":true}"), true);
+
+        assertSetupHidden(get(PATH, ADMIN), true);
+        assertSetupHidden(getIn(CLINIC_B, PATH, ADMIN), false);
+        assertSetupHidden(get(PATH, otherAdmin), false);
+
+        assertSetupHidden(put(SETUP_PATH, ADMIN, "{\"hidden\":false}"), false);
+        assertSetupHidden(get(PATH, ADMIN), false);
+    }
+
+    /** Neither changes what the other one saved. */
+    @Test
+    void theSetupListAndTheOtherPreferencesAreSavedApart() {
+        put(PATH, ADMIN, preferences("WEEK", null, null, null));
+        put(SETUP_PATH, ADMIN, "{\"hidden\":true}");
+        assertThat(get(PATH, ADMIN))
+                .bodyJson()
+                .extractingPath("$.chosen.agendaView")
+                .isEqualTo("WEEK");
+
+        MvcTestResult saved = put(PATH, ADMIN, preferences("DAY", null, null, 1L));
+
+        assertSetupHidden(saved, true);
+        assertThat(saved).bodyJson().extractingPath("$.chosen.agendaView").isEqualTo("DAY");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ClinicRole.class, mode = EnumSource.Mode.EXCLUDE, names = "ADMIN_CLINICA")
+    void onlyAnAdministratorHidesTheSetupList(ClinicRole role) {
+        assertForbidden(put(SETUP_PATH, userWith(role), "{\"hidden\":true}"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"hidden\":null}", "{\"hidden\":\"maybe\"}"})
+    void hidingTheSetupListNeedsAValue(String body) {
+        assertThat(put(SETUP_PATH, ADMIN, body)).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
     // --- Helpers ---
+
+    private static void assertSetupHidden(MvcTestResult preferences, boolean hidden) {
+        assertThat(preferences).hasStatusOk();
+        assertThat(preferences).bodyJson().extractingPath("$.setupHidden").isEqualTo(hidden);
+    }
 
     private static UUID userWith(ClinicRole role) {
         return switch (role) {
@@ -455,10 +511,14 @@ class PreferencesApiTests {
     }
 
     private MvcTestResult get(String path, UUID user) {
+        return getIn(CLINIC_A, path, user);
+    }
+
+    private MvcTestResult getIn(UUID clinic, String path, UUID user) {
         return mvc.get()
                 .uri(path)
                 .header(HttpHeaders.AUTHORIZATION, TestTokens.token(user).bearer())
-                .header(ApiSecurity.CLINIC_HEADER, CLINIC_A.toString())
+                .header(ApiSecurity.CLINIC_HEADER, clinic.toString())
                 .exchange();
     }
 

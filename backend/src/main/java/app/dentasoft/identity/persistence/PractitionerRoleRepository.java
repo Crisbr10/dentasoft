@@ -25,6 +25,10 @@ public interface PractitionerRoleRepository extends JpaRepository<PractitionerRo
 
     List<PractitionerRole> findAllByIdIn(Collection<UUID> ids);
 
+    boolean existsByStatus(PractitionerRoleStatus status);
+
+    boolean existsByStatusAndIdIn(PractitionerRoleStatus status, Collection<UUID> ids);
+
     /**
      * The record with {@code id}, locked for sharing ({@code SELECT … FOR SHARE}) until the transaction ends: it cannot
      * be deactivated meanwhile, as while giving the practitioner a new appointment (M06).

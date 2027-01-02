@@ -387,3 +387,20 @@
   - [ ] Al terminar de crear la cuenta, la persona entra directamente, solo si Keycloak lo ofrece sin debilitar la seguridad. Si no, se le avisa de que se le pedirá un código nuevo (#161). **Decidido, no hecho aquí**: Keycloak 26.8 termina siempre el enlace de la invitación sin abrir la sesión, así que no hay entrada directa. El aviso se hace en #161
   - [x] Los enlaces entre pantallas avisan antes de perder algo a medio escribir
   - [x] Textos con Transloco. Comprobado con una clínica nueva y vacía, y las páginas de la guía y sus capturas al día
+
+### M00-T29 · «Inicio»: puesta en marcha de la clínica
+
+- **Estado**: hecho
+- **Depende de**: M00-T28
+- **Descripción**: «Inicio» deja de mostrar el estado del servidor, que a una clínica no le sirve. Mientras falte algo por configurar, Administración ve la lista «Pon en marcha tu clínica», calculada con los datos reales de la clínica activa. Los demás roles, y Administración al terminar, ven accesos directos a lo que su rol puede hacer. Sin estadísticas ni gráficos. Encontrado al seguir la guía con una clínica nueva (#310).
+- **Criterios de aceptación**:
+  - [x] Ningún rol de clínica ve el estado del servidor
+  - [x] Cada punto de la lista (datos y horario de apertura, gabinetes, equipo, profesionales, horario semanal de los profesionales) se calcula con los datos reales de la clínica activa, no con una marca guardada a mano
+  - [x] La lista desaparece al completarse. También se puede ocultar antes y volver a mostrar: vale para esa persona en esa clínica, en cualquier ordenador
+  - [x] En una clínica que ya está en marcha, la lista no aparece ni un instante al entrar
+  - [x] Cada rol solo ve accesos a pantallas que puede usar. La administración de la plataforma, sin clínica, va a «Plataforma»
+  - [x] Al cambiar de clínica, «Inicio» muestra la de la nueva. Un test comprueba que no se mezclan
+  - [x] «Inicio» no muestra datos de pacientes
+  - [x] Un fallo al cargar un punto no bloquea los demás ni lo da por hecho
+  - [x] Textos con Transloco, accesible con teclado, y capturas a 1440, 768 y 390 px
+  - [x] Actualizados `DESIGN.md` y las páginas de la guía que hablan de «Inicio», con sus capturas

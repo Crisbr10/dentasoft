@@ -4,6 +4,7 @@ import { Api } from '../../api/api';
 import { clinicSections } from '../../api/fn/configuration-sections-controller/clinic-sections';
 import { platformSections } from '../../api/fn/configuration-sections-controller/platform-sections';
 import { VisibleSection } from '../../api/models/visible-section';
+import { CONFIGURATION_ROUTE } from '../../core/auth/routes';
 import { Session } from '../../core/auth/session';
 import { ActiveClinic } from '../../core/clinic/active-clinic';
 
@@ -67,6 +68,12 @@ export const SECTIONS: readonly SectionEntry[] = [
     icon: 'settings',
   },
 ];
+
+/** The address of a section, for the links that lead to it from other screens. */
+export function sectionAddress(id: SectionId): string {
+  const entry = SECTIONS.find((section) => section.id === id);
+  return entry ? `${CONFIGURATION_ROUTE}/${entry.path}` : CONFIGURATION_ROUTE;
+}
 
 /**
  * The configuration sections the user sees (M02-T09): by their role in the active clinic and,

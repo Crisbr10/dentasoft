@@ -24,6 +24,8 @@ public interface LocationRepository extends JpaRepository<Location, UUID> {
 
     Page<Location> findAllByStatus(LocationStatus status, Pageable pageable);
 
+    boolean existsByStatus(LocationStatus status);
+
     @Query(
             "SELECT count(l) > 0 FROM Location l WHERE l.status = app.dentasoft.tenancy.persistence.LocationStatus.ACTIVE"
                     + " AND lower(l.name) = lower(:name)")

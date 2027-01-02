@@ -280,6 +280,13 @@ public class PractitionerRoles implements ActivePractitioners {
     @Override
     @PreAuthorize(MEMBER)
     @Transactional(readOnly = true)
+    public boolean anyActiveAmong(Collection<UUID> ids) {
+        return !ids.isEmpty() && practitioners.existsByStatusAndIdIn(PractitionerRoleStatus.ACTIVE, ids);
+    }
+
+    @Override
+    @PreAuthorize(MEMBER)
+    @Transactional(readOnly = true)
     public Optional<UUID> ownId() {
         return CurrentUser.id()
                 .flatMap(practitioners::findByUserId)

@@ -12,6 +12,7 @@ import { TranslocoService } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
 import { setLanguage } from '../../api/fn/me-controller/set-language';
+import { hideSetup } from '../../api/fn/preferences-controller/hide-setup';
 import { preferences } from '../../api/fn/preferences-controller/preferences';
 import { updatePreferences } from '../../api/fn/preferences-controller/update-preferences';
 import { PreferencesDetails } from '../../api/models/preferences-details';
@@ -66,6 +67,8 @@ export class UserPreferences {
   constructor() {
     effect(() => {
       const clinicId = this.clinic.id();
+      // What failed in the clinic left says nothing about this one.
+      this.failed.set(false);
       if (clinicId) {
         void this.load(clinicId);
       }
@@ -92,8 +95,21 @@ export class UserPreferences {
 
   /** Replaces the user's choices in the active clinic; throws what the API answered. */
   async save(body: UpdatePreferencesRequest): Promise<PreferencesDetails> {
+    return this.keep(() => this.api.invoke(updatePreferences, { body }));
+  }
+
+  /**
+   * Hides or shows again the list «Pon en marcha tu clínica» of the home page (M00-T29), only for
+   * the user in the active clinic; throws what the API answered.
+   */
+  async hideSetup(hidden: boolean): Promise<void> {
+    await this.keep(() => this.api.invoke(hideSetup, { body: { hidden } }));
+  }
+
+  /** What a change left, unless the user is already in another clinic. */
+  private async keep(change: () => Promise<PreferencesDetails>): Promise<PreferencesDetails> {
     const clinicId = this.clinic.id();
-    const details = await this.api.invoke(updatePreferences, { body });
+    const details = await change();
     if (clinicId && clinicId === this.clinic.id()) {
       this.reads++;
       this.state.set({ clinicId, details });

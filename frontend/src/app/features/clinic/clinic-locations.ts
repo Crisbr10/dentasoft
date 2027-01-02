@@ -27,9 +27,10 @@ import { FailureMessage } from '../../shared/forms/failure-message';
 import { SaveFailure, toActionFailure } from '../../shared/forms/save-failure';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
 import { Alert } from '../../shared/layout/alert';
+import { arrivalAt } from '../../shared/layout/arrival';
 import { EmptyState } from '../../shared/layout/empty-state';
 import { FormSection } from '../../shared/layout/form-section';
-import { LocationStatus } from './clinic-rules';
+import { LocationStatus, ROOMS_FRAGMENT } from './clinic-rules';
 import { LocationForm, SavedLocation } from './location-form';
 
 /** Rooms per page of the list (the backend accepts up to 50). */
@@ -230,6 +231,7 @@ export class ClinicLocations implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly arrive = arrivalAt(ROOMS_FRAGMENT);
 
   /** ADMIN_CLINICA (access EDIT) manages the rooms; the other roles only read the list. */
   readonly canEdit = input(false);
@@ -251,7 +253,7 @@ export class ClinicLocations implements OnInit {
   protected readonly editing = signal<LocationDetails | null>(null);
 
   ngOnInit(): void {
-    void this.load(0);
+    void this.load(0).then(() => this.arrive());
   }
 
   // The backend's default order is the name; no sort is sent (see issue #160).

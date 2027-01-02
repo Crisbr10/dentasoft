@@ -1,32 +1,56 @@
-<app-page>
+<app-page width="form">
   <app-page-header [title]="'home.title' | transloco" />
 
-  <app-form-section [title]="'home.health.title' | transloco" [attr.data-status]="status()">
-    <app-alert>
-      @if (status() === 'checking') {
-        {{ 'home.health.checking' | transloco }}
-      }
-    </app-alert>
-    <app-alert kind="success">
-      @if (status() === 'up') {
-        {{ 'home.health.up' | transloco }}
-      }
-    </app-alert>
-    <app-alert kind="error">
-      @if (status() === 'down' || status() === 'unreachable') {
-        {{ statusKey() | transloco }}
-      }
-    </app-alert>
-    <app-action-bar [sticky]="false">
+  <app-alert>
+    @if (view() === 'loading') {
+      {{ 'home.setup.loading' | transloco }}
+    }
+  </app-alert>
+  <app-alert kind="warning">
+    @if (view() === 'unknown') {
+      <p class="home__notice">{{ 'home.setup.unknown' | transloco }}</p>
       <button
         mat-stroked-button
         type="button"
-        [disabled]="status() === 'checking'"
+        [disabled]="busy()"
+        disabledInteractive
         (click)="retry()"
       >
         <mat-icon svgIcon="refresh" />
-        {{ 'home.health.retry' | transloco }}
+        {{ 'home.setup.retry' | transloco }}
       </button>
-    </app-action-bar>
-  </app-form-section>
+    }
+  </app-alert>
+  <app-alert kind="success">
+    @if (allDone()) {
+      {{ 'home.setup.allDone' | transloco }}
+    }
+  </app-alert>
+  <app-alert kind="error">
+    @if (saveFailed()) {
+      {{ 'home.setup.saveError' | transloco }}
+    }
+  </app-alert>
+
+  @switch (view()) {
+    @case ('loading') {}
+    @case ('list') {
+      <app-setup-list [steps]="steps() ?? []" [busy]="busy()" (dismissed)="hide()" />
+    }
+    @default {
+      <app-shortcuts [roles]="roles()" />
+      @if (view() === 'hidden') {
+        <button
+          class="home__show"
+          mat-button
+          type="button"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="show()"
+        >
+          {{ 'home.setup.show' | transloco }}
+        </button>
+      }
+    }
+  }
 </app-page>

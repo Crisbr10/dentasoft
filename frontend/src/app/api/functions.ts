@@ -41,6 +41,8 @@ export type { Preferences$Params as Preferences$Params } from './fn/preferences-
 export { preferences as preferences } from './fn/preferences-controller/preferences';
 export type { UpdatePreferences$Params as UpdatePreferences$Params } from './fn/preferences-controller/update-preferences';
 export { updatePreferences as updatePreferences } from './fn/preferences-controller/update-preferences';
+export type { HideSetup$Params as HideSetup$Params } from './fn/preferences-controller/hide-setup';
+export { hideSetup as hideSetup } from './fn/preferences-controller/hide-setup';
 export type { ChangePractitionerSchedule$Params as ChangePractitionerSchedule$Params } from './fn/practitioner-schedules-controller/change-practitioner-schedule';
 export { changePractitionerSchedule as changePractitionerSchedule } from './fn/practitioner-schedules-controller/change-practitioner-schedule';
 export type { ListPractitionerSchedules$Params as ListPractitionerSchedules$Params } from './fn/practitioner-schedules-controller/list-practitioner-schedules';
@@ -203,6 +205,8 @@ export type { PlatformSections$Params as PlatformSections$Params } from './fn/co
 export { platformSections as platformSections } from './fn/configuration-sections-controller/platform-sections';
 export type { ClinicSections$Params as ClinicSections$Params } from './fn/configuration-sections-controller/clinic-sections';
 export { clinicSections as clinicSections } from './fn/configuration-sections-controller/clinic-sections';
+export type { Steps$Params as Steps$Params } from './fn/clinic-setup-controller/steps';
+export { steps as steps } from './fn/clinic-setup-controller/steps';
 export type { GetPatientRetention$Params as GetPatientRetention$Params } from './fn/patient-retention-controller/get-patient-retention';
 export { getPatientRetention as getPatientRetention } from './fn/patient-retention-controller/get-patient-retention';
 export type { ExportPatient$Params as ExportPatient$Params } from './fn/patient-export-controller/export-patient';

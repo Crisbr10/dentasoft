@@ -24,7 +24,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { map, startWith } from 'rxjs';
 
@@ -39,6 +38,7 @@ import { invalidWith } from '../../shared/forms/invalid-with';
 import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
+import { arrivalAt } from '../../shared/layout/arrival';
 import { FormSection } from '../../shared/layout/form-section';
 import {
   DAYS,
@@ -279,7 +279,7 @@ export class OpeningHoursForm implements OnInit {
   private readonly api = inject(Api);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-  private readonly router = inject(Router);
+  private readonly arrive = arrivalAt(HOURS_FRAGMENT);
 
   /** ADMIN_CLINICA (access EDIT) edits; the other roles only see the week. */
   readonly canEdit = input(false);
@@ -329,22 +329,6 @@ export class OpeningHoursForm implements OnInit {
 
   ngOnInit(): void {
     void this.load().then(() => this.arrive());
-  }
-
-  /** From a link to the opening hours: to their title, past the blocks above them. */
-  private arrive(): void {
-    if (this.router.parseUrl(this.router.url).fragment !== HOURS_FRAGMENT) {
-      return;
-    }
-    afterNextRender(
-      () => {
-        const title = this.host.nativeElement.querySelector<HTMLElement>('h3');
-        title?.setAttribute('tabindex', '-1');
-        title?.focus({ preventScroll: true });
-        this.host.nativeElement.scrollIntoView();
-      },
-      { injector: this.injector },
-    );
   }
 
   protected async load(): Promise<void> {

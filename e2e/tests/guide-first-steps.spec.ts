@@ -262,8 +262,16 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
     await expect(user.getByText(empty)).toBeVisible();
   });
 
-  await test.step('step 1: the opening hours', async () => {
-    await section('Clínica');
+  await test.step('the list of «Inicio», and step 1: the opening hours', async () => {
+    await menu(user, 'Inicio').click();
+    const setup = user.locator('app-setup-list');
+    await expect(setup.getByText('Pendiente', { exact: true })).toHaveCount(5);
+    const first = setup.getByRole('link', { name: 'Poner el horario' });
+    // Only how it begins: the whole list weighs more than a capture may.
+    const row = (id: string) => setup.locator(`[data-step=${id}]`);
+    await capture('lista', first, heading(user, 'Pon en marcha tu clínica'), row('OPENING_HOURS'), row('ROOMS'));
+    await first.click();
+    await expect(heading(user, 'Horario de apertura')).toBeFocused();
     const hours = user.getByRole('region', { name: 'Horario de apertura' });
     await expect(hours.getByText('Cerrado', { exact: true })).toHaveCount(7);
     const monday = hours.locator('fieldset[data-day=MONDAY]');
@@ -280,6 +288,9 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
   });
 
   await test.step('step 2: a room', async () => {
+    await menu(user, 'Inicio').click();
+    await user.getByRole('link', { name: 'Añadir gabinetes' }).click();
+    await expect(heading(user, 'Gabinetes')).toBeFocused();
     const room = user.getByRole('region', { name: 'Nuevo gabinete' });
     await field(room, 'name').fill(ROOM);
     const add = room.getByRole('button', { name: 'Añadir gabinete' });
@@ -416,6 +427,12 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
     await form.getByRole('button', { name: '12:00', exact: true }).first().click();
     await form.getByRole('button', { name: 'Dar cita', exact: true }).click();
     await expect(user.getByText('Cita dada.')).toBeVisible();
+  });
+
+  await test.step('nothing is left: «Inicio» has the shortcuts', async () => {
+    await menu(user, 'Inicio').click();
+    await expect(heading(user, '¿Qué quieres hacer?')).toBeVisible();
+    await expect(user.locator('app-setup-list')).toHaveCount(0);
   });
 });
 

@@ -41,6 +41,8 @@ public class UserPreferences {
     private static final String MEMBER =
             "hasAnyRole('ADMIN_CLINICA', 'ODONTOLOGO', 'HIGIENISTA', 'RECEPCION', 'FACTURACION')";
 
+    private static final String ADMIN = "hasRole('ADMIN_CLINICA')";
+
     /** What the colours of the agenda follow while the user has not chosen. */
     static final AgendaColorBy DEFAULT_AGENDA_COLOR_BY = AgendaColorBy.PRACTITIONER;
 
@@ -116,6 +118,25 @@ public class UserPreferences {
         return details(preference);
     }
 
+    /**
+     * Hides or shows again the list «Pon en marcha tu clínica» of the home page (M00-T29), only for the user and only
+     * in the active clinic. Apart from {@link #update}, which replaces every choice: saving the preferences never
+     * brings the list back. Without a version, as it is a single value and the last one counts.
+     *
+     * @throws PreferencesVersionConflictException if another change of theirs was saved at the same time
+     */
+    @PreAuthorize(ADMIN)
+    @Transactional
+    public PreferencesDetails hideSetup(boolean hidden) {
+        UUID user = currentUser();
+        UserClinicPreference preference =
+                preferences.findByUserId(user).orElseGet(() -> new UserClinicPreference(user));
+        preference.setSetupHidden(hidden);
+        preferences.save(preference);
+        flush();
+        return details(preference);
+    }
+
     private PreferencesDetails details(@Nullable UserClinicPreference preference) {
         Choices chosen = preference == null
                 ? new Choices(null, null, null, null)
@@ -133,7 +154,11 @@ public class UserPreferences {
                 chosen.agendaColorBy() != null ? chosen.agendaColorBy() : DEFAULT_AGENDA_COLOR_BY,
                 effectivePractitioner(chosen.defaultPractitionerId()),
                 effectiveLocation(chosen.defaultLocationId()));
-        return new PreferencesDetails(chosen, effective, preference == null ? null : preference.getVersion());
+        return new PreferencesDetails(
+                chosen,
+                effective,
+                preference != null && preference.isSetupHidden(),
+                preference == null ? null : preference.getVersion());
     }
 
     /** The chosen practitioner while active; otherwise the user's own record, if active; otherwise none. */
@@ -206,8 +231,12 @@ public class UserPreferences {
     /**
      * The user's preferences as the API returns them.
      *
+     * @param setupHidden whether they hid the list «Pon en marcha tu clínica» of the home page
      * @param version what to send back with the next change; {@code null} while nothing was saved
      */
     public record PreferencesDetails(
-            Choices chosen, Effective effective, @Nullable Long version) {}
+            Choices chosen,
+            Effective effective,
+            boolean setupHidden,
+            @Nullable Long version) {}
 }

@@ -34,4 +34,10 @@ class PreferencesController {
     PreferencesDetails updatePreferences(@Valid @RequestBody UpdatePreferencesRequest body) {
         return preferences.update(body.toData(), body.version());
     }
+
+    /** Hides or shows again the list of the home page that helps to set up the clinic (M00-T29). */
+    @PutMapping("/setup")
+    PreferencesDetails hideSetup(@Valid @RequestBody SetupListRequest body) {
+        return preferences.hideSetup(body.hidden());
+    }
 }

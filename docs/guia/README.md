@@ -78,7 +78,7 @@ Una página sin enlace está pendiente, y la tarea que la escribe está al lado.
 | --- | --- | --- | --- |
 | Primeros pasos | [Aceptar la invitación y entrar](aceptar-la-invitacion.md) | `/clinica` | M00-T22 |
 | Primeros pasos | [Moverse por Dentasoft: menú, buscador, Ayuda y cambio de clínica](moverse-por-dentasoft.md) | `/`, `/clinica`, `/configuracion`, `/ayuda`, `/ayuda/:guia` | M00-T22 |
-| Primeros pasos | [Poner en marcha la clínica: por dónde empezar](poner-en-marcha.md) | — | M00-T22 |
+| Primeros pasos | [Poner en marcha la clínica: por dónde empezar](poner-en-marcha.md) | `/` | M00-T22 |
 | Configuración | Datos, logo, horario y gabinetes de la clínica | `/configuracion/clinica` | M00-T22 |
 | Configuración | Usuarios y roles | `/configuracion/usuarios` | M00-T22 |
 | Configuración | Profesionales | `/configuracion/profesionales` | M00-T22 |

@@ -1,9 +1,9 @@
 ---
 apartado: Primeros pasos
 tipo: recorrido
-pantallas: []
+pantallas: [/]
 buscar: [empezar, primer día, clínica nueva, configurar, instalar, alta, orden, equipo, horario, colegiado, primera cita, no aparece en la agenda]
-actualizada: 2027-01-01
+actualizada: 2027-01-02
 ---
 
 # Poner en marcha la clínica: por dónde empezar
@@ -28,7 +28,11 @@ Necesitas haber entrado ya en Dentasoft. Si no, empieza por [aceptar la invitaci
 
 ## Pasos
 
-Todo se hace en «Configuración», en el menú de la izquierda, menos los dos últimos pasos.
+Empieza en «Inicio». Mientras falte algo, ahí está la lista «Pon en marcha tu clínica», con los cinco primeros pasos. El que toca sale resaltado, y su botón te lleva a donde se hace. Al volver a «Inicio», lo que ya está pone «Hecho».
+
+![Principio de la lista «Pon en marcha tu clínica» de una clínica nueva, con el botón «Poner el horario» del primer punto marcado](capturas/poner-en-marcha/lista.png)
+
+También puedes ir por tu cuenta: todo está en «Configuración», en el menú de la izquierda, menos los dos últimos pasos.
 
 1. **Pon el horario de apertura.** En «Clínica», baja hasta «Horario de apertura». En cada día que abras, pulsa «Añadir tramo» y escribe a qué hora «Abre» y a qué hora «Cierra». Si cierras a mediodía, añade dos tramos. Al terminar, pulsa el botón «Guardar» que está debajo del horario.
 
@@ -72,6 +76,13 @@ Todo se hace en «Configuración», en el menú de la izquierda, menos los dos �
 
 Cuando leas «Cita dada.», la clínica está en marcha.
 
+## Ocultar la lista de «Inicio»
+
+- Pulsa «Ocultar esta lista», por ejemplo si trabajas solo y no vas a invitar a nadie. En su lugar salen los accesos directos.
+- Para verla otra vez, pulsa «Mostrar la puesta en marcha», debajo de los accesos directos.
+- Solo cambia para ti y en esta clínica, en cualquier ordenador. No borra nada.
+- Cuando no falta nada, la lista se quita sola. Vuelve si algo deja de estar hecho, por ejemplo si desactivas el único gabinete.
+
 ## Lo que puede esperar
 
 - **El logo**, en «Clínica». Solo se usa en los documentos que genera Dentasoft.
@@ -90,6 +101,8 @@ Cuando leas «Cita dada.», la clínica está en marcha.
 
 | Lo que se ve | Qué significa y qué hacer |
 | --- | --- |
+| «No se ha podido comprobar» | Dentasoft no sabe si ese punto está hecho. Pulsa «Abrir» para mirarlo, o vuelve a «Inicio» más tarde. |
+| «No se ha podido comprobar la puesta en marcha de la clínica.» | Ha fallado la conexión. Pulsa «Reintentar». Mientras, puedes trabajar con normalidad. |
 | «Todavía no hay profesionales activos, así que no hay ninguna agenda que mostrar.» | Falta la ficha de algún profesional, aunque ya lo hayas invitado. Pulsa «Ir a añadir un profesional» y sigue en el paso 4. |
 | «La clínica no abre este día.» | Ese día no tiene horario de apertura. Pulsa «Ir al horario de apertura», ponlo y vuelve. |
 | «Revisa los campos marcados.» | Falta algo o está mal escrito, y no se ha guardado nada. Cada campo marcado dice qué le pasa. |

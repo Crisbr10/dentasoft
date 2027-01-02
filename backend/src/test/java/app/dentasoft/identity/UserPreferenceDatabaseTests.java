@@ -182,6 +182,20 @@ class UserPreferenceDatabaseTests {
         }
     }
 
+    /** V035: the column is granted, in sight by default, and as personal as the rest of the row. */
+    @Test
+    void aUserHidesTheSetupListOnlyForThemselves() throws SQLException {
+        insertPreference(CLINIC_A, DENTIST_A, null);
+
+        assertThat(update(
+                        CLINIC_A,
+                        DENTIST_A,
+                        "UPDATE user_clinic_preference SET setup_hidden = true WHERE NOT setup_hidden"))
+                .isOne();
+        assertThat(update(CLINIC_A, ADMIN_A, "UPDATE user_clinic_preference SET setup_hidden = false"))
+                .isZero();
+    }
+
     @Test
     void aUserChangesTheirLanguageAndNothingElseOfTheirAccount() throws SQLException {
         assertThat(update(null, DENTIST_A, "UPDATE user_account SET language = 'ES'"))

@@ -41,6 +41,10 @@ public class UserClinicPreference extends TenantScopedEntity {
     @Column(name = "default_location_id")
     private @Nullable UUID defaultLocationId;
 
+    /** They hid the list «Pon en marcha tu clínica» of the home page (V035). */
+    @Column(name = "setup_hidden", nullable = false)
+    private boolean setupHidden;
+
     protected UserClinicPreference() {}
 
     public UserClinicPreference(UUID userId) {
@@ -81,5 +85,13 @@ public class UserClinicPreference extends TenantScopedEntity {
 
     public void setDefaultLocationId(@Nullable UUID defaultLocationId) {
         this.defaultLocationId = defaultLocationId;
+    }
+
+    public boolean isSetupHidden() {
+        return setupHidden;
+    }
+
+    public void setSetupHidden(boolean setupHidden) {
+        this.setupHidden = setupHidden;
     }
 }
