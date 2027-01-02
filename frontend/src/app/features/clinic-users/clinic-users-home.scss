@@ -67,6 +67,12 @@
   gap: var(--ds-space-2);
 }
 
+.clinic-users__roles-refusal {
+  margin: 0;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-small);
+}
+
 // The roles and the note on the user's own row wrap, so that the table shares its width between
 // them instead of squeezing the note into what the other columns leave.
 .clinic-users__table td.clinic-users__roles {

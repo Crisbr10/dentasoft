@@ -151,7 +151,7 @@ export class LegalHoldsTab {
   protected async place(): Promise<void> {
     const { reason, note } = this.form.getRawValue();
     this.outcome.set(null);
-    if (this.form.invalid || reason === null) {
+    if (reason === null) {
       return;
     }
     this.startWrite();

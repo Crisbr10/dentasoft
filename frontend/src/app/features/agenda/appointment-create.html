@@ -122,6 +122,7 @@
               [locationId]="values().locationId || null"
               [start]="startInstant()"
               (picked)="pick($event)"
+              (durationMissing)="askDuration()"
             />
           </app-form-section>
         </app-form-section>

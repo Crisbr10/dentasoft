@@ -4,6 +4,8 @@
 
 :host {
   display: block;
+  // A link may lead to the block: it stays below the top bar.
+  scroll-margin-block-start: calc(var(--ds-topbar-height) + var(--ds-space-4));
 }
 
 // The fields, then what follows them in the block.
@@ -70,7 +72,7 @@ app-form-grid {
   font-family: monospace;
 }
 
-// Opening hours: one fieldset per day, each slot a row of the form grid.
+// Opening hours: one fieldset per day, each slot a row of its own.
 .clinic-hours {
   display: flex;
   flex-direction: column;
@@ -94,18 +96,54 @@ app-form-grid {
   color: var(--mat-sys-on-surface-variant);
 }
 
-// The two times and the button that removes the slot share a row, level with the text of the
-// fields; the button is as wide as its text, not as its column.
-.clinic-hours__slot app-form-grid {
-  margin-block-end: 0;
+// The two times and the button that removes the slot, always on one row (M00-T28): on a narrow
+// block, one time under the other with the button beside the first.
+.clinic-hours__slot {
+  container-type: inline-size;
+}
 
-  > * {
-    align-self: baseline;
+.clinic-hours__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(max-content, 2fr);
+  align-items: baseline;
+  gap: var(--ds-space-2) var(--ds-space-4);
+
+  > .clinic-block__error {
+    grid-column: 1 / -1;
+  }
+}
+
+.clinic-hours__remove {
+  justify-self: start;
+}
+
+@container (inline-size < 40rem) {
+  .clinic-hours__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content;
+    column-gap: var(--ds-space-2);
+  }
+}
+
+@container (inline-size < 24rem) {
+  .clinic-hours__row {
+    grid-template-columns: minmax(0, 1fr) max-content;
   }
 
-  > button {
-    justify-self: start;
+  .clinic-hours__remove {
+    grid-area: 1 / 2;
   }
+}
+
+.clinic-hours__add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-3);
+}
+
+.clinic-hours__full {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
 }
 
 .clinic-hours__ranges {

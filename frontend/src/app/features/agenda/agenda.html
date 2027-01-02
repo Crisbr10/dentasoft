@@ -147,7 +147,7 @@
 
   <app-tab-state [state]="state()" (retry)="retry()">
     @if (nobody()) {
-      <app-empty-state [messageKey]="'agenda.noPractitioners'" />
+      <app-no-practitioners [messageKey]="'agenda.noPractitioners'" />
     } @else if (setup(); as setup) {
       <app-time-grid
         class="agenda__grid"

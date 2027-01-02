@@ -41,7 +41,6 @@ import { ControlError } from '../../shared/forms/control-error';
 import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { toActionFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
-import { EmptyState } from '../../shared/layout/empty-state';
 import { ListToolbar } from '../../shared/layout/list-toolbar';
 import { Page } from '../../shared/layout/page';
 import { PageHeader } from '../../shared/layout/page-header';
@@ -51,6 +50,7 @@ import { TabState } from '../../shared/state/tab-state';
 import { clockOf, clockText } from '../../shared/time-grid/time-axis';
 import { TimeGrid, TimeGridMove } from '../../shared/time-grid/time-grid';
 import { dateIn, zonedDay } from '../../shared/time-grid/zoned-day';
+import { NoPractitioners } from '../practitioners/no-practitioners';
 import { daysOf, periodOf, periodText, stepFrom } from './agenda-days';
 import {
   AgendaContent,
@@ -144,7 +144,6 @@ type Trouble = { readonly about: 'move' | 'status' } & (
   imports: [
     Alert,
     ControlError,
-    EmptyState,
     ListToolbar,
     MatButtonModule,
     MatCheckboxModule,
@@ -161,6 +160,7 @@ type Trouble = { readonly about: 'move' | 'status' } & (
     TabState,
     TimeGrid,
     TranslocoPipe,
+    NoPractitioners,
   ],
   providers: [provideDates()],
   templateUrl: './agenda.html',

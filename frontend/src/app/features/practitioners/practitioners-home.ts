@@ -14,6 +14,7 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { ActivatedRoute } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 
 import { Api } from '../../api/api';
@@ -30,6 +31,7 @@ import { EmptyState } from '../../shared/layout/empty-state';
 import { FormSection } from '../../shared/layout/form-section';
 import { providePaginatorIntl } from '../../shared/lists/paginator-intl';
 import { ConfigurationSections } from '../configuration/configuration-sections';
+import { USER_PARAM } from './missing-record';
 import { PractitionerForm, SavedPractitioner } from './practitioner-form';
 import { PractitionerStatus } from './practitioner-rules';
 
@@ -91,6 +93,9 @@ export class PractitionersHome implements OnInit {
   protected readonly busy = signal<string | null>(null);
   protected readonly failure = signal<SaveFailure | null>(null);
   protected readonly notice = signal<Notice | null>(null);
+  /** From the notice of an invitation: the person whose record is to be created. */
+  protected readonly newFor = inject(ActivatedRoute).snapshot.queryParamMap.get(USER_PARAM);
+
   /** The record shown in the form; none while the form adds a new one. */
   protected readonly editing = signal<PractitionerDetails | null>(null);
 

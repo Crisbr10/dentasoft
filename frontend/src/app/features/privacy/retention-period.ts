@@ -136,9 +136,7 @@ export class RetentionPeriod implements OnInit {
   protected async save(): Promise<void> {
     const current = this.details();
     this.outcome.set(null);
-    // The save button is disabled while the period is invalid (out of range included, the field's
-    // min and max are validators), so this only guards what the button cannot.
-    if (!current || this.form.invalid) {
+    if (!current) {
       return;
     }
     const years = this.form.controls.years.value!;

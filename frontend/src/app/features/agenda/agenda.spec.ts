@@ -339,6 +339,21 @@ describe('Agenda', () => {
     expect(root().textContent).toContain(es.agenda.noPractitioners);
   });
 
+  it('leads whoever can add the first practitioner there, and tells the others whom to ask', async () => {
+    roles.set(['RECEPCION']);
+    await open([]);
+    await answer([]);
+    const link = () => root().querySelector('app-no-practitioners a');
+    expect(link()).toBeNull();
+    expect(root().textContent).toContain(es.practitioners.none.ask);
+
+    roles.set(['ADMIN_CLINICA']);
+    await fixture.whenStable();
+    expect(text(link())).toBe(es.practitioners.none.add);
+    expect(link()?.getAttribute('href')).toBe('/configuracion/profesionales');
+    expect(root().textContent).not.toContain(es.practitioners.none.ask);
+  });
+
   it('comes back to the day it was left on, but only in the same clinic', async () => {
     await open();
     await answer();

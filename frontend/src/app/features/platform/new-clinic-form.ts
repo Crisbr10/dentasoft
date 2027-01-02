@@ -110,12 +110,6 @@ export class NewClinicForm {
   protected readonly failure = signal<SaveFailure | null>(null);
 
   protected async save(): Promise<void> {
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
-      return;
-    }
     const { name, legalName, taxId } = this.form.getRawValue();
     this.saving.set(true);
     this.failure.set(null);

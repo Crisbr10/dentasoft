@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 
 import { es, translocoTesting } from '../../../testing/i18n';
 import { FormActions } from './form-actions';
@@ -12,24 +18,42 @@ import { UnsavedChanges } from './unsaved-changes';
   template: `
     <form [formGroup]="form">
       <input formControlName="name" />
+      <fieldset>
+        <input class="from" [attr.data-form-error]="form.errors ? '' : null" />
+        <input formControlName="code" />
+      </fieldset>
       <app-form-actions
         [form]="form"
         [saving]="saving()"
         [failure]="failure()"
         [saveKey]="saveKey()"
-        (save)="saved = saved + 1"
-        (discard)="form.reset({ name: 'Clínica Norte' })"
+        (save)="save()"
+        (discard)="form.reset({ name: 'Clínica Norte', code: 'A' })"
       />
     </form>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class Host {
-  readonly form = new FormGroup({ name: new FormControl('Clínica Norte', Validators.required) });
+  readonly form = new FormGroup(
+    {
+      name: new FormControl('Clínica Norte', Validators.required),
+      code: new FormControl('A', Validators.required),
+    },
+    // A rule of the form as a whole, not of one field.
+    { validators: (form: AbstractControl) => (form.value.name === 'mal' ? { whole: true } : null) },
+  );
   readonly saving = signal(false);
   readonly failure = signal<SaveFailure | null>(null);
   readonly saveKey = signal<string | undefined>(undefined);
   saved = 0;
+  /** As the forms do: saving starts in the handler, before the screen is drawn again. */
+  savesAtOnce = false;
+
+  save(): void {
+    this.saved++;
+    this.saving.set(this.savesAtOnce);
+  }
 }
 
 describe('FormActions', () => {
@@ -59,9 +83,34 @@ describe('FormActions', () => {
     await fixture.whenStable();
   }
 
-  it('offers nothing to save or discard while nothing changed', () => {
-    expect(button('save').disabled).toBe(true);
-    expect(button('discard').disabled).toBe(true);
+  function status(): string {
+    return root().querySelector('.form-actions__unchanged')?.textContent?.trim() ?? '';
+  }
+
+  function alertText(): string {
+    return root().querySelector('[role="alert"]')?.textContent?.trim() ?? '';
+  }
+
+  async function press(): Promise<void> {
+    button('save').focus();
+    button('save').click();
+    await fixture.whenStable();
+  }
+
+  it('says there is nothing to save, and sends nothing, while nothing changed', async () => {
+    expect(button('save').disabled).toBe(false);
+    expect(button('discard')).toBeNull();
+    expect(status()).toBe('');
+
+    await press();
+
+    expect(fixture.componentInstance.saved).toBe(0);
+    expect(status()).toBe(es.forms.unchanged);
+    expect(alertText()).toBe('');
+    expect(document.activeElement).toBe(button('save'));
+
+    await type('Clínica Sur');
+    expect(status()).toBe('');
   });
 
   it('labels the save button with the default text, or with the one the form gives', async () => {
@@ -88,18 +137,40 @@ describe('FormActions', () => {
     button('discard').click();
     await fixture.whenStable();
 
-    expect(fixture.componentInstance.form.value).toEqual({ name: 'Clínica Norte' });
-    expect(button('discard').disabled).toBe(true);
+    expect(fixture.componentInstance.form.value).toEqual({ name: 'Clínica Norte', code: 'A' });
+    // Its button is gone: the focus stays in the bar.
+    expect(button('discard')).toBeNull();
+    expect(document.activeElement).toBe(button('save'));
   });
 
-  it('blocks both buttons while saving', async () => {
+  it('does not send twice while saving, and keeps the focus', async () => {
     await type('Clínica Sur');
+    await press();
     fixture.componentInstance.saving.set(true);
     await fixture.whenStable();
 
-    expect(button('save').disabled).toBe(true);
+    expect(button('save').getAttribute('aria-disabled')).toBe('true');
     expect(button('save').textContent).toContain(es.forms.saving);
-    expect(button('discard').disabled).toBe(true);
+    expect(button('discard').getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(button('save'));
+
+    await press();
+    button('discard').click();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.saved).toBe(1);
+    expect(fixture.componentInstance.form.value.name).toBe('Clínica Sur');
+  });
+
+  it('does not send twice when it is pressed twice at once', async () => {
+    await type('Clínica Sur');
+    fixture.componentInstance.savesAtOnce = true;
+
+    button('save').click();
+    button('save').click();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.saved).toBe(1);
   });
 
   it.each<[SaveFailure, string[]]>([
@@ -124,15 +195,51 @@ describe('FormActions', () => {
     }
   });
 
-  it('offers to discard but not to save while the changes are not valid', async () => {
-    await type('');
+  it('sends nothing with errors: marks them all, says so and goes to the first', async () => {
+    const { form } = fixture.componentInstance;
+    form.reset({ name: '', code: '' });
+    await fixture.whenStable();
 
-    expect(button('save').disabled).toBe(true);
-    expect(button('discard').disabled).toBe(false);
+    await press();
+
+    expect(fixture.componentInstance.saved).toBe(0);
+    expect(form.controls.name.touched).toBe(true);
+    expect(form.controls.code.touched).toBe(true);
+    expect(alertText()).toBe(es.forms.invalid);
+    expect(document.activeElement).toBe(root().querySelector('[formcontrolname="name"]'));
 
     await type('Clínica Sur');
+    await press();
+    expect(document.activeElement).toBe(root().querySelector('[formcontrolname="code"]'));
 
-    expect(button('save').disabled).toBe(false);
+    form.controls.code.setValue('B');
+    await fixture.whenStable();
+    expect(alertText()).toBe('');
+
+    await press();
+    expect(fixture.componentInstance.saved).toBe(1);
+  });
+
+  it('goes to the field that shows an error of the form as a whole', async () => {
+    await type('mal');
+
+    await press();
+
+    expect(fixture.componentInstance.saved).toBe(0);
+    expect(alertText()).toBe(es.forms.invalid);
+    expect(document.activeElement).toBe(root().querySelector('.from'));
+  });
+
+  it('replaces the reason of the last failure with what is wrong now', async () => {
+    await type('Clínica Sur');
+    fixture.componentInstance.failure.set({ kind: 'unexpected' });
+    await type('');
+    await press();
+
+    expect(alertText()).toBe(es.forms.invalid);
+
+    await type('Clínica Sur');
+    expect(alertText()).toBe('');
   });
 
   it('is a bar at the end of its block, not fixed to the screen', () => {
@@ -140,7 +247,6 @@ describe('FormActions', () => {
 
     expect(getComputedStyle(bar).position).toBe('static');
     expect(bar.contains(button('save'))).toBe(true);
-    expect(bar.contains(button('discard'))).toBe(true);
   });
 
   it('tells the page it has unsaved changes until they are saved or discarded', async () => {

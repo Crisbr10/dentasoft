@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 
+import { expectCorrected, expectRefused, expectUnchanged } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { SettingsDetails } from '../../api/models/settings-details';
@@ -212,9 +213,7 @@ describe('RetentionPeriod', () => {
     await type('3');
     await settle();
 
-    expect(saveButton().disabled).toBe(true);
-    saveButton().click();
-    await settle();
+    await expectRefused(root(), settle);
     expect(http.match((req) => req.method === 'PUT')).toEqual([]);
     expect(root().querySelector('mat-error')?.textContent).toContain(
       'Escribe un número entero de años entre 5 y 100.',
@@ -223,19 +222,18 @@ describe('RetentionPeriod', () => {
 
   it('only lets the period be saved or discarded once it changed and is valid', async () => {
     await render(FIFTEEN);
-    expect(saveButton().disabled).toBe(true);
-    expect(discardButton().disabled).toBe(true);
+    await expectUnchanged(root(), settle);
 
     await type('20');
-    expect(saveButton().disabled).toBe(false);
-    expect(discardButton().disabled).toBe(false);
+    expectCorrected(root());
+    expect(discardButton()).not.toBeNull();
 
     await type('');
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(root(), settle);
     await type('101');
-    expect(saveButton().disabled).toBe(true);
+    await expectRefused(root(), settle);
     await type('15');
-    expect(discardButton().disabled).toBe(false);
+    expect(discardButton()).not.toBeNull();
   });
 
   it('asks before leaving with a period not saved, and not after saving or discarding it', async () => {
@@ -260,7 +258,7 @@ describe('RetentionPeriod', () => {
     });
     await shows('Guardado: la clínica conserva los datos 20 años.');
     expect(changes.pending()).toBe(false);
-    expect(saveButton().disabled).toBe(true);
+    await expectUnchanged(root(), settle);
   });
 
   it('keeps asking when saving the period failed', async () => {

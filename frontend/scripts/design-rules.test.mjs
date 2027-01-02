@@ -31,6 +31,9 @@
 // to its first ten characters, which is the UTC day: `toIsoDate` gives the local one.
 //
 // Calendars (#231) are checked there too: see findCalendarViolations.
+//
+// Buttons that cannot be used (M00-T28, DESIGN.md «Botones que no se pueden usar») are checked in
+// src/app/features/: see findDisabledViolations.
 import assert from 'node:assert/strict';
 import {
   existsSync,
@@ -630,6 +633,79 @@ describe('design rules: dates', () => {
           'app/features/patients/b.ts:1: native date field, use the datepicker',
           'app/features/patients/b.ts:2: UTC day from toISOString(), use toIsoDate',
           'app/features/patients/b.ts:3: UTC day from toISOString(), use toIsoDate',
+        ]);
+      },
+    );
+  });
+});
+
+// Buttons. Anything is disabled only while the screen is working. What a field would fix can be
+// pressed and says what is missing (app-form-actions); what no field fixes says why beside it.
+const WORKING =
+  /^(?:(?:saving|busy|loading|searching|accepting|reloading|retrying|exporting|publishing|working)\(\)(?: !== null)?|status\(\) === 'checking')$/;
+/** Disabled with the reason written beside it, and named by its aria-describedby. */
+const WITH_REASON = ['clinic/opening-hours-form.ts: full()'];
+/** Still as before (#342). It can only shrink: take out each one that is changed. */
+const NOT_CHANGED_YET = [
+  'clinic/clinic-logo.ts: pending()',
+  'patients/patient-record.html: true',
+  'privacy/blocked-patients.html: destroyable().length === 0',
+  'privacy/blocked-patients.html: !canDestroy(patient)',
+  'privacy/blocked-patients.html: selected().size === 0',
+  'privacy/erasure-candidates.html: selected().size === 0',
+  'privacy/legal-texts.html: editing() !== null',
+  'privacy/legal-texts.html: form.invalid',
+  'privacy/legal-texts.html: form.pristine',
+];
+
+/** Each reason of the screens under `root` to disable something, other than being at work. */
+function findDisabledReasons(root) {
+  const reasons = new Set();
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || entry.name.endsWith('.spec.ts')) continue;
+    if (!entry.name.endsWith('.ts') && !entry.name.endsWith('.html')) continue;
+    const file = join(entry.parentPath, entry.name);
+    const path = relative(root, file).replaceAll('\\', '/');
+    if (!path.startsWith(FEATURES_DIR)) continue;
+    for (const [, binding] of readFileSync(file, 'utf8').matchAll(
+      /\[(?:attr\.(?:aria-)?)?disabled\]\s*=\s*"([^"]*)"/g,
+    )) {
+      for (const reason of binding.split(/\|\||&&/).map((part) => part.trim())) {
+        if (!WORKING.test(reason)) reasons.add(`${path.slice(FEATURES_DIR.length)}: ${reason}`);
+      }
+    }
+  }
+  return [...reasons].sort();
+}
+
+describe('design rules: buttons that cannot be used', () => {
+  it('disables nothing for what a field would fix, except what is not changed yet', () => {
+    assert.deepEqual(
+      findDisabledReasons(SRC),
+      [...WITH_REASON, ...NOT_CHANGED_YET].sort(),
+      'press it and say what is missing (DESIGN.md «Botones que no se pueden usar»), or take it out of the list if it no longer is',
+    );
+  });
+
+  it('detects every other reason, and accepts being at work', () => {
+    withFiles(
+      {
+        'app/features/clinic/a.html': [
+          '<button [disabled]="saving() || form.invalid">',
+          '<button [attr.aria-disabled]="!state().dirty">',
+          '<button [disabled]="busy() !== null || loading()">',
+          '<button\n  [disabled]="\n    !canApply(user)\n  "\n>',
+        ].join('\n'),
+        'app/features/clinic/b.ts': 'template: `<button [disabled]="form.pristine">`,',
+        'app/features/clinic/b.spec.ts': '<button [disabled]="form.invalid">',
+        'app/shared/forms/c.ts': '<button [disabled]="disabled()">',
+      },
+      (root) => {
+        assert.deepEqual(findDisabledReasons(root), [
+          'clinic/a.html: !canApply(user)',
+          'clinic/a.html: !state().dirty',
+          'clinic/a.html: form.invalid',
+          'clinic/b.ts: form.pristine',
         ]);
       },
     );

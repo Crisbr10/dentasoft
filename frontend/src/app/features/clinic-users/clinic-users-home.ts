@@ -94,6 +94,11 @@ export class ClinicUsersHome implements OnInit {
   protected readonly busy = signal<string | null>(null);
   protected readonly failure = signal<SaveFailure | null>(null);
   protected readonly notice = signal<Notice | null>(null);
+  /** Why «Cambiar roles» sent nothing, in the row where it was pressed. */
+  protected readonly rolesRefusal = signal<{
+    readonly id: string | undefined;
+    readonly key: 'rolesMissing' | 'rolesUnchanged';
+  } | null>(null);
   /** The roles chosen in each row's select, until they are applied. */
   private readonly chosen = signal<Readonly<Record<string, readonly ClinicRole[]>>>({});
 
@@ -115,14 +120,9 @@ export class ClinicUsersHome implements OnInit {
 
   /** The select keeps the order of the clicks; the roles are kept in CLINIC_ROLES order. */
   protected choose(user: ClinicUserDetails, roles: readonly ClinicRole[]): void {
+    this.rolesRefusal.set(null);
     const ordered = CLINIC_ROLES.filter((role) => roles.includes(role));
     this.chosen.update((chosen) => ({ ...chosen, [user.id ?? '']: ordered }));
-  }
-
-  /** Something to apply: at least one role, and not the ones the user already has. */
-  protected canApply(user: ClinicUserDetails): boolean {
-    const roles = this.choice(user);
-    return roles.length > 0 && !sameRoles(roles, user.roles ?? []);
   }
 
   private rolesText(roles: readonly ClinicRole[]): string {
@@ -168,10 +168,17 @@ export class ClinicUsersHome implements OnInit {
   }
 
   protected applyRoles(user: ClinicUserDetails): Promise<void> {
-    if (!this.canApply(user)) {
+    const roles = [...this.choice(user)];
+    if (roles.length === 0 || sameRoles(roles, user.roles ?? [])) {
+      this.rolesRefusal.set({
+        id: user.id,
+        key: roles.length === 0 ? 'rolesMissing' : 'rolesUnchanged',
+      });
+      this.host.nativeElement
+        .querySelector<HTMLElement>(`[data-user="${user.id}"] mat-select`)
+        ?.focus();
       return Promise.resolve();
     }
-    const roles = [...this.choice(user)];
     return this.act(user, async () => {
       const changed = await this.api.invoke(changeRoles, {
         id: user.id ?? '',
@@ -210,6 +217,7 @@ export class ClinicUsersHome implements OnInit {
 
   private async act(user: ClinicUserDetails, action: () => Promise<Notice>): Promise<void> {
     this.busy.set(user.id ?? '');
+    this.rolesRefusal.set(null);
     this.notice.set(null);
     this.failure.set(null);
     try {

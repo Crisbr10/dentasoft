@@ -6,11 +6,15 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatListModule } from '@angular/material/list';
+import { Params, RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
+import { map } from 'rxjs';
 
 import { Api } from '../../api/api';
 import { invite1 } from '../../api/fn/clinic-users-controller/invite-1';
@@ -23,6 +27,7 @@ import { Alert } from '../../shared/layout/alert';
 import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
+import { USER_PARAM, missingRecord } from '../practitioners/missing-record';
 
 /** First and last name, as long as the backend accepts them. */
 const PERSON_NAME_MAX = 100;
@@ -42,10 +47,12 @@ const PERSON_NAME_MAX = 100;
     FormGrid,
     FormSection,
     FormSpan,
+    MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
     MatListModule,
     ReactiveFormsModule,
+    RouterLink,
     TranslocoPipe,
   ],
   template: `
@@ -112,6 +119,19 @@ const PERSON_NAME_MAX = 100;
           {{ 'clinicUsers.invite.invited' | transloco: { email } }}
         }
       </app-alert>
+      <app-alert kind="info">
+        @if (missing(); as missing) {
+          <p class="invite-user__missing">
+            {{ 'clinicUsers.invite.recordMissing' | transloco: { email: missing.email } }}
+          </p>
+          <a
+            mat-stroked-button
+            routerLink="/configuracion/profesionales"
+            [queryParams]="missing.link"
+            >{{ 'clinicUsers.invite.createRecord' | transloco }}</a
+          >
+        }
+      </app-alert>
     </app-form-section>
   `,
   styles: `
@@ -128,6 +148,10 @@ const PERSON_NAME_MAX = 100;
       margin-block: 0 var(--ds-space-4);
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-small);
+    }
+
+    .invite-user__missing {
+      margin-block: 0 var(--ds-space-2);
     }
 
     .invite-user__roles {
@@ -180,48 +204,56 @@ export class InviteUserForm {
   protected readonly failure = signal<SaveFailure | null>(null);
   /** The email of the last invitation sent, for the notice. */
   protected readonly invited = signal<string | null>(null);
+  /** That person treats patients and has no practitioner record: without it they have no agenda. */
+  protected readonly missing = signal<{
+    readonly email: string;
+    /** Leads to the form with that person chosen. */
+    readonly link: Params;
+  } | null>(null);
   /**
    * The list of roles has no `<mat-error>` of its own: its message shows once the last role is
-   * unchecked, or after a refusal of the server.
+   * unchecked, when sending without any, or after a refusal of the server.
    */
-  protected readonly rolesInvalid = signal(false);
-
-  constructor() {
-    this.form.controls.roles.valueChanges.subscribe(() =>
-      this.rolesInvalid.set(this.form.controls.roles.invalid),
-    );
-  }
+  protected readonly rolesInvalid = toSignal(
+    this.form.controls.roles.events.pipe(
+      map(() => {
+        const { invalid, touched, dirty } = this.form.controls.roles;
+        return invalid && (touched || dirty);
+      }),
+    ),
+    { initialValue: false },
+  );
 
   protected async send(): Promise<void> {
     this.invited.set(null);
-    this.form.markAllAsTouched();
-    this.rolesInvalid.set(this.form.controls.roles.invalid);
+    this.missing.set(null);
     const { email, firstName, lastName, roles } = this.form.getRawValue();
-    if (this.form.invalid || roles.length === 0) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
-      return;
-    }
     this.saving.set(true);
     this.failure.set(null);
     try {
       await this.api.invoke(invite1, { body: { email, firstName, lastName, roles } });
       this.form.reset();
-      this.rolesInvalid.set(false);
       this.invited.set(email);
       this.sent.emit();
+      void this.checkRecord(email, roles);
     } catch (error) {
       this.failure.set(toSaveFailure(this.form, error));
-      this.rolesInvalid.set(this.form.controls.roles.invalid);
       focusFirstInvalid(this.form, this.host.nativeElement);
     } finally {
       this.saving.set(false);
     }
   }
 
+  private async checkRecord(email: string, roles: readonly ClinicRole[]): Promise<void> {
+    const missing = await missingRecord(this.api, email, roles);
+    // Not if another person was invited meanwhile.
+    if (missing && this.invited() === email) {
+      this.missing.set({ email, link: missing.userId ? { [USER_PARAM]: missing.userId } : {} });
+    }
+  }
+
   protected discard(): void {
     this.form.reset();
     this.failure.set(null);
-    this.rolesInvalid.set(false);
   }
 }

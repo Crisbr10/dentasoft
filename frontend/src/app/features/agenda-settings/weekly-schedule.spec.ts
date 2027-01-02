@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { provideHttpClient } from '@angular/common/http';
 import {
@@ -10,6 +11,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 
+import { expectRefused } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ActiveClinic, ClinicRole } from '../../core/clinic/active-clinic';
@@ -60,6 +62,7 @@ describe('WeeklySchedule', () => {
       imports: [WeeklySchedule, MatIconTestingModule, translocoTesting()],
       providers: [
         provideHttpClient(),
+        provideRouter([]),
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: 'https://api.dentasoft.test' } },
         { provide: ActiveClinic, useValue: { roles } },
@@ -256,6 +259,21 @@ describe('WeeklySchedule', () => {
     await answer();
     await pick(daySelect(), 'Domingo');
     expect(text(form())).toContain(TEXTS.form.closed);
+    const link = form()!.querySelector('a');
+    expect(text(link)).toBe(TEXTS.form.openingHours);
+    expect(link?.getAttribute('href')).toBe('/configuracion/clinica#horario');
+
+    await pick(daySelect(), 'Lunes');
+    expect(form()!.querySelector('a')).toBeNull();
+  });
+
+  it('tells a practitioner whom to ask to open a closed day, without a link', async () => {
+    roles.set(['ODONTOLOGO']);
+    await open([ALBA, BRUNO], 'p-2');
+    await answer();
+    await pick(daySelect(), 'Domingo');
+    expect(text(form())).toContain(TEXTS.form.closedAsk);
+    expect(form()!.querySelector('a')).toBeNull();
   });
 
   it('does not send a slot that ends before it starts', async () => {
@@ -265,10 +283,8 @@ describe('WeeklySchedule', () => {
     await type('startTime', '13:00');
     await type('endTime', '09:00');
     expect(text(form())).toContain(TEXTS.form.endsBeforeStart);
-    const save = [...form()!.querySelectorAll('button')].find(
-      (button) => text(button) === TEXTS.form.create,
-    );
-    expect(save!.disabled).toBe(true);
+    await expectRefused(form()!, () => fixture.whenStable());
+    expect(document.activeElement).toBe(field('endTime'));
   });
 
   it('changes the times and the last day of a slot, never its day', async () => {
@@ -382,6 +398,9 @@ describe('WeeklySchedule', () => {
     await open([]);
     await loaded();
     expect(text(root())).toContain(TEXTS.noPractitioners);
+    expect(root().querySelector('app-no-practitioners a')?.getAttribute('href')).toBe(
+      '/configuracion/profesionales',
+    );
     expect(form()).toBeNull();
   });
 

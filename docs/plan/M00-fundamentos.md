@@ -371,3 +371,19 @@
   - [x] El hook se protege a sí mismo. Si falla, bloquea y dice el comando exacto para desactivarlo, que también está en `AGENTS.md`
   - [x] Probado con `bypassPermissions` en un clon desechable, con comandos inofensivos. Medido lo que tarda en cada comando
   - [x] `AGENTS.md`: los contenedores usan su propio `node_modules`, y si algo daña el equipo, se para y se avisa antes de intentar arreglarlo
+
+### M00-T28 · El primer día en una clínica nueva
+
+- **Estado**: hecho
+- **Depende de**: M00-T25
+- **Descripción**: los puntos en los que alguien que empieza se queda sin saber cómo seguir, encontrados al seguir «Poner en marcha la clínica» con una clínica nueva y vacía (#310). La guía los explica, pero la pantalla debería bastar. «Inicio» va aparte (#336) y el correo de la invitación, en #161.
+- **Criterios de aceptación**:
+  - [x] Después de aceptar la invitación hay un botón para seguir
+  - [x] La agenda vacía enlaza a donde se crean los profesionales, para quien puede crearlos. A quien no puede, le dice a quién pedírselo
+  - [x] Se sabe por qué no se puede usar un botón, también con teclado y con lector de pantalla, con una sola solución en `shared` que sirve para todos los formularios. Revisados todos los botones de la puesta en marcha. Las pantallas que quedan, en #342
+  - [x] El horario de un profesional en un día cerrado lleva al horario de la clínica
+  - [x] Al invitar a alguien de odontología o higiene dental, la pantalla avisa de que falta su ficha de profesional, con un enlace para crearla que solo ve quien puede
+  - [x] En «Horario de apertura», el botón «Quitar» se ve junto al tramo que borra
+  - [ ] Al terminar de crear la cuenta, la persona entra directamente, solo si Keycloak lo ofrece sin debilitar la seguridad. Si no, se le avisa de que se le pedirá un código nuevo (#161). **Decidido, no hecho aquí**: Keycloak 26.8 termina siempre el enlace de la invitación sin abrir la sesión, así que no hay entrada directa. El aviso se hace en #161
+  - [x] Los enlaces entre pantallas avisan antes de perder algo a medio escribir
+  - [x] Textos con Transloco. Comprobado con una clínica nueva y vacía, y las páginas de la guía y sus capturas al día

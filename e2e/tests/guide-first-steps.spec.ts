@@ -1,3 +1,4 @@
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, Locator, Page, test, TestInfo } from '@playwright/test';
 
 import { Clinic, createClinic, inventedClinic, inviteOwner, platformAccount } from '../support/clinic.ts';
@@ -90,6 +91,13 @@ async function signIn(page: Page, account: Account): Promise<void> {
   await button(page, 'Iniciar sesión').click();
 }
 
+/** Nothing serious for a keyboard or a screen reader, as screens.ts asks of each screen. */
+async function accessible(page: Page): Promise<void> {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const serious = violations.filter(({ impact }) => impact === 'critical' || impact === 'serious');
+  expect(serious.map(({ id, nodes }) => `${id}: ${nodes[0]?.target.join(' ')}`)).toEqual([]);
+}
+
 function capturing(page: Page, testInfo: TestInfo, name: string, wholeWindow = false) {
   return (step: string, mark: Locator, ...around: Locator[]) =>
     captureStep(page, testInfo, { page: name, step, mark, around, wholeWindow });
@@ -118,8 +126,11 @@ test('«Aceptar la invitación y entrar» y «Moverse por Dentasoft»', { tag: '
     const press = button(user, 'Aceptar invitación');
     await accept('aceptar', press, heading(user, 'Elige una clínica'), user.locator('[data-invitation]'));
     await press.click();
-    const current = user.getByText('Clínica actual');
-    await accept('aceptada', current, heading(user, 'Elige una clínica'), user.locator('[data-clinic]'));
+    await expect(user.getByText('Clínica actual')).toBeVisible();
+    const start = user.getByRole('link', { name: 'Empezar a trabajar' });
+    // The button pressed is gone: the keyboard goes on from the next one.
+    await expect(start).toBeFocused();
+    await accept('aceptada', start, heading(user, 'Elige una clínica'), user.locator('[data-clinic]'));
   });
 
   await test.step('a used link says so', async () => {
@@ -242,7 +253,8 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
 
   await firstEntry(user, owner);
   await button(user, 'Aceptar invitación').click();
-  await expect(user.getByText('Clínica actual')).toBeVisible();
+  await user.getByRole('link', { name: 'Empezar a trabajar' }).click();
+  await expect(heading(user, 'Inicio')).toBeVisible();
 
   const empty = 'Todavía no hay profesionales activos, así que no hay ninguna agenda que mostrar.';
   await test.step('a new clinic has no agenda', async () => {
@@ -288,23 +300,39 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
     await capture('invitar', send, heading(user, 'Invitar a una persona'), form);
     await send.click();
     await expect(user.getByText(`Invitación enviada a ${DENTIST.email}.`)).toBeVisible();
+    const record = user.getByRole('link', { name: 'Crear su ficha de profesional' });
+    await record.scrollIntoViewIfNeeded();
+    await capture('ficha', record, user.locator('app-invite-user-form .alert--success'), user.locator('app-invite-user-form .alert--info'));
     await expect(button(user, 'Reenviar invitación').first()).toBeVisible();
+    await accessible(user);
+    await record.click();
+    const chosen = user.getByRole('form', { name: 'Nuevo profesional' });
+    await expect(chosen.getByRole('combobox', { name: 'Usuario de Dentasoft' })).toContainText(DENTIST.email);
+    await expect(field(chosen, 'displayName')).toBeFocused();
   });
 
   await test.step('inviting a dentist does not put them in the agenda', async () => {
     await menu(user, 'Agenda').click();
     await expect(user.getByText(empty)).toBeVisible();
+    await user.getByRole('link', { name: 'Ir a añadir un profesional' }).click();
   });
 
   await test.step('step 4: their record, which needs the licence', async () => {
-    await section('Profesionales');
     const form = user.getByRole('form', { name: 'Nuevo profesional' });
     const add = form.getByRole('button', { name: 'Añadir profesional' });
     await field(form, 'displayName').fill(DENTIST.agenda);
     await choose(form, 'Área clínica', 'Odontología general');
-    await expect(add).toBeDisabled();
+    // Only with the keyboard: it sends nothing, says what is missing and goes there.
+    await add.focus();
+    await user.keyboard.press('Enter');
+    await expect(form.getByText('Revisa los campos marcados.')).toBeVisible();
+    const province = form.getByRole('combobox', { name: 'Provincia del colegio' });
+    await expect(province).toBeFocused();
+    await expect(province).toHaveAccessibleDescription(/El colegiado es obligatorio salvo en higiene dental\./);
+    await accessible(user);
     await choose(form, 'Provincia del colegio', 'Madrid');
-    await expect(add).toBeDisabled();
+    await add.click();
+    await expect(field(form, 'licenseNumber')).toBeFocused();
     await field(form, 'licenseNumber').fill('28009999');
     await choose(form, 'Usuario de Dentasoft', new RegExp(DENTIST.email));
     await capture('profesional', add, form.getByText('Colegiado', { exact: true }), boxed(form, 'userId'));
@@ -320,6 +348,17 @@ test('«Poner en marcha la clínica»', { tag: '@guia' }, async ({ page, browser
     const add = form.getByRole('button', { name: 'Añadir franja' });
     await choose(form, 'Día', 'Martes');
     await expect(form.getByText('La clínica no abre este día.')).toBeVisible();
+    // The day chosen is not saved yet: the link asks before leaving it.
+    const open = form.getByRole('link', { name: 'Ir al horario de apertura' });
+    await accessible(user);
+    await open.click();
+    await user.getByRole('alertdialog').getByRole('button', { name: 'Cancelar' }).click();
+    await expect(form.getByRole('combobox', { name: 'Día' })).toContainText('Martes');
+    await open.click();
+    await user.getByRole('alertdialog').getByRole('button', { name: 'Salir sin guardar' }).click();
+    await expect(heading(user, 'Horario de apertura')).toBeFocused();
+    await expect(heading(user, 'Horario de apertura')).toBeInViewport();
+    await section('Agenda');
     await choose(form, 'Día', 'Lunes');
     await field(form, 'startTime').fill('09:00');
     await field(form, 'endTime').fill('14:00');

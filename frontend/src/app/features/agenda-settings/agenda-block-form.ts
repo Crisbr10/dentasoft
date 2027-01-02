@@ -39,6 +39,7 @@ import { ControlError } from '../../shared/forms/control-error';
 import { fromIsoDate, provideDates, toIsoDate } from '../../shared/forms/dates';
 import { FormActions } from '../../shared/forms/form-actions';
 import { focusFirstInvalid } from '../../shared/forms/form-focus';
+import { invalidWith } from '../../shared/forms/invalid-with';
 import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { FormGrid } from '../../shared/layout/form-grid';
@@ -184,6 +185,9 @@ interface BlockValues {
               required
               [matDatepicker]="endPicker"
               [min]="form.controls.startsOn.value"
+              [errorStateMatcher]="periodMatcher"
+              [aria-describedby]="shown().problem ? 'block-form-error' : ''"
+              [attr.data-form-error]="shown().problem ? '' : null"
             />
             <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
             <mat-datepicker #endPicker />
@@ -204,7 +208,7 @@ interface BlockValues {
             </mat-form-field>
           }
         </app-form-grid>
-        <p class="block-form__error" role="alert">
+        <p id="block-form-error" class="block-form__error" role="alert">
           @if (shown().problem; as problem) {
             {{ 'agendaSettings.blocks.form.' + problem | transloco }}
           }
@@ -265,6 +269,7 @@ export class AgendaBlockForm {
   readonly cancelled = output<void>();
 
   protected readonly reasons = BLOCK_REASONS;
+  protected readonly periodMatcher = invalidWith('period');
   protected readonly scopes = computed<readonly BlockScope[]>(() =>
     this.ownId() === null ? BLOCK_SCOPES : ['PRACTITIONER'],
   );
@@ -349,13 +354,10 @@ export class AgendaBlockForm {
   }
 
   protected async save(): Promise<void> {
-    this.form.markAllAsTouched();
     const editing = this.block();
     const values = this.form.getRawValue();
-    const interval = this.form.valid ? this.interval(editing) : null;
+    const interval = this.interval(editing);
     if (interval === null) {
-      this.failure.set({ kind: 'validation' });
-      focusFirstInvalid(this.form, this.host.nativeElement);
       return;
     }
     this.saving.set(true);

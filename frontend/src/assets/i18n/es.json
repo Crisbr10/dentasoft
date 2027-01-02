@@ -82,6 +82,7 @@
     "clinics": "Tus clínicas",
     "current": "Clínica actual",
     "choose": "Entrar",
+    "start": "Empezar a trabajar",
     "suspended": "Suspendida",
     "suspendedHint": "Esta clínica está suspendida y no se puede usar.",
     "invitations": "Invitaciones pendientes",
@@ -258,6 +259,7 @@
       "range": "de {{opening}} a {{closing}}",
       "addSlot": "Añadir tramo",
       "removeSlot": "Quitar",
+      "removeSlotOf": "Quitar: {{slot}}",
       "full": "La semana ya tiene {{max}} tramos, el máximo.",
       "errors": {
         "closesBeforeOpening": "El tramo debe cerrar después de abrir.",
@@ -372,6 +374,8 @@
       "self": "Es tu cuenta: otra persona con el rol de administración puede cambiar tus roles o desactivarte.",
       "newRoles": "Roles",
       "applyRoles": "Cambiar roles",
+      "rolesMissing": "Elige al menos un rol. Para quitarle el acceso, usa «Desactivar».",
+      "rolesUnchanged": "Ya tiene esos roles: elige otros antes de cambiarlos.",
       "resend": "Reenviar invitación",
       "deactivate": "Desactivar"
     },
@@ -393,10 +397,16 @@
       "lastName": "Apellidos",
       "roles": "Roles",
       "send": "Enviar invitación",
-      "invited": "Invitación enviada a {{email}}."
+      "invited": "Invitación enviada a {{email}}.",
+      "recordMissing": "Para que {{email}} tenga agenda y se le puedan dar citas, falta crear su ficha de profesional. No hace falta esperar a que acepte la invitación.",
+      "createRecord": "Crear su ficha de profesional"
     }
   },
   "practitioners": {
+    "none": {
+      "add": "Ir a añadir un profesional",
+      "ask": "Los profesionales los añade quien administra la clínica: pídeselo."
+    },
     "title": "Profesionales",
     "intro": "Las personas que atienden a los pacientes de la clínica: su área clínica, su número de colegiado y el color con el que aparecen en la agenda.",
     "filter": {
@@ -586,6 +596,9 @@
         "validToHint": "Opcional. Vacío, sin fin.",
         "opening": "La clínica abre {{hours}}.",
         "closed": "La clínica no abre este día.",
+        "closedOpen": "Para añadir una franja este día, primero ábrelo en el horario de apertura de la clínica.",
+        "closedAsk": "Para añadir una franja este día, pide a quien administra la clínica que lo abra en su horario de apertura.",
+        "openingHours": "Ir al horario de apertura",
         "endsBeforeStart": "La franja debe terminar después de empezar."
       }
     },
@@ -1093,6 +1106,7 @@
     "saving": "Guardando…",
     "discard": "Descartar cambios",
     "invalid": "Revisa los campos marcados.",
+    "unchanged": "No hay cambios que guardar.",
     "unexpected": "No se han podido guardar los cambios. Inténtalo de nuevo.",
     "secret": {
       "configured": "Configurado",
@@ -1112,7 +1126,8 @@
       "personName": "Escribe al menos una letra, sin caracteres invisibles.",
       "date": "Escribe una fecha que exista, como dd/mm/aaaa.",
       "minDate": "La fecha no puede ser anterior al {{date}}.",
-      "maxDate": "La fecha no puede ser posterior al {{date}}."
+      "maxDate": "La fecha no puede ser posterior al {{date}}.",
+      "other": "Este valor no es válido."
     },
     "dateHint": "dd/mm/aaaa",
     "datepicker": {

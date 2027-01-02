@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -8,8 +8,10 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
+import { provideRouter } from '@angular/router';
 import { Session } from '../../core/auth/session';
 
+import { expectCorrected, expectRefused } from '../../../testing/form-actions';
 import { es, translocoTesting } from '../../../testing/i18n';
 import { ApiConfiguration } from '../../api/api-configuration';
 import { ClinicUserDetails } from '../../api/models/clinic-user-details';
@@ -17,6 +19,7 @@ import { ClinicUsersHome } from './clinic-users-home';
 
 const API = 'https://api.dentasoft.test';
 const USERS = `${API}/api/v1/clinic/users`;
+const PRACTITIONERS = `${API}/api/v1/clinic/practitioner-roles`;
 
 /** The signed-in clinic administrator. */
 const ME: ClinicUserDetails = {
@@ -57,7 +60,7 @@ const FORMER: ClinicUserDetails = {
   profile: { email: 'antes@clinica-norte.test', firstName: 'Eva', lastName: 'Ruiz' },
 };
 
-function page(content: ClinicUserDetails[], number = 0, totalElements = content.length) {
+function page(content: object[], number = 0, totalElements = content.length) {
   return {
     content,
     page: { number, size: 20, totalElements, totalPages: Math.ceil(totalElements / 20) },
@@ -90,6 +93,7 @@ describe('ClinicUsersHome', () => {
       imports: [ClinicUsersHome, MatIconTestingModule, translocoTesting()],
       providers: [
         provideHttpClient(),
+        provideRouter([]),
         provideHttpClientTesting(),
         { provide: ApiConfiguration, useValue: { rootUrl: API } },
         { provide: Session, useValue: { userId: signal(ME.userId) } },
@@ -310,6 +314,31 @@ describe('ClinicUsersHome', () => {
       await chooseInvitedRole(es.roles.ODONTOLOGO);
     }
 
+    /**
+     * After inviting who treats patients: the list again, and everything needed to know whether
+     * they have a practitioner record. `inactive` is null when that fails.
+     */
+    async function answerLookup(
+      users: ClinicUserDetails[],
+      inactive: object[] | null = [],
+    ): Promise<void> {
+      const records = (status: string) => (req: HttpRequest<unknown>) =>
+        req.url === PRACTITIONERS && req.params.get('status') === status;
+      await vi.waitFor(async () => {
+        await settle();
+        const lists = http.match((req) => req.method === 'GET' && req.url === USERS);
+        expect(lists).toHaveLength(2);
+        lists.forEach((list) => list.flush(page(users)));
+      });
+      const last = http.expectOne(records('INACTIVE'));
+      http.expectOne(records('ACTIVE')).flush(page([]));
+      if (inactive) {
+        last.flush(page(inactive));
+      } else {
+        last.flush(null, { status: 500, statusText: 'Error' });
+      }
+    }
+
     it('offers the five roles, any number of them, and labels its button', async () => {
       await show([ME]);
 
@@ -345,7 +374,7 @@ describe('ClinicUsersHome', () => {
         roles: ['ODONTOLOGO'],
         profile: { email: 'odontologa@clinica-norte.test' },
       };
-      (await expectRequest('GET', USERS)).flush(page([ME, marta]));
+      await answerLookup([ME, marta]);
       await vi.waitFor(async () => {
         await settle();
         expect(row('m-5')).not.toBeNull();
@@ -353,18 +382,19 @@ describe('ClinicUsersHome', () => {
 
       expect(row('m-5').textContent).toContain(es.roles.ODONTOLOGO);
       expect(row('m-5').textContent).toContain(es.clinicUsers.status.PENDING);
-      expect(form().querySelector('[role="status"]')?.textContent).toContain(
+      expect(form().querySelector('.alert--success')?.textContent).toContain(
         'Invitación enviada a odontologa@clinica-norte.test.',
+      );
+      const link = form().querySelector('.alert--info a');
+      expect(link?.textContent?.trim()).toBe(es.clinicUsers.invite.createRecord);
+      expect(link?.getAttribute('href')).toBe(
+        `/configuracion/profesionales?usuario=${marta.userId}`,
       );
       expect(input('email').value).toBe('');
       expect(selected(es.roles.ODONTOLOGO)).toBe(false);
     });
 
-    function saveButton(): HTMLButtonElement {
-      return form().querySelector('.form-actions__save') as HTMLButtonElement;
-    }
-
-    it('keeps sending off and shows the error of an invalid email once left', async () => {
+    it('does not send an invalid email, and shows its error once left', async () => {
       await show([ME]);
       await fill();
       await type('email', 'no-es-un-email');
@@ -372,26 +402,49 @@ describe('ClinicUsersHome', () => {
       await settle();
 
       expect(form().textContent).toContain(es.forms.errors.email);
-      expect(saveButton().disabled).toBe(true);
-      saveButton().click();
+      await expectRefused(form(), settle);
       expect(http.match((req) => req.url.endsWith('/invitations'))).toEqual([]);
     });
 
-    it('asks for a role when the last one is unchecked, and keeps sending off', async () => {
+    it('asks for a role when the last one is unchecked, and sends nothing', async () => {
       await show([ME]);
       await fill();
-      expect(saveButton().disabled).toBe(false);
+      expectCorrected(form());
 
       await chooseInvitedRole(es.roles.ODONTOLOGO);
 
       expect(form().querySelector('.invite-user__error')?.textContent).toContain(
         es.forms.errors.required,
       );
-      expect(saveButton().disabled).toBe(true);
+      await expectRefused(form(), settle);
 
       await chooseInvitedRole(es.roles.HIGIENISTA);
       expect(form().querySelector('.invite-user__error')?.textContent?.trim()).toBe('');
-      expect(saveButton().disabled).toBe(false);
+      expectCorrected(form());
+    });
+
+    it('says nothing of a practitioner record to who has one, or if it cannot be read', async () => {
+      await show([ME]);
+      const marta: ClinicUserDetails = {
+        ...PENDING,
+        id: 'm-5',
+        roles: ['ODONTOLOGO'],
+        profile: { email: 'odontologa@clinica-norte.test' },
+      };
+      for (const inactive of [[{ id: 'p-9', userId: marta.userId }], null]) {
+        await fill();
+        await send();
+        (await expectRequest('POST', `${USERS}/invitations`)).flush('', {
+          status: 202,
+          statusText: 'Accepted',
+        });
+        await answerLookup([ME, marta], inactive);
+        await settle();
+        expect(form().querySelector('.alert--success')?.textContent).toContain(
+          'Invitación enviada',
+        );
+        expect(form().querySelector('.alert--info a')).toBeNull();
+      }
     });
 
     it('invites with several roles, sent in the order of the roles (M02-T13)', async () => {
@@ -412,8 +465,12 @@ describe('ClinicUsersHome', () => {
         roles: ['ADMIN_CLINICA', 'ODONTOLOGO'],
       });
       request.flush('', { status: 202, statusText: 'Accepted' });
-      (await expectRequest('GET', USERS)).flush(page([ME]));
+      await answerLookup([ME]);
       await settle();
+      // The users read do not say who it is: the link chooses nobody.
+      expect(form().querySelector('.alert--info a')?.getAttribute('href')).toBe(
+        '/configuracion/profesionales',
+      );
     });
 
     it('puts the field errors of the server on their fields', async () => {
@@ -502,11 +559,14 @@ describe('ClinicUsersHome', () => {
       await show([ME, LUIS]);
       const apply = () =>
         button(row('m-2'), es.clinicUsers.actions.applyRoles) as HTMLButtonElement;
-      expect(apply().disabled).toBe(true);
+      apply().click();
+      await settle();
+      expect(row('m-2').textContent).toContain(es.clinicUsers.actions.rolesUnchanged);
+      expect(document.activeElement).toBe(row('m-2').querySelector('mat-select'));
 
       await chooseRole('m-2', es.roles.ODONTOLOGO);
       expect(http.match((req) => req.url.endsWith('/roles'))).toEqual([]);
-      expect(apply().disabled).toBe(false);
+      expect(row('m-2').textContent).not.toContain(es.clinicUsers.actions.rolesUnchanged);
 
       apply().click();
       const request = await expectRequest('PUT', `${USERS}/m-2/roles`);
@@ -521,7 +581,6 @@ describe('ClinicUsersHome', () => {
         );
       });
       expect(row('m-2').textContent).toContain(`${es.roles.ODONTOLOGO}, ${es.roles.RECEPCION}`);
-      expect(apply().disabled).toBe(true);
 
       // The next change goes with the new version.
       await chooseRole('m-2', es.roles.RECEPCION);
@@ -532,14 +591,20 @@ describe('ClinicUsersHome', () => {
       await settle();
     });
 
-    it('cannot apply a member without roles', async () => {
+    it('says why it cannot leave a member without roles, and goes to them', async () => {
       await show([ME, LUIS]);
 
       await chooseRole('m-2', es.roles.RECEPCION);
 
-      expect(
-        (button(row('m-2'), es.clinicUsers.actions.applyRoles) as HTMLButtonElement).disabled,
-      ).toBe(true);
+      click(row('m-2'), es.clinicUsers.actions.applyRoles);
+      await settle();
+
+      const select = row('m-2').querySelector('mat-select')!;
+      expect(document.activeElement).toBe(select);
+      const reason = document.getElementById('clinic-users-roles-refusal')!;
+      expect(reason.textContent).toContain(es.clinicUsers.actions.rolesMissing);
+      expect(select.getAttribute('aria-describedby')).toContain(reason.id);
+      expect(http.match((req) => req.url.endsWith('/roles'))).toEqual([]);
     });
 
     it('shows why the change was refused', async () => {

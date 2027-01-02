@@ -40,6 +40,7 @@ import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
 import { FormSpan } from '../../shared/layout/form-span';
 import { displayName } from '../clinic-users/clinic-user-names';
+import { CLINICAL_ROLES } from './missing-record';
 import {
   DISPLAY_NAME_MAX,
   PROVINCES,
@@ -58,9 +59,6 @@ const USERS_PAGE_SIZE = 50;
 
 /** The colour a new practitioner starts with; the native picker always has one. */
 const DEFAULT_COLOR = '#1E88E5';
-
-/** Only members with these roles may have a practitioner record (`requireEligible`). */
-const CLINICAL_ROLES: readonly ClinicRole[] = ['ODONTOLOGO', 'HIGIENISTA'];
 
 /** A choice of the user select: a clinic member, or the linked user when it is no longer one. */
 interface UserOption {
@@ -156,6 +154,7 @@ function eligible(user: ClinicUserDetails): boolean {
                 <mat-label>{{ 'practitioners.form.licenseProvince' | transloco }}</mat-label>
                 <mat-select
                   formControlName="licenseProvince"
+                  [attr.data-form-error]="licenseMissing() === 'licenseProvince' ? '' : null"
                   [errorStateMatcher]="licenseMatcher"
                   [aria-describedby]="licenseDescribedBy()"
                 >
@@ -177,6 +176,7 @@ function eligible(user: ClinicUserDetails): boolean {
                 <input
                   matInput
                   formControlName="licenseNumber"
+                  [attr.data-form-error]="licenseMissing() === 'licenseNumber' ? '' : null"
                   autocomplete="off"
                   spellcheck="false"
                   [attr.autocapitalize]="'characters'"
@@ -205,11 +205,14 @@ function eligible(user: ClinicUserDetails): boolean {
               id="practitioner-color"
               type="color"
               formControlName="agendaColor"
-              [attr.aria-describedby]="'practitioner-color-value'"
+              [attr.aria-describedby]="'practitioner-color-value practitioner-color-error'"
             />
             <span id="practitioner-color-value" class="practitioner-form__color-value">{{
               color()
             }}</span>
+            <span id="practitioner-color-error" class="practitioner-form__license-error"
+              ><app-control-error [control]="form.controls.agendaColor"
+            /></span>
           </div>
 
           <mat-form-field span="m">
@@ -336,6 +339,8 @@ export class PractitionerForm implements OnInit {
 
   /** The record to edit; none for a new one. */
   readonly practitioner = input<PractitionerDetails | null>(null);
+  /** The user a new record is for, chosen once the users are read (M00-T28). */
+  readonly newFor = input<string | null>(null);
   readonly saved = output<SavedPractitioner>();
   /** The user left the edit without saving. */
   readonly cancelled = output<void>();
@@ -367,6 +372,8 @@ export class PractitionerForm implements OnInit {
   /** The clinic's users, read once; the select offers those who may be linked. */
   private readonly users = signal<readonly ClinicUserDetails[]>([]);
   protected readonly usersFailed = signal(false);
+  /** {@link newFor} while it is one of the choices and has no record yet: not the user's change. */
+  private suggested: string | null = null;
 
   protected readonly color = toSignal(
     this.form.controls.agendaColor.valueChanges.pipe(map((value) => value.toUpperCase())),
@@ -391,8 +398,19 @@ export class PractitionerForm implements OnInit {
     if (licenseProvince.touched || licenseNumber.touched) {
       return error;
     }
-    // Saving stays off while the licence is missing (M00-T19): say why once the area asks for one.
+    // Once the area asks for a licence, say that it is missing without waiting for the save (M00-T19).
     return error === 'licenseGiven' && specialty.touched ? error : null;
+  });
+
+  /** The field to go to when the licence as a whole is wrong. */
+  protected readonly licenseMissing = this.watch(() => {
+    const error = licenseError(this.form);
+    if (!error) {
+      return null;
+    }
+    return error === 'licenseComplete' && this.form.controls.licenseProvince.value !== null
+      ? 'licenseNumber'
+      : 'licenseProvince';
   });
 
   protected readonly licenseDescribedBy = computed(() =>
@@ -428,13 +446,7 @@ export class PractitionerForm implements OnInit {
         this.fill(practitioner);
         this.failure.set(null);
         if (practitioner) {
-          afterNextRender(
-            () =>
-              this.host.nativeElement
-                .querySelector<HTMLElement>('[formcontrolname="displayName"]')
-                ?.focus(),
-            { injector: this.injector },
-          );
+          this.focusName();
         }
       });
     });
@@ -445,12 +457,6 @@ export class PractitionerForm implements OnInit {
   }
 
   protected async save(): Promise<void> {
-    this.form.markAllAsTouched();
-    if (this.form.invalid) {
-      this.failure.set({ kind: 'validation' });
-      this.focusInvalid();
-      return;
-    }
     const editing = this.practitioner();
     const body = this.body();
     this.saving.set(true);
@@ -463,12 +469,13 @@ export class PractitionerForm implements OnInit {
           })
         : await this.api.invoke(create1, { body });
       if (!editing) {
+        this.suggested = null;
         this.fill(null);
       }
       this.saved.emit({ practitioner, created: !editing });
     } catch (error) {
       this.failure.set(toSaveFailure(this.form, error));
-      this.focusInvalid();
+      focusFirstInvalid(this.form, this.host.nativeElement);
     } finally {
       this.saving.set(false);
     }
@@ -477,6 +484,16 @@ export class PractitionerForm implements OnInit {
   protected discard(): void {
     this.fill(this.practitioner());
     this.failure.set(null);
+  }
+
+  private focusName(): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>('[formcontrolname="displayName"]')
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /** The request: the colour and licence number as the backend keeps them, empty fields left out. */
@@ -501,7 +518,7 @@ export class PractitionerForm implements OnInit {
       licenseNumber: practitioner?.licenseNumber ?? '',
       // The native picker only takes lower case.
       agendaColor: (practitioner?.agendaColor ?? DEFAULT_COLOR).toLowerCase(),
-      userId: practitioner?.userId ?? null,
+      userId: practitioner ? (practitioner.userId ?? null) : this.suggested,
     });
     // Once linked, the user stays (the backend answers 409 otherwise).
     if (practitioner?.userId) {
@@ -509,24 +526,6 @@ export class PractitionerForm implements OnInit {
     } else {
       this.form.controls.userId.enable();
     }
-  }
-
-  /** The first invalid field or, when only the licence as a whole is wrong, its missing field. */
-  private focusInvalid(): void {
-    const host = this.host.nativeElement;
-    if (Object.values(this.form.controls).some((control) => control.invalid)) {
-      focusFirstInvalid(this.form, host);
-      return;
-    }
-    const error = licenseError(this.form);
-    if (!error) {
-      return;
-    }
-    const missing =
-      error === 'licenseComplete' && this.form.controls.licenseProvince.value !== null
-        ? 'licenseNumber'
-        : 'licenseProvince';
-    host.querySelector<HTMLElement>(`[formcontrolname="${missing}"]`)?.focus();
   }
 
   /**
@@ -538,6 +537,20 @@ export class PractitionerForm implements OnInit {
     return toSignal(merge(this.form.events, ...controls.map((c) => c.events)).pipe(map(read)), {
       initialValue: read(),
     });
+  }
+
+  /** Chooses who the new record is for, unless the user already started on something else. */
+  private suggest(): void {
+    const userId = this.newFor();
+    if (!this.userOptions().some((option) => option.userId === userId)) {
+      return;
+    }
+    this.suggested = userId;
+    if (this.practitioner() || this.form.dirty) {
+      return;
+    }
+    this.fill(null);
+    this.focusName();
   }
 
   /** Every page of the clinic's users, so all who may be linked are offered. */
@@ -554,6 +567,7 @@ export class PractitionerForm implements OnInit {
         }
       }
       this.users.set(users);
+      this.suggest();
     } catch {
       this.usersFailed.set(true);
     }

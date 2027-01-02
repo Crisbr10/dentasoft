@@ -8,7 +8,8 @@ import { map, startWith, switchMap } from 'rxjs';
 /**
  * The message of a field's first error, inside its `<mat-error>`: the server's own text first
  * (`server`, see `toSaveFailure`), then a date that cannot be read or is out of range (the
- * datepicker's errors), required, maxlength, email and taxId. Material shows the
+ * datepicker's errors), required, maxlength, email and taxId. An error it does not know
+ * still has a text (M00-T28): no field is marked without saying why. Material shows the
  * `<mat-error>` once the field is touched and links it to the input with aria-describedby.
  */
 @Component({
@@ -38,6 +39,8 @@ import { map, startWith, switchMap } from 'rxjs';
         {{ 'forms.errors.email' | transloco }}
       } @else if (errors['taxId']) {
         {{ 'forms.errors.taxId' | transloco }}
+      } @else {
+        {{ 'forms.errors.other' | transloco }}
       }
     }
   `,

@@ -24,6 +24,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { Router } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { map, startWith } from 'rxjs';
 
@@ -34,13 +35,20 @@ import { Slot } from '../../api/models/slot';
 import { SlotRequest } from '../../api/models/slot-request';
 import { ControlError } from '../../shared/forms/control-error';
 import { FormActions } from '../../shared/forms/form-actions';
+import { invalidWith } from '../../shared/forms/invalid-with';
 import { loadForm } from '../../shared/forms/load-form';
 import { SaveFailure, toSaveFailure } from '../../shared/forms/save-failure';
 import { Alert } from '../../shared/layout/alert';
-import { FormGrid } from '../../shared/layout/form-grid';
 import { FormSection } from '../../shared/layout/form-section';
-import { FormSpan } from '../../shared/layout/form-span';
-import { DAYS, DayOfWeek, MAX_SLOTS, dayRules, slotRules, wallClock } from './clinic-rules';
+import {
+  DAYS,
+  DayOfWeek,
+  HOURS_FRAGMENT,
+  MAX_SLOTS,
+  dayRules,
+  slotRules,
+  wallClock,
+} from './clinic-rules';
 
 type SlotForm = FormGroup<{
   openingTime: FormControl<string>;
@@ -87,9 +95,7 @@ function slotForm(opening = '', closing = ''): SlotForm {
     Alert,
     ControlError,
     FormActions,
-    FormGrid,
     FormSection,
-    FormSpan,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -122,72 +128,104 @@ function slotForm(opening = '', closing = ''): SlotForm {
               <fieldset class="clinic-hours__day" [attr.data-day]="day">
                 <legend>{{ 'clinic.hours.days.' + day | transloco }}</legend>
                 @let slots = form.controls[day];
+                @let overlapping = slots.touched && slots.hasError('overlapping');
                 @if (slots.length === 0) {
                   <p class="clinic-hours__closed">{{ 'clinic.hours.closed' | transloco }}</p>
                 }
                 @for (slot of slots.controls; track slot; let index = $index) {
+                  @let slotName =
+                    'clinic.hours.slot'
+                      | transloco
+                        : { day: 'clinic.hours.days.' + day | transloco, number: index + 1 };
                   <div
                     class="clinic-hours__slot"
                     role="group"
-                    [attr.aria-label]="
-                      'clinic.hours.slot'
-                        | transloco
-                          : { day: 'clinic.hours.days.' + day | transloco, number: index + 1 }
-                    "
+                    [attr.aria-label]="slotName"
                     [formGroup]="slot"
                   >
-                    <app-form-grid>
-                      <mat-form-field span="s">
+                    @let backwards = slot.touched && slot.hasError('closesBeforeOpening');
+                    @let errorId = 'clinic-hours-error-' + day;
+                    @let describedBy =
+                      backwards ? errorId + '-' + index : overlapping ? errorId : '';
+                    <div class="clinic-hours__row">
+                      <mat-form-field>
                         <mat-label>{{ 'clinic.hours.opening' | transloco }}</mat-label>
-                        <input matInput type="time" formControlName="openingTime" required />
+                        <input
+                          matInput
+                          type="time"
+                          formControlName="openingTime"
+                          required
+                          [errorStateMatcher]="slotMatcher"
+                          [aria-describedby]="describedBy"
+                          [attr.data-form-error]="
+                            index === 0 && slots.hasError('overlapping') ? '' : null
+                          "
+                        />
                         <mat-error
                           ><app-control-error [control]="slot.controls.openingTime"
                         /></mat-error>
                       </mat-form-field>
-                      <mat-form-field span="s">
+                      <mat-form-field>
                         <mat-label>{{ 'clinic.hours.closing' | transloco }}</mat-label>
-                        <input matInput type="time" formControlName="closingTime" required />
+                        <input
+                          matInput
+                          type="time"
+                          formControlName="closingTime"
+                          required
+                          [errorStateMatcher]="slotMatcher"
+                          [aria-describedby]="describedBy"
+                          [attr.data-form-error]="slot.hasError('closesBeforeOpening') ? '' : null"
+                        />
                         <mat-error
                           ><app-control-error [control]="slot.controls.closingTime"
                         /></mat-error>
                       </mat-form-field>
-                      <button mat-button type="button" span="s" (click)="removeSlot(day, index)">
+                      <button
+                        mat-button
+                        type="button"
+                        class="clinic-hours__remove"
+                        [attr.aria-label]="
+                          'clinic.hours.removeSlotOf' | transloco: { slot: slotName }
+                        "
+                        (click)="removeSlot(day, index)"
+                      >
                         {{ 'clinic.hours.removeSlot' | transloco }}
                       </button>
-                      @if (slot.touched && slot.hasError('closesBeforeOpening')) {
-                        <p class="clinic-block__error">
+                      @if (backwards) {
+                        <p class="clinic-block__error" [id]="errorId + '-' + index">
                           {{ 'clinic.hours.errors.closesBeforeOpening' | transloco }}
                         </p>
                       }
-                    </app-form-grid>
+                    </div>
                   </div>
                 }
-                @if (slots.touched && slots.hasError('overlapping')) {
-                  <p class="clinic-block__error">
+                @if (overlapping) {
+                  <p class="clinic-block__error" [id]="'clinic-hours-error-' + day">
                     {{ 'clinic.hours.errors.overlapping' | transloco }}
                   </p>
                 }
-                <div>
+                <div class="clinic-hours__add-row">
                   <button
                     mat-stroked-button
                     type="button"
                     class="clinic-hours__add"
+                    disabledInteractive
                     [disabled]="full()"
+                    [attr.aria-describedby]="full() ? 'clinic-hours-full-' + day : null"
                     (click)="addSlot(day)"
                   >
                     {{ 'clinic.hours.addSlot' | transloco }}
                   </button>
+                  @if (full()) {
+                    <span class="clinic-hours__full" [id]="'clinic-hours-full-' + day">
+                      {{ 'clinic.hours.full' | transloco: { max: maxSlots } }}
+                    </span>
+                  }
                 </div>
               </fieldset>
             }
-            @if (full()) {
-              <p class="clinic-block__hint">
-                {{ 'clinic.hours.full' | transloco: { max: maxSlots } }}
-              </p>
-            }
-
             <app-alert kind="success">
-              @if (saved()) {
+              @if (saved() && form.pristine) {
                 {{ 'clinic.hours.saved' | transloco }}
               }
             </app-alert>
@@ -241,12 +279,14 @@ export class OpeningHoursForm implements OnInit {
   private readonly api = inject(Api);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
 
   /** ADMIN_CLINICA (access EDIT) edits; the other roles only see the week. */
   readonly canEdit = input(false);
 
   protected readonly days = DAYS;
   protected readonly maxSlots = MAX_SLOTS;
+  protected readonly slotMatcher = invalidWith('closesBeforeOpening', 'overlapping');
 
   /** The week as the backend last returned it. */
   private readonly stored = signal<readonly Slot[] | null>(null);
@@ -288,7 +328,23 @@ export class OpeningHoursForm implements OnInit {
   });
 
   ngOnInit(): void {
-    void this.load();
+    void this.load().then(() => this.arrive());
+  }
+
+  /** From a link to the opening hours: to their title, past the blocks above them. */
+  private arrive(): void {
+    if (this.router.parseUrl(this.router.url).fragment !== HOURS_FRAGMENT) {
+      return;
+    }
+    afterNextRender(
+      () => {
+        const title = this.host.nativeElement.querySelector<HTMLElement>('h3');
+        title?.setAttribute('tabindex', '-1');
+        title?.focus({ preventScroll: true });
+        this.host.nativeElement.scrollIntoView();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected async load(): Promise<void> {
@@ -304,6 +360,9 @@ export class OpeningHoursForm implements OnInit {
   }
 
   protected addSlot(day: DayOfWeek): void {
+    if (this.full()) {
+      return;
+    }
     const slots = this.form.controls[day];
     slots.push(slotForm());
     this.form.markAsDirty();
@@ -327,7 +386,6 @@ export class OpeningHoursForm implements OnInit {
   }
 
   protected async save(): Promise<void> {
-    // Save stays disabled while the week breaks a rule, whose message shows once a time is left.
     this.saved.set(false);
     this.saving.set(true);
     this.failure.set(null);

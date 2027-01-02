@@ -39,7 +39,12 @@
                     <mat-chip disabled>{{ 'clinicSelector.suspended' | transloco }}</mat-chip>
                   </mat-chip-set>
                 } @else if (item.clinicId === clinic.id()) {
-                  <span class="selector__current">{{ 'clinicSelector.current' | transloco }}</span>
+                  <span class="selector__work">
+                    <span class="selector__current">{{
+                      'clinicSelector.current' | transloco
+                    }}</span>
+                    <a mat-flat-button routerLink="/">{{ 'clinicSelector.start' | transloco }}</a>
+                  </span>
                 } @else {
                   <button mat-flat-button type="button" (click)="choose(item.clinicId)">
                     {{ 'clinicSelector.choose' | transloco }}
