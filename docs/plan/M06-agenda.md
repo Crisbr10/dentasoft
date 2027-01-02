@@ -165,3 +165,18 @@ Estados: `SCHEDULED` (programada) → `CONFIRMED` (confirmada) → `ARRIVED` (en
   - [ ] Textos con Transloco, y axe sin errores graves
   - [ ] Su página de la guía, con las capturas
 - **Nota (de M00-T30)**: la ficha tuvo una pestaña «Citas» desactivada desde M04-T06, sin ninguna tarea que la hiciera. Se quitó hasta que exista.
+
+### M06-T10 · Avisar de la ficha y de las citas futuras al quitar el acceso o cambiar el rol
+
+- **Estado**: pendiente
+- **Depende de**: M02-T08, M06-T05
+- **Descripción**: desactivar el acceso de alguien, o darle un rol que no encaja con el área de su ficha, desactiva también su ficha de profesional (ADR 0017), y sus citas futuras siguen dadas. La pantalla no lo dice. Va antes de la primera clínica (#351).
+- **Criterios de aceptación**:
+  - [ ] Antes de desactivar el acceso, avisa de que también se desactiva su ficha y de cuántas citas futuras tiene, con un enlace para verlas
+  - [ ] Lo mismo antes de cambiar a un rol que no encaja con su área. Si encaja, o si no tiene ficha, no avisa de nada
+  - [ ] Al volver a invitar a esa persona, avisa de que su ficha sigue desactivada y lleva a donde se activa
+  - [ ] El número de citas lo da el backend, sin datos de pacientes, solo a quien puede desactivar y solo de la clínica activa, con sus tests de permisos y de aislamiento
+  - [ ] El aviso no impide desactivar, tampoco si no se han podido contar las citas
+  - [ ] Textos con Transloco, y axe sin errores graves
+  - [ ] «Usuarios y roles» de la guía, actualizada con sus capturas
+- **Por decidir al planificarla**: a dónde lleva el enlace, porque hoy no hay una lista de las citas futuras de un profesional.
